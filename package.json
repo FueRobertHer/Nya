@@ -16,21 +16,33 @@
     "upkeep": "bun scripts/upkeep.ts"
   },
   "dependencies": {
-    "@clerk/nextjs": "^7.9.7",
-    "@upstash/redis": "^1.38.0",
-    "@vercel/blob": "^2.8.0",
+    "@clerk/nextjs": "^7.12.0",
+    "@upstash/redis": "^1.41.1",
+    "@vercel/blob": "^2.9.0",
     "next": "16.3.0-canary.83",
     "pdfjs-dist": "^6.5.438",
     "plaid": "^27.0.0",
-    "react": "^19.0.0",
-    "react-dom": "^19.0.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "react-plaid-link": "^3.6.0"
   },
   "devDependencies": {
-    "@types/bun": "^1.4.2",
-    "@types/node": "^22.0.0",
-    "@types/react": "^19.0.0",
-    "@types/react-dom": "^19.0.0",
+    "@types/bun": "^1.4.5",
+    "@types/node": "^22.20.7",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
     "typescript": "^7.0.2"
+  },
+  "overrides": {
+    "axios": "^1.20.0",
+    "baseline-browser-mapping": "^2.11.0",
+    "cross-spawn": "^7.1.1",
+    "follow-redirects": "^1.16.1",
+    "nanoid": "^3.3.18",
+    "postcss": "^8.5.23",
+    "sharp": "^0.35.5",
+    "source-map-js": "^1.2.2",
+    "undici": "^6.29.1",
+    "zod": "^4.6.6"
   }
 }
