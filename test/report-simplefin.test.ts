@@ -41,8 +41,9 @@ const { setTransportForTests } = await import('@/lib/connectors/http');
 const { connect, trackAccounts, disconnect, releaseAccounts } = await import('@/lib/connectors/manage');
 const { connectionsStore, connectorAccountsStore, endedAccountsStore } = await import('@/lib/connectors/store');
 const { forgetEpochs } = await import('@/lib/sessions');
-const { readReport } = await import('@/lib/report/read');
-const { resolvePeriod } = await import('@/lib/report/period');
+const { readReport, readReportInput, reportInputFor } = await import('@/lib/report/read');
+const { buildReport } = await import('@/lib/report/build');
+const { resolvePeriod, addDays } = await import('@/lib/report/period');
 const { gapSentences, statusLines } = await import('@/lib/report/words');
 const { reportCsv } = await import('@/lib/report/csv');
 const { ReportView } = await import('@/components/ReportView');
@@ -252,6 +253,29 @@ describe('where a report’s data comes from', () => {
     // Once its history is all in, the days before it are said to be before it.
     await connectionsStore.update(ctx, id, (c) => (c ? { ...c, history: { ...c.history!, complete: true } } : c));
     expect((await report(dayOf(NOW - 200 * DAY))).gaps).toMatchObject([{ kind: 'begins_late', first: from, from: 'stored' }]);
+  });
+
+  test('a later period built from an earlier one’s read (the year the server chooses) is the report a read for it makes: importing only before what has come', async () => {
+    const id = await trackOn();
+    const from = (await connectionsStore.get(ctx, id))!.history!.from;
+    const range = (start: string) => {
+      const p = resolvePeriod({ kind: 'range', start, end: TODAY }, 'UTC', NOW);
+      if ('error' in p) throw new Error(p.error);
+      return p;
+    };
+    // Read for a period reaching back before the history that has come.
+    const { input } = await readReportInput(ctx, range(dayOf(NOW - 200 * DAY)), { now: NOW });
+    expect(buildReport(input).gaps.map((g) => g.kind)).toEqual(['importing']);
+    // A later one starting where it has come holds all of it; one starting the day before doesn't.
+    for (const start of [from, addDays(from, -1)]) {
+      expect(buildReport(reportInputFor(input, range(start)))).toEqual(await readReport(ctx, range(start), { now: NOW }));
+    }
+    expect(buildReport(reportInputFor(input, range(from))).gaps).toEqual([]);
+    // Never for one starting earlier than the read, or in another time zone.
+    expect(() => reportInputFor(input, range(dayOf(NOW - 201 * DAY)))).toThrow();
+    const ny = resolvePeriod({ kind: 'range', start: from, end: TODAY }, 'America/New_York', NOW);
+    if ('error' in ny) throw new Error(ny.error);
+    expect(() => reportInputFor(input, ny)).toThrow();
   });
 
   test('an old balance at SimpleFIN, or a request that failed, is a bank that hasn’t synced since its last clean sync', async () => {

@@ -13,9 +13,21 @@
 // (lib/report/period.ts) before asking. Everything here but the report is for
 // the screen only (no-print): the printed pages are the report alone.
 //
-// The period is kept in the address (?kind=year&year=2025), so a report can
-// be bookmarked or opened again as it was; the time zone is not, since it is
-// the reader's own.
+// The period of the report on screen is kept in the address
+// (?kind=year&year=2025), so a report can be bookmarked or opened again as it
+// was; the time zone is not, since it is the reader's own. The address is
+// written once a report is on screen, from its own period, never from a
+// request that may yet fail. With no year in the address the server chooses
+// one (lib/report/default-year.ts: last year, or this year for someone who
+// started recently), in the same request that makes the report, and the year
+// field claims none until the report says which.
+//
+// WHILE A REPORT IS MADE. Asked for another year or range, the report on
+// screen gives way to its skeleton, which says what is being made: its
+// figures are never shown under controls that name another period. Made again
+// for the same period (in another currency, after marking categories), it
+// stays, dimmed and busy. A report that can't be made leaves the one on
+// screen, if any, and puts the controls back to it.
 //
 // ACCOUNTS YOU STOPPED TRACKING. Reports read what Nya keeps of each account a
 // SimpleFIN connection fed that the person let go (connector-ended), to say a
@@ -26,7 +38,7 @@
 // the list once it has loaded.
 
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { ReportView } from './ReportView';
+import { ReportView, reportDay } from './ReportView';
 import RunwayReport from './RunwayReport';
 import YearOverYearReport from './YearOverYearReport';
 import { Sheet } from './Sheet';
@@ -65,8 +77,9 @@ export function accountantMenu(
   return items;
 }
 
-/** What the form holds. */
-export type ReportForm = { kind: 'year' | 'range'; year: number; start: string; end: string; currency: string | null };
+/** What the form holds. `year` null: the year the server chooses
+ *  (lib/report/default-year.ts), until a report says which. */
+export type ReportForm = { kind: 'year' | 'range'; year: number | null; start: string; end: string; currency: string | null };
 
 /** The browser's time zone, or UTC where it doesn't say one the report takes. */
 function browserZone(): string {
@@ -101,8 +114,8 @@ export function asksStopped(search: string): boolean {
   return new URLSearchParams(search).has('stopped');
 }
 
-/** The form as the address gives it, else last year (the tax year people most
- *  often report on) and, for a range, this year so far. */
+/** The form as the address gives it, else the year the server chooses and,
+ *  for a range, this year so far. */
 export function formFrom(search: string, today: string): ReportForm {
   const q = new URLSearchParams(search);
   const year = Number(q.get('year'));
@@ -110,7 +123,7 @@ export function formFrom(search: string, today: string): ReportForm {
   const currency = q.get('currency');
   return {
     kind: q.get('kind') === 'range' ? 'range' : 'year',
-    year: Number.isInteger(year) && year >= 2000 && year <= Number(today.slice(0, 4)) ? year : Number(today.slice(0, 4)) - 1,
+    year: Number.isInteger(year) && year >= 2000 && year <= Number(today.slice(0, 4)) ? year : null,
     start: day(q.get('start'), `${today.slice(0, 4)}-01-01`),
     end: day(q.get('end'), today),
     currency: currency && /^[A-Z0-9]{2,16}$/.test(currency) ? currency : null,
@@ -118,10 +131,12 @@ export function formFrom(search: string, today: string): ReportForm {
 }
 
 /** The query for a form: what the address keeps, and with `tz` and `format`,
- *  what app/api/reports takes. */
+ *  what app/api/reports takes. A year still to choose has no `year`. */
 export function reportQuery(form: ReportForm, tz?: string, format?: 'csv'): string {
   const q = new URLSearchParams({ kind: form.kind });
-  if (form.kind === 'year') q.set('year', String(form.year));
+  if (form.kind === 'year') {
+    if (form.year !== null) q.set('year', String(form.year));
+  }
   else {
     q.set('start', form.start);
     q.set('end', form.end);
@@ -132,24 +147,56 @@ export function reportQuery(form: ReportForm, tz?: string, format?: 'csv'): stri
   return q.toString();
 }
 
-const requestOf = (f: ReportForm): ReportRequest => (f.kind === 'year' ? { kind: 'year', year: f.year } : { kind: 'range', start: f.start, end: f.end });
+/** The period a form asks for, checked in the form before it is asked; none
+ *  for a year still to choose, which the server checks. */
+const requestOf = (f: ReportForm): ReportRequest | null =>
+  f.kind === 'range' ? { kind: 'range', start: f.start, end: f.end } : f.year === null ? null : { kind: 'year', year: f.year };
 
-/** Whether the Accountant tab should default to the current year instead of the
- *  prior calendar year when no explicit year was requested: true when the prior
- *  year has fewer than 3 months with transactions and the current year has more. */
-export function shouldPreferCurrentYear(prior: Pick<Report, 'months'>, current: Pick<Report, 'months'>): boolean {
-  const active = (r: Pick<Report, 'months'>) => r.months.filter((m) => m.transactions > 0).length;
-  const priorActive = active(prior);
-  return priorActive < 3 && active(current) > priorActive;
+/** The form a report was made from: its own period and currency. */
+export function formOfReport(report: Pick<Report, 'period' | 'currency'>): ReportForm {
+  const { period } = report;
+  return { kind: period.kind, year: Number(period.start.slice(0, 4)), start: period.start, end: period.end, currency: report.currency };
 }
 
 /** The CSV of the report on screen, from its own period, currency and time
  *  zone: never from a form changed since it was made. */
 export function csvQuery(report: Pick<Report, 'period' | 'currency'>): string {
-  const { period } = report;
-  const form: ReportForm = { kind: period.kind, year: Number(period.start.slice(0, 4)), start: period.start, end: period.end, currency: report.currency };
-  return reportQuery(form, period.time_zone, 'csv');
+  return reportQuery(formOfReport(report), report.period.time_zone, 'csv');
 }
+
+/** The address for the report on screen: its period, and its currency when
+ *  the person chose it (`named`), so one chosen by the server isn't kept. */
+export function reportAddress(report: Pick<Report, 'period' | 'currency'>, named: boolean): string {
+  return `/reports?${reportQuery({ ...formOfReport(report), currency: named ? report.currency : null })}`;
+}
+
+/** Whether a form asks for the period of a report: the same kind, and the
+ *  same year or days. A year still to choose is none yet. */
+export function samePeriod(form: ReportForm, report: Pick<Report, 'period'>): boolean {
+  const { period } = report;
+  if (form.kind !== period.kind) return false;
+  return form.kind === 'year' ? form.year === Number(period.start.slice(0, 4)) : form.start === period.start && form.end === period.end;
+}
+
+/** The controls for a report on screen: its kind, its year and its currency.
+ *  A range's days stay as typed: they are a draft until Make report. */
+function controlsOf(report: Pick<Report, 'period' | 'currency'>): Partial<ReportForm> {
+  const { period } = report;
+  return { kind: period.kind, currency: report.currency, ...(period.kind === 'year' ? { year: Number(period.start.slice(0, 4)) } : {}) };
+}
+
+/** "the 2026 report", "the report for Jan 1, 2026 to Mar 31, 2026": what a
+ *  form asks for, or a report is, mid sentence. A year still to choose is
+ *  "the report". */
+export function reportWords(form: Pick<ReportForm, 'kind' | 'year' | 'start' | 'end'>): string {
+  if (form.kind === 'range') return `the report for ${reportDay(form.start)} to ${reportDay(form.end)}`;
+  return form.year === null ? 'the report' : `the ${form.year} report`;
+}
+
+const sentence = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
+/** A message as a whole sentence, its stop added where it has none
+ *  ("Failed to make the report"), so another can follow it. */
+const wholeSentence = (words: string) => (/[.!?]$/.test(words) ? words : `${words}.`);
 
 export default function ReportsPage() {
   // On screen the report follows the switch to hide amounts
@@ -160,8 +207,11 @@ export default function ReportsPage() {
   const [form, setForm] = useState<ReportForm | null>(null);
   const [zone, setZone] = useState('UTC');
   const [today, setToday] = useState('');
+  /** The report on screen. */
   const [report, setReport] = useState<Report | null>(null);
-  const [loading, setLoading] = useState(false);
+  /** What is being made, while it is. */
+  const [pending, setPending] = useState<ReportForm | null>(null);
+  const loading = pending !== null;
   const [error, setError] = useState<string | null>(null);
   const [marking, setMarking] = useState(false);
   const [stopped, setStopped] = useState<StoppedList | null>(null);
@@ -171,6 +221,10 @@ export default function ReportsPage() {
   const [which, setWhich] = useState<ReportChoice | null>(null);
   // Only the latest request's answer is shown: one asked for earlier may come back later.
   const latest = useRef(0);
+  // The report on screen, for an answer to read, and whether its currency was
+  // asked for (the address keeps it only then).
+  const shown = useRef<Report | null>(null);
+  const named = useRef(false);
 
   /** The accounts you stopped tracking, as stored: none shown when they can't
    *  be listed. `open`: shown at once, when there are any (asked for by the
@@ -187,55 +241,43 @@ export default function ReportsPage() {
     }
   }, []);
 
-  const load = useCallback(async (f: ReportForm, tz: string, opts?: { fallbackYear?: number }) => {
-    const checked = resolvePeriod(requestOf(f), tz, Date.now());
-    if ('error' in checked) {
+  const load = useCallback(async (f: ReportForm, tz: string) => {
+    const request = requestOf(f);
+    const checked = request && resolvePeriod(request, tz, Date.now());
+    if (checked && 'error' in checked) {
       setError(checked.error);
       return;
     }
     const n = ++latest.current;
-    setLoading(true);
+    setPending(f);
     setError(null);
-    window.history.replaceState(null, '', `/reports?${reportQuery(f)}`);
+    /** It couldn't be made: say so, and put the controls back to the report
+     *  still on screen, if any, so they never name what isn't there. */
+    const fail = (reason: string | null) => {
+      const still = shown.current;
+      const why = reason ?? `${sentence(reportWords(f))} couldn’t be made. Check your connection and try again.`;
+      setError(still ? `${wholeSentence(why)} ${sentence(reportWords(formOfReport(still)))} is still shown.` : why);
+      if (still) setForm((cur) => (cur ? { ...cur, ...controlsOf(still) } : cur));
+    };
     try {
       const res = await fetch(`/api/reports?${reportQuery(f, tz)}`);
       const body = await res.json().catch(() => ({}));
       if (n !== latest.current) return;
-      if (!res.ok) {
-        setReport(null);
-        setError(typeof body.error === 'string' ? body.error : 'The report couldn’t be made.');
-      } else {
-        const fetched = body.report as Report;
-        const fallbackYear = opts?.fallbackYear;
-        if (
-          fallbackYear !== undefined &&
-          f.kind === 'year' &&
-          f.year < fallbackYear &&
-          fetched.months.filter((m) => m.transactions > 0).length < 3
-        ) {
-          const nextForm: ReportForm = { ...f, year: fallbackYear, currency: null };
-          const curRes = await fetch(`/api/reports?${reportQuery(nextForm, tz)}`).catch(() => null);
-          const curBody = curRes?.ok ? await curRes.json().catch(() => null) : null;
-          if (n !== latest.current) return;
-          if (curBody?.report && shouldPreferCurrentYear(fetched, curBody.report as Report)) {
-            const preferred = curBody.report as Report;
-            window.history.replaceState(null, '', `/reports?${reportQuery(nextForm)}`);
-            setReport(preferred);
-            setForm({ ...nextForm, currency: preferred.currency });
-            return;
-          }
-        }
-        setReport(fetched);
-        // The currency the report chose, so the picker shows it.
-        setForm((cur) => (cur ? { ...cur, currency: fetched.currency } : cur));
+      if (!res.ok || !body?.report) fail(typeof body?.error === 'string' ? body.error : null);
+      else {
+        const made = body.report as Report;
+        shown.current = made;
+        named.current = f.currency !== null;
+        setReport(made);
+        // The controls follow the report: its year (the one the server chose,
+        // when none was asked) and the currency it chose.
+        setForm((cur) => ({ ...(cur ?? f), ...controlsOf(made) }));
       }
     } catch {
       if (n !== latest.current) return;
-      // Never the last report under the new period's controls.
-      setReport(null);
-      setError('The report couldn’t be made. Check your connection and try again.');
+      fail(null);
     } finally {
-      if (n === latest.current) setLoading(false);
+      if (n === latest.current) setPending(null);
     }
   }, []);
 
@@ -246,26 +288,38 @@ export default function ReportsPage() {
     const day = localDate();
     const search = window.location.search;
     const f = formFrom(search, day);
-    const params = new URLSearchParams(search);
-    const explicitPeriod = params.has('year') || params.has('kind');
-    // Read before load() rewrites the address to the form's.
+    // Read before the address is written again.
     const opening = asksStopped(search);
     const choice = reportChoice(search);
     setZone(tz);
     setToday(day);
     setForm(f);
     setWhich(choice);
-    if (choice === 'accountant') {
-      void load(f, tz, !explicitPeriod ? { fallbackYear: Number(day.slice(0, 4)) } : undefined);
-    }
+    if (choice === 'accountant') void load(f, tz);
     void loadStopped(opening);
   }, [load, loadStopped]);
+
+  // The address names the report on screen, once there is one, while it
+  // shows: never a request still on its way.
+  useEffect(() => {
+    if (which === 'accountant' && report) window.history.replaceState(null, '', reportAddress(report, named.current));
+  }, [which, report]);
 
   const choose = (next: ReportChoice) => {
     setWhich(next);
     if (next !== 'accountant') window.history.replaceState(null, '', `/reports?report=${next}`);
-    else if (form && !report) void load(form, zone);
-    else if (form) window.history.replaceState(null, '', `/reports?${reportQuery(form)}`);
+    else if (!report) {
+      // No report yet: the address names this report, its period to come.
+      window.history.replaceState(null, '', '/reports');
+      if (form && !loading) void load(form, zone);
+    }
+  };
+
+  /** The report on screen, made again (after marking categories, or
+   *  forgetting an account): its own period and currency, whatever the
+   *  form's days say. */
+  const reload = () => {
+    if (form) void load(report ? { ...form, ...formOfReport(report) } : form, zone);
   };
 
   const forget = async (id: string, label: string) => {
@@ -281,7 +335,7 @@ export default function ReportsPage() {
       if (!res.ok) setStoppedError(typeof body.error === 'string' ? body.error : 'It couldn’t be forgotten.');
       else {
         await loadStopped();
-        if (form) void load(form, zone);
+        reload();
       }
     } catch {
       setStoppedError('It couldn’t be forgotten. Check your connection and try again.');
@@ -300,6 +354,9 @@ export default function ReportsPage() {
     setForm(next);
     void load(next, zone);
   };
+  // Another period on its way: the report on screen gives way to its
+  // skeleton. The same one made again stays, dimmed.
+  const replacing = !!pending && (!report || !samePeriod(pending, report));
 
   return (
     <main className="wrap report-wrap">
@@ -345,7 +402,14 @@ export default function ReportsPage() {
             {form.kind === 'year' ? (
               <label className="field">
                 Calendar year
-                <select value={form.year} onChange={(e) => make({ year: Number(e.target.value), currency: null })}>
+                {/* A year still to choose claims none: the server is choosing,
+                    or couldn't, and any year can be picked. */}
+                <select value={form.year ?? ''} disabled={form.year === null && loading} onChange={(e) => make({ year: Number(e.target.value), currency: null })}>
+                  {form.year === null && (
+                    <option value="" disabled>
+                      {loading ? 'Choosing a year…' : 'Choose a year'}
+                    </option>
+                  )}
                   {years.map((y) => (
                     <option key={y} value={y}>
                       {y}
@@ -370,7 +434,8 @@ export default function ReportsPage() {
                 </button>
               </div>
             )}
-            {report && (report.currencies.length > 1 || (!!report.home && report.currencies.some((c) => c.currency !== report.home))) && (
+            {/* The report's own currencies, with its counts: not while another period's is made. */}
+            {report && !replacing && (report.currencies.length > 1 || (!!report.home && report.currencies.some((c) => c.currency !== report.home))) && (
               <label className="field">
                 Currency
                 <select value={form.currency ?? report.currency ?? ''} onChange={(e) => make({ currency: e.target.value })}>
@@ -407,8 +472,8 @@ export default function ReportsPage() {
           </div>
         )}
 
-        {which === 'accountant' && loading && !report && <ReportSkeleton title={null} status="Making the report" />}
-        {which === 'accountant' && report && (
+        {which === 'accountant' && replacing && pending && <ReportSkeleton title={null} status={`Making ${reportWords(pending)}`} />}
+        {which === 'accountant' && report && !replacing && (
           <div className={loading ? 'report-loading' : undefined} aria-busy={loading}>
             <ReportView report={report} />
           </div>
@@ -429,7 +494,7 @@ export default function ReportsPage() {
             unreadable={report.caveats.marked === 'unreadable'}
             onSaved={() => {
               setMarking(false);
-              if (form) void load(form, zone);
+              reload();
             }}
           />
         </Sheet>

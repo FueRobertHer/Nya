@@ -1,8 +1,9 @@
 import { NextResponse } from 'next/server';
 import { dataCtx, containerUnavailable } from '@/lib/data-ctx';
 import { StoredDataUnreadableError, describeUnreadable } from '@/lib/repo';
-import { readReportParams, resolvePeriod } from '@/lib/report/period';
+import { isYearToChoose, readReportParams, resolvePeriod } from '@/lib/report/period';
 import { readReport } from '@/lib/report/read';
+import { defaultYearPeriods, readDefaultYearReport } from '@/lib/report/default-year';
 import { reportCsv, reportFilename } from '@/lib/report/csv';
 import { loggable } from '@/lib/log-safe';
 
@@ -10,9 +11,10 @@ import { loggable } from '@/lib/log-safe';
 // (?kind=year&year=2025) or any range of days (?kind=range&start=...&end=...),
 // read in the person's time zone (tz), in one currency (currency, else the
 // one most of the period's transactions are in), as JSON for the report page
-// (app/reports) or as a CSV of its totals (format=csv). Every parameter is
-// checked, and the period's bounds against the person's today, before
-// anything is read.
+// (app/reports) or as a CSV of its totals (format=csv). A year with no `year`
+// is the one the report page opens on, chosen here (lib/report/default-year.ts):
+// the report's period says which. Every parameter is checked, and the
+// period's bounds against the person's today, before anything is read.
 //
 // From storage only, as the read-only API reads (lib/report/read.ts): a report
 // never calls Plaid, so it costs nothing there and says as of when each
@@ -23,11 +25,13 @@ export async function GET(req: Request) {
   const params = readReportParams(new URL(req.url).searchParams);
   if ('error' in params) return NextResponse.json({ error: params.error }, { status: 400 });
   const now = Date.now();
-  const period = resolvePeriod(params.request, params.timeZone, now);
+  const { request } = params;
+  const period = isYearToChoose(request) ? defaultYearPeriods(params.timeZone, now) : resolvePeriod(request, params.timeZone, now);
   if ('error' in period) return NextResponse.json({ error: period.error }, { status: 400 });
   try {
     const ctx = await dataCtx(now);
-    const report = await readReport(ctx, period, { currency: params.currency, now });
+    const opts = { currency: params.currency, now };
+    const report = 'last' in period ? await readDefaultYearReport(ctx, period, opts) : await readReport(ctx, period, opts);
     if (params.format === 'csv') {
       return new NextResponse(reportCsv(report), {
         headers: {

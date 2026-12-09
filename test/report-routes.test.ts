@@ -45,6 +45,7 @@ const { manualTxnStore } = await import('@/lib/manual-txns');
 const { syncsStore, noticesStore } = await import('@/lib/connection-records');
 const { readSpending } = await import('@/lib/api-read');
 const { readReport } = await import('@/lib/report/read');
+const { defaultYearPeriods, readDefaultYearReport } = await import('@/lib/report/default-year');
 const { resolvePeriod } = await import('@/lib/report/period');
 const { gapSentences, statusHeadline } = await import('@/lib/report/words');
 const { reportSettingsStore } = await import('@/lib/report/store');
@@ -645,6 +646,65 @@ describe('GET /api/reports', () => {
     for (const s of ['Chase', 'Citi', 'Wallet', 'medical', 'OTHER-SECRET']) expect(text).not.toContain(s);
     clerk.signedIn = null;
     expect((await quiet(() => getReport('year=2025'))).status).toBe(503);
+  });
+});
+
+describe('the year a report opens on, chosen by the server', () => {
+  // At NOW, 2026-10-10 in New York: last year is 2025, this year 2026 so far.
+  const periods = () => {
+    const p = defaultYearPeriods(NY, NOW);
+    if ('error' in p) throw new Error(p.error);
+    return p;
+  };
+  const seed = async (dates: string[]) => {
+    await saveItem(ctx, { item_id: 'item_chase', institution_name: 'Chase', encrypted_access_token: await encrypt(TEST_CTX, 'a1') });
+    await fake.set(ctxKey('txns:item_chase'), await store(dates.map((d, i) => on(d, `t${i}`, 'acc_chk', 10 + i))));
+  };
+  const thisYear = () => {
+    const p = resolvePeriod({ kind: 'year', year: 2026 }, NY, NOW);
+    if ('error' in p) throw new Error(p.error);
+    return p;
+  };
+
+  test('last year and this year, on the person’s calendar', () => {
+    expect(periods()).toMatchObject({ last: { start: '2025-01-01', end: '2025-12-31', through: '2025-12-31' }, current: { start: '2026-01-01', through: '2026-10-10' } });
+    // Just after midnight on New Year’s Day in UTC is still the old year in New York.
+    const p = defaultYearPeriods(NY, Date.parse('2026-01-01T02:00:00.000Z'));
+    expect('error' in p ? p.error : [p.last.start, p.current.start]).toEqual(['2024-01-01', '2025-01-01']);
+  });
+
+  test('last year, with three months or more of transactions', async () => {
+    await seed(['2025-03-03', '2025-06-06', '2025-09-09', '2026-01-05', '2026-02-05', '2026-03-05', '2026-04-05']);
+    const r = await quiet(() => readDefaultYearReport(ctx, periods(), { now: NOW }));
+    expect(r.period).toMatchObject({ kind: 'year', start: '2025-01-01' });
+    expect(r).toEqual(await quiet(() => readReport(ctx, year2025(), { now: NOW })));
+  });
+
+  test('this year, when last year has fewer than three months and this year more: the report a request for this year makes', async () => {
+    await seed(['2025-11-03', '2025-12-03', '2026-01-05', '2026-02-05', '2026-03-05']);
+    const r = await quiet(() => readDefaultYearReport(ctx, periods(), { now: NOW }));
+    expect(r.period).toMatchObject({ kind: 'year', start: '2026-01-01', through: '2026-10-10' });
+    expect(r).toEqual(await quiet(() => readReport(ctx, thisYear(), { now: NOW })));
+  });
+
+  test('last year still, when this year has no more months than it', async () => {
+    await seed(['2025-11-03', '2025-12-03', '2026-01-05', '2026-02-05']);
+    expect((await quiet(() => readDefaultYearReport(ctx, periods(), { now: NOW }))).period.start).toBe('2025-01-01');
+    fake.reset();
+    await registerTestContainer(fake);
+    expect((await quiet(() => readDefaultYearReport(ctx, periods(), { now: NOW }))).period.start).toBe('2025-01-01');
+  });
+
+  test('GET /api/reports with no year answers the chosen year’s report, its period saying which', async () => {
+    // Nothing stored: last year, which this year has no more months than.
+    const res = await quiet(() => getReport('kind=year&tz=America/New_York'));
+    expect(res.status).toBe(200);
+    const { report } = await res.json();
+    const year = Number(new Intl.DateTimeFormat('en-CA', { timeZone: NY, year: 'numeric' }).format(Date.now()));
+    expect(report.period).toMatchObject({ kind: 'year', start: `${year - 1}-01-01`, time_zone: NY });
+    // The CSV of it too.
+    const csv = await quiet(() => getReport('kind=year&tz=America/New_York&format=csv'));
+    expect(csv.headers.get('content-disposition')).toBe(`attachment; filename="nya-report-${year - 1}.csv"`);
   });
 });
 

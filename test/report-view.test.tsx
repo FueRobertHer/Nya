@@ -4,7 +4,8 @@ import { join } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { NextRequest } from 'next/server';
 import { ReportView, reportDay, reportTime, reportHeading, footerCss } from '@/components/ReportView';
-import { MarkCategoriesView, formFrom, reportQuery, csvQuery, accountantMenu, shouldPreferCurrentYear } from '@/components/ReportsPage';
+import { MarkCategoriesView, formFrom, reportQuery, csvQuery, accountantMenu } from '@/components/ReportsPage';
+import { shouldPreferCurrentYear } from '@/lib/report/default-year';
 import { PageHeader } from '@/components/PageHeader';
 import { YearOverYearView } from '@/components/YearOverYearReport';
 import ReportsEntry, { ReportsQuickLink } from '@/components/ReportsEntry';
@@ -379,10 +380,13 @@ describe('the print styles', () => {
 });
 
 describe('the page around it', () => {
-  test('the form comes from the address, else last year; the query asks for what the form says', () => {
-    expect(formFrom('', '2026-10-10')).toEqual({ kind: 'year', year: 2025, start: '2026-01-01', end: '2026-10-10', currency: null });
+  test('the form comes from the address, else a year for the server to choose; the query asks for what the form says', () => {
+    expect(formFrom('', '2026-10-10')).toEqual({ kind: 'year', year: null, start: '2026-01-01', end: '2026-10-10', currency: null });
     expect(formFrom('?kind=range&start=2026-01-01&end=2026-03-31&currency=EUR', '2026-10-10')).toMatchObject({ kind: 'range', start: '2026-01-01', end: '2026-03-31', currency: 'EUR' });
-    expect(formFrom('?year=2031&currency=<x>', '2026-10-10')).toMatchObject({ year: 2025, currency: null });
+    expect(formFrom('?year=2031&currency=<x>', '2026-10-10')).toMatchObject({ year: null, currency: null });
+    expect(formFrom('?kind=year&year=2024', '2026-10-10')).toMatchObject({ kind: 'year', year: 2024 });
+    // A year to choose asks with none: the server chooses (lib/report/default-year.ts).
+    expect(reportQuery(formFrom('', '2026-10-10'), NY)).toBe('kind=year&tz=America%2FNew_York');
     const form = formFrom('?kind=range&start=2026-01-01&end=2026-03-31', '2026-10-10');
     expect(reportQuery(form)).toBe('kind=range&start=2026-01-01&end=2026-03-31');
     expect(reportQuery({ ...form, kind: 'year', year: 2024, currency: 'USD' }, NY, 'csv')).toBe('kind=year&year=2024&currency=USD&tz=America%2FNew_York&format=csv');
