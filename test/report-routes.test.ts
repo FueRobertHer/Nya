@@ -696,15 +696,19 @@ describe('the year a report opens on, chosen by the server', () => {
   });
 
   test('GET /api/reports with no year answers the chosen year’s report, its period saying which', async () => {
-    // Nothing stored: last year, which this year has no more months than.
-    const res = await quiet(() => getReport('kind=year&tz=America/New_York'));
-    expect(res.status).toBe(200);
-    const { report } = await res.json();
+    // Today's year in New York, on the real clock the route reads.
     const year = Number(new Intl.DateTimeFormat('en-CA', { timeZone: NY, year: 'numeric' }).format(Date.now()));
-    expect(report.period).toMatchObject({ kind: 'year', start: `${year - 1}-01-01`, time_zone: NY });
+    // Nothing stored: last year, which this year has no more months than.
+    const empty = await quiet(() => getReport('kind=year&tz=America/New_York'));
+    expect(empty.status).toBe(200);
+    expect((await empty.json()).report.period).toMatchObject({ kind: 'year', start: `${year - 1}-01-01`, time_zone: NY });
+    // A transaction on this year's January 1, none last year: this year, whatever the day.
+    await seed([`${year}-01-01`]);
+    const res = await quiet(() => getReport('kind=year&tz=America/New_York'));
+    expect((await res.json()).report.period).toMatchObject({ kind: 'year', start: `${year}-01-01`, time_zone: NY });
     // The CSV of it too.
     const csv = await quiet(() => getReport('kind=year&tz=America/New_York&format=csv'));
-    expect(csv.headers.get('content-disposition')).toBe(`attachment; filename="nya-report-${year - 1}.csv"`);
+    expect(csv.headers.get('content-disposition')).toBe(`attachment; filename="nya-report-${year}.csv"`);
   });
 });
 

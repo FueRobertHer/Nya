@@ -421,26 +421,6 @@ export async function readReportInput(
   return { input, history: activity.history };
 }
 
-/**
- * A report's input, read for one period, for a period inside the same read
- * that starts no earlier and is read in the same time zone (the year the
- * server chooses, lib/report/default-year.ts, builds this year from last
- * year's read, which holds this year's rows: rows are read from the period's
- * first day on). buildReport takes the rows in its own period. What is said
- * again is what was worked out from where the read's period starts: a
- * SimpleFIN bank still importing (connectorSources) whose history has come
- * back to the later start holds all of the later period. Pure.
- */
-export function reportInputFor(input: ReportInput, period: Period): ReportInput {
-  if (period.start < input.period.start || period.time_zone !== input.period.time_zone) {
-    throw new Error('A report can only be built for a period inside the one it was read for');
-  }
-  const sources = input.sources.map((s) =>
-    s.connector && s.coverage === 'importing' && s.first_date !== null && s.first_date <= period.start ? { ...s, coverage: 'complete' as const } : s
-  );
-  return { ...input, period, sources };
-}
-
 /** "My Bank (through SimpleFIN)": a bank a connection reaches, as a report
  *  names it, apart from a Plaid connection to the same bank. */
 const throughName = (institution: string, label: string) => `${institution} (through ${label})`;

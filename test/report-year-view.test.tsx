@@ -55,10 +55,13 @@ const row = (id: string, date: string, amount: number, currency: string): Txn =>
   payment_reference: null,
 });
 
-/** A year's report, as app/api/reports answers with it; `rows` dated in it. */
-function made(year: number, opts: { rows?: Txn[]; currency?: string | null } = {}): Report {
-  const end = `${year}-12-31`;
-  const period: Period = { kind: 'year', start: `${year}-01-01`, end, through: end < TODAY ? end : TODAY, today: TODAY, time_zone: 'UTC' };
+/** A year's report (or, with `range`, one on those days), as app/api/reports
+ *  answers with it; `rows` dated in it. */
+function made(year: number, opts: { rows?: Txn[]; currency?: string | null; range?: { start: string; end: string } } = {}): Report {
+  const end = opts.range?.end ?? `${year}-12-31`;
+  const period: Period = opts.range
+    ? { kind: 'range', start: opts.range.start, end, through: end, today: TODAY, time_zone: 'UTC' }
+    : { kind: 'year', start: `${year}-01-01`, end, through: end < TODAY ? end : TODAY, today: TODAY, time_zone: 'UTC' };
   const input: ReportInput = {
     period,
     generatedAt: new Date().toISOString(),
@@ -86,14 +89,22 @@ const json = (status: number, body: unknown) => new Response(JSON.stringify(body
 /** The reports asked for, each waiting for its answer. */
 type Asked = { url: string; query: URLSearchParams; answer: (r: Response) => void; drop: () => void };
 let asked: Asked[] = [];
-(globalThis as any).fetch = (url: string) =>
+/** The accounts you stopped tracking, as app/api/connectors/ended lists
+ *  them: a DELETE forgets them all. */
+const STOPPED = { account_id: 'acc_old', name: 'Checking', institution_name: 'My Bank', connector: 'SimpleFIN', ended_at: '2026-03-01T12:00:00.000Z', kept: false };
+let stoppedAccounts: (typeof STOPPED)[] = [];
+(globalThis as any).fetch = (url: string, init?: RequestInit) =>
   new Promise<Response>((resolve, reject) => {
     const path = url.split('?')[0];
     if (path === '/api/reports') {
       asked.push({ url, query: new URLSearchParams(url.split('?')[1]), answer: resolve, drop: () => reject(new TypeError('Failed to fetch')) });
       return;
     }
-    if (path === '/api/connectors/ended') return resolve(json(200, { accounts: [], unreadable: [], unrecognised: 0 }));
+    if (path === '/api/connectors/ended' && init?.method === 'DELETE') {
+      stoppedAccounts = [];
+      return resolve(json(200, { ok: true }));
+    }
+    if (path === '/api/connectors/ended') return resolve(json(200, { accounts: stoppedAccounts, unreadable: [], unrecognised: 0 }));
     if (path === '/api/runway-scenarios') return resolve(json(200, { scenarios: [], unreadable_ids: [], unrecognised_ids: [] }));
     resolve(json(500, { error: 'Not made here.' }));
   });
@@ -103,9 +114,12 @@ let written: string[] = [];
 const win = globalThis.window as any;
 win.history = { replaceState: (_s: unknown, _t: unknown, url: string) => void written.push(url) };
 
+win.confirm = () => true;
+
 beforeEach(() => {
   asked = [];
   written = [];
+  stoppedAccounts = [];
 });
 
 const settle = (ms = 30) => act(async () => void (await new Promise((r) => setTimeout(r, ms))));
@@ -148,7 +162,10 @@ async function mount(search: string) {
     await act(async () => click(el));
     await settle();
   };
-  return { host, yearField, selects, year, status, alert, heading, reportsAsked, button, tab, answer, drop, pick, press, unmount: () => act(async () => root.unmount()) };
+  /** Whether the report on screen is dimmed as it is made again. */
+  const dimmed = () => all((e) => e.getAttribute('class') === 'report-loading' && e.getAttribute('aria-busy') === 'true').length === 1;
+  const field = (label: string) => all((e) => e.tagName === 'LABEL' && e.textContent.trim().startsWith(label))[0]?.findAll((e) => e.tagName === 'INPUT')[0];
+  return { host, yearField, selects, year, status, alert, heading, reportsAsked, button, tab, answer, drop, pick, press, dimmed, field, unmount: () => act(async () => root.unmount()) };
 }
 
 describe('the year the report opens on, with none in the address', () => {
@@ -255,6 +272,56 @@ describe('another year', () => {
   });
 });
 
+describe('made again, for the same report', () => {
+  const usd = () => [row('usd', `${Y - 1}-03-03`, 20, 'USD')];
+
+  test('after forgetting an account: the report on screen, its currency left to the server as it was', async () => {
+    stoppedAccounts = [STOPPED];
+    const v = await mount(`?kind=year&year=${Y - 1}&stopped`);
+    await v.answer(made(Y - 1, { rows: usd() }));
+    expect(written).toEqual([`/reports?kind=year&year=${Y - 1}`]);
+    const forget = dom.document.body.findAll((e) => e.tagName === 'BUTTON' && e.textContent.trim() === 'Forget')[0];
+    await v.press(forget);
+    expect(asked.at(-1)!.query.get('year')).toBe(String(Y - 1));
+    expect(asked.at(-1)!.query.has('currency')).toBe(false);
+    expect(v.dimmed()).toBe(true);
+    await v.answer(made(Y - 1, { rows: usd() }));
+    expect(written.at(-1)).toBe(`/reports?kind=year&year=${Y - 1}`);
+    await v.unmount();
+  });
+
+  test('forgetting an account while another year is made: that year asked again, never the one it replaces', async () => {
+    stoppedAccounts = [STOPPED];
+    const v = await mount(`?kind=year&year=${Y - 1}&stopped`);
+    await v.answer(made(Y - 1, { rows: usd() }));
+    await v.pick(String(Y - 2));
+    const forget = dom.document.body.findAll((e) => e.tagName === 'BUTTON' && e.textContent.trim() === 'Forget')[0];
+    await v.press(forget);
+    expect(asked.at(-1)!.query.get('year')).toBe(String(Y - 2));
+    expect(v.year()).toBe(String(Y - 2));
+    expect(v.status()).toEqual([`Making the ${Y - 2} report`]);
+    await v.answer(made(Y - 2));
+    expect(v.heading()).toEqual([`${Y - 2} tax year summary`]);
+    await v.unmount();
+  });
+
+  test('another currency for a range whose days were edited since: the range on screen, dimmed, the edited days kept as typed', async () => {
+    const range = { start: `${Y - 1}-03-01`, end: `${Y - 1}-04-30` };
+    const both = [row('usd', `${Y - 1}-03-03`, 20, 'USD'), row('eur', `${Y - 1}-03-04`, 10, 'EUR'), row('usd2', `${Y - 1}-04-04`, 5, 'USD')];
+    const v = await mount(`?kind=range&start=${range.start}&end=${range.end}`);
+    await v.answer(made(Y - 1, { rows: both, range }));
+    await act(async () => type(v.field('From')!, `${Y - 1}-02-01`));
+    await act(async () => type(v.selects()[0], 'EUR'));
+    await settle();
+    const q = asked.at(-1)!.query;
+    expect([q.get('start'), q.get('end'), q.get('currency')]).toEqual([range.start, range.end, 'EUR']);
+    expect(v.dimmed()).toBe(true);
+    expect(v.selects()).toHaveLength(1);
+    expect(v.field('From')!.value).toBe(`${Y - 1}-02-01`);
+    await v.unmount();
+  });
+});
+
 describe('a report that can’t be made', () => {
   test('leaves the one on screen, with its year back in the field and the address, and says which couldn’t be made', async () => {
     const v = await mount(`?kind=year&year=${Y - 1}`);
@@ -280,6 +347,19 @@ describe('a report that can’t be made', () => {
     expect(v.alert()).toEqual([]);
     expect(v.heading()).toEqual([`${Y - 2} tax year summary`]);
     expect(written.at(-1)).toBe(`/reports?kind=year&year=${Y - 2}`);
+    await v.unmount();
+  });
+
+  test('a check the form failed while another report was made is gone once that report is on screen', async () => {
+    // Range days that end before they start, kept from the address as a draft.
+    const v = await mount(`?kind=year&year=${Y - 1}&start=${Y - 1}-03-01&end=${Y - 1}-02-01`);
+    await v.answer(made(Y - 1));
+    await v.pick(String(Y - 2));
+    await v.press(v.host.findAll((e) => e.getAttribute('role') === 'radio' && e.textContent.trim() === 'Date range')[0]);
+    expect(v.alert()).toEqual(['Critical: The range ends before it starts.']);
+    await v.answer(made(Y - 2));
+    expect(v.heading()).toEqual([`${Y - 2} tax year summary`]);
+    expect(v.alert()).toEqual([]);
     await v.unmount();
   });
 

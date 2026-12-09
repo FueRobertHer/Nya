@@ -10,17 +10,21 @@
 // says which year it is (its period), and the page's year and address follow
 // that.
 //
-// ONE READ. Last year's read (lib/report/read.ts readReportInput) reads the
-// rows from its January 1 on, this year's too, so both years are built from
-// it, as year over year's are (lib/report/year-over-year-read.ts); what was
-// worked out from where the read starts is said again for this year
-// (reportInputFor).
+// EACH YEAR READ AS ITSELF. The report chosen is the one `year=` that year
+// makes, so the address it is then given opens it again as it was. Last
+// year's read holds this year's rows too, but a report is not built from a
+// read for another period: where a read starts decides where a split, a group
+// or a shared expense that crosses that day is placed, and what the read's
+// notes count (lib/activity.ts finishActivity), and a SimpleFIN bank's
+// history is said to be still importing from it (lib/report/read.ts). So this
+// year is read on its own, and only when last year is short, which is when
+// it can be chosen.
 //
 // READ ONLY, as every report is: nothing here writes anything.
 
 import type { Ctx } from '../containers';
-import { buildReport, type Report } from './build';
-import { readReportInput, reportInputFor } from './read';
+import type { Report } from './build';
+import { readReport } from './read';
 import { dayIn, resolvePeriod, type Period } from './period';
 
 /** Months with a transaction in them: a year still running counts those to come as none. */
@@ -54,9 +58,8 @@ export async function readDefaultYearReport(
   periods: { last: Period; current: Period },
   opts: { currency?: string | null; now?: number } = {}
 ): Promise<Report> {
-  const { input } = await readReportInput(ctx, periods.last, opts);
-  const last = buildReport(input);
+  const last = await readReport(ctx, periods.last, opts);
   if (activeMonths(last) >= 3) return last;
-  const current = buildReport(reportInputFor(input, periods.current));
+  const current = await readReport(ctx, periods.current, opts);
   return shouldPreferCurrentYear(last, current) ? current : last;
 }

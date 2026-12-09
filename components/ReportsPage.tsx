@@ -25,9 +25,9 @@
 // WHILE A REPORT IS MADE. Asked for another year or range, the report on
 // screen gives way to its skeleton, which says what is being made: its
 // figures are never shown under controls that name another period. Made again
-// for the same period (in another currency, after marking categories), it
-// stays, dimmed and busy. A report that can't be made leaves the one on
-// screen, if any, and puts the controls back to it.
+// for the same period (in another currency, after marking categories or
+// forgetting an account), it stays, dimmed and busy. A report that can't be
+// made leaves the one on screen, if any, and puts the controls back to it.
 //
 // ACCOUNTS YOU STOPPED TRACKING. Reports read what Nya keeps of each account a
 // SimpleFIN connection fed that the person let go (connector-ended), to say a
@@ -222,9 +222,11 @@ export default function ReportsPage() {
   // Only the latest request's answer is shown: one asked for earlier may come back later.
   const latest = useRef(0);
   // The report on screen, for an answer to read, and whether its currency was
-  // asked for (the address keeps it only then).
+  // asked for (the address keeps it only then); and what is being made, for
+  // a remake asked for after an await.
   const shown = useRef<Report | null>(null);
   const named = useRef(false);
+  const asking = useRef<ReportForm | null>(null);
 
   /** The accounts you stopped tracking, as stored: none shown when they can't
    *  be listed. `open`: shown at once, when there are any (asked for by the
@@ -249,6 +251,7 @@ export default function ReportsPage() {
       return;
     }
     const n = ++latest.current;
+    asking.current = f;
     setPending(f);
     setError(null);
     /** It couldn't be made: say so, and put the controls back to the report
@@ -269,6 +272,8 @@ export default function ReportsPage() {
         shown.current = made;
         named.current = f.currency !== null;
         setReport(made);
+        // A check the form failed meanwhile was of a draft this answer leaves behind.
+        setError(null);
         // The controls follow the report: its year (the one the server chose,
         // when none was asked) and the currency it chose.
         setForm((cur) => ({ ...(cur ?? f), ...controlsOf(made) }));
@@ -277,7 +282,10 @@ export default function ReportsPage() {
       if (n !== latest.current) return;
       fail(null);
     } finally {
-      if (n === latest.current) setPending(null);
+      if (n === latest.current) {
+        asking.current = null;
+        setPending(null);
+      }
     }
   }, []);
 
@@ -315,11 +323,22 @@ export default function ReportsPage() {
     }
   };
 
-  /** The report on screen, made again (after marking categories, or
-   *  forgetting an account): its own period and currency, whatever the
-   *  form's days say. */
+  /** Made again (after marking categories, or forgetting an account), read
+   *  when it is asked for, after an await: what is being made, else the
+   *  report on screen in its own period, whatever the form's days say, and
+   *  in its currency only if that was asked for. */
   const reload = () => {
-    if (form) void load(report ? { ...form, ...formOfReport(report) } : form, zone);
+    const on = shown.current;
+    const again = asking.current ?? (on ? { ...formOfReport(on), currency: named.current ? on.currency : null } : form);
+    if (again) void load(again, zone);
+  };
+
+  /** The report on screen in another currency: its own period, the form's
+   *  days left as typed. */
+  const inCurrency = (currency: string) => {
+    if (!form || !report) return;
+    setForm({ ...form, currency });
+    void load({ ...formOfReport(report), currency }, zone);
   };
 
   const forget = async (id: string, label: string) => {
@@ -438,7 +457,7 @@ export default function ReportsPage() {
             {report && !replacing && (report.currencies.length > 1 || (!!report.home && report.currencies.some((c) => c.currency !== report.home))) && (
               <label className="field">
                 Currency
-                <select value={form.currency ?? report.currency ?? ''} onChange={(e) => make({ currency: e.target.value })}>
+                <select value={form.currency ?? report.currency ?? ''} onChange={(e) => inCurrency(e.target.value)}>
                   {/* With a home currency: it first, then the period's, any of
                       them converted into (lib/report/build.ts). */}
                   {report.home && !report.currencies.some((c) => c.currency === report.home) && (
