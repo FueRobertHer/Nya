@@ -10,13 +10,12 @@
 // Nothing here moves money or decides anything: each change is one the
 // person made, from a sheet they confirmed.
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CardAnswer } from '@/lib/shared-expenses/read';
 import type { Txn } from './MonthBreakdown';
 
 /** Which sheet is open, on what. */
 export type SharedOpen =
-  | { kind: 'share'; t: Txn }
   | { kind: 'paid'; t: Txn; person?: string; allocations?: readonly { item: string; amount: number }[]; also?: readonly string[]; fromProposal?: boolean }
   | { kind: 'person'; id: string | null }
   | { kind: 'iou'; id: string | null; person?: string }
@@ -95,5 +94,7 @@ export function useSharedExpenses({ enabled, generation = 0, onTotalsChanged }: 
     [reload]
   );
 
-  return { card, failed, open, setOpen, send, reload };
+  // The same object until one of these changes, so what is made from it
+  // (the dashboard's hooks for the list's rows) can be kept.
+  return useMemo(() => ({ card, failed, open, setOpen, send, reload }), [card, failed, open, send, reload]);
 }

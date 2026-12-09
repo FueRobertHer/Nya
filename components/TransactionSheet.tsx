@@ -23,11 +23,16 @@
 // again, then says what it did in the done line. A rename waits for its
 // write too: it closes once saved, the rows behind it renamed, or says beside
 // Rename why it wasn't.
-// Each action that has a sheet of its own closes this one first, so no sheet
-// opens on top of another.
+// Split (or Edit split), Group with others (or Edit group), Share the cost
+// and a rule from it (Create a rule from this, the offer's Make a rule) are
+// levels of this sheet, as Rename vendor is (docs/design/guidelines.md,
+// Sheets, menus and forms): Cancel or the back arrow comes back here, focus
+// on what opened it; once saved, the sheet closes, as each did before. The
+// actions with a sheet of their own (This paid back, Edit or delete, Rename
+// or delete tags) close this one first, so no sheet opens on top of another.
 
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { Sheet } from './Sheet';
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { Sheet, type SheetLevel } from './Sheet';
 import { Menu, type MenuItem } from './Menu';
 import { Masked } from './HideAmounts';
 import { ALERT, LevelWord } from './ConnectionStatus';
@@ -39,6 +44,9 @@ import AttachmentSection from './AttachmentSection';
 import { sharedActions, SharedRowLine, type SharedRowHooks } from './SharedRows';
 import { bankKept, entryNotice, heldInGroupAs, sendChange, splitActions, splitKeptUnder } from './SplitRows';
 import ActionRows, { type SheetAction } from './ActionRows';
+import SplitSheet from './SplitSheet';
+import GroupSheet from './GroupSheet';
+import { draftFromTxn, type RuleDraft } from './rules-state';
 import type { ReviewControls } from './review-state';
 import type { CategoryChoice, ExclusionSaved } from './transaction-edits';
 import type { Txn } from './MonthBreakdown';
@@ -271,13 +279,15 @@ export type TransactionSheetProps = {
   /** Opens the tags themselves (Settings > Transactions, the Tags sheet),
    *  once this sheet has closed; focus comes back to the row's place. */
   onManageTags?: (t: Txn) => void;
-  onCreateRule?: (t: Txn, category_id?: string) => void;
+  /** A new rule's form (components/RuleSheet.tsx) on `draft`, drawn as a
+   *  level of this sheet; without it, no rule is offered. */
+  ruleLevel?: (draft: RuleDraft, level: SheetLevel) => ReactNode;
   /** Splits and groups (#39): the list read again after one changes, a
    *  promise of it read (without a spinner, so the sheet stays open);
    *  without it, nothing is offered to split or group. */
   onSplitsChanged?: () => void | Promise<void>;
+  /** A split's part's Edit split: closes this sheet and opens the split's. */
   onSplit: (t: Txn) => void;
-  onGroup: (start: Txn | null, group: Txn | null) => void;
   /** What went wrong with a split or group change, or null once one is made. */
   onSplitError: (message: string | null) => void;
   onAttachmentsChanged?: () => void;
@@ -312,6 +322,13 @@ export default function TransactionSheet(props: TransactionSheetProps) {
 
 type Inner = TransactionSheetProps & { said: ReactNode };
 
+/** A level of a transaction's sheet, on the row as it was when it opened. */
+type LevelOf =
+  | { kind: 'split'; t: Txn }
+  | { kind: 'group'; start: Txn | null; group: Txn | null }
+  | { kind: 'share'; t: Txn }
+  | { kind: 'rule'; draft: RuleDraft };
+
 function TxnSheet({
   open,
   t,
@@ -333,10 +350,8 @@ function TxnSheet({
   onChangeTags,
   onSaveNote,
   onManageTags,
-  onCreateRule,
+  ruleLevel,
   onSplitsChanged,
-  onSplit,
-  onGroup,
   onSplitError,
   onAttachmentsChanged,
   saidId,
@@ -443,6 +458,36 @@ function TxnSheet({
     onClose();
     go();
   };
+  // Split, Group, Share the cost and a rule from it: levels of this sheet.
+  // Each opens on the row as it is then, so the list read again meanwhile
+  // doesn't start its form afresh, under the title of what opened it until
+  // the form says its own; the form says too while a save is out, which the
+  // back arrow and close wait for (SheetLevel). Back here, focus goes to what
+  // opened it (found again by its key: its row was off the page meanwhile).
+  const [level, setLevel] = useState<{ at: LevelOf; from: string } | null>(null);
+  const [levelShown, setLevelShown] = useState({ title: '', busy: false });
+  const onLevelState = useCallback((title: string, busy: boolean) => setLevelShown((s) => (s.title === title && s.busy === busy ? s : { title, busy })), []);
+  const openers = useRef<Record<string, HTMLButtonElement | null>>({});
+  const opener = (key: string) => (el: HTMLButtonElement | null) => {
+    openers.current[key] = el;
+  };
+  const returning = useRef<string | null>(null);
+  const openLevel = (at: LevelOf, from: string, title: string) => {
+    setLevelShown({ title, busy: false });
+    setLevel({ at, from });
+  };
+  const back = () => {
+    if (levelShown.busy) return;
+    returning.current = level?.from ?? null;
+    setLevel(null);
+  };
+  // After the sheet's own focus on its panel, which a change of level moves.
+  useEffect(() => {
+    if (level || !returning.current) return;
+    const to = openers.current[returning.current];
+    returning.current = null;
+    to?.focus();
+  }, [level]);
   const c = currencyOf(t) ?? currency;
   const exclusion = exclusionOffer(t);
   useEffect(() => {
@@ -467,6 +512,32 @@ function TxnSheet({
   // The done line, when it is shown: about this row, while the row holds what
   // it says, or while its Undo is out or was refused.
   const shown = done && done.id === t.transaction_id && (undoing || undoRefused !== null || done.holds(t)) ? done : null;
+
+  if (level) {
+    const { at } = level;
+    const ends: SheetLevel = { onBack: back, onDone: onClose, onState: onLevelState };
+    // A split or a group made: what the list said of an earlier refusal
+    // goes, and the list is read again.
+    const saved = () => {
+      onSplitError(null);
+      void onSplitsChanged?.();
+    };
+    return (
+      <Sheet open={open} title={levelShown.title} level={at.kind} onBack={back} onClose={() => !levelShown.busy && onClose()}>
+        {at.kind === 'share' ? (
+          shared?.shareLevel(at.t, ends)
+        ) : at.kind === 'rule' ? (
+          ruleLevel?.(at.draft, ends)
+        ) : !taxonomy ? (
+          <p className="panel-note">Your categories are loading.</p>
+        ) : at.kind === 'split' ? (
+          <SplitSheet t={at.t} taxonomy={taxonomy} onClose={onClose} onSaved={saved} level={ends} />
+        ) : (
+          <GroupSheet start={at.start} group={at.group} txns={list ?? []} taxonomy={taxonomy} onClose={onClose} onSaved={saved} level={ends} />
+        )}
+      </Sheet>
+    );
+  }
 
   if (renaming && t.vendor_key) {
     const vendor = t.vendor_key;
@@ -611,14 +682,18 @@ function TxnSheet({
     );
 
   // Its actions, one list (components/ActionRows.tsx), and "Create a rule
-  // from this" in a list of its own after the rules that match it. Each that
-  // opens another sheet closes this one first; Exclude acts in place: its
-  // row stays (its key holds while its title flips), and once it is saved
-  // the done line says what it did, focus on it, with an Undo under it.
+  // from this" in a list of its own after the rules that match it. Split,
+  // Group and Share the cost open a level of this sheet; This paid back
+  // closes it first for its own; Exclude acts in place: its row stays (its
+  // key holds while its title flips), and once it is saved the done line
+  // says what it did, focus on it, with an Undo under it.
   const split = onSplitsChanged
     ? splitActions(t, {
-        onSplit: act(() => onSplit(t)),
-        onGroup: act(() => (t.group_members ? onGroup(null, t) : onGroup(t, null))),
+        onSplit: () => openLevel({ kind: 'split', t }, 'split', t.split_parts ? 'Edit split' : 'Split transaction'),
+        onGroup: () =>
+          t.group_members
+            ? openLevel({ kind: 'group', start: null, group: t }, 'group', 'Edit group')
+            : openLevel({ kind: 'group', start: t, group: null }, 'group', 'Group transactions'),
         // Shown once the list is read again: the sheet stays open, and the
         // done line says what moved, focus on it, as its row goes. None
         // undoes it (Fue, 2026-11-18): grouping them again is Group with
@@ -657,7 +732,7 @@ function TxnSheet({
     : null;
   const actions: SheetAction[] = [
     ...(split?.rows ?? []),
-    ...(shared ? sharedActions(t, shared, onClose) : []),
+    ...(shared ? sharedActions(t, shared, { share: (title) => openLevel({ kind: 'share', t }, 'share', title), paidBack: act(() => shared.onPaidBack(t)) }) : []),
     ...(countable && exclusion === 'toggle'
       ? [
           {
@@ -684,9 +759,12 @@ function TxnSheet({
           },
         ]
       : []),
-  ];
+  ].map((r) => ({ ...r, ref: opener(r.key) }));
   // A rule from it, after the rules that already match it.
-  const ruleRow: SheetAction[] = onCreateRule && !t.group_members ? [{ key: 'rule', title: 'Create a rule from this', opens: true, onSelect: act(() => onCreateRule(t)) }] : [];
+  const ruleRow: SheetAction[] =
+    ruleLevel && !t.group_members
+      ? [{ key: 'rule', title: 'Create a rule from this', opens: true, ref: opener('rule'), onSelect: () => openLevel({ kind: 'rule', draft: draftFromTxn(t) }, 'rule', 'New rule') }]
+      : [];
 
   return (
     <Sheet open={open} title={shownName(t)} onClose={onClose} footer={more.length > 0 ? <Menu label={`More for ${shownName(t)}`} items={more} /> : undefined}>
@@ -777,14 +855,14 @@ function TxnSheet({
 
         {category}
         {/* The offer to do the same for every transaction with its name (#36). */}
-        {offer && onCreateRule && (
+        {offer && ruleLevel && (
           <div className="rule-offer stack tight">
             <p className="helper">
               Do the same for every transaction named “{nameForRules(t)}”
               {t.name_before_rules !== undefined && ` (shown as “${t.name}”)`}, past and future? A rule does it, and you can change or turn it off later.
             </p>
             <div className="btn-row">
-              <button className="btn secondary" onClick={act(() => onCreateRule(t, offer))}>
+              <button className="btn secondary" ref={opener('offer')} onClick={() => openLevel({ kind: 'rule', draft: draftFromTxn(t, offer) }, 'offer', 'New rule')}>
                 Make a rule
               </button>
               <button

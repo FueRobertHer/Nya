@@ -4,8 +4,9 @@
 // a button, as the Add account sheet's options and Settings' sections are
 // (the screen review found the transaction sheet's Split, Group with others,
 // Share the cost and Exclude from budgets as tonal buttons of four widths,
-// wrapping raggedly). A row that opens another sheet ends in a chevron and
-// says so to a screen reader; one that acts in place has none. A
+// wrapping raggedly). A row that opens another sheet, or a level of its own
+// sheet (the transaction sheet's Split), ends in a chevron and says so to a
+// screen reader; one that acts in place has none. A
 // destructive row (`neg`, Delete) is an object's last, its title in --neg
 // and a sub saying it asks first; it opens a confirm level, so a screen
 // reader hears that, but has no chevron (docs/design/design-system.md,
@@ -22,7 +23,7 @@ export type SheetAction = {
   /** One line under the title, for what the action does when that isn't
    *  plain from its name. */
   sub?: string;
-  /** It opens another sheet. */
+  /** It opens another sheet, or a level of its own. */
   opens?: boolean;
   /** It destroys something (after a confirm level): last, in --neg. */
   neg?: boolean;

@@ -62,7 +62,7 @@ import { noTransactionsView, quietItemIds, unallowedItemIds, NO_CONNECTIONS_WITH
 import { unreadNotesOf } from '@/lib/fire/inputs';
 import type { PathRange } from '@/lib/fire/path';
 import { historyPausedSince } from '@/lib/history-status';
-import MonthBreakdown, { findTxnRow, nameForRules, type Txn } from './MonthBreakdown';
+import MonthBreakdown, { findTxnRow, type Txn } from './MonthBreakdown';
 import DisconnectSheet from './DisconnectSheet';
 import ManualTxnSheet from './ManualTxnSheet';
 import type { ImportTarget } from './ImportSheet';
@@ -75,7 +75,7 @@ import ImportedHistoryNote from './ImportedHistoryNote';
 import type { ImportedHistoryView } from '@/lib/history-import/view';
 import { ConnectorCards, ConnectorSheet, useConnectors, type ConnectorAsk } from './Connectors';
 import { useTransactionEdits } from './transaction-edits';
-import SharedExpensesCard, { SharedSheets, sharedExpensesPart } from './SharedExpensesLoader';
+import SharedExpensesCard, { ShareCostLevel, SharedSheets, sharedExpensesPart } from './SharedExpensesLoader';
 import type { SharedFacts } from './SharedExpensesCard';
 import type { ActivitySegment } from './ActivityBar';
 import { useSharedExpenses } from './shared-expenses-state';
@@ -111,7 +111,7 @@ import { EMPTY_BUDGETS, type Budgets } from '@/lib/budget-set';
 import { useCategories, useCategoriesForBudgets } from './categories-state';
 import { useBudgetMonth } from './budget-month-state';
 import { useTagList } from './tags-state';
-import { newDraft, useRules } from './rules-state';
+import { useRules } from './rules-state';
 import CurrencyChoiceSheet from './CurrencyChoiceSheet';
 import { ChartCurrencyNote, CurrencyOfferSheet, dismissOffer, heroCurrencyCaveats, offerDismissed, offerFor } from './CurrencyNotes';
 import { rateEffectText } from './currency-text';
@@ -952,13 +952,13 @@ export default function Dashboard({
       sharedCard
         ? {
             names: new Map(sharedCard.people.map((p) => [p.id, p.name ?? REMOVED_NAME])),
-            onShare: (t) => openShared({ kind: 'share', t }),
+            shareLevel: (t, level) => <ShareCostLevel t={t} shared={sharedExpenses} level={level} />,
             onPaidBack: (t) => openShared({ kind: 'paid', t }),
             onIou: (id) => openShared({ kind: 'iou', id }),
             owes: Object.values(sharedCard.balances ?? {}).some((bs) => bs.some((b) => b.amount < 0)),
           }
         : undefined,
-    [sharedCard, openShared]
+    [sharedCard, sharedExpenses, openShared]
   );
 
   // File import into a manual account (components/ImportSheet.tsx). After an
@@ -2752,17 +2752,18 @@ export default function Dashboard({
                   tags={tagList.tags}
                   onChangeTags={txnEdits.changeTags}
                   onSaveNote={txnEdits.saveNote}
-                  // Prefilled from the row as rules read it: the name it had
-                  // before any rule named it, which a new rule's condition
-                  // matches (a rule never reads another's changes).
-                  onCreateRule={(t, category_id) =>
-                    rules.open(
-                      newDraft({
-                        conditions: [{ field: 'name', op: 'equals', value: nameForRules(t), value2: '', direction: '' }],
-                        set_category: category_id ?? t.category_id ?? '',
-                      })
-                    )
-                  }
+                  // A rule from a transaction: the drawer's form, as a level
+                  // of the transaction's sheet.
+                  ruleLevel={(draft, level) => (
+                    <RuleSheet
+                      rules={rules}
+                      taxonomy={categories.taxonomy}
+                      tags={tagList.tags}
+                      accounts={ruleAccounts}
+                      onChanged={() => loadTransactions()}
+                      level={{ ...level, draft }}
+                    />
+                  )}
                   ruleSentenceOf={ruleSentenceOf}
                   // Splits and groups (#39): applied after the server's cache,
                   // so the list is read again quietly after a change.

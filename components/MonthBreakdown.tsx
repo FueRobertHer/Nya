@@ -59,6 +59,8 @@ import ReviewBar from "./ReviewBar";
 import CardMode from "./CardMode";
 import type { SharedRowHooks } from "./SharedRows";
 import TransactionSheet, { findTarget, TxnNotes, type SheetTarget } from "./TransactionSheet";
+import type { SheetLevel } from "./Sheet";
+import type { RuleDraft } from "./rules-state";
 import { provenanceWords, rowAccountNames, unsureCategory } from "./txn-words";
 import { shownName } from "@/lib/merchant-name";
 import { receiptRows, unknownNote, type ReceiptChoice } from "./receipt-filter";
@@ -337,7 +339,7 @@ export default function MonthBreakdown({
   tags = NO_TAGS,
   onChangeTags,
   onSaveNote,
-  onCreateRule,
+  ruleLevel,
   ruleSentenceOf,
   onSplitsChanged,
   review,
@@ -407,10 +409,9 @@ export default function MonthBreakdown({
   onChangeTags?: (t: Txn, change: TagChange) => unknown;
   /** Saves a transaction's note (empty clears it), as onChangeTags. */
   onSaveNote?: (t: Txn, note: string) => unknown;
-  /** Opens the rule drawer on a rule made from a transaction, filing it
-   *  under `category_id` (the one just chosen in its sheet) or the one it is
-   *  under now. */
-  onCreateRule?: (t: Txn, category_id?: string) => void;
+  /** The rule drawer's form (components/RuleSheet.tsx) on a new rule made
+   *  from a transaction, `draft`, drawn as a level of its sheet. */
+  ruleLevel?: (draft: RuleDraft, level: SheetLevel) => ReactNode;
   /** A rule, by id, in a sentence, for the rules a transaction matches. */
   ruleSentenceOf?: (id: string) => string | null;
   /** After a split or a group is saved or undone (components/SplitSheet.tsx,
@@ -1590,8 +1591,9 @@ export default function MonthBreakdown({
         )
       )}
 
-      {/* A row's sheet: what was its inline editor. Its Split and Group close
-          it and open the sheets below. */}
+      {/* A row's sheet: what was its inline editor. Its Split and Group are
+          levels of it; a part's Edit split closes it and opens the split's
+          sheet below. */}
       <TransactionSheet
         key={sheet?.n ?? 0}
         open={!!sheet?.open}
@@ -1613,10 +1615,9 @@ export default function MonthBreakdown({
         onUndoExcluded={onUndoExcluded}
         onChangeTags={onChangeTags}
         onSaveNote={onSaveNote}
-        onCreateRule={onCreateRule}
+        ruleLevel={ruleLevel}
         onSplitsChanged={onSplitsChanged}
         onSplit={(t) => setSplitting(t)}
-        onGroup={(start, group) => setGrouping({ start, group })}
         onSplitError={setSplitError}
         onAttachmentsChanged={onAttachmentsChanged}
         onManageTags={onManageTags}
