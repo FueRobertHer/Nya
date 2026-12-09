@@ -236,6 +236,16 @@ describe('a category for many transactions', () => {
     expect(await getOverride(ctx, 't_a')).toBe(long);
   });
 
+  test('an approval kept under another id (review_via) follows the change, and comes back', async () => {
+    // Approved while pending, kept under the pending row's id.
+    await approvalStore.set(ctx, 't_was_pending', { version: 1, approved_at: new Date().toISOString(), amount: 6.45, currency: 'USD', category_id: catId('transportation'), name: 'Starbucks' } as any);
+    const done = await bulk({ action: 'category', category_id: catId('home improvement'), rows: [{ transaction_id: 't_a', review_via: 't_was_pending' }] });
+    expect(statuses(done.body)).toEqual({ t_a: 'saved' });
+    expect((await approvalStore.get(ctx, 't_was_pending'))!.category_id).toBe(catId('home improvement'));
+    expect(statuses((await undo(done.body.undo)).body)).toEqual({ t_a: 'restored' });
+    expect((await approvalStore.get(ctx, 't_was_pending'))!.category_id).toBe(catId('transportation'));
+  });
+
   test('a row changed on another device since the list loaded is left and named, and the rest are saved', async () => {
     const loaded = await shown();
     // Meanwhile, on another device.
@@ -343,6 +353,18 @@ describe('tags and exclusions for many transactions', () => {
     expect([after.get('t_a').tags, after.get('t_c').tags]).toEqual([[done.body.created_tag.id], [done.body.created_tag.id]]);
   });
 
+  test('include puts excluded rows back in, and its Undo leaves them out again', async () => {
+    await bulk({ action: 'exclude', rows: [{ transaction_id: 't_a' }, { transaction_id: 't_c' }] });
+    const before = await txnAnnotationStore.get(ctx, 't_a');
+    const done = await bulk({ action: 'include', rows: [{ transaction_id: 't_a' }, { transaction_id: 't_c' }] });
+    expect(statuses(done.body)).toEqual({ t_a: 'saved', t_c: 'saved' });
+    expect((await shown()).get('t_a').excluded).toBeFalsy();
+    expect((await txnAnnotationStore.get(ctx, 't_a'))!.excluded).toBe(false);
+    expect(statuses((await undo(done.body.undo)).body)).toEqual({ t_a: 'restored', t_c: 'restored' });
+    expect(await txnAnnotationStore.get(ctx, 't_a')).toEqual(before);
+    expect((await shown()).get('t_c').excluded).toBe(true);
+  });
+
   test('exclude and its Undo: every row left out, then each record back exactly', async () => {
     await route('transaction-annotations', 'PATCH', { transaction_id: 't_a', note: 'a long note about this one' });
     const before = await txnAnnotationStore.get(ctx, 't_a');
@@ -356,6 +378,41 @@ describe('tags and exclusions for many transactions', () => {
     expect(await txnAnnotationStore.get(ctx, 't_a')).toEqual(before);
     expect(await txnAnnotationStore.get(ctx, 't_c')).toBeNull();
     expect((await shown()).get('t_a').excluded).toBeFalsy();
+  });
+});
+
+describe('many rows, past one batch of sixteen', () => {
+  test('storage failing in the second batch answers the first sixteen with their Undo, and it puts them back', async () => {
+    const ids: string[] = [];
+    for (let i = 0; i < 20; i++) {
+      const t = newManualTxn(MANUAL, { date: daysAgo(7), name: `Coffee ${i}`, amount: 3 + i, currency: 'USD', category: null, note: null });
+      await addManualTxn(ctx, t);
+      ids.push(t.id);
+    }
+    let batches = 0;
+    fake.beforeEval = (script, keys) => {
+      if (script.startsWith('-- nya:repo-update-entries') && keys[0].endsWith('transaction-annotations') && ++batches === 2) throw new Error('storage unreachable');
+    };
+    const done = await quietly(() => bulk({ action: 'exclude', rows: ids.map((transaction_id) => ({ transaction_id })) }));
+    fake.beforeEval = null;
+    expect(done.status).toBe(200);
+    expect(done.body.incomplete).toBe(true);
+    const by = statuses(done.body);
+    expect(ids.slice(0, 16).every((id) => by[id] === 'saved')).toBe(true);
+    expect(ids.slice(16).every((id) => by[id] === 'not_reached')).toBe(true);
+    expect((await opened(done.body)).map((e: any) => e.transaction_id)).toEqual(ids.slice(0, 16));
+    for (const id of ids.slice(16)) expect(await txnAnnotationStore.get(ctx, id)).toBeNull();
+
+    const undone = await undo(done.body.undo);
+    expect(Object.values(statuses(undone.body))).toEqual(Array(16).fill('restored'));
+    for (const id of ids) expect(await txnAnnotationStore.get(ctx, id)).toBeNull();
+  });
+
+  test('a record that can’t be read fails alone; the rest of its batch is saved', async () => {
+    await fake.hset(ctxKey('transaction-annotations'), { t_c: 'not a sealed value' });
+    const done = await quietly(() => bulk({ action: 'exclude', rows: [{ transaction_id: 't_a' }, { transaction_id: 't_c' }, { transaction_id: typed }] }));
+    expect(statuses(done.body)).toEqual({ t_a: 'saved', t_c: 'refused: unreadable', [typed]: 'saved' });
+    expect(await fake.hget(ctxKey('transaction-annotations'), 't_c')).toBe('not a sealed value');
   });
 });
 
@@ -400,6 +457,9 @@ describe('what the route refuses', () => {
     expect((await undo(await sealUndo(ctx, [{ ...entry, before: { tags: [], updated_at: now } as any }]))).status).toBe(400);
     expect((await undo(await sealUndo(ctx, [{ kind: 'override', transaction_id: typed, before: null, after: 'x' }]))).status).toBe(400);
     expect(await txnAnnotationStore.get(ctx, 't_a')).toMatchObject({ excluded: true, note: 'mine' });
+    // Sealed for another container: never this one's.
+    const elsewhere = await sealUndo({ container: '9c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f' } as any, [entry]);
+    expect((await undo(elsewhere)).status).toBe(400);
     // The real one still works.
     expect(statuses((await undo(sealed)).body)).toEqual({ t_a: 'restored' });
   });

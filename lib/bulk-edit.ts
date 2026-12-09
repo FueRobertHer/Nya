@@ -471,15 +471,16 @@ async function noteApprovals(ctx: Ctx, entries: Map<string, Extract<UndoEntry, {
   }
 }
 
-/** What sealUndo writes first, so a value sealed for anything else never
- *  reads as an Undo. */
-const TICKET = 'nya:bulk-undo:1\n';
+/** What sealUndo writes first, so a value sealed for anything else, or for
+ *  another container (a value under the deployment's own key opens in any),
+ *  never reads as this container's Undo. */
+const ticketHead = (ctx: Ctx) => `nya:bulk-undo:1 ${ctx.container}\n`;
 const TICKET_UNREADABLE = 'That Undo can’t be read, so nothing was changed. Change the transactions back from their rows.';
 
 /** An Undo sealed for the page to keep (see the header): only this container
- *  can open it, and nothing but this module makes one. */
+ *  takes it, and nothing but this module makes one. */
 export function sealUndo(ctx: Ctx, entries: UndoEntry[]): Promise<string> {
-  return encrypt(ctx, TICKET + JSON.stringify(entries));
+  return encrypt(ctx, ticketHead(ctx) + JSON.stringify(entries));
 }
 
 /** What sealUndo sealed, parsed, for the route to check: BulkError when it
@@ -494,9 +495,10 @@ export async function openUndo(ctx: Ctx, ticket: string): Promise<unknown> {
     }
     throw err;
   }
-  if (!text.startsWith(TICKET)) throw new BulkError(TICKET_UNREADABLE);
+  const head = ticketHead(ctx);
+  if (!text.startsWith(head)) throw new BulkError(TICKET_UNREADABLE);
   try {
-    return JSON.parse(text.slice(TICKET.length));
+    return JSON.parse(text.slice(head.length));
   } catch {
     throw new BulkError(TICKET_UNREADABLE);
   }

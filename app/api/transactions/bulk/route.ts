@@ -50,16 +50,18 @@ const FIELDS: Record<string, readonly string[]> = {
   exclude: [],
   include: [],
 };
-/** Category words as a row may hold them: a download restored may bring back
- *  up to 500 (lib/user-restore/check.ts), wider than an edit makes. */
-const WORDS_MAX = 500;
+/** Category words as a row may hold them, a bound wider than any store's
+ *  (an edit makes 60, a restored download up to 500): the words a page showed,
+ *  and what a sealed Undo carries, are checked for their shape, never held to
+ *  an edit's limits, so one row never blocks the rest. */
+const WORDS_MAX = 10_000;
 const FINGERPRINT = /^[0-9a-f]{64}$/;
-const CATEGORY_ID = /^[A-Za-z0-9_.:-]{1,100}$/;
+const ID_MAX = 200;
 
 const bad = (error: string, status = 400) => NextResponse.json({ error }, { status });
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const only = (v: Record<string, unknown>, keys: readonly string[]) => Object.keys(v).every((k) => keys.includes(k));
-const isWords = (v: unknown): v is string => typeof v === 'string' && !!v.trim() && v.length <= WORDS_MAX;
+const isWords = (v: unknown): v is string => typeof v === 'string' && v.length <= WORDS_MAX;
 
 /** A request's body as an object, or the answer refusing it. */
 async function bodyOf(req: Request, max: number): Promise<Record<string, unknown> | NextResponse> {
@@ -141,7 +143,7 @@ export async function POST(req: Request) {
 // ---- The Undo ----
 
 const isTagList = (v: unknown) => v === undefined || (Array.isArray(v) && v.length <= 200 && v.every(isTagId));
-const isInstant = (v: unknown) => typeof v === 'string' && v.length <= 40 && !Number.isNaN(Date.parse(v));
+const isInstant = (v: unknown) => typeof v === 'string' && v.length <= 100 && !Number.isNaN(Date.parse(v));
 
 /** The fields of what is said a change wrote, as they were: only those. */
 function saidOf(v: unknown, fields: 'tags' | 'exclusion'): SaidFields | null {
@@ -156,7 +158,7 @@ function saidOf(v: unknown, fields: 'tags' | 'exclusion'): SaidFields | null {
 function approvalOf(v: unknown) {
   if (v === undefined) return undefined;
   if (!isRecord(v) || !only(v, ['id', 'before', 'after']) || !isApprovalId(v.id)) throw new BulkError('Say what to undo');
-  if (!(v.before === null || (typeof v.before === 'string' && CATEGORY_ID.test(v.before))) || typeof v.after !== 'string' || !CATEGORY_ID.test(v.after)) {
+  if (!(v.before === null || (typeof v.before === 'string' && v.before.length <= ID_MAX)) || typeof v.after !== 'string' || v.after.length > ID_MAX) {
     throw new BulkError('Say what to undo');
   }
   return { id: v.id, before: v.before as string | null, after: v.after };
