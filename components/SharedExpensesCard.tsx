@@ -663,9 +663,13 @@ export default function SharedExpensesCard({
   );
 }
 
+/** Share the cost as a level of a transaction's sheet: its code comes with
+ *  this part's (components/SharedExpensesLoader.tsx ShareCostLevel). */
+export { ShareCostSheet };
+
 /** Every sheet the card opens, and the rows of Activity's list open too
- *  (Share the cost, This paid back, an IOU's row): mounted on every segment,
- *  so a row on Transactions opens its sheet while the card is on Shared. */
+ *  (This paid back, an IOU's row): mounted on every segment, so a row on
+ *  Transactions opens its sheet while the card is on Shared. */
 export function SharedSheets({
   shared,
   tags,
@@ -681,7 +685,6 @@ export function SharedSheets({
   const { open, setOpen } = shared;
   return (
     <>
-      <ShareCostSheet t={open?.kind === 'share' ? open.t : null} shared={shared} onClose={() => setOpen(null)} />
       <ConfirmPaymentSheet
         t={open?.kind === 'paid' ? open.t : null}
         person={open?.kind === 'paid' ? open.person : undefined}

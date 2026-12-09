@@ -77,8 +77,10 @@ describe('the payoff planner', () => {
     expect(html).toContain('<div class="total-label">Debt-free</div>');
     expect(html).toContain(monthLabel(plan.month!));
     expect(html).toContain(formatMoney(plan.interestCents! / 100, 'USD'));
-    // One debt and no extra: nothing to roll over, so nothing is saved.
-    expect(html).toContain('The same as paying only the minimums.');
+    // One debt and no extra: nothing to roll over, so nothing is saved, said
+    // as plain helper text: green is for a gain (the outside UX review of Dec 8).
+    expect(html).toContain('<p class="helper">The same as paying only the minimums.');
+    expect(html).not.toContain('<div class="status-note">The same as');
     // What it costs right now: $4,210.55 at 21.24% / 12.
     expect(html).toContain('About $74.53 a month in interest at this balance.');
   });
@@ -175,12 +177,13 @@ describe('the payoff planner', () => {
     expect(html).toContain('<td>Minimums only</td>');
     const c = expected(institutions, {}, 20000);
     const extra = c.avalanche.extraSaved!;
-    // Two plain lines: the extra alone, then everything against minimums only.
+    // Two plain lines: the extra alone, then everything against minimums only,
+    // each in green for what it saves.
     expect(html).toContain(
-      `The extra $200.00 a month saves ${formatMoney(extra.interestCents! / 100, 'USD')} in interest and`
+      `<div class="status-note">The extra $200.00 a month saves ${formatMoney(extra.interestCents! / 100, 'USD')} in interest and`
     );
     expect(html).toContain(
-      `Against paying only the minimums, this saves ${formatMoney(c.avalanche.saved.interestCents! / 100, 'USD')} in interest`
+      `<div class="status-note">Against paying only the minimums, this saves ${formatMoney(c.avalanche.saved.interestCents! / 100, 'USD')} in interest`
     );
     // The payoff order: the higher rate first.
     expect(html.indexOf('Freedom ••9999')).toBeLessThan(html.indexOf('Sapphire ••4321'));

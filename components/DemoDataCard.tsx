@@ -141,6 +141,18 @@ export function demoResetStatus(elapsedSeconds: number): string {
   return `Finishing accounts, history and plan setup…${suffix}`;
 }
 
+/** What Reset asks before it runs. Sharing: the reset ends every connection
+ *  the account has, then shares it with the other demo account again
+ *  (lib/demo-seed/reset.ts, lib/demo-seed/household.ts). */
+export function DemoResetQuestion({ title }: { title: string }) {
+  return (
+    <p>
+      Replace everything in this demo account with {title}? Its banks, transactions, budgets, goals, Plan and files are all replaced, for everyone using it.
+      Sharing goes back to the scenario’s own, with the other demo account, and any other connection ends.
+    </p>
+  );
+}
+
 /** Animated, reduced-motion-safe progress bar and live status line during a demo reset. */
 export function DemoResetProgress({ elapsed }: { elapsed: number }) {
   return (
@@ -230,10 +242,7 @@ export default function DemoDataCard({ onChanged }: { onChanged: () => void }) {
         }
       >
         <div className="stack">
-          <p>
-            Replace everything in this demo account with {scenario.title}? Its banks, transactions, budgets, goals, Plan and files are all replaced, for everyone
-            using it, and its connections to other people end.
-          </p>
+          <DemoResetQuestion title={scenario.title} />
           {busy ? (
             <DemoResetProgress elapsed={elapsed} />
           ) : (

@@ -1,5 +1,7 @@
 import { describe, expect, test, afterEach, setSystemTime } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { ConnectionView, SharingListView, SharedWithMeView, PreviewView, SharedAccountItem, shortDate, sharedTxnAmount, endedText } from '@/components/Sharing';
 import { formatMoney } from '@/lib/format';
 import {
@@ -247,6 +249,33 @@ describe('Settings > Sharing, the list in place, and a person’s sheet', () => 
     const html = panel({ enabled: true, connections: [pat], accounts: grouped }, { current: pat });
     expect(html.match(/class="institution-name"/g)).toHaveLength(2);
     expect(html).toMatch(/Chase<\/p>.*Checking ••1111.*Card ••2222.*Manual<\/p>.*House/s);
+  });
+
+  // The outside UX review of Dec 8: "Balance and transactions" was cut short
+  // in its select, at 320 and 375px and in the 440px panel too (measured in
+  // Chromium with the app's fonts). Each account's row lets its select take a
+  // line of its own, full width, where the name and the whole choice don't
+  // fit side by side. The suite can't lay a page out: this holds the class
+  // and the rules that do it.
+  test('each account’s choice can take a line of its own, so it reads whole', () => {
+    const html = panel({ enabled: true, connections: [pat], accounts }, { current: pat });
+    const rows = html.match(/<div class="peer-row[^"]*">/g) ?? [];
+    expect(rows.length).toBe(accounts.length);
+    for (const row of rows) expect(row).toBe('<div class="peer-row peer-level-row">');
+    const css = readFileSync(join(import.meta.dir, '..', 'app', 'globals.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    /** A top-level rule's declarations, by its exact selector, spaces collapsed. */
+    const rule = (selector: string) =>
+      css
+        .split('}')
+        .map((chunk) => chunk.split('{'))
+        .find(([head]) => head.trim() === selector)?.[1]
+        .replace(/\s+/g, ' ')
+        .trim();
+    expect(rule('.peer-level-row')).toBe('flex-wrap: wrap; row-gap: var(--sp-2);');
+    expect(rule('.peer-level-row > span:first-child')).toBe('flex: 1 1 140px;');
+    expect(rule('.peer-level-row select')).toBe('flex: 1 0 auto; max-width: 100%;');
+    // After the shared row's cap of 55%, so it wins.
+    expect(css.indexOf('.peer-level-row select')).toBeGreaterThan(css.indexOf('.peer-row select'));
   });
 
   test('says when a connection sees nothing of mine', () => {

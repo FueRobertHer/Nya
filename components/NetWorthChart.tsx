@@ -1020,10 +1020,10 @@ export default function NetWorthChart({
     if (wholeTotal) readDate += ` · ${signedPercent(wholeTotal.value)} total return`;
   } else {
     readValue = rangeChange.text;
-    // Said once here when the line is solid for being all an estimate.
-    const rangeWords = rangeLabel(range, points[0].date, points[last].date);
-    const displayRange = hero && !outside ? `Over ${rangeWords.charAt(0).toLowerCase()}${rangeWords.slice(1)}` : rangeWords;
-    readDate = `${displayRange}${uniform ? ' · estimated' : ''}`;
+    // The range's own words, which read alone ("Past month", "Since Dec 9,
+    // 2025"); "estimated" said once here when the line is solid for being
+    // all an estimate.
+    readDate = `${rangeLabel(range, points[0].date, points[last].date)}${uniform ? ' · estimated' : ''}`;
   }
 
   // The slider's value: the day the plot rested on, said as the figure, its

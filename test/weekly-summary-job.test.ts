@@ -85,6 +85,7 @@ const gather = async (_ctx: unknown, o: { sendDay?: string; weekday: number; tim
   connections: [],
   months: [],
   uncategorized: 0,
+  review: 0,
 });
 
 const registry = (...ids: string[]) => ids.map((id, i) => ({ id: id as ContainerId, status: 'active' as const, primary: i === 0, created_at: '2026-01-01T00:00:00.000Z' }));

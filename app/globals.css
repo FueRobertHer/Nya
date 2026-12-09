@@ -3597,6 +3597,25 @@ span.meter-fill {
   max-width: 55%;
 }
 
+/* Sharing's account rows (components/Sharing.tsx): the choice says
+   "Balance and transactions" whole. The name and the select share the row
+   where both fit; where they don't (a phone, or the 440px panel on an iPad,
+   whose selects are 16px), the select takes a line of its own, full width,
+   on every row alike. No class starting "share": ad blockers hide those. */
+.peer-level-row {
+  flex-wrap: wrap;
+  row-gap: var(--sp-2);
+}
+
+.peer-level-row > span:first-child {
+  flex: 1 1 140px;
+}
+
+.peer-level-row select {
+  flex: 1 0 auto;
+  max-width: 100%;
+}
+
 .button-pair {
   display: flex;
   gap: 8px;

@@ -3,10 +3,12 @@
 // Your rules on the dashboard (lib/rules.ts): the list, loaded once and
 // replaced by the answer to every change (app/api/rules), and the one rule
 // being made or edited in the rule drawer (components/RuleSheet.tsx), opened
-// from the Rules screen in Settings, Transactions, from "Create a rule from this" on a
-// transaction, or from the offer to file every transaction with a name the way
-// one was just filed. Rules apply on the server, on every read: after a change
-// the dashboard reads the transactions again (`onChanged`).
+// from the Rules screen in Settings, Transactions. A rule made from a
+// transaction ("Create a rule from this", or the offer to file every
+// transaction with a name the way one was just filed) is the drawer's form
+// drawn as a level of the transaction's sheet, on its own draft
+// (draftFromTxn), not this one. Rules apply on the server, on every read:
+// after a change the dashboard reads the transactions again (`onChanged`).
 //
 // A DRAFT is a rule as its form holds it, every value as typed, so a field
 // half filled in is never lost or rewritten under the person's fingers; it
@@ -14,6 +16,8 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { isRuleSet, type Rule, type RuleCondition, type RuleField, type RuleSet } from '@/lib/rules';
+import { nameForRules } from './txn-words';
+import type { Txn } from './MonthBreakdown';
 
 export type DraftCondition = {
   field: RuleField;
@@ -53,6 +57,17 @@ export const blankCondition = (field: RuleField = 'name'): DraftCondition => ({
 /** A new rule's form, with what it was made from. */
 export function newDraft(over: Partial<RuleDraft> = {}): RuleDraft {
   return { conditions: [blankCondition()], set_category: '', set_name: '', add_tags: [], hide: false, enabled: true, ...over };
+}
+
+/** A new rule's form from a transaction (Create a rule from this, or the
+ *  offer after its category changed, `category_id`): prefilled from the row
+ *  as rules read it, the name it had before any rule named it, which a new
+ *  rule's condition matches (a rule never reads another's changes). */
+export function draftFromTxn(t: Pick<Txn, 'name' | 'name_before_rules' | 'category_id'>, category_id?: string): RuleDraft {
+  return newDraft({
+    conditions: [{ field: 'name', op: 'equals', value: nameForRules(t), value2: '', direction: '' }],
+    set_category: category_id ?? t.category_id ?? '',
+  });
 }
 
 /** A saved rule's form. */

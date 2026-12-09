@@ -5,20 +5,24 @@
 // (components/shared-expenses-text.ts rowLine), and the actions in its
 // detail: Share the cost (or Who owes what, once shared), and This paid
 // back... on any posted row. An IOU's row is no transaction: tapping it
-// opens the IOU. Each action opens one of the Shared sheets, which the
-// dashboard mounts on every segment of the tab (SharedSheets, in
-// components/SharedExpensesCard.tsx).
+// opens the IOU. Share the cost is a level of the transaction's sheet
+// (ShareCostLevel, in components/SharedExpensesLoader.tsx); the others open
+// one of the Shared sheets, which the dashboard mounts on every segment of
+// the tab (SharedSheets, in components/SharedExpensesCard.tsx).
 
+import type { ReactNode } from 'react';
 import { formatMoney } from '@/lib/format';
 import { currencyOf } from '@/lib/spending';
 import { Masked } from './HideAmounts';
 import type { SheetAction } from './ActionRows';
+import type { SheetLevel } from './Sheet';
 import type { Txn } from './MonthBreakdown';
 import { rowLine, type Names } from './shared-expenses-text';
 
 export type SharedRowHooks = {
   names: Names;
-  onShare: (t: Txn) => void;
+  /** Share the cost on `t`, drawn as a level of its sheet. */
+  shareLevel: (t: Txn, level: SheetLevel) => ReactNode;
   onPaidBack: (t: Txn) => void;
   onIou: (id: string) => void;
   /** Whether the person owes anyone anything: "This paid…" on money out is
@@ -54,39 +58,19 @@ export function canPayBack(t: Txn, owes: boolean): boolean {
 
 /** The rows a transaction's detail gains for sharing (rows of the sheet's
  *  one list of actions, components/ActionRows.tsx): Share the cost, or Who
- *  owes what once shared, and what it paid back. Each opens a Shared sheet,
- *  then closes this one. */
-export function sharedActions(t: Txn, hooks: SharedRowHooks, onDone: () => void): SheetAction[] {
+ *  owes what once shared, and what it paid back. Each does what the sheet
+ *  gives it for that row: Share the cost opens its level (under the row's
+ *  title), This paid back closes the sheet and opens its own. */
+export function sharedActions(t: Txn, hooks: SharedRowHooks, open: { share: (title: string) => void; paidBack: () => void }): SheetAction[] {
   const shareable = canShare(t);
   const payable = canPayBack(t, hooks.owes);
   const isShared = !!t.shared || (t.split_parts ?? []).some((p) => p.shared);
+  const shareTitle = isShared ? 'Who owes what' : 'Share the cost';
   const amount = t.shared_was ?? t.amount;
   return [
-    ...(shareable
-      ? [
-          {
-            key: 'share',
-            title: isShared ? 'Who owes what' : 'Share the cost',
-            opens: true,
-            onSelect: () => {
-              hooks.onShare(t);
-              onDone();
-            },
-          },
-        ]
-      : []),
+    ...(shareable ? [{ key: 'share', title: shareTitle, opens: true, onSelect: () => open.share(shareTitle) }] : []),
     ...(payable
-      ? [
-          {
-            key: 'paid-back',
-            title: t.settles ? 'What it paid back' : amount < 0 ? 'This paid back…' : 'This paid…',
-            opens: true,
-            onSelect: () => {
-              hooks.onPaidBack(t);
-              onDone();
-            },
-          },
-        ]
+      ? [{ key: 'paid-back', title: t.settles ? 'What it paid back' : amount < 0 ? 'This paid back…' : 'This paid…', opens: true, onSelect: open.paidBack }]
       : []),
   ];
 }

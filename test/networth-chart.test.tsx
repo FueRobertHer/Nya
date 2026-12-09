@@ -603,6 +603,17 @@ describe('NetWorthChart as the hero', () => {
     expect(html).toMatch(/<circle [^>]*fill="var\(--data\)"[^>]*stroke="var\(--canvas\)"/);
   });
 
+  // The outside UX review of Dec 8: "Over past month", "Over year to date"
+  // and "Over since Dec 9, 2025" read badly. The range's own words read
+  // alone, on the hero as on an account's chart.
+  test('the readout says the range in its own words, with nothing before them', () => {
+    const readDate = (node: React.ReactNode) => at(352, node).match(/<span class="chart-readout-date">([^<]*)</)?.[1];
+    expect(readDate(<NetWorthChart hero points={year} initialRange="1M" />)).toBe('Past month');
+    expect(readDate(<NetWorthChart hero points={year} initialRange="YTD" />)).toBe('Year to date');
+    expect(readDate(<NetWorthChart hero points={year} initialRange="ALL" />)).toBe('Since Aug 3, 2025');
+    expect(readDate(<NetWorthChart points={year} initialRange="1M" />)).toBe('Past month');
+  });
+
   // The light accent review: an estimate is told by its dash at full
   // strength. Faded to 75%, the gold read as khaki at 3.1:1 on the page.
   test('an estimated stretch is dashed, never faded', () => {

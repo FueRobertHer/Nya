@@ -263,7 +263,7 @@ describe('Budgets: the bar and its segments', () => {
     act(() => click(whatIf()));
     await settle();
     act(() => type(amount(), '250'));
-    act(() => click(dialog().findAll((e) => e.tagName === 'BUTTON' && e.textContent === 'Done')[0]));
+    act(() => click(dialog().findAll((e) => e.tagName === 'BUTTON' && e.textContent === 'Close')[0]));
     // Slid out and gone from the page.
     await settle(400);
     expect(upcoming().findAll((e) => e.getAttribute('role') === 'dialog')).toHaveLength(0);
@@ -275,7 +275,7 @@ describe('Budgets: the bar and its segments', () => {
     act(() => click(whatIf()));
     await settle();
     expect(amount().value).toBe('250');
-    act(() => click(dialog().findAll((e) => e.tagName === 'BUTTON' && e.textContent === 'Done')[0]));
+    act(() => click(dialog().findAll((e) => e.tagName === 'BUTTON' && e.textContent === 'Close')[0]));
     await settle(400);
     act(() => click(v.tab('Month')));
     act(() => click(v.button('Earlier month')));

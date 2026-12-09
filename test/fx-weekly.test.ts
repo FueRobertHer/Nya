@@ -69,6 +69,7 @@ describe('the week against a usual one', () => {
       connections: [],
       months: [],
       uncategorized: 0,
+      review: 0,
     } as unknown as WeeklyFacts;
     const composed = composeWeekly(facts, { link: 'https://nya.example/', unsubscribe: 'https://nya.example/stop', requested: false, schedule: 1, now: Date.parse('2026-10-12T13:00:00Z') });
     expect(composed.text).toContain("Transactions in BTC aren't counted in that: Nya has no exchange rate for them.");

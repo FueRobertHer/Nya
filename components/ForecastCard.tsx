@@ -619,19 +619,21 @@ export function ForecastView({
         </div>
       </Sheet>
 
+      {/* Nothing to commit: the footer holds only the way out, and the answer
+          sits under Amount, in view on a phone with the keyboard up. */}
       <Sheet
         open={whatIfOpen}
         title="What if I buy…"
         onClose={() => setWhatIfOpen(false)}
         footer={
-          <button type="button" className="btn" onClick={() => setWhatIfOpen(false)}>
-            Done
+          <button type="button" className="btn secondary" onClick={() => setWhatIfOpen(false)}>
+            Close
           </button>
         }
       >
         <div className="stack">
-          <p className="helper">One purchase, on one day, added to the forecast. Nothing is saved.</p>
-          <div className="sheet-form">
+          <p className="helper">How one purchase on one day would change the forecast. Nothing is saved.</p>
+          <div className="sheet-form stack">
             <div className="quick-add-pair">
               <label className="field quick-add-amount">
                 Amount
@@ -650,6 +652,21 @@ export function ForecastView({
                 <input value={position.currency ?? ''} readOnly aria-readonly="true" />
               </label>
             </div>
+            {buyBad && <FieldError id={`${errorId}-buy`}>Enter an amount, like 250 or 1,299.99.</FieldError>}
+            {whatIf && (
+              <>
+                <p className={`forecast-whatif ${whatIf.lowest.balance < 0 ? 'down' : whatIf.lowest.balance < threshold ? 'warn' : ''}`}>
+                  Expected lowest <Masked>{money(whatIf.lowest.balance)}</Masked> {lowestWhen(whatIf)}
+                  <Masked>{moved === 0 ? ', the same as without it.' : `, ${money(Math.abs(moved))} lower than ${money(low.balance)} without it.`}</Masked>
+                </p>
+                {whatIf.belowZero && !forecast.belowZero && <Notice level="critical">With it, the balance is expected to drop below zero {around(whatIf.belowZero)}.</Notice>}
+                {!whatIf.belowZero && whatIf.belowThreshold && !forecast.belowThreshold && (
+                  <Notice level="caution">
+                    With it, the balance is expected below <Masked>{money(threshold)}</Masked> {from(whatIf.belowThreshold)}.
+                  </Notice>
+                )}
+              </>
+            )}
             <label className="field">
               On
               <input
@@ -662,28 +679,13 @@ export function ForecastView({
                 aria-describedby={dateBad ? `${errorId}-buy-day` : undefined}
               />
             </label>
+            {dateBad && (
+              <FieldError id={`${errorId}-buy-day`}>
+                Pick a day from today to {fmtDay(until)}, the end of this {range}-day forecast.
+              </FieldError>
+            )}
           </div>
-          {buyBad && <FieldError id={`${errorId}-buy`}>Enter an amount, like 250 or 1,299.99.</FieldError>}
-          {dateBad && (
-            <FieldError id={`${errorId}-buy-day`}>
-              Pick a day from today to {fmtDay(until)}, the end of this {range}-day forecast.
-            </FieldError>
-          )}
-          {whatIf && (
-            <>
-              <p className={`forecast-whatif ${whatIf.lowest.balance < 0 ? 'down' : whatIf.lowest.balance < threshold ? 'warn' : ''}`}>
-                Expected lowest <Masked>{money(whatIf.lowest.balance)}</Masked> {lowestWhen(whatIf)}
-                <Masked>{moved === 0 ? ', the same as without it.' : `, ${money(Math.abs(moved))} lower than ${money(low.balance)} without it.`}</Masked>
-              </p>
-              {whatIf.belowZero && !forecast.belowZero && <Notice level="critical">With it, the balance is expected to drop below zero {around(whatIf.belowZero)}.</Notice>}
-              {!whatIf.belowZero && whatIf.belowThreshold && !forecast.belowThreshold && (
-                <Notice level="caution">
-                  With it, the balance is expected below <Masked>{money(threshold)}</Masked> {from(whatIf.belowThreshold)}.
-                </Notice>
-              )}
-              <ForecastChart forecast={forecast} whatIf={whatIf} currency={position.currency} threshold={threshold} />
-            </>
-          )}
+          {whatIf && <ForecastChart forecast={forecast} whatIf={whatIf} currency={position.currency} threshold={threshold} />}
         </div>
       </Sheet>
     </section>

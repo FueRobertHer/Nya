@@ -446,6 +446,12 @@ function BudgetRow({ b, currency }: { b: BudgetGroup; currency: string | null })
         <span className="list-row-text">
           <span className="list-row-title">{budgetName(b)}</span>
           {budgetBar(b)}
+          {/* Why its limit is under its categories', in the owner's Budgets' words. */}
+          {b.capped && (
+            <span className="list-row-sub">
+              <span className="badge">Capped by the group’s budget</span>
+            </span>
+          )}
         </span>
         <span className="list-row-value money">
           <Masked>{budgetText(b, currency)}</Masked>
