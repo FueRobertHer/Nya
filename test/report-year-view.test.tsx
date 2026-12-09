@@ -14,7 +14,11 @@ import { localDate } from '@/lib/local-date';
 // test/mini-dom.ts), each request answered here when the test says.
 
 const dom = installDom();
-afterAll(() => dom.uninstall());
+const realFetch = globalThis.fetch;
+afterAll(() => {
+  globalThis.fetch = realFetch;
+  dom.uninstall();
+});
 
 const React = await import('react');
 const { act } = React;
@@ -123,6 +127,12 @@ beforeEach(() => {
 });
 
 const settle = (ms = 30) => act(async () => void (await new Promise((r) => setTimeout(r, ms))));
+/** Settles until `done`, for an answer that takes more than one turn (a
+ *  DELETE, the list read again, then the report asked again). */
+async function until(done: () => boolean) {
+  for (let i = 0; i < 50 && !done(); i++) await settle(10);
+  if (!done()) throw new Error('it never came');
+}
 
 async function mount(search: string) {
   win.location.search = search;
@@ -162,10 +172,19 @@ async function mount(search: string) {
     await act(async () => click(el));
     await settle();
   };
+  /** Forget on the accounts you stopped tracking (its sheet open), and wait
+   *  for the report it asks for again. */
+  const forget = async () => {
+    const button = dom.document.body.findAll((e) => e.tagName === 'BUTTON' && e.textContent.trim() === 'Forget')[0];
+    if (!button) throw new Error('no Forget');
+    const before = asked.length;
+    await act(async () => click(button));
+    await until(() => asked.length > before);
+  };
   /** Whether the report on screen is dimmed as it is made again. */
   const dimmed = () => all((e) => e.getAttribute('class') === 'report-loading' && e.getAttribute('aria-busy') === 'true').length === 1;
   const field = (label: string) => all((e) => e.tagName === 'LABEL' && e.textContent.trim().startsWith(label))[0]?.findAll((e) => e.tagName === 'INPUT')[0];
-  return { host, yearField, selects, year, status, alert, heading, reportsAsked, button, tab, answer, drop, pick, press, dimmed, field, unmount: () => act(async () => root.unmount()) };
+  return { host, yearField, selects, year, status, alert, heading, reportsAsked, button, tab, answer, drop, pick, press, dimmed, field, forget, unmount: () => act(async () => root.unmount()) };
 }
 
 describe('the year the report opens on, with none in the address', () => {
@@ -270,6 +289,20 @@ describe('another year', () => {
     expect(written.at(-1)).toBe(`/reports?kind=year&year=${Y - 1}&currency=EUR`);
     await v.unmount();
   });
+
+  test('another currency that can’t be made: the report stays in its own, and says so', async () => {
+    const both = [row('usd', `${Y - 1}-03-03`, 20, 'USD'), row('eur', `${Y - 1}-03-04`, 10, 'EUR'), row('usd2', `${Y - 1}-04-04`, 5, 'USD')];
+    const v = await mount(`?kind=year&year=${Y - 1}`);
+    await v.answer(made(Y - 1, { rows: both }));
+    await act(async () => type(v.selects()[1], 'EUR'));
+    await settle();
+    await v.drop();
+    expect(v.alert()).toEqual([`Critical: The ${Y - 1} report in EUR couldn’t be made. Check your connection and try again. It is still shown in USD.`]);
+    expect(v.selects()[1].options.find((o) => o.selected)?.getAttribute('value')).toBe('USD');
+    expect(v.dimmed()).toBe(false);
+    expect(written).toEqual([`/reports?kind=year&year=${Y - 1}`]);
+    await v.unmount();
+  });
 });
 
 describe('made again, for the same report', () => {
@@ -280,8 +313,7 @@ describe('made again, for the same report', () => {
     const v = await mount(`?kind=year&year=${Y - 1}&stopped`);
     await v.answer(made(Y - 1, { rows: usd() }));
     expect(written).toEqual([`/reports?kind=year&year=${Y - 1}`]);
-    const forget = dom.document.body.findAll((e) => e.tagName === 'BUTTON' && e.textContent.trim() === 'Forget')[0];
-    await v.press(forget);
+    await v.forget();
     expect(asked.at(-1)!.query.get('year')).toBe(String(Y - 1));
     expect(asked.at(-1)!.query.has('currency')).toBe(false);
     expect(v.dimmed()).toBe(true);
@@ -290,13 +322,24 @@ describe('made again, for the same report', () => {
     await v.unmount();
   });
 
+  test('made again after forgetting an account, and failing: the report shown said to be from before the change', async () => {
+    stoppedAccounts = [STOPPED];
+    const v = await mount(`?kind=year&year=${Y - 1}&stopped`);
+    await v.answer(made(Y - 1, { rows: usd() }));
+    await v.forget();
+    await v.drop();
+    expect(v.alert()).toEqual([`Critical: The ${Y - 1} report couldn’t be made again. Check your connection and try again. The one shown was made before your change.`]);
+    expect(v.heading()).toEqual([`${Y - 1} tax year summary`]);
+    expect(v.dimmed()).toBe(false);
+    await v.unmount();
+  });
+
   test('forgetting an account while another year is made: that year asked again, never the one it replaces', async () => {
     stoppedAccounts = [STOPPED];
     const v = await mount(`?kind=year&year=${Y - 1}&stopped`);
     await v.answer(made(Y - 1, { rows: usd() }));
     await v.pick(String(Y - 2));
-    const forget = dom.document.body.findAll((e) => e.tagName === 'BUTTON' && e.textContent.trim() === 'Forget')[0];
-    await v.press(forget);
+    await v.forget();
     expect(asked.at(-1)!.query.get('year')).toBe(String(Y - 2));
     expect(v.year()).toBe(String(Y - 2));
     expect(v.status()).toEqual([`Making the ${Y - 2} report`]);
@@ -340,6 +383,12 @@ describe('a report that can’t be made', () => {
     await v.answer({ error: 'Failed to make the report' });
     expect(v.alert()).toEqual([`Critical: Failed to make the report. The ${Y - 1} report is still shown.`]);
     expect(v.year()).toBe(String(Y - 1));
+
+    // An answer with no words of its own: said plainly, not blamed on the connection.
+    await v.pick(String(Y - 2));
+    asked.at(-1)!.answer(json(502, {}));
+    await settle();
+    expect(v.alert()).toEqual([`Critical: The ${Y - 2} report couldn’t be made. The ${Y - 1} report is still shown.`]);
 
     // Choosing the year again asks again.
     await v.pick(String(Y - 2));

@@ -254,19 +254,34 @@ export default function ReportsPage() {
     asking.current = f;
     setPending(f);
     setError(null);
-    /** It couldn't be made: say so, and put the controls back to the report
-     *  still on screen, if any, so they never name what isn't there. */
-    const fail = (reason: string | null) => {
+    /** It couldn't be made: say so (the server's words when it gave them,
+     *  `offline` when it couldn't be reached), and put the controls back to
+     *  the report still on screen, if any, so they never name what isn't
+     *  there. That report is another period, the same in another currency,
+     *  or the same made before a change (marking, forgetting): each said as
+     *  it is. */
+    const fail = (reason: string | null, offline: boolean) => {
       const still = shown.current;
-      const why = reason ?? `${sentence(reportWords(f))} couldn’t be made. Check your connection and try again.`;
-      setError(still ? `${wholeSentence(why)} ${sentence(reportWords(formOfReport(still)))} is still shown.` : why);
+      const same = !!still && samePeriod(f, still);
+      const remake = same && (f.currency === null || f.currency === still.currency);
+      const asked = same && !remake ? `${reportWords(f)} in ${f.currency}` : reportWords(f);
+      const what = `${sentence(asked)} couldn’t be made${remake ? ' again' : ''}.`;
+      const why = reason ?? (offline ? `${what} Check your connection and try again.` : what);
+      const kept = !still
+        ? null
+        : !same
+          ? `${sentence(reportWords(formOfReport(still)))} is still shown.`
+          : remake
+            ? 'The one shown was made before your change.'
+            : `It is still shown in ${still.currency}.`;
+      setError(kept ? `${wholeSentence(why)} ${kept}` : why);
       if (still) setForm((cur) => (cur ? { ...cur, ...controlsOf(still) } : cur));
     };
     try {
       const res = await fetch(`/api/reports?${reportQuery(f, tz)}`);
       const body = await res.json().catch(() => ({}));
       if (n !== latest.current) return;
-      if (!res.ok || !body?.report) fail(typeof body?.error === 'string' ? body.error : null);
+      if (!res.ok || !body?.report) fail(typeof body?.error === 'string' ? body.error : null, false);
       else {
         const made = body.report as Report;
         shown.current = made;
@@ -280,7 +295,7 @@ export default function ReportsPage() {
       }
     } catch {
       if (n !== latest.current) return;
-      fail(null);
+      fail(null, true);
     } finally {
       if (n === latest.current) {
         asking.current = null;
