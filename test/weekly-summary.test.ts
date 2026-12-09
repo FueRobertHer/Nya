@@ -536,6 +536,7 @@ const quietFacts = (over: Partial<WeeklyFacts> = {}): WeeklyFacts => ({
   connections: [],
   months: [],
   uncategorized: 0,
+  review: 0,
   ...over,
 });
 const richFacts = (over: Partial<WeeklyFacts> = {}): WeeklyFacts =>
@@ -886,6 +887,23 @@ describe('the summary’s words', () => {
     );
   });
 
+  // The outside UX review of Dec 8: the summary said nothing needed the
+  // person while Home's Needs attention listed transactions to review. In
+  // Home's words, as a count the check lets through.
+  test('transactions waiting for review need attention, in Home’s words, and are never a figure', () => {
+    for (const [n, words] of [
+      [1, '1 transaction to review.'],
+      [12, '12 transactions to review.'],
+      [150, 'over 99 transactions to review.'],
+    ] as const) {
+      const summary = composeWeekly(quietFacts({ review: n }), opts());
+      expect(summary.text).toContain(`\n\n${words}\n\n`);
+      expect(summary.text).not.toContain('Nothing needs your attention');
+      expect(figures(summary)).toEqual([]);
+    }
+    expect(composeWeekly(quietFacts({ review: 0 }), opts()).text).toContain('Nothing needs your attention this week.');
+  });
+
   test('a week with no transactions says so plainly', () => {
     const { subject, text } = composeWeekly(quietFacts({ spending: { kind: 'no_transactions' } }), opts());
     expect(subject).toBe('Your week in Nya: no transactions');
@@ -911,7 +929,7 @@ describe('the summary’s words', () => {
   });
 
   test('a section that couldn’t be read is left out, and says so, never guessed', () => {
-    for (const key of ['spending', 'budgets', 'bills', 'goals', 'connections', 'months', 'uncategorized'] as const) {
+    for (const key of ['spending', 'budgets', 'bills', 'goals', 'connections', 'months', 'uncategorized', 'review'] as const) {
       const { text } = composeWeekly(richFacts({ [key]: UNREAD }), opts());
       expect([key, text.includes("Some of your data couldn't be read, so part of this summary is left out. Open Nya to see it all.")]).toEqual([key, true]);
       expect(text).not.toContain('Nothing needs your attention');
@@ -922,7 +940,7 @@ describe('the summary’s words', () => {
     expect(text).toContain('Goals at their target');
     // Everything unreadable: only the week, the line, the link and the footer.
     const all = composeWeekly(
-      quietFacts({ spending: UNREAD, budgets: UNREAD, bills: UNREAD, goals: UNREAD, connections: UNREAD, months: UNREAD, uncategorized: UNREAD }),
+      quietFacts({ spending: UNREAD, budgets: UNREAD, bills: UNREAD, goals: UNREAD, connections: UNREAD, months: UNREAD, uncategorized: UNREAD, review: UNREAD }),
       opts()
     );
     expect(all.subject).toBe('Your week in Nya: October 5 to 11');

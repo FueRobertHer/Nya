@@ -527,6 +527,13 @@ export function composeWeekly(f: WeeklyFacts, o: ComposeOptions): ComposedSummar
     attention = true;
   }
 
+  // As Home's Needs attention says it, so the two agree.
+  if (isUnread(f.review)) unread = true;
+  else if (f.review > 0) {
+    paragraphs.push(`${plural(f.review, 'transaction')} to review.`);
+    attention = true;
+  }
+
   if (unread) paragraphs.push("Some of your data couldn't be read, so part of this summary is left out. Open Nya to see it all.");
   else if (!attention) paragraphs.push('Nothing needs your attention this week.');
 

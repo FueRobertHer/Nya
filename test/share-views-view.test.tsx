@@ -441,6 +441,27 @@ describe('each caveat at the level the owner’s own screens give it, under its 
     expect(levelOf(card({ budgets: { unreadable: true } }), 'Sam’s budgets couldn’t be read just now, so none of it is shown.')).toBe('caution');
   });
 
+  // The outside UX review of Dec 8: a group under its categories' total, with
+  // nothing saying why. The owner's Budgets badge, in its words, on the group.
+  test('a group capped by its own budget says so under its meter, as the owner’s Budgets does', () => {
+    const capped = {
+      name: 'Food',
+      pct: 71,
+      label: '71%',
+      over: false,
+      spent: 42.5,
+      limit: 60,
+      capped: true as const,
+      categories: [{ name: 'Food and drink', pct: 43, label: '43%', over: false, spent: 42.5, limit: 100 }],
+    };
+    const html = card({ budgets: { ...bu, months: [{ ...bu.months[0], groups: [capped] }, bu.months[1]] } });
+    expect(html).toContain('<span class="list-row-sub"><span class="badge">Capped by the group’s budget</span></span>');
+    expect(before(html, 'Food', 'Capped by the group’s budget')).toBe(true);
+    expect(before(html, 'Capped by the group’s budget', 'Food and drink')).toBe(true);
+    // Only the group it caps.
+    expect(text(card()).includes('Capped by')).toBe(false);
+  });
+
   test('a budget past its limit is amber, never red, and says Over in a word, with amounts hidden too', () => {
     const over = { name: 'Fun', pct: 117, label: '117%', over: true, spent: 350, limit: 300 };
     const near = { name: 'Food', pct: 90, label: '90%', over: false, spent: 90, limit: 100 };

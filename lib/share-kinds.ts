@@ -390,7 +390,17 @@ export type HoldingsView = {
 /** A budget: how much of what is available is spent (a whole percent; null
  *  when nothing is available), whether it is over, and at "amounts" the two. */
 export type BudgetLine = { name: string; pct: number | null; label: string | null; over: boolean; spent?: number; limit?: number };
-export type BudgetGroup = BudgetLine & { categories?: BudgetLine[] };
+export type BudgetGroup = BudgetLine & {
+  categories?: BudgetLine[];
+  /** The group's own budget is under its categories' added up, so it caps
+   *  them (lib/budget-set.ts, the reconcile rule, over what is available), as
+   *  the owner's Budgets badge says it. Only at "amounts" by category, where
+   *  the group's limit and its categories' are all shown, so it tells nothing
+   *  they don't: as progress, or by group alone, it would tell how amounts
+   *  never shown compare, and the other way round (its categories binding)
+   *  that the group has a larger budget of its own. */
+  capped?: true;
+};
 export type BudgetsMonth = {
   month: string;
   total: BudgetLine;
