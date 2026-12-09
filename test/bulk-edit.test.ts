@@ -1,4 +1,4 @@
-import { describe, expect, test, mock, beforeEach, afterEach } from 'bun:test';
+import { describe, expect, test, mock, spyOn, beforeEach, afterEach } from 'bun:test';
 import { FakeRedis, storageMock, TEST_CTX, ctxKey, registerTestContainer, unscopedDataKeys } from './fake-redis';
 
 // One change to many transactions at once (app/api/transactions/bulk,
@@ -66,7 +66,8 @@ const { ensureTag } = await import('@/lib/tags-store');
 const { approvalStore } = await import('@/lib/review-store');
 const { approvalInputOf } = await import('@/lib/review-layer');
 const { PART_PREFIX } = await import('@/lib/split-rows');
-const { MAX_BULK, openUndo, sealUndo } = await import('@/lib/bulk-edit');
+const bulkEditModule = await import('@/lib/bulk-edit');
+const { MAX_BULK, openUndo, sealUndo } = bulkEditModule;
 
 function account(id: string) {
   return {
@@ -413,6 +414,67 @@ describe('many rows, past one batch of sixteen', () => {
     const done = await quietly(() => bulk({ action: 'exclude', rows: [{ transaction_id: 't_a' }, { transaction_id: 't_c' }, { transaction_id: typed }] }));
     expect(statuses(done.body)).toEqual({ t_a: 'saved', t_c: 'refused: unreadable', [typed]: 'saved' });
     expect(await fake.hget(ctxKey('transaction-annotations'), 't_c')).toBe('not a sealed value');
+  });
+});
+
+describe('parts failing', () => {
+  const approved = (category_id: string) => ({ version: 1, approved_at: new Date().toISOString(), amount: 6.45, currency: 'USD', category_id, name: 'Starbucks' }) as any;
+  const overrideEntry = (id: string, approval: boolean) => ({
+    kind: 'override' as const,
+    transaction_id: id,
+    before: null,
+    after: 'home improvement',
+    ...(approval ? { approval: { id, before: catId('transportation'), after: catId('home improvement') } } : {}),
+  });
+
+  test('approvals failing after a row is put back answer what was done, in every batch', async () => {
+    await setOverride(ctx, 't_a', 'home improvement');
+    // t_a comes back; sixteen more were back already (an Undo sent again).
+    const entries = [overrideEntry('t_a', true), ...Array.from({ length: 16 }, (_, i) => overrideEntry(`t_n${i}`, true))];
+    fake.beforeEval = (_script, keys) => {
+      if (keys[0].endsWith('transaction-approvals')) throw new Error('storage unreachable');
+    };
+    const undone = await quietly(async () => undo(await sealUndo(ctx, entries)));
+    fake.beforeEval = null;
+    expect(undone.status).toBe(200);
+    expect(undone.body.incomplete).toBe(true);
+    expect(new Set(Object.values(statuses(undone.body)))).toEqual(new Set(['not_reached']));
+    expect(await getOverride(ctx, 't_a')).toBeNull();
+  });
+
+  test('an approval that can’t be read is left as it is; the rest come back', async () => {
+    await setOverride(ctx, 't_a', 'home improvement');
+    await setOverride(ctx, 't_c', 'home improvement');
+    await approvalStore.set(ctx, 't_a', approved(catId('home improvement')));
+    await fake.hset(ctxKey('transaction-approvals'), { t_c: 'not a sealed value' });
+    const undone = await quietly(async () => undo(await sealUndo(ctx, [overrideEntry('t_a', true), overrideEntry('t_c', true)])));
+    expect(undone.body.incomplete).toBeUndefined();
+    expect(statuses(undone.body)).toEqual({ t_a: 'restored', t_c: 'restored' });
+    expect((await approvalStore.get(ctx, 't_a'))!.category_id).toBe(catId('transportation'));
+    expect(await fake.hget(ctxKey('transaction-approvals'), 't_c')).toBe('not a sealed value');
+    expect(await getOverride(ctx, 't_c')).toBeNull();
+  });
+
+  test('an Undo that can’t be sealed still answers what was saved', async () => {
+    const seal = spyOn(bulkEditModule, 'sealUndo').mockRejectedValue(new Error('key store unreachable'));
+    try {
+      const done = await quietly(() => bulk({ action: 'exclude', rows: [{ transaction_id: 't_a' }] }));
+      expect(done.status).toBe(200);
+      expect(statuses(done.body)).toEqual({ t_a: 'saved' });
+      expect(done.body.undo).toBeNull();
+      expect(done.body.undo_unavailable).toBe(true);
+    } finally {
+      seal.mockRestore();
+    }
+  });
+
+  test('an override under a key the deployment no longer has fails the change, not the row', async () => {
+    const sealedAway = 'A'.repeat(44); // a value under the original key, as a replaced key reads it
+    await fake.hset(ctxKey('txn-category-overrides'), { t_a: sealedAway });
+    const done = await quietly(() => bulk({ action: 'category', category_id: catId('home improvement'), rows: [{ transaction_id: 't_a' }, { transaction_id: 't_c' }] }));
+    expect(done.status).toBeGreaterThanOrEqual(500);
+    expect(await fake.hget(ctxKey('txn-category-overrides'), 't_a')).toBe(sealedAway);
+    expect(await getOverride(ctx, 't_c')).toBeNull();
   });
 });
 
