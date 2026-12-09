@@ -12,9 +12,11 @@ import { cardOf } from './shared-expenses-fixture';
 // as the close button and the backdrop do. Saved, it ends as it always did:
 // the sheet closes, focus back on the list's row. The close button or the
 // backdrop close the whole sheet from the level. Each form as the app wires
-// it: Split and Group by the sheet itself, Share the cost through its lazily
-// loaded part, the rule's form as the dashboard draws it. Used as a person
-// would (react-dom/client over test/mini-dom.ts).
+// it: Split and Group by the sheet itself, the rule's form as the dashboard
+// draws it, and Share the cost's form as its lazily loaded part draws it
+// (ShareCostLevel), here without that part: loading it would leave it loaded
+// for test/lazy-parts.test.tsx in the same process, which needs it not yet
+// asked for. Used as a person would (react-dom/client over test/mini-dom.ts).
 
 const dom = installDom();
 const sent: { url: string; method: string; body: unknown }[] = [];
@@ -42,7 +44,7 @@ const { createRoot } = trackRoots(require('react-dom/client') as typeof import('
 const { default: MonthBreakdown } = await import('@/components/MonthBreakdown');
 const { default: RuleSheet } = await import('@/components/RuleSheet');
 const { useRules } = await import('@/components/rules-state');
-const { ShareCostLevel, sharedExpensesPart } = await import('@/components/SharedExpensesLoader');
+const { default: ShareCostSheet } = await import('@/components/ShareCostSheet');
 const { expandSplitsAndGroups } = await import('@/lib/split-rows');
 const { indexTaxonomy } = await import('@/lib/categories');
 const { emptyRuleSet } = await import('@/lib/rules');
@@ -52,10 +54,6 @@ type SharedExpenses = import('@/components/shared-expenses-state').SharedExpense
 type SharedRowHooks = import('@/components/SharedRows').SharedRowHooks;
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
-// Share the cost's code, as Activity has it once it opens: loaded before the
-// fake clock, on which an import never arrives.
-await sharedExpensesPart.load();
 
 const { taxonomy } = categoriesFor({}, { words: ['groceries', 'household', 'restaurants'] });
 const ix = indexTaxonomy(taxonomy);
@@ -142,7 +140,7 @@ const hooks: SharedRowHooks = {
     ['alex', 'Alex Smith'],
     ['sam', 'Sam Lee'],
   ]),
-  shareLevel: (t, level) => <ShareCostLevel t={t} shared={sharedState} level={level} />,
+  shareLevel: (t, level) => <ShareCostSheet t={t} shared={sharedState} onClose={level.onDone} level={level} />,
   onPaidBack: () => {},
   onIou: () => {},
   owes: false,
@@ -150,15 +148,21 @@ const hooks: SharedRowHooks = {
 
 let splitsChanged = 0;
 let rulesChanged = 0;
-/** Activity's list, wired as components/Dashboard.tsx wires it. */
-function Activity() {
+/** Ends the list's read again with its skeleton, for `spinner`. */
+let readAgain = () => {};
+/** Activity's list, wired as components/Dashboard.tsx wires it; with
+ *  `spinner`, a rule saved reads the list again behind its skeleton, as the
+ *  dashboard's loadTransactions does. */
+function Activity({ spinner = false }: { spinner?: boolean }) {
   const rules = useRules();
   const [txns] = React.useState(served);
+  const [loading, setLoading] = React.useState(false);
+  readAgain = () => setLoading(false);
   return (
     <MonthBreakdown
       txns={txns}
       notes={[]}
-      loading={false}
+      loading={loading}
       taxonomy={taxonomy}
       tags={[]}
       onRecategorize={() => {}}
@@ -166,18 +170,28 @@ function Activity() {
       onSplitsChanged={() => void splitsChanged++}
       shared={hooks}
       ruleLevel={(draft, level) => (
-        <RuleSheet rules={rules} taxonomy={taxonomy} tags={[]} accounts={[]} onChanged={() => void rulesChanged++} level={{ ...level, draft }} />
+        <RuleSheet
+          rules={rules}
+          taxonomy={taxonomy}
+          tags={[]}
+          accounts={[]}
+          onChanged={() => {
+            rulesChanged++;
+            if (spinner) setLoading(true);
+          }}
+          level={{ ...level, draft }}
+        />
       )}
     />
   );
 }
 
 const classOf = (e: FakeElement) => (e.getAttribute('class') ?? '').split(' ');
-function mount() {
+function mount({ spinner = false } = {}) {
   const host = dom.document.createElement('div');
   dom.document.body.appendChild(host);
   const root = createRoot(host as unknown as HTMLElement);
-  act(() => root.render(<Activity />));
+  act(() => root.render(<Activity spinner={spinner} />));
   const all = (test: (e: FakeElement) => boolean) => host.findAll(test);
   /** Every sheet on the page, open or sliding out. */
   const dialogs = () => all((e) => e.getAttribute('role') === 'dialog');
@@ -365,6 +379,21 @@ describe('saved, a level ends as its sheet of its own did: the sheet closes', ()
     expect(body.rule.actions).toEqual({ set_category: cat('groceries') });
     expect(rulesChanged).toBe(1);
     await expectClosed(v, 'Whole Foods');
+    v.unmount();
+  });
+
+  test('a rule saved as the dashboard saves it, the list read again behind its skeleton: the sheet goes with the list, and doesn’t come back', async () => {
+    const v = mount({ spinner: true });
+    await v.open('Whole Foods');
+    await v.press(v.action('Create a rule from this'));
+    await settle(500);
+    await v.press(v.button('Make rule', v.footer()));
+    expect(v.dialogs()).toHaveLength(0);
+    expect(v.row('Whole Foods')).toBeNull();
+    act(() => readAgain());
+    await settle(400);
+    expect(v.row('Whole Foods')).not.toBeNull();
+    expect(v.dialogs()).toHaveLength(0);
     v.unmount();
   });
 });
