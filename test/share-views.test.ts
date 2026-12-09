@@ -82,6 +82,7 @@ const { allocationSettingsStore } = await import('@/lib/allocation-settings');
 const { accessLogStore } = await import('@/lib/access-log');
 const { weeklySettingStore } = await import('@/lib/weekly-summary/store');
 const { setBudgets } = await import('@/lib/budgets');
+const { loadBudgets, saveBudgets } = await import('@/lib/budget-store');
 const { encodeJsonBlob } = await import('@/lib/blob');
 const { SHARED_READS_PER_WINDOW } = await import('@/lib/share-rules');
 const { connectWithoutTransactions } = await import('./api-fixture');
@@ -534,6 +535,27 @@ describe('budgets', () => {
       expect(Object.keys(m.total).sort()).toEqual(['label', 'name', 'over', 'pct']);
       for (const g of m.groups) expect(Object.keys(g).sort()).toEqual(['label', 'name', 'over', 'pct']);
     }
+  });
+
+  // The outside UX review of Dec 8: a group whose own budget caps its
+  // categories showed a limit under theirs with nothing saying why. It says
+  // so as the owner's Budgets does, only where the partner sees both limits
+  // in amounts: elsewhere it would tell them how amounts never shown compare.
+  test('a group capped by its own budget says so, at amounts by category only', async () => {
+    const { budgets, taxonomy } = await loadBudgets(ctx);
+    const food = taxonomy.categories.find((c) => c.name.toLowerCase() === 'food and drink')!;
+    await saveBudgets(ctx, { ...budgets, groups: { ...budgets.groups, [food.group]: { amount: 60 } } }, taxonomy);
+    const capped = async (budgets: Record<string, string>) => {
+      await shareViews({ budgets });
+      return (await partnerViews()).budgets.months.map((m: any) => m.groups.filter((g: any) => g.capped).map((g: any) => [g.name, g.limit, g.categories?.map((c: any) => c.limit)]));
+    };
+    const name = taxonomy.groups.find((g) => g.id === food.group)!.name;
+    for (const shown of await capped({ detail: 'amounts', by: 'category' })) expect(shown).toEqual([[name, 60, [100]]]);
+    for (const detail of ['progress', 'amounts'])
+      for (const by of ['group', 'category']) {
+        if (detail === 'amounts' && by === 'category') continue;
+        expect([detail, by, await capped({ detail, by })]).toEqual([detail, by, [[], []]]);
+      }
   });
 });
 

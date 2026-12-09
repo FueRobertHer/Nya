@@ -428,6 +428,9 @@ async function budgetsView(theirs: Ctx, s: BudgetsShare, today: string): Promise
     const groups: BudgetGroup[] = answer.groups.map((g) => ({
       ...budgetLine(displayName(g.name), g.spent, g.available, s),
       ...(s.by === 'category' ? { categories: categoriesOf.get(groupKey(g.id, g.name)) ?? [] } : {}),
+      // Its limit under its categories' added up, explained as the owner's
+      // Budgets explains it, only where both are shown (BudgetGroup.capped).
+      ...(s.detail === 'amounts' && s.by === 'category' && g.available_reconcile?.binds === 'group' ? { capped: true as const } : {}),
     }));
     const carriesUncertain = [...answer.budgets, ...answer.groups].some((b) => (b.rollover?.uncertain_months.length ?? 0) > 0);
     return {

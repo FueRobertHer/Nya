@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { DemoDataView, DemoResetProgress, demoResetStatus, loadedText, shownScenario, type DemoInfo } from '@/components/DemoDataCard';
+import { DemoDataView, DemoResetProgress, DemoResetQuestion, demoResetStatus, loadedText, shownScenario, type DemoInfo } from '@/components/DemoDataCard';
 
 const noop = () => {};
 const INFO: Extract<DemoInfo, { demo: true }> = {
@@ -125,5 +125,15 @@ describe('DemoDataView', () => {
     expect(html).toContain('role="status"');
     expect(html).toContain('class="demo-progress-bar"');
     expect(html).toContain('Connecting sandbox banks and syncing a year of transactions… (24s)');
+  });
+
+  // The outside UX review of Dec 8: the question said the account's
+  // connections to other people end, but the reset shares Alex and Sam with
+  // each other again (lib/demo-seed/household.ts). It says both.
+  test('the reset asks with what happens to sharing: the other demo account again, anyone else ended', () => {
+    const t = renderToStaticMarkup(<DemoResetQuestion title="Two-income household" />).replace(/<[^>]+>/g, '').replace(/\s+/g, ' ');
+    expect(t).toContain('Replace everything in this demo account with Two-income household?');
+    expect(t).toContain('Sharing goes back to the scenario’s own, with the other demo account, and any other connection ends.');
+    expect(t).not.toContain('connections to other people end');
   });
 });

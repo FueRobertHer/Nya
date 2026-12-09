@@ -235,9 +235,15 @@ describe('the what-if sheet', () => {
     act(() => click(v.button('What if I buy…')!));
     await settle();
     expect(v.dialog()!.getAttribute('aria-label')).toBe('What if I buy…');
-    expect(v.dialog()!.textContent).toContain('One purchase, on one day, added to the forecast. Nothing is saved.');
+    // Nothing changes on the card behind it, so nothing says it is added there.
+    expect(v.dialog()!.textContent).toContain('How one purchase on one day would change the forecast. Nothing is saved.');
+    expect(v.dialog()!.textContent).not.toContain('added to the forecast');
+    // Its parts in order, by their classes.
+    const form = v.dialog()!.findAll((e) => (e.getAttribute('class') ?? '').split(' ').includes('sheet-form'))[0];
+    const parts = () => form.childNodes.map((n) => ((n as FakeElement).getAttribute?.('class') ?? '').split(' ').slice(0, 2).join(' '));
     act(() => type(v.field('Amount')!, 'lots'));
     expect(v.notices()).toEqual(['field: Enter an amount, like 250 or 1,299.99.']);
+    expect(parts()).toEqual(['quick-add-pair', 'field-error', 'field']);
     act(() => type(v.field('Amount')!, '350'));
     act(() => type(v.field('On')!, '2026-12-01'));
     expect(v.notices()).toEqual(['field: Pick a day from today to Nov 8, the end of this 30-day forecast.']);
@@ -245,13 +251,18 @@ describe('the what-if sheet', () => {
     act(() => type(v.field('On')!, '2026-10-10'));
     expect(v.dialog()!.textContent).toContain('Expected lowest $50.00 around Oct 15, $350.00 lower than $400.00 without it.');
     expect(v.notices()).toEqual(['caution: Caution: With it, the balance is expected below $100.00 from around Oct 15.']);
+    // The answer and what it says under Amount, before the day: in view on a
+    // phone with the keyboard up (the outside UX review of Dec 8).
+    expect(parts()).toEqual(['quick-add-pair', 'forecast-whatif warn', 'notice caution', 'field']);
     // Below zero with it: critical.
     act(() => type(v.field('Amount')!, '500'));
     expect(v.notices()).toEqual(['critical: Critical: With it, the balance is expected to drop below zero around Oct 15.']);
-    // Done, at its foot.
-    const done = v.button('Done', v.dialog()!)!;
-    expect(done.getAttribute('class')).toBe('btn');
-    act(() => click(done));
+    expect(parts()).toEqual(['quick-add-pair', 'forecast-whatif down', 'notice critical', 'field']);
+    // Nothing to commit: its foot holds only the way out.
+    const foot = v.dialog()!.findAll((e) => (e.getAttribute('class') ?? '').split(' ').includes('sheet-footer'))[0];
+    expect(foot.findAll((e) => e.tagName === 'BUTTON').map((b) => [b.textContent, b.getAttribute('class')])).toEqual([['Close', 'btn secondary']]);
+    expect(v.button('Done', v.dialog()!)).toBeNull();
+    act(() => click(v.button('Close', foot)!));
     await settle(400);
     expect(v.dialog()).toBeNull();
     v.unmount();

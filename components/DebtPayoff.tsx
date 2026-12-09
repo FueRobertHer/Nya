@@ -811,16 +811,20 @@ function PlanSummary({
     );
   }
 
-  // Keyed by which sentence each is, never by its words.
-  const lines: { key: string; text: string }[] = [];
+  // Keyed by which sentence each is, never by its words. A line that saves
+  // something is green, the color of a gain; one that saves nothing is plain
+  // helper text, since nothing is gained (docs/design/guidelines.md, Color).
+  const lines: { key: string; text: string; saves: boolean }[] = [];
   if (extraCents > 0 && plan.extraSaved) {
     const { interestCents, months } = plan.extraSaved;
+    const saving = interestCents === null || months === null ? null : savingText(interestCents, months, money);
     lines.push({
       key: 'extra',
       text:
-        interestCents === null || months === null
+        saving === null
           ? `Without the extra ${money(extraCents)} a month, these debts aren't paid off within ${HORIZON_YEARS} years.`
-          : `The extra ${money(extraCents)} a month saves ${savingText(interestCents, months, money) || 'nothing here'}.`
+          : `The extra ${money(extraCents)} a month saves ${saving || 'nothing here'}.`,
+      saves: saving !== '',
     });
   }
   const neverOnMinimums = comparison.minimums.debts.filter((d) => d.months === null).map((d) => nameOf(d.id));
@@ -828,7 +832,8 @@ function PlanSummary({
     lines.push({
       key: 'never-on-minimums',
       text:
-        `Against paying only the minimums: this clears ${listNames(neverOnMinimums)}, which minimums alone don't within ${HORIZON_YEARS} years.`
+        `Against paying only the minimums: this clears ${listNames(neverOnMinimums)}, which minimums alone don't within ${HORIZON_YEARS} years.`,
+      saves: true,
     });
   } else {
     const { interestCents, months } = plan.saved;
@@ -838,7 +843,8 @@ function PlanSummary({
       text:
         saving
           ? `Against paying only the minimums, this saves ${saving}.`
-          : 'The same as paying only the minimums. An extra amount each month pays it off sooner.'
+          : 'The same as paying only the minimums. An extra amount each month pays it off sooner.',
+      saves: saving !== '',
     });
   }
 
@@ -849,7 +855,7 @@ function PlanSummary({
     only ? `${only} only` : null,
   ].filter(Boolean);
   return (
-    <>
+    <div className="stack tight">
       <div className="summary-row">
         <div>
           <div className="total-label">{complete ? 'Debt-free' : 'Paid off'}</div>
@@ -865,12 +871,18 @@ function PlanSummary({
           <div className="as-of">{STRATEGY_LABEL[strategy].toLowerCase()} order</div>
         </div>
       </div>
-      {lines.map((l) => (
-        <div className="status-note" key={l.key}>
-          <Masked>{l.text}</Masked>
-        </div>
-      ))}
-    </>
+      {lines.map((l) =>
+        l.saves ? (
+          <div className="status-note" key={l.key}>
+            <Masked>{l.text}</Masked>
+          </div>
+        ) : (
+          <p className="helper" key={l.key}>
+            <Masked>{l.text}</Masked>
+          </p>
+        )
+      )}
+    </div>
   );
 }
 

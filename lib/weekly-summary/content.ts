@@ -45,6 +45,13 @@
 //     tabs say it (lib/rollover.ts monthGapsOf).
 //   UNCATEGORIZED: the week's transactions from SimpleFIN with no category,
 //     the one count the app keeps of rows waiting for one (lib/spending.ts).
+//   REVIEW: with the review queue on, how many transactions wait for review,
+//     whatever their week, counted as Home's Needs attention counts them
+//     (lib/review-layer.ts countToReview), so the email never says nothing
+//     needs the person while Home lists some. With the queue off, none.
+//     UNREAD when the queue's settings couldn't be read (nothing is marked
+//     then), or, with it on, when some approvals couldn't be read (those
+//     rows' review isn't known): a count would be a guess.
 // A section whose store couldn't be read is UNREAD: left out, and the email
 // says some of the data couldn't be read rather than guessing.
 
@@ -59,6 +66,7 @@ import { OUTAGE_NOTICE_DAYS, elapsedDays } from '../connection-notices';
 import type { ProjectionStatus } from '../goal-projection';
 import { dayIn } from '../report/period';
 import { tidy } from '../totals';
+import { countToReview, type Reviewed } from '../review-layer';
 import type { Weekday } from './settings';
 
 /** A section whose store couldn't be read. */
@@ -164,6 +172,8 @@ export type WeeklyFacts = {
    *  "Lunch Flow", or both), so nobody is told of one they don't use; both
    *  when absent (facts gathered before it was kept). */
   uncategorized_from?: string;
+  /** Transactions waiting for review, with the review queue on (see REVIEW). */
+  review: number | Unread;
 };
 
 // ---- Spending ----
@@ -401,4 +411,14 @@ export function uncategorizedFact(rows: readonly (Countable & { date: string; so
  *  as the words name them (lib/spending.ts uncategorizedFrom). */
 export function uncategorizedSourcesFact(rows: readonly (Countable & { date: string; source?: string | null })[], first: string, last: string): string {
   return uncategorizedFrom(rows.filter((t) => t.date >= first && t.date <= last));
+}
+
+// ---- Review ----
+
+/** How many transactions wait for review, as Home counts them: the rows the
+ *  read layer marked, which it marks only with the queue on; UNREAD when
+ *  that can't be known (see REVIEW). */
+export function reviewFact(rows: Iterable<Reviewed>, queue: { on: boolean; unread: boolean; unknown: number }): number | Unread {
+  if (queue.unread || (queue.on && queue.unknown > 0)) return UNREAD;
+  return countToReview(rows);
 }

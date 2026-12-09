@@ -797,7 +797,7 @@ export function ConnectionView({
           <div key={institution} className="institution-group">
             <p className="institution-name">{institution}</p>
             {list.map((a) => (
-              <div key={a.id} className="peer-row">
+              <div key={a.id} className="peer-row peer-level-row">
                 <span>
                   {a.name ?? a.label}
                   {a.waiting && (

@@ -7,7 +7,9 @@
 //   readActivity (lib/api-read.ts)       the Activity tab's rows as stored, and
 //                                        the rows before them recurring
 //                                        detection needs: spending, bills,
-//                                        what has no category;
+//                                        what has no category, and what waits
+//                                        for review (marked by the read layer
+//                                        only with the queue on);
 //   readBudgetMonth (lib/budget-month.ts) the month as the Budgets tab works it
 //                                        out, rollover and all, and what says
 //                                        whether a month is complete;
@@ -51,6 +53,7 @@ import {
   goalsFact,
   isUnread,
   monthsFact,
+  reviewFact,
   spendingFact,
   uncategorizedFact,
   uncategorizedSourcesFact,
@@ -159,6 +162,7 @@ export async function gatherWeekly(ctx: Ctx, opts: GatherOptions): Promise<Weekl
     months: facts === null ? UNREAD : monthsFact([monthOf(first), month, thisMonth], facts),
     uncategorized: isUnread(activity) ? UNREAD : uncategorizedFact(activity.rows, first, last),
     ...(isUnread(activity) ? {} : { uncategorized_from: uncategorizedSourcesFact(activity.rows, first, last) }),
+    review: isUnread(activity) ? UNREAD : reviewFact(activity.rows, activity.review),
   };
 }
 
