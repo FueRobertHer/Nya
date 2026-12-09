@@ -16,9 +16,11 @@
 // read for another period: where a read starts decides where a split, a group
 // or a shared expense that crosses that day is placed, and what the read's
 // notes count (lib/activity.ts finishActivity), and a SimpleFIN bank's
-// history is said to be still importing from it (lib/report/read.ts). So this
-// year is read on its own, and only when last year is short, which is when
-// it can be chosen.
+// history is said to be still importing from it (lib/report/read.ts). So each
+// year is read on its own, both at once, so the wait is one read's, not two
+// one after the other. This year's is used only when last year is short,
+// which is when it can be chosen; otherwise it is never waited for, and its
+// failing fails nothing.
 //
 // READ ONLY, as every report is: nothing here writes anything.
 
@@ -58,8 +60,13 @@ export async function readDefaultYearReport(
   periods: { last: Period; current: Period },
   opts: { currency?: string | null; now?: number } = {}
 ): Promise<Report> {
-  const last = await readReport(ctx, periods.last, opts);
+  const lastRead = readReport(ctx, periods.last, opts);
+  const currentRead = readReport(ctx, periods.current, opts);
+  // Handled here too, so a failure of the read the answer may not need is
+  // never an unhandled rejection; awaited below, it still throws.
+  currentRead.catch(() => {});
+  const last = await lastRead;
   if (activeMonths(last) >= 3) return last;
-  const current = await readReport(ctx, periods.current, opts);
+  const current = await currentRead;
   return shouldPreferCurrentYear(last, current) ? current : last;
 }
