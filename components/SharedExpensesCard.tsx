@@ -663,6 +663,10 @@ export default function SharedExpensesCard({
   );
 }
 
+/** Share the cost as a level of a transaction's sheet: its code comes with
+ *  this part's (components/SharedExpensesLoader.tsx ShareCostLevel). */
+export { ShareCostSheet };
+
 /** Every sheet the card opens, and the rows of Activity's list open too
  *  (Share the cost, This paid back, an IOU's row): mounted on every segment,
  *  so a row on Transactions opens its sheet while the card is on Shared. */

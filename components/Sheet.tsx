@@ -134,6 +134,16 @@ export function focusInsteadOf(opener: Element, to: () => HTMLElement | null) {
   insteadOf.set(opener, to);
 }
 
+/** A form drawn as a level of another object's sheet rather than as a sheet
+ *  of its own (a transaction's Split, in components/TransactionSheet.tsx):
+ *  its body in the sheet's, its buttons in the sheet's footer (SheetFooter),
+ *  its title and back arrow in the sheet's header. `onBack` is its way out
+ *  (Cancel), back to the level it came from; `onDone` ends it once it has
+ *  saved, closing the sheet; `onState` tells the sheet its title and whether
+ *  a save is out, so the sheet's back arrow and close wait for it as the
+ *  form's own buttons do. */
+export type SheetLevel = { onBack: () => void; onDone: () => void; onState: (title: string, busy: boolean) => void };
+
 /** A sheet's footer, as its body's levels see it: where to draw, and a way to
  *  ask the sheet for one. */
 type FooterSlot = { node: HTMLDivElement | null; claim: () => () => void };

@@ -13,9 +13,13 @@
 // lib/split-rows.ts), so saving places it; and so is the difference on a row
 // imported from a file whose split was saved at the amount of the bank's
 // transaction that stood for it, once none does.
+//
+// From a transaction's sheet it is a level of that sheet (`level`), whose
+// Cancel and back arrow go back to the transaction; from Card Mode and a
+// part's Edit split, a sheet of its own.
 
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Sheet } from './Sheet';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Sheet, SheetFooter, type SheetLevel } from './Sheet';
 import ActionRows from './ActionRows';
 import CategoryPicker from './CategoryPicker';
 import type { Txn } from './MonthBreakdown';
@@ -107,6 +111,7 @@ export default function SplitSheet({
   taxonomy,
   onClose,
   onSaved,
+  level,
 }: {
   /** The transaction to split, or one split already, put back whole with its
    *  parts (lib/split-rows.ts bankRows); null when closed. */
@@ -115,6 +120,9 @@ export default function SplitSheet({
   onClose: () => void;
   /** After a save or an unsplit: the list is read again. */
   onSaved: () => void;
+  /** Drawn as a level of another sheet: Cancel goes back, and a save ends
+   *  it there. */
+  level?: SheetLevel;
 }) {
   // From the transaction it opens on (and afresh each time it opens on one).
   const [drafts, setDrafts] = useState<Draft[]>(() => (t ? startingParts(t, taxonomy.uncategorized) : []));
@@ -129,6 +137,12 @@ export default function SplitSheet({
   const opener = useRef<HTMLButtonElement>(null);
   const keep = useRef<HTMLButtonElement>(null);
   const said = useRef<HTMLParagraphElement>(null);
+  const title = (t?.split_parts?.length ?? 0) > 0 ? 'Edit split' : 'Split transaction';
+  // As a level, the sheet it is drawn in says its title, and waits while it saves.
+  const onState = level?.onState;
+  useLayoutEffect(() => onState?.(title, saving), [onState, title, saving]);
+  const back = level?.onBack ?? onClose;
+  const done = level?.onDone ?? onClose;
 
   // Asking to unsplit: focus on Keep the split, in the footer, and what goes
   // with the split in view, under its row.
@@ -146,7 +160,7 @@ export default function SplitSheet({
     setConfirming(false);
   }, [t, taxonomy.uncategorized]);
 
-  if (!t) return <Sheet open={false} title="Split" onClose={onClose}>{null}</Sheet>;
+  if (!t) return level ? null : <Sheet open={false} title="Split" onClose={onClose}>{null}</Sheet>;
 
   const currency = currencyOf(t);
   const scale = unitScale(currency);
@@ -176,7 +190,7 @@ export default function SplitSheet({
       const res = await fetch('/api/transaction-splits', { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       if (res.ok) {
         onSaved();
-        onClose();
+        done();
         return true;
       }
       const data = await res.json().catch(() => null);
@@ -247,7 +261,7 @@ export default function SplitSheet({
         </>
       ) : (
         <>
-          <button type="button" className="btn secondary" onClick={onClose} disabled={saving}>
+          <button type="button" className="btn secondary" onClick={back} disabled={saving}>
             Cancel
           </button>
           <button type="button" className="btn" onClick={() => void save()} disabled={!ready || saving} aria-describedby={failed}>
@@ -258,8 +272,8 @@ export default function SplitSheet({
     </>
   );
 
-  return (
-    <Sheet open title={split ? 'Edit split' : 'Split transaction'} onClose={() => !saving && onClose()} footer={footer}>
+  const body = (
+    <>
       <p className="panel-note" style={{ marginTop: 0 }}>
         {shownName(t)}: <Masked>{formatMoney(Math.abs(t.amount), currency)}</Masked> {direction === 'out' ? 'out' : 'in'}, {onDay(shownDay(t.date))}. Give each part its own category: the parts
         count in budgets and reports, and the transaction stays one, as the bank has it.
@@ -358,6 +372,20 @@ export default function SplitSheet({
           )}
         </div>
       )}
+    </>
+  );
+
+  if (level) {
+    return (
+      <>
+        {body}
+        <SheetFooter>{footer}</SheetFooter>
+      </>
+    );
+  }
+  return (
+    <Sheet open title={title} onClose={() => !saving && onClose()} footer={footer}>
+      {body}
     </Sheet>
   );
 }

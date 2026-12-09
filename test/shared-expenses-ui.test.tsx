@@ -286,7 +286,7 @@ describe('sharing a cost, and a row of the list', () => {
   });
 
   test('a shared row’s line, and an IOU’s row listed on its day', () => {
-    const hooks: SharedRowHooks = { names: new Map([['alex', 'Alex Smith']]), onShare: () => {}, onPaidBack: () => {}, onIou: () => {}, owes: false };
+    const hooks: SharedRowHooks = { names: new Map([['alex', 'Alex Smith']]), shareLevel: () => null, onPaidBack: () => {}, onIou: () => {}, owes: false };
     const row = txn({ transaction_id: 't-dinner', name: 'Bistro', amount: 60, shared: { your_part: 60, people: [{ person: 'alex', item: 'e', amount: 60 }], counted: true }, shared_was: 120, shared_of: 't-dinner' });
     expect(text(renderToStaticMarkup(<SharedRowLine t={row} hooks={hooks} />))).toContain('Shared: your part $60.00 · Alex Smith $60.00');
     const iou = txn({ transaction_id: 'iou:i1', name: 'Groceries', amount: 25, date: daysAgo(0), account_name: '', shared_iou: { person: 'alex', item: 'i1', cash: 0 } });

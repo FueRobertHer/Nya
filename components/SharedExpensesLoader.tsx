@@ -11,8 +11,11 @@
 
 import { useEffect, type ComponentProps } from 'react';
 import type { SharedExpenses, SharedOpen } from './shared-expenses-state';
+import type { SheetLevel } from './Sheet';
+import type { Txn } from './MonthBreakdown';
 import { REMOVED_NAME } from '@/lib/shared-expenses/model';
 import { LazySheet } from './LazySheets';
+import { RowsSkeleton } from './LoadingSkeletons';
 import { PartBoundary, PartUnavailable, lazyPart, useLazyPart } from './lazy-part';
 
 type Module = typeof import('./SharedExpensesCard');
@@ -88,4 +91,24 @@ export function SharedSheets(props: ComponentProps<Module['SharedSheets']>) {
       {(m) => <m.SharedSheets {...props} />}
     </LazySheet>
   );
+}
+
+/** Share the cost on `t` as a level of its transaction's sheet
+ *  (components/TransactionSheet.tsx), the sheet's own back arrow and title
+ *  around it. Its code comes with the Shared sheets', loaded once Activity
+ *  opens: still on its way, rows to come in its place; if it can't be
+ *  loaded, or stops while it runs, it says so there, and Back still goes
+ *  back to the transaction. */
+export function ShareCostLevel({ t, shared, level }: { t: Txn; shared: SharedExpenses; level: SheetLevel }) {
+  const { mod, failed, retry } = useLazyPart(sharedExpensesPart);
+  const unavailable = (reason: 'load' | 'crash', onRetry: () => void) => <PartUnavailable what="This" after="The rest of the app works as before." reason={reason} onRetry={onRetry} />;
+  if (mod) {
+    return (
+      <PartBoundary name="Share the cost" fallback={(again) => unavailable('crash', again)}>
+        <mod.ShareCostSheet t={t} shared={shared} onClose={level.onDone} level={level} />
+      </PartBoundary>
+    );
+  }
+  if (failed) return unavailable('load', retry);
+  return <RowsSkeleton count={3} />;
 }

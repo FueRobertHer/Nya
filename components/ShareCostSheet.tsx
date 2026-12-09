@@ -8,9 +8,13 @@
 // transaction as stored; opened on a shared one, it changes who owes what or
 // stops sharing it (after asking). Nothing is sent to anyone: this keeps the
 // list, and the card offers to ask them for it.
+//
+// From a transaction's sheet it is a level of that sheet (`level`, drawn by
+// ShareCostLevel in components/SharedExpensesLoader.tsx), whose Cancel and
+// back arrow go back to the transaction.
 
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Sheet } from './Sheet';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Sheet, SheetFooter, type SheetLevel } from './Sheet';
 import ActionRows from './ActionRows';
 import { Masked } from './HideAmounts';
 import FieldError, { amountExample } from './FieldError';
@@ -58,7 +62,19 @@ export const shareKeptUnder = (t: Txn): string => t.shared_carried_from ?? t.spl
 export const carriedAcrossLink = (t: Txn): string | null =>
   t.shared_carried_from !== undefined && !t.shared_carried_from.startsWith(IMPORTED_TXN_PREFIX) ? t.shared_carried_from : null;
 
-export default function ShareCostSheet({ t, shared, onClose }: { t: Txn | null; shared: SharedExpenses; onClose: () => void }) {
+export default function ShareCostSheet({
+  t,
+  shared,
+  onClose,
+  level,
+}: {
+  t: Txn | null;
+  shared: SharedExpenses;
+  onClose: () => void;
+  /** Drawn as a level of another sheet: Cancel goes back, and a save or a
+   *  stop ends it there. */
+  level?: SheetLevel;
+}) {
   const card = shared.card;
   const targets = useMemo(() => (t ? shareTargets(t) : []), [t]);
   const [targetKey, setTargetKey] = useState<string | null>(null);
@@ -82,6 +98,12 @@ export default function ShareCostSheet({ t, shared, onClose }: { t: Txn | null; 
   const stored = card && target ? (card.shares.find((s) => s.transaction_id === kept && (s.part ?? null) === target.part) ?? null) : null;
   // Asking only while there is a share to stop.
   const asking = confirming && !!stored;
+  const title = stored ? 'Who owes what' : 'Share the cost';
+  // As a level, the sheet it is drawn in says its title, and waits while it saves.
+  const onState = level?.onState;
+  useLayoutEffect(() => onState?.(title, saving), [onState, title, saving]);
+  const back = level?.onBack ?? onClose;
+  const done = level?.onDone ?? onClose;
 
   // Asking to stop sharing it: focus on Keep it shared, in the footer, and
   // what stopping does in view, under its row.
@@ -123,7 +145,7 @@ export default function ShareCostSheet({ t, shared, onClose }: { t: Txn | null; 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [t, target?.key, stored?.updated_at]);
 
-  if (!t || !card || !target) return <Sheet open={false} title="Share the cost" onClose={onClose}>{null}</Sheet>;
+  if (!t || !card || !target) return level ? null : <Sheet open={false} title="Share the cost" onClose={onClose}>{null}</Sheet>;
 
   const currency = currencyOf(t);
   const scale = unitScale(currency);
@@ -182,7 +204,7 @@ export default function ShareCostSheet({ t, shared, onClose }: { t: Txn | null; 
     });
     setSaving(false);
     if (sent.error) return setError(sent.error);
-    onClose();
+    done();
   }
 
   async function stop() {
@@ -191,7 +213,7 @@ export default function ShareCostSheet({ t, shared, onClose }: { t: Txn | null; 
     const sent = await shared.send(SHARED_ROUTES.shares, 'DELETE', { transaction_id: kept, updated_at: stored?.updated_at ?? null });
     setSaving(false);
     if (sent.error) return setError(sent.error);
-    onClose();
+    done();
   }
 
   // What one state's buttons said when they failed stays with them.
@@ -230,7 +252,7 @@ export default function ShareCostSheet({ t, shared, onClose }: { t: Txn | null; 
         </>
       ) : (
         <>
-          <button type="button" className="btn secondary" onClick={onClose} disabled={saving}>
+          <button type="button" className="btn secondary" onClick={back} disabled={saving}>
             Cancel
           </button>
           <button type="button" className="btn" onClick={() => void save()} disabled={!ready || saving} aria-describedby={failed}>
@@ -241,8 +263,8 @@ export default function ShareCostSheet({ t, shared, onClose }: { t: Txn | null; 
     </>
   );
 
-  return (
-    <Sheet open title={stored ? 'Who owes what' : 'Share the cost'} onClose={() => !saving && onClose()} footer={footer}>
+  const body = (
+    <>
       <p className="panel-note" style={{ marginTop: 0 }}>
         {shownName(t)}: <Masked>{formatMoney(target.amount, currency)}</Masked> {onShownDay(t.date)}. Say who shares it with you and what each owes: your part counts in your
         budgets and reports on this day, and theirs is what they owe you. Nya never asks them for it on its own.
@@ -356,6 +378,20 @@ export default function ShareCostSheet({ t, shared, onClose }: { t: Txn | null; 
           )}
         </div>
       )}
+    </>
+  );
+
+  if (level) {
+    return (
+      <>
+        {body}
+        <SheetFooter>{footer}</SheetFooter>
+      </>
+    );
+  }
+  return (
+    <Sheet open title={title} onClose={() => !saving && onClose()} footer={footer}>
+      {body}
     </Sheet>
   );
 }

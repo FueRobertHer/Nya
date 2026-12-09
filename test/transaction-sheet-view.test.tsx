@@ -7,9 +7,10 @@ import type { CategoryChoice } from '@/components/transaction-edits';
 // docs/design/information-architecture.md#activity), used as a person would
 // (react-dom/client over test/mini-dom.ts): each row a button that opens it;
 // its category with the offer to make a rule under it, the sheet staying
-// open; Rename vendor and Edit or delete in its ⋯; Split and Group closing
-// it for their own sheet; a split's parts and a group's transactions opening
-// it on themselves; and the sheet following its row as the list changes.
+// open; Rename vendor and Edit or delete in its ⋯; Split, Group and a rule
+// from it as levels of it (test/txn-sheet-levels-view.test.tsx); a split's
+// parts and a group's transactions opening it on themselves; and the sheet
+// following its row as the list changes.
 // Rename vendor goes through the tab's own edits (components/transaction-edits.ts),
 // so its failure is seen where it is said.
 
@@ -251,11 +252,14 @@ describe('a transaction’s sheet', () => {
     }
   });
 
-  test('a category chosen stays open, and offers a rule for every transaction with its name; Make a rule closes it for the rule sheet', async () => {
+  test('a category chosen stays open, and offers a rule for every transaction with its name; Make a rule opens its form as a level of it', async () => {
     const changes: string[] = [];
     const v = mount({
       onRecategorize: (id, choice) => changes.push(`recategorize ${id} ${'category_id' in choice ? choice.category_id : ''}`),
-      onCreateRule: (t, id) => changes.push(`rule ${t.transaction_id} ${id}`),
+      ruleLevel: (draft) => {
+        changes.push(`rule ${draft.conditions[0].value} ${draft.set_category}`);
+        return <p>The rule’s form</p>;
+      },
     });
     await v.open('Whole Foods');
     act(() => type(v.field('Category')!, cat('household')));
@@ -264,16 +268,19 @@ describe('a transaction’s sheet', () => {
     // No thanks: the offer goes, the sheet stays.
     act(() => click(v.button('No thanks', v.dialog()!)!));
     expect(v.dialog()!.textContent).not.toContain('Do the same for every transaction');
-    // Chosen again, and taken.
+    // Chosen again, and taken: the same sheet, on the rule's form.
     act(() => type(v.field('Category')!, cat('auto')));
+    const sheet = v.dialog();
     act(() => click(v.button('Make a rule', v.dialog()!)!));
     expect(changes.slice(1)).toEqual([`recategorize Whole Foods ${cat('auto')}`, `rule Whole Foods ${cat('auto')}`]);
-    expect(v.dialog()).toBeNull();
+    expect(v.dialog()).toBe(sheet);
+    expect(v.dialog()!.getAttribute('aria-label')).toBe('New rule');
+    expect(v.dialog()!.textContent).toContain('The rule’s form');
     v.unmount();
   });
 
   test('the offer belongs to the row it was made on: closing ends it', async () => {
-    const v = mount({ onCreateRule: () => {} });
+    const v = mount({ ruleLevel: () => null });
     await v.open('Whole Foods');
     act(() => type(v.field('Category')!, cat('household')));
     act(() => click(v.button('Close', v.dialog()!)!));
@@ -333,7 +340,7 @@ describe('a transaction’s sheet', () => {
   });
 
   test('No thanks gives focus back to the category; a row a filter took away gives it to the list’s heading', async () => {
-    const v = mount({ onCreateRule: () => {} });
+    const v = mount({ ruleLevel: () => null });
     await v.open('Whole Foods');
     act(() => type(v.field('Category')!, cat('household')));
     act(() => click(v.button('No thanks', v.dialog()!)!));
@@ -366,7 +373,7 @@ describe('a transaction’s sheet', () => {
     const low = (t: Txn) => (t.transaction_id === 'Whole Foods' ? { ...t, category_confidence: 'LOW' } : t);
     const changes: { id: string; choice: unknown }[] = [];
     // Saved: the dashboard's recategorize resolves true once the server has it.
-    const v = mount({ txns: served().map(low), onRecategorize: (id, choice) => (changes.push({ id, choice }), Promise.resolve(true)), onCreateRule: () => {} });
+    const v = mount({ txns: served().map(low), onRecategorize: (id, choice) => (changes.push({ id, choice }), Promise.resolve(true)), ruleLevel: () => null });
     await v.open('Whole Foods');
     const badges = () => v.dialog()!.findAll((e) => (e.getAttribute('class') ?? '').startsWith('badge')).map((e) => e.textContent);
     expect(badges()).toEqual(['Check category']);
@@ -611,8 +618,8 @@ describe('a transaction’s sheet', () => {
   });
 
   test('its actions, one to a row in one list; those that open another sheet end in a chevron', async () => {
-    const shared = { names: new Map(), onShare: () => {}, onPaidBack: () => {}, onIou: () => {}, owes: false };
-    const v = mount({ shared, onToggleExcluded: () => {}, onCreateRule: () => {} });
+    const shared = { names: new Map(), shareLevel: () => null, onPaidBack: () => {}, onIou: () => {}, owes: false };
+    const v = mount({ shared, onToggleExcluded: () => {}, ruleLevel: () => null });
     await v.open('Whole Foods');
     // Its actions, then Create a rule from this in a list of its own (after
     // the rules that match it, when any do).
@@ -631,14 +638,14 @@ describe('a transaction’s sheet', () => {
     v.unmount();
 
     // With rules that match it: Create a rule from this follows them.
-    const ruled = mount({ txns: served().map((t) => (t.transaction_id === 'Whole Foods' ? { ...t, rule_ids: ['r1'] } : t)), ruleSentenceOf: () => 'Name is Whole Foods: Groceries', onCreateRule: () => {} });
+    const ruled = mount({ txns: served().map((t) => (t.transaction_id === 'Whole Foods' ? { ...t, rule_ids: ['r1'] } : t)), ruleSentenceOf: () => 'Name is Whole Foods: Groceries', ruleLevel: () => null });
     await ruled.open('Whole Foods');
     const order = ruled.dialog()!.findAll((e) => (e.tagName === 'DIV' && e.getAttribute('class') === 'helper' && e.textContent.startsWith('A rule matches it')) || (e.tagName === 'BUTTON' && e.textContent === 'Create a rule from this'));
     expect(order.map((e) => e.tagName)).toEqual(['DIV', 'BUTTON']);
     ruled.unmount();
 
     // A pending one: why it can't be split yet, after the list, in place of its rows.
-    const pending = mount({ txns: served().map((t) => (t.transaction_id === 'Whole Foods' ? { ...t, pending: true } : t)), onCreateRule: () => {} });
+    const pending = mount({ txns: served().map((t) => (t.transaction_id === 'Whole Foods' ? { ...t, pending: true } : t)), ruleLevel: () => null });
     await pending.open('Whole Foods');
     expect(pending.dialog()!.textContent).toContain('Once it posts, it can be split or grouped with others.');
     expect(pending.button('Split', pending.dialog()!)).toBeNull();
@@ -880,11 +887,13 @@ describe('a transaction’s sheet', () => {
     v.unmount();
   });
 
-  test('Split closes it and opens the split; closing that gives focus back to the row', async () => {
+  test('Split opens the split as a level of it; closing that gives focus back to the row', async () => {
     const v = mount();
     await v.open('Whole Foods');
+    const sheet = v.dialog();
     act(() => click(v.button('Split', v.dialog()!)!));
     await settle();
+    expect(v.dialog()).toBe(sheet);
     expect(v.dialog()!.getAttribute('aria-label')).toBe('Split transaction');
     act(() => click(v.button('Close', v.dialog()!)!));
     await settle(400);

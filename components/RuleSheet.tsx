@@ -10,9 +10,13 @@
 // your stored transactions it matches, of any date, with the newest few
 // (app/api/rules/preview), and how many keep a category or name you chose
 // for them, since a choice made on one transaction always wins over a rule.
+//
+// From a transaction's sheet, a new rule's form is a level of that sheet
+// (`level`), whose Cancel and back arrow go back to the transaction; from the
+// Rules screen, a sheet of its own.
 
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Sheet } from './Sheet';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Sheet, SheetFooter, type SheetLevel } from './Sheet';
 import { Masked } from './HideAmounts';
 import CategoryPicker from './CategoryPicker';
 import { signedMoney } from '@/lib/format';
@@ -81,6 +85,7 @@ export default function RuleSheet({
   tags,
   accounts,
   onChanged,
+  level,
 }: {
   rules: RulesState;
   taxonomy: Taxonomy | null;
@@ -89,9 +94,14 @@ export default function RuleSheet({
   accounts: readonly { id: string; label: string }[];
   /** A rule saved or deleted: the transactions are read again. */
   onChanged: () => void;
+  /** Drawn as a level of another sheet, on `draft` (a new rule's): Cancel
+   *  goes back, and a save ends it there. The drawer's own draft
+   *  (rules.draft) is left alone. */
+  level?: SheetLevel & { draft: RuleDraft };
 }) {
-  const open = rules.draft !== null;
-  const [form, setForm] = useState<RuleDraft | null>(rules.draft);
+  const asLevel = !!level;
+  const open = asLevel || rules.draft !== null;
+  const [form, setForm] = useState<RuleDraft | null>(level?.draft ?? rules.draft);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
@@ -121,16 +131,17 @@ export default function RuleSheet({
   // A preview answered after a newer one was asked for is dropped.
   const asked = useRef(0);
 
-  // A new draft opened: the form starts from it.
+  // A new draft opened: the form starts from it. A level keeps the one it
+  // opened on.
   useEffect(() => {
-    if (rules.draft) {
+    if (rules.draft && !asLevel) {
       setForm(rules.draft);
       setError(null);
       setPreview(null);
       setPreviewError(null);
       setAsking(false);
     }
-  }, [rules.draft]);
+  }, [rules.draft, asLevel]);
 
   const complete = form !== null && draftComplete(form);
   const input = useMemo(() => (form ? JSON.stringify(draftInput(form)) : ''), [form]);
@@ -159,6 +170,11 @@ export default function RuleSheet({
     return () => clearTimeout(timer);
   }, [open, complete, input]);
 
+  const title = form?.id && asking ? 'Delete rule' : form?.id ? 'Edit rule' : 'New rule';
+  // As a level, the sheet it is drawn in says its title, and waits while it saves.
+  const onState = level?.onState;
+  useLayoutEffect(() => onState?.(title, busy), [onState, title, busy]);
+
   if (!form) return null;
   // Rules that run before this one: none for a new rule, which goes first.
   const before = form.id ? sortedRules(rules.set).findIndex((r) => r.id === form.id) : 0;
@@ -178,7 +194,7 @@ export default function RuleSheet({
         return;
       }
       rules.accept(data);
-      rules.close();
+      (level?.onDone ?? rules.close)();
       onChanged();
     } catch {
       setError('Nya could not be reached. Check your connection and try again.');
@@ -274,7 +290,7 @@ export default function RuleSheet({
         </>
       ) : (
         <>
-          <button type="button" className="btn secondary" onClick={rules.close} disabled={busy}>
+          <button type="button" className="btn secondary" onClick={level?.onBack ?? rules.close} disabled={busy}>
             Cancel
           </button>
           <button type="button" className="btn" onClick={save} disabled={busy || !complete} aria-describedby={failed}>
@@ -289,7 +305,7 @@ export default function RuleSheet({
   // state), with a back arrow to it.
   if (form.id && asking) {
     return (
-      <Sheet open={open} title="Delete rule" level="delete" onBack={() => ask(false)} onClose={rules.close} footer={footer}>
+      <Sheet open={open} title={title} level="delete" onBack={() => ask(false)} onClose={rules.close} footer={footer}>
         <div className="stack">
           <p>Delete this rule? It can&apos;t be undone. Its transactions go back to as they were; turning it off instead keeps it.</p>
         </div>
@@ -297,161 +313,174 @@ export default function RuleSheet({
     );
   }
 
-  return (
-    <Sheet open={open} title={form.id ? 'Edit rule' : 'New rule'} onClose={rules.close} footer={footer}>
-      <div className="sheet-form rule-form">
-        <div className="section-label">When a transaction’s</div>
-        {form.conditions.map((c, i) => (
-          <div className="rule-condition" key={i}>
-            <div className="rule-condition-head">
-              <select
-                className="text-input"
-                value={c.field}
-                onChange={(e) => setCondition(i, blankCondition(e.target.value as RuleField))}
-                aria-label="What to match"
-                disabled={busy}
-              >
-                {Object.entries(FIELD_LABEL).map(([f, l]) => (
-                  <option key={f} value={f}>
+  const body = (
+    <div className="sheet-form rule-form">
+      <div className="section-label">When a transaction’s</div>
+      {form.conditions.map((c, i) => (
+        <div className="rule-condition" key={i}>
+          <div className="rule-condition-head">
+            <select
+              className="text-input"
+              value={c.field}
+              onChange={(e) => setCondition(i, blankCondition(e.target.value as RuleField))}
+              aria-label="What to match"
+              disabled={busy}
+            >
+              {Object.entries(FIELD_LABEL).map(([f, l]) => (
+                <option key={f} value={f}>
+                  {l}
+                </option>
+              ))}
+            </select>
+            {OPS[c.field] ? (
+              <select className="text-input" value={c.op} onChange={(e) => setCondition(i, { op: e.target.value })} aria-label="How" disabled={busy}>
+                {OPS[c.field]!.map(([v, l]) => (
+                  <option key={v} value={v}>
                     {l}
                   </option>
                 ))}
               </select>
-              {OPS[c.field] ? (
-                <select className="text-input" value={c.op} onChange={(e) => setCondition(i, { op: e.target.value })} aria-label="How" disabled={busy}>
-                  {OPS[c.field]!.map(([v, l]) => (
-                    <option key={v} value={v}>
-                      {l}
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <span className="rule-is">is</span>
-              )}
-              {form.conditions.length > 1 && (
-                <button type="button" className="link-btn" onClick={() => set({ conditions: form.conditions.filter((_, j) => j !== i) })} disabled={busy} aria-label="Remove this condition">
-                  Remove
-                </button>
-              )}
-            </div>
-            {valueField(c, i)}
+            ) : (
+              <span className="rule-is">is</span>
+            )}
+            {form.conditions.length > 1 && (
+              <button type="button" className="link-btn" onClick={() => set({ conditions: form.conditions.filter((_, j) => j !== i) })} disabled={busy} aria-label="Remove this condition">
+                Remove
+              </button>
+            )}
           </div>
-        ))}
-        {form.conditions.length < MAX_CONDITIONS && (
-          <button type="button" className="secondary" onClick={() => set({ conditions: [...form.conditions, blankCondition()] })} disabled={busy}>
-            And another condition
-          </button>
-        )}
-        <p className="panel-note">Every condition must match. Text is matched in any case; an amount is its size, money out or in.</p>
-
-        <div className="section-label" style={{ marginTop: 16 }}>
-          Then
+          {valueField(c, i)}
         </div>
-        {taxonomy && (
-          <label className="field">
-            File it under
-            <CategoryPicker taxonomy={taxonomy} value={form.set_category} none="Leave its category" onChange={(v) => set({ set_category: v })} disabled={busy} />
-          </label>
-        )}
+      ))}
+      {form.conditions.length < MAX_CONDITIONS && (
+        <button type="button" className="secondary" onClick={() => set({ conditions: [...form.conditions, blankCondition()] })} disabled={busy}>
+          And another condition
+        </button>
+      )}
+      <p className="panel-note">Every condition must match. Text is matched in any case; an amount is its size, money out or in.</p>
+
+      <div className="section-label" style={{ marginTop: 16 }}>
+        Then
+      </div>
+      {taxonomy && (
         <label className="field">
-          Show it as
-          <input value={form.set_name} maxLength={RULE_NAME_MAX} onChange={(e) => set({ set_name: e.target.value })} placeholder="Leave its name" disabled={busy} />
+          File it under
+          <CategoryPicker taxonomy={taxonomy} value={form.set_category} none="Leave its category" onChange={(v) => set({ set_category: v })} disabled={busy} />
         </label>
-        {tags.length > 0 && (
-          <div className="field">
-            Add tags
-            {/* Chips, as every label you pick is: on, an accent edge and a
-                check, never a color alone. */}
-            <div className="chip-row tag-suggestions" role="group" aria-label="Tags to add">
-              {tags.map((t) => {
-                const on = form.add_tags.includes(t.id);
-                return (
-                  <button
-                    key={t.id}
-                    type="button"
-                    className="chip"
-                    aria-pressed={on}
-                    onClick={() => set({ add_tags: on ? form.add_tags.filter((x) => x !== t.id) : [...form.add_tags, t.id] })}
-                    disabled={busy}
-                  >
-                    {t.name}
-                  </button>
-                );
-              })}
-            </div>
+      )}
+      <label className="field">
+        Show it as
+        <input value={form.set_name} maxLength={RULE_NAME_MAX} onChange={(e) => set({ set_name: e.target.value })} placeholder="Leave its name" disabled={busy} />
+      </label>
+      {tags.length > 0 && (
+        <div className="field">
+          Add tags
+          {/* Chips, as every label you pick is: on, an accent edge and a
+              check, never a color alone. */}
+          <div className="chip-row tag-suggestions" role="group" aria-label="Tags to add">
+            {tags.map((t) => {
+              const on = form.add_tags.includes(t.id);
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  className="chip"
+                  aria-pressed={on}
+                  onClick={() => set({ add_tags: on ? form.add_tags.filter((x) => x !== t.id) : [...form.add_tags, t.id] })}
+                  disabled={busy}
+                >
+                  {t.name}
+                </button>
+              );
+            })}
           </div>
-        )}
-        <label className="quick-add-check">
-          <input type="checkbox" checked={form.hide} onChange={(e) => set({ hide: e.target.checked })} disabled={busy} />
-          Leave it out of budgets and reports (it stays listed)
-        </label>
-        {form.id && (
-          <label className="quick-add-check">
-            <input type="checkbox" checked={form.enabled} onChange={(e) => set({ enabled: e.target.checked })} disabled={busy} />
-            On (off puts its transactions back as they were, and keeps the rule)
-          </label>
-        )}
-
-        {/* Live while it counts; a failure is an alert of its own instead. */}
-        <div className="rule-preview" aria-live={complete && previewError ? undefined : 'polite'}>
-          {!complete ? (
-            <p className="panel-note">Fill in each condition and choose what it does to see what it matches.</p>
-          ) : previewError ? (
-            <Notice level="critical" role="alert">
-              {previewError}
-            </Notice>
-          ) : !preview ? (
-            <p className="panel-note">Counting what it matches…</p>
-          ) : (
-            <>
-              <p className="rule-matches">
-                Matches {preview.matches.toLocaleString()} of your stored transaction{preview.matches === 1 ? '' : 's'}, of any date
-              </p>
-              {preview.matches > 0 && before > 0 && (form.set_category || form.set_name.trim()) && (
-                <p className="panel-note">
-                  Where a rule above this one in your list also matches and sets the category or the name, that rule decides it.
-                </p>
-              )}
-              {preview.keep_category > 0 && (
-                <p className="panel-note">
-                  {preview.keep_category} keep{preview.keep_category === 1 ? 's' : ''} {preview.keep_category === 1 ? 'its' : 'their'} own category: one you chose (a choice made on
-                  one transaction always wins), or a payment between your SimpleFIN accounts, which a rule never splits.
-                </p>
-              )}
-              {(preview.keep_approved ?? 0) > 0 && (
-                <p className="panel-note">
-                  {preview.keep_approved} you approved stay{preview.keep_approved === 1 ? 's' : ''} where you approved {preview.keep_approved === 1 ? 'it' : 'them'}: the rule&apos;s category is
-                  offered on {preview.keep_approved === 1 ? 'it' : 'each'}, never applied unasked.
-                </p>
-              )}
-              {preview.keep_name > 0 && (
-                <p className="panel-note">
-                  {preview.keep_name} keep{preview.keep_name === 1 ? 's' : ''} {preview.keep_name === 1 ? 'its' : 'their'} own name: a merchant you renamed, one you
-                  entered by hand, or an imported one you named yourself.
-                </p>
-              )}
-              {preview.samples.length > 0 && (
-                <ul className="rule-samples">
-                  {preview.samples.map((s) => (
-                    <RuleSample key={s.transaction_id} s={s} />
-                  ))}
-                </ul>
-              )}
-            </>
-          )}
         </div>
+      )}
+      <label className="quick-add-check">
+        <input type="checkbox" checked={form.hide} onChange={(e) => set({ hide: e.target.checked })} disabled={busy} />
+        Leave it out of budgets and reports (it stays listed)
+      </label>
+      {form.id && (
+        <label className="quick-add-check">
+          <input type="checkbox" checked={form.enabled} onChange={(e) => set({ enabled: e.target.checked })} disabled={busy} />
+          On (off puts its transactions back as they were, and keeps the rule)
+        </label>
+      )}
 
-        <p className="panel-note">
-          A rule changes every matching transaction, past and future, without changing what is stored: turn it off or delete it and they are as they were. What you
-          set on one transaction always wins over a rule.
-        </p>
-        {/* Deleting it, last: a row that opens the level that asks. */}
-        {form.id && (
-          <div className="panel-section">
-            <ActionRows rows={[{ key: 'delete', title: 'Delete rule', sub: 'Asks first.', opens: true, neg: true, ref: deleteRow, disabled: busy, onSelect: () => ask(true) }]} />
-          </div>
+      {/* Live while it counts; a failure is an alert of its own instead. */}
+      <div className="rule-preview" aria-live={complete && previewError ? undefined : 'polite'}>
+        {!complete ? (
+          <p className="panel-note">Fill in each condition and choose what it does to see what it matches.</p>
+        ) : previewError ? (
+          <Notice level="critical" role="alert">
+            {previewError}
+          </Notice>
+        ) : !preview ? (
+          <p className="panel-note">Counting what it matches…</p>
+        ) : (
+          <>
+            <p className="rule-matches">
+              Matches {preview.matches.toLocaleString()} of your stored transaction{preview.matches === 1 ? '' : 's'}, of any date
+            </p>
+            {preview.matches > 0 && before > 0 && (form.set_category || form.set_name.trim()) && (
+              <p className="panel-note">
+                Where a rule above this one in your list also matches and sets the category or the name, that rule decides it.
+              </p>
+            )}
+            {preview.keep_category > 0 && (
+              <p className="panel-note">
+                {preview.keep_category} keep{preview.keep_category === 1 ? 's' : ''} {preview.keep_category === 1 ? 'its' : 'their'} own category: one you chose (a choice made on
+                one transaction always wins), or a payment between your SimpleFIN accounts, which a rule never splits.
+              </p>
+            )}
+            {(preview.keep_approved ?? 0) > 0 && (
+              <p className="panel-note">
+                {preview.keep_approved} you approved stay{preview.keep_approved === 1 ? 's' : ''} where you approved {preview.keep_approved === 1 ? 'it' : 'them'}: the rule&apos;s category is
+                offered on {preview.keep_approved === 1 ? 'it' : 'each'}, never applied unasked.
+              </p>
+            )}
+            {preview.keep_name > 0 && (
+              <p className="panel-note">
+                {preview.keep_name} keep{preview.keep_name === 1 ? 's' : ''} {preview.keep_name === 1 ? 'its' : 'their'} own name: a merchant you renamed, one you
+                entered by hand, or an imported one you named yourself.
+              </p>
+            )}
+            {preview.samples.length > 0 && (
+              <ul className="rule-samples">
+                {preview.samples.map((s) => (
+                  <RuleSample key={s.transaction_id} s={s} />
+                ))}
+              </ul>
+            )}
+          </>
         )}
       </div>
+
+      <p className="panel-note">
+        A rule changes every matching transaction, past and future, without changing what is stored: turn it off or delete it and they are as they were. What you
+        set on one transaction always wins over a rule.
+      </p>
+      {/* Deleting it, last: a row that opens the level that asks. A
+          level is a new rule's form, so it has none. */}
+      {form.id && !asLevel && (
+        <div className="panel-section">
+          <ActionRows rows={[{ key: 'delete', title: 'Delete rule', sub: 'Asks first.', opens: true, neg: true, ref: deleteRow, disabled: busy, onSelect: () => ask(true) }]} />
+        </div>
+      )}
+    </div>
+  );
+
+  if (level) {
+    return (
+      <>
+        {body}
+        <SheetFooter>{footer}</SheetFooter>
+      </>
+    );
+  }
+  return (
+    <Sheet open={open} title={title} onClose={rules.close} footer={footer}>
+      {body}
     </Sheet>
   );
 }

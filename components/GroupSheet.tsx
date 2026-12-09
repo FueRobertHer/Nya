@@ -9,9 +9,13 @@
 // in that category (lib/split-rows.ts). Opened on a group, it renames and
 // refiles it, puts transactions in or takes them out, and ungroups it after
 // asking (app/api/transaction-groups).
+//
+// From a transaction's sheet it is a level of that sheet (`level`), whose
+// Cancel and back arrow go back to the transaction; from Card Mode, a sheet
+// of its own.
 
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Sheet } from './Sheet';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Sheet, SheetFooter, type SheetLevel } from './Sheet';
 import ActionRows from './ActionRows';
 import CategoryPicker from './CategoryPicker';
 import { Masked } from './HideAmounts';
@@ -104,6 +108,7 @@ export default function GroupSheet({
   taxonomy,
   onClose,
   onSaved,
+  level,
 }: {
   /** A transaction to start a group from, or null. */
   start: Txn | null;
@@ -115,6 +120,9 @@ export default function GroupSheet({
   onClose: () => void;
   /** After a save or an ungroup: the list is read again. */
   onSaved: () => void;
+  /** Drawn as a level of another sheet: Cancel goes back, and a save ends
+   *  it there. */
+  level?: SheetLevel;
 }) {
   const open = !!(start || group);
   const first = group ?? start;
@@ -136,6 +144,12 @@ export default function GroupSheet({
   const opener = useRef<HTMLButtonElement>(null);
   const keep = useRef<HTMLButtonElement>(null);
   const said = useRef<HTMLParagraphElement>(null);
+  const title = group ? 'Edit group' : 'Group transactions';
+  // As a level, the sheet it is drawn in says its title, and waits while it saves.
+  const onState = level?.onState;
+  useLayoutEffect(() => onState?.(title, saving), [onState, title, saving]);
+  const back = level?.onBack ?? onClose;
+  const done = level?.onDone ?? onClose;
 
   // Asking to ungroup: focus on Keep the group, in the footer, and what
   // ungrouping does in view, under its row.
@@ -163,7 +177,7 @@ export default function GroupSheet({
     [txns, first, currency, members0, query]
   );
 
-  if (!first) return <Sheet open={false} title="Group" onClose={onClose}>{null}</Sheet>;
+  if (!first) return level ? null : <Sheet open={false} title="Group" onClose={onClose}>{null}</Sheet>;
 
   // One ticked to add stays listed when the search no longer finds it: first.
   const inGroup = new Set(members0.map((m) => m.transaction_id));
@@ -200,7 +214,7 @@ export default function GroupSheet({
       const res = await fetch('/api/transaction-groups', { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       if (res.ok) {
         onSaved();
-        onClose();
+        done();
         return;
       }
       const data = await res.json().catch(() => null);
@@ -282,7 +296,7 @@ export default function GroupSheet({
         </>
       ) : (
         <>
-          <button type="button" className="btn secondary" onClick={onClose} disabled={saving}>
+          <button type="button" className="btn secondary" onClick={back} disabled={saving}>
             Cancel
           </button>
           <button type="button" className="btn" onClick={save} disabled={!ready || saving} aria-describedby={failed}>
@@ -293,8 +307,8 @@ export default function GroupSheet({
     </>
   );
 
-  return (
-    <Sheet open={open} title={group ? 'Edit group' : 'Group transactions'} onClose={() => !saving && onClose()} footer={footer}>
+  const body = (
+    <>
       <p className="panel-note" style={{ marginTop: 0 }}>
         Transactions that belong together, such as a dinner and what a friend paid you back, count once, at what they come to, in the group&apos;s
         category. Each stays listed under the group.
@@ -342,6 +356,20 @@ export default function GroupSheet({
           )}
         </div>
       )}
+    </>
+  );
+
+  if (level) {
+    return (
+      <>
+        {body}
+        <SheetFooter>{footer}</SheetFooter>
+      </>
+    );
+  }
+  return (
+    <Sheet open={open} title={title} onClose={() => !saving && onClose()} footer={footer}>
+      {body}
     </Sheet>
   );
 }
