@@ -18,9 +18,10 @@
 // and reports. Each row shows the name of the category it is filed under
 // (lib/categories.ts), so renaming a category renames it here at once.
 
-import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import ActivityBar, { ACTIVITY_PANEL, segmentTabId, type ActivityMonth, type ActivitySegment } from "./ActivityBar";
 import { Menu } from "./Menu";
+import { focusInsteadOf } from "./Sheet";
 import { Segmented } from "./Segmented";
 import ReportsEntry, { ReportsQuickLink } from "./ReportsEntry";
 import { ActivityListSkeleton } from "./LoadingSkeletons";
@@ -328,6 +329,7 @@ export default function MonthBreakdown({
   onRecategorize,
   onRename,
   onAddTransaction,
+  addMakesAccount = false,
   onImport,
   onEditTransaction,
   onToggleExcluded,
@@ -377,11 +379,14 @@ export default function MonthBreakdown({
    *  to what went wrong, which the Rename vendor sheet says while it stays
    *  open (components/transaction-edits.ts rename). */
   onRename: (vendor_key: string, name: string) => unknown;
-  /** Opens the quick-add form; left out when there is no manual account to
-   *  add to, which hides the button. */
+  /** Opens the quick-add form (components/ManualTxnSheet.tsx); with no
+   *  manual account to add to, it adds one first. */
   onAddTransaction?: () => void;
-  /** Opens the import sheet (components/ImportSheet.tsx); left out, like the
-   *  quick-add form's, when there is no manual account to import into. */
+  /** There is no manual account to add to yet: the empty card says the
+   *  transaction goes on one added first. */
+  addMakesAccount?: boolean;
+  /** Opens the import sheet (components/ImportSheet.tsx); left out when there
+   *  is no manual account to import into. */
   onImport?: () => void;
   /** Opens a manual row's edit form. */
   onEditTransaction?: (t: Txn) => void;
@@ -470,6 +475,11 @@ export default function MonthBreakdown({
   // own (`n`): what was typed or offered in the last one doesn't carry over.
   const [sheet, setSheet] = useState<{ target: SheetTarget; open: boolean; seen: (string | null)[]; n: number } | null>(null);
   const listHeading = useRef<HTMLHeadingElement>(null);
+  // The empty card's Add a transaction, drawn anew while its sheet is open
+  // (Import a file joins it once a first manual account is added): focus
+  // comes back to the one there is then, or to the list's heading once the
+  // list has a row and the card is gone.
+  const addButton = useRef<HTMLButtonElement>(null);
   const [tagFilter, setTagFilter] = useState(""); // a tag's id; "" for every transaction
   const [accountFilter, setAccountFilter] = useState(""); // accountFilterKey; "" for every account
   const [accountAsked, setAccountAsked] = useState<number | null>(null);
@@ -949,24 +959,34 @@ export default function MonthBreakdown({
     );
   }
 
-  // Entering a transaction by hand or importing a file, on a manual account,
-  // while there is nothing to list: in the Transactions card's ⋯ once there
-  // is.
+  // Entering a transaction by hand, or importing a file, on a manual account
+  // (added first when there is none to add to, which nothing is imported
+  // into), while there is nothing to list: in the Transactions card's ⋯ once
+  // there is.
+  const openAdd = (e: MouseEvent<HTMLButtonElement>) => {
+    focusInsteadOf(e.currentTarget, () => addButton.current ?? listHeading.current);
+    onAddTransaction?.();
+  };
   const addCard = onAddTransaction && (
     <div className="card">
       {onImport ? (
         <div className="button-pair" style={{ marginTop: 0 }}>
-          <button onClick={onAddTransaction}>Add a transaction</button>
+          <button ref={addButton} onClick={openAdd}>
+            Add a transaction
+          </button>
           <button className="secondary" onClick={onImport}>
             Import a file
           </button>
         </div>
       ) : (
-        <button onClick={onAddTransaction}>Add a transaction</button>
+        <button ref={addButton} onClick={openAdd}>
+          Add a transaction
+        </button>
       )}
       <p className="panel-note">
-        On one of your manual accounts: cash, or a bank Plaid can&apos;t reach, typed in or imported from the
-        bank&apos;s file. It doesn&apos;t change the account&apos;s balance unless you ask.
+        {addMakesAccount
+          ? "Cash, or a bank Plaid can't reach: a transaction you type in goes on a manual account, which you add first. It doesn't change the account's balance unless you ask."
+          : "On one of your manual accounts: cash, or a bank Plaid can't reach, typed in or imported from the bank's file. It doesn't change the account's balance unless you ask."}
       </p>
     </div>
   );
@@ -1307,9 +1327,10 @@ export default function MonthBreakdown({
                   {filtering ? ` of ${countTransactions(listed)}` : ""}
                   {acrossAll ? " across 12 months" : ""}
                 </span>
-                {/* Adding to the list or importing into it, on a manual
-                    account: the list's own rare actions (with nothing to
-                    list, the empty card's buttons). A save that reads the
+                {/* Adding to the list (on a manual account, added first when
+                    there is none) or importing into it (only into one there
+                    is): the list's own rare actions (with nothing to list,
+                    the empty card's buttons). A save that reads the
                     list again (an import) replaces this card, ⋯ and all,
                     while its sheet is open: focus then comes back to the
                     list's heading. */}

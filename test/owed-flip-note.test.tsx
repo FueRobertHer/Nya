@@ -42,7 +42,10 @@ describe('the Update form, asked to change an account between money held and mon
   // The form itself, used as a person would, is test/manual-account-sheet-view.test.tsx.
   test('the Update form points its type and Save at it while it shows', async () => {
     const source = await Bun.file(new URL('../components/ManualAccountSheet.tsx', import.meta.url)).text();
-    expect(source.match(/aria-describedby=\{crossing \? OWED_FLIP_REASON : undefined\}/g)).toHaveLength(1);
+    // The type's field is drawn by ManualAccountFields, shared with Add a
+    // transaction's first step, which is never an Update.
+    expect(source.match(/typeDescribedBy=\{crossing \? OWED_FLIP_REASON : undefined\}/g)).toHaveLength(1);
+    expect(source.match(/aria-describedby=\{typeDescribedBy\}/g)).toHaveLength(1);
     expect(source).toMatch(/aria-describedby=\{\[crossing && OWED_FLIP_REASON, /);
     expect(source).toMatch(/<OwedFlipNote\s+crossing=\{crossing\}/);
   });

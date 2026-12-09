@@ -301,7 +301,7 @@ describe('Activity: the bar and its segments', () => {
     v.unmount();
   });
 
-  test('the Transactions card’s ⋯ adds or imports where a manual account takes them, and is left out where none does', () => {
+  test('the Transactions card’s ⋯ adds or imports, and is left out with neither to offer', () => {
     const calls: string[] = [];
     const v = mount({ onAddTransaction: () => calls.push('add'), onImport: () => calls.push('import') });
     const trigger = v.button('Options for transactions');
@@ -331,7 +331,9 @@ describe('Activity: the bar and its segments', () => {
     expect(rows).toHaveLength(1);
     expect(rows[0].childNodes).toHaveLength(0);
     v.unmount();
-    // No manual account: no ⋯, and the title row as tall all the same.
+    // Nothing to add or import (the dashboard always offers Add a
+    // transaction, test/add-txn-account-step-view.test.tsx): no ⋯, and the
+    // title row as tall all the same.
     const none = mount();
     expect(none.button('Options for transactions')).toBeUndefined();
     expect(none.all((e) => e.getAttribute('class') === 'card-header txn-list-header')).toHaveLength(1);
