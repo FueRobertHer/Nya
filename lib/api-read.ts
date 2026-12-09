@@ -1358,6 +1358,10 @@ export type ActivityRead = {
   ix: CategoryIndex;
   /** The tags that exist (lib/tags.ts), or null: none saved, or unreadable (said in notes). */
   tags: TagSet | null;
+  /** The review queue as the read layer read it (lib/activity.ts
+   *  finishActivity): on or off, its settings unread, and how many of the
+   *  rows' approvals couldn't be read. */
+  review: { on: boolean; unread: boolean; unknown: number };
 };
 
 /** A linked institution as a source of transactions. */
@@ -1378,7 +1382,7 @@ const apiSourceOf = (s: BankSource): ApiSource => ({
 export async function readActivity(ctx: Ctx, includeHidden: boolean): Promise<ActivityRead> {
   const bank = await assembleBankRows(ctx, { sync: false, readOnly: true, includeHidden, withAccountIds: true });
   const view = noTransactionsView(bank.payload);
-  const [{ transactions, notes, tags_note, history, taxonomy, tags }, fed, without] = await Promise.all([
+  const [{ transactions, notes, tags_note, history, taxonomy, tags, review }, fed, without] = await Promise.all([
     finishActivity(ctx, bank.payload, includeHidden ? new Set() : bank.hidden),
     // LENIENT, for this display only: what can't be read is said by the
     // assembly's own notes. One that ended holds no bank.
@@ -1396,6 +1400,7 @@ export async function readActivity(ctx: Ctx, includeHidden: boolean): Promise<Ac
     sources: [...bank.sources.map(apiSourceOf), ...fedSources.sources],
     hidden: bank.hidden,
     view: { ...view, without },
+    review: { on: review.on, unread: review.unread, unknown: review.unknown },
   };
 }
 

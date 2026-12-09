@@ -49,6 +49,9 @@
 //     whatever their week, counted as Home's Needs attention counts them
 //     (lib/review-layer.ts countToReview), so the email never says nothing
 //     needs the person while Home lists some. With the queue off, none.
+//     UNREAD when the queue's settings couldn't be read (nothing is marked
+//     then), or, with it on, when some approvals couldn't be read (those
+//     rows' review isn't known): a count would be a guess.
 // A section whose store couldn't be read is UNREAD: left out, and the email
 // says some of the data couldn't be read rather than guessing.
 
@@ -413,7 +416,9 @@ export function uncategorizedSourcesFact(rows: readonly (Countable & { date: str
 // ---- Review ----
 
 /** How many transactions wait for review, as Home counts them: the rows the
- *  read layer marked, which it marks only with the queue on. */
-export function reviewFact(rows: Iterable<Reviewed>): number {
+ *  read layer marked, which it marks only with the queue on; UNREAD when
+ *  that can't be known (see REVIEW). */
+export function reviewFact(rows: Iterable<Reviewed>, queue: { on: boolean; unread: boolean; unknown: number }): number | Unread {
+  if (queue.unread || (queue.on && queue.unknown > 0)) return UNREAD;
   return countToReview(rows);
 }

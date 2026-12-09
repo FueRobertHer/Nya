@@ -34,6 +34,7 @@ const { approve, startReview, stopReview } = await import('@/lib/review-store');
 const { approvalInputOf, countToReview } = await import('@/lib/review-layer');
 const { gatherWeekly } = await import('@/lib/weekly-summary/gather');
 const { composeWeekly } = await import('@/lib/weekly-summary/compose');
+const { isUnread } = await import('@/lib/weekly-summary/content');
 
 const ctx = TEST_CTX;
 const DAY = 86_400_000;
@@ -129,5 +130,35 @@ describe('the weekly summary counts what waits for review, as Home does', () => 
 
     await stopReview(ctx);
     expect((await gather()).review).toBe(0);
+  });
+
+  // Never a guess: what can't be read marks nothing to review, so a count of
+  // 0 would read as nothing needing the person.
+  const DAMAGED = 'not-ciphertext-but-long-enough-to-be-tried';
+  const quietly = async <T>(fn: () => Promise<T>): Promise<T> => {
+    const error = console.error;
+    console.error = () => {};
+    try {
+      return await fn();
+    } finally {
+      console.error = error;
+    }
+  };
+
+  test('the queue’s settings that can’t be read: left out, and the email says some data couldn’t be read', async () => {
+    await fake.set(ctxKey('review-settings'), DAMAGED);
+    const facts = await quietly(gather);
+    expect(isUnread(facts.review)).toBe(true);
+    const { text } = composeWeekly(facts, { link: null, unsubscribe: null, requested: false, schedule: 1, now: Date.now() });
+    expect(text).toContain("Some of your data couldn't be read, so part of this summary is left out.");
+    expect(text).not.toContain('Nothing needs your attention');
+  });
+
+  test('with the queue on, an approval that can’t be read leaves the count out; with it off, it changes nothing', async () => {
+    await startReview(ctx, daysAgo(20));
+    await fake.hset(ctxKey('transaction-approvals'), { b_recent: DAMAGED });
+    expect(isUnread((await quietly(gather)).review)).toBe(true);
+    await stopReview(ctx);
+    expect((await quietly(gather)).review).toBe(0);
   });
 });

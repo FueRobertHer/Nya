@@ -162,7 +162,7 @@ export async function gatherWeekly(ctx: Ctx, opts: GatherOptions): Promise<Weekl
     months: facts === null ? UNREAD : monthsFact([monthOf(first), month, thisMonth], facts),
     uncategorized: isUnread(activity) ? UNREAD : uncategorizedFact(activity.rows, first, last),
     ...(isUnread(activity) ? {} : { uncategorized_from: uncategorizedSourcesFact(activity.rows, first, last) }),
-    review: isUnread(activity) ? UNREAD : reviewFact(activity.rows),
+    review: isUnread(activity) ? UNREAD : reviewFact(activity.rows, activity.review),
   };
 }
 
