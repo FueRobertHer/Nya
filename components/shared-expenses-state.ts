@@ -47,7 +47,10 @@ export const SHARED_ROUTES = {
   close: '/api/shared-expenses/close',
 } as const;
 
-export function useSharedExpenses({ enabled, onTotalsChanged }: { enabled: boolean; onTotalsChanged: () => void }): SharedExpenses {
+/** Read while `enabled`: when it turns on, and again whenever `generation`
+ *  changes while it is (Dashboard's dataGen, after a restore or a demo reset
+ *  replaced what is shared). */
+export function useSharedExpenses({ enabled, generation = 0, onTotalsChanged }: { enabled: boolean; generation?: number; onTotalsChanged: () => void }): SharedExpenses {
   const [card, setCard] = useState<CardAnswer | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [open, setOpen] = useState<SharedOpen | null>(null);
@@ -74,7 +77,7 @@ export function useSharedExpenses({ enabled, onTotalsChanged }: { enabled: boole
 
   useEffect(() => {
     if (enabled) reload();
-  }, [enabled, reload]);
+  }, [enabled, reload, generation]);
 
   const send = useCallback<SharedExpenses['send']>(
     async (path, method, body, opts = {}) => {

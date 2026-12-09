@@ -94,6 +94,13 @@ export function loadInvestmentActivity(accountId: string, itemId: string): Promi
   return promise;
 }
 
+/** Drops every answer kept for reuse: after a restore or a demo reset
+ *  (Dashboard's restoreChanged) an account's activity is no longer what was
+ *  read, even within REUSE_MS. */
+export function forgetInvestmentActivity(): void {
+  inflight.clear();
+}
+
 // Readers of an account's payload that show its money in and out or its
 // imported months (AccountSparkline, Accounts > Investments), told when
 // either is saved, cleared, imported or undone.
