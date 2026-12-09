@@ -183,8 +183,12 @@ describe('the period', () => {
       currency: 'EUR',
       format: 'csv',
     });
+    // A year with none named: the server chooses it (lib/report/default-year.ts).
+    expect(q('kind=year&tz=America/New_York')).toEqual({ request: { kind: 'year', year: null }, timeZone: NY, currency: null, format: 'json' });
+    expect(q('')).toMatchObject({ request: { kind: 'year', year: null } });
     const refused: [string, string][] = [
       ['year=2025&year=2024', 'more than once'],
+      ['year=', 'year must be a year'],
       ['year=2025&debug=1', 'Unknown parameter "debug"'],
       ['kind=week', 'kind must be'],
       ['year=25', 'year must be a year'],
