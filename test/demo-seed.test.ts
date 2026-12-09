@@ -173,7 +173,8 @@ const { reportSettingsStore } = await import('@/lib/report/store');
 const { runwayScenariosStore } = await import('@/lib/report/runway-scenario-store');
 const { warningsStore } = await import('@/lib/connection-records');
 const { getAccountHistory, getHistory } = await import('@/lib/history');
-const { readHoldingsSpan } = await import('@/lib/holdings-history');
+const { readHoldingsRange, readHoldingsSpan } = await import('@/lib/holdings-history');
+const { ROUNDING } = await import('@/lib/allocation/allocation');
 const { readInvestmentMonths } = await import('@/lib/investment-months-store');
 const { monthsProblem, nextMonth, withPastMonths } = await import('@/lib/investment-months');
 const { flowsOf, pastMonths } = await import('@/lib/demo-seed/past-months');
@@ -997,6 +998,33 @@ describe('what a seed sets up', () => {
     const span = await readHoldingsSpan(TEST_CTX);
     expect(span.first).toBe(holdingsDays(TODAY)[0]);
   });
+
+  test('each month’s recorded positions add up to the balance recorded that day, so Allocation over time finds no money beyond them', async () => {
+    // A difference over ROUNDING reads as money no position explains (or
+    // positions over the balance), and names the account under Allocation
+    // over time; 2026-12-09 is the day the Preview showed it for Alex's 401(k).
+    const off: string[] = [];
+    for (const day of [TODAY, '2026-12-09', '2026-07-14']) {
+      for (const x of SCENARIOS) {
+        fake.reset();
+        items.clear();
+        await registerTestContainer(fake);
+        await seedDemoAccount(TEST_CTX, 'user_alex', x.build(day), day, quick);
+        const raw = (await fake.hgetall(`test:c:${TEST_CTX.container}:history:accounts`)) as Record<string, string>;
+        for (const month of holdingsDays(day)) {
+          const balances: Record<string, number> = JSON.parse(await decrypt(TEST_CTX, raw[month]));
+          const [held] = await readHoldingsRange(TEST_CTX, month, month);
+          expect(held?.date).toBe(month);
+          for (const a of held.accounts) {
+            const sum = a.positions.reduce((n, p) => n + (p.value ?? 0), 0);
+            const gap = balances[a.account_id] - sum;
+            if (Math.abs(gap) > ROUNDING) off.push(`${x.id} on ${day}: ${a.account_id} on ${month} by ${gap.toFixed(2)}`);
+          }
+        }
+      }
+    }
+    expect(off).toEqual([]);
+  }, 120_000);
 
   test('a bank that doesn’t answer today’s load gets no year of totals, only the accounts measured, as such a load records them', async () => {
     const client = (await import('@/lib/plaid')).plaidClient as any;

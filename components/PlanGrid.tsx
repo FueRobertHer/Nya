@@ -155,8 +155,8 @@ export default function PlanGrid({
             const span = c?.firstStart && c.lastStart ? `${c.paths.toLocaleString()} starts, ${c.firstStart} to ${c.lastStart}` : undefined;
             return (
               <th key={y} scope="col" className="num" title={span}>
-                {y} yrs
-                {c?.lastStart && <span className="plan-grid-span">to {c.lastStart.slice(0, 4)}</span>}
+                {y} years
+                {c?.lastStart && <span className="plan-grid-span">starts to {c.lastStart.slice(0, 4)}</span>}
               </th>
             );
           })}

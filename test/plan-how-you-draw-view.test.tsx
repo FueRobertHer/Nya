@@ -550,17 +550,65 @@ describe('Your figures', () => {
   describe('with items on the plan, it says what Coast counts', () => {
     const change = { id: 'c', label: 'A bigger place', kind: 'spending', from: { anchor: { at: 'age', age: 45 }, offset: 0 }, until: null, once: null, yearly: 12_000, replaces: null, every: null, times: null, inflationAdjusted: true, owner: null, beforeTax: false };
 
-    test('alone', async () => {
+    const SAYS = 'It counts only lasting changes in spending, not your plan’s other items.';
+    /** A figure's row under the chart (Coast FI, Barista FI), by its label. */
+    const figure = (tab: Tab, label: string) =>
+      tab.container.findAll((e) => classOf(e).includes('plan-row') && e.findAll((c) => classOf(c).includes('plan-row-label'))[0]?.textContent === label)[0] ?? null;
+    const noteOf = (row: Node | null) => row?.findAll((e) => classOf(e).includes('plan-row-note'))[0]?.textContent ?? null;
+    /** Said only on the figures' rows, never above the chart before they are named. */
+    const onlyOnRows = (tab: Tab, rows: number) => {
+      const said = tab.container.findAll((e) => e.findAll(() => true).length === 0 && (e.textContent ?? '').includes('It counts only lasting'));
+      expect(said).toHaveLength(rows);
+      for (const e of said) expect(classOf(e.parentNode as Node)).not.toContain('as-of');
+      const words = tab.container.textContent ?? '';
+      expect(words.indexOf('Coast FI')).toBeLessThan(words.indexOf('It counts only lasting'));
+    };
+
+    test('alone, on Coast FI’s row under the chart', async () => {
       const tab = await detailed({ ...PLAN, items: [change] } as typeof PLAN);
       await pick(tab.container, 'Your path');
-      expect(tab.container.textContent).toContain('Coast FI counts only lasting changes in spending, not your plan’s other items.');
+      expect(noteOf(figure(tab, 'Coast FI'))).toEndWith(` ${SAYS}`);
+      expect(figure(tab, 'Barista FI')).toBeNull();
+      onlyOnRows(tab, 1);
       await tab.unmount();
     }, 30_000);
 
-    test('and Barista with it, where part-time work is in the plan', async () => {
+    test('and on Barista FI’s, where part-time work is in the plan', async () => {
       const tab = await detailed({ ...PLAN, partTimeIncome: 15_000, items: [change] } as typeof PLAN);
       await pick(tab.container, 'Your path');
-      expect(tab.container.textContent).toContain('Coast and Barista FI count only lasting changes in spending, not your plan’s other items.');
+      expect(noteOf(figure(tab, 'Coast FI'))).toEndWith(` ${SAYS}`);
+      expect(noteOf(figure(tab, 'Barista FI'))).toEndWith(` ${SAYS}`);
+      onlyOnRows(tab, 2);
+      await tab.unmount();
+    }, 30_000);
+
+    test('of a copy’s items, with the copy open', async () => {
+      await seedPlan(PLAN);
+      await seedCopy('A bigger place', { partTimeIncome: 15_000, items: [change] } as Partial<typeof PLAN>);
+      const tab = await render(WITH_BALANCES);
+      await openCopy(tab, 'A bigger place');
+      await pick(tab.container, 'Your path');
+      expect(noteOf(figure(tab, 'Coast FI'))).toEndWith(' It counts only lasting changes in spending, not this copy’s other items.');
+      expect(noteOf(figure(tab, 'Barista FI'))).toEndWith(' It counts only lasting changes in spending, not this copy’s other items.');
+      await tab.unmount();
+    }, 30_000);
+
+    test('with no items, nothing is said', async () => {
+      const tab = await detailed({ ...PLAN, partTimeIncome: 15_000 } as typeof PLAN);
+      await pick(tab.container, 'Your path');
+      expect(figure(tab, 'Coast FI')).not.toBeNull();
+      expect(tab.container.textContent).not.toContain('It counts only lasting');
+      await tab.unmount();
+    }, 30_000);
+
+    test('with no Coast FI figure, its row says what it needs and nothing about items', async () => {
+      await seedPlan({ ...PLAN, age: null, items: [change] } as typeof PLAN);
+      const tab = await render(WITH_BALANCES);
+      await pick(tab.container, 'Your path');
+      const coast = figure(tab, 'Coast FI');
+      expect(coast?.textContent).toContain('Needs your age');
+      expect(noteOf(coast)).toBeNull();
+      expect(tab.container.textContent).not.toContain('It counts only lasting');
       await tab.unmount();
     }, 30_000);
   });
