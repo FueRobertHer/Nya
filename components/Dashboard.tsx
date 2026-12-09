@@ -8,7 +8,7 @@ import { GEAR, HeaderIcon, REFRESH } from './HeaderIcon';
 import { SETTINGS_TITLES, SettingsScreen, type SettingsSection, type SettingsView } from './Settings';
 import { watchSignOut } from './sign-out-watch';
 import { LOCAL_CACHE_KEY, cacheKeyFor, reloadKeyAfter } from './device-cache';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { type PlaidLinkOnExit, type PlaidLinkOnSuccess, type PlaidLinkOnSuccessMetadata, type PlaidLinkOnEventMetadata } from 'react-plaid-link';
 import PlaidLinkHandler, { useLinkStarting } from './PlaidLinkHandler';
 import { existingItemsAt } from '@/lib/existing-items';
@@ -48,6 +48,7 @@ import { TABS, parseSettings, parseTab, settingsHref, tabHref, type Tab } from '
 import ConnectButtons, { SwitchingLink } from './ConnectButtons';
 import AddAccountSheet from './AddAccountSheet';
 import AccountSheet, { focusAfterHide } from './AccountSheet';
+import { forgetInvestmentActivity } from './InvestmentActivity';
 import MoneyInOutSheet from './MoneyInOutSheet';
 import type { MoneyInOutTarget } from './MoneyInOutFigures';
 import AccountsStatus from './AccountsStatus';
@@ -387,8 +388,14 @@ export default function Dashboard({
   // Your tags (components/tags-state.ts), from each transactions load.
   const tagList = useTagList();
   const acceptTags = tagList.accept;
+  // Counts the times all of the account's data was replaced while this page
+  // stayed open: a restore, its undo, an emptying, a demo reset
+  // (restoreChanged). What reads once and keeps what it read takes it: a hook
+  // reads again when it changes, and a part that could save what it holds
+  // back over the new data is keyed by it, so it starts over.
+  const [dataGen, setDataGen] = useState(0);
   // Your rules (components/rules-state.ts), and the rule drawer.
-  const rules = useRules();
+  const rules = useRules(dataGen);
   const [txnNotes, setTxnNotes] = useState<string[]>([]);
   // What only the list says, beside them (the answer's `aside_notes`: tags
   // or the review queue's settings that couldn't be read), never the chart.
@@ -612,6 +619,9 @@ export default function Dashboard({
   const [payoffOpen, setPayoffOpen] = useState(false);
   const [payoffPlan, setPayoffPlan] = useState<import('./DebtPayoff').PayoffInputs | null>(null);
   const closePayoff = useCallback(() => setPayoffOpen(false), []);
+  // What a detailed plan still needs said: the FI line works it out, once it has loaded.
+  const [planNotes, setPlanNotes] = useState<readonly FigureNote[]>([]);
+  const onPlanNotes = useCallback((notes: readonly FigureNote[]) => setPlanNotes((was) => (was.length === 0 && notes.length === 0 ? was : notes)), []);
   const [disconnectTarget, setDisconnectTarget] = useState<Institution | null>(null);
   // What the SimpleFIN drawer is asked to do (components/Connectors.tsx).
   const [connectorAsk, setConnectorAsk] = useState<ConnectorAsk | null>(null);
@@ -934,7 +944,7 @@ export default function Dashboard({
   // Shared expenses (#49, components/shared-expenses-state.ts): the card's
   // read, its sheets, and what a row of the list offers. A change that
   // moves a total reads the list again quietly.
-  const sharedExpenses = useSharedExpenses({ enabled: tab === 'activity', onTotalsChanged: txnEdits.refresh });
+  const sharedExpenses = useSharedExpenses({ enabled: tab === 'activity', generation: dataGen, onTotalsChanged: txnEdits.refresh });
   const sharedCard = sharedExpenses.card;
   const openShared = sharedExpenses.setOpen;
   const sharedRows = useMemo<SharedRowHooks | undefined>(
@@ -1166,13 +1176,25 @@ export default function Dashboard({
   // Offered only where the deployment turned it on (app/page.tsx).
   const connectLunchFlow = lunchFlow ? askLunchFlow : undefined;
 
-  // A restore (components/RestoreCard.tsx) changes everything: read it all again.
+  // A restore (components/RestoreCard.tsx) or a demo reset
+  // (components/DemoDataCard.tsx) changes everything: read it all again, and
+  // start over whatever keeps what it read (dataGen).
   const restoreChanged = useCallback(() => {
     void loadNetWorth(true);
     loadTransactions(true);
     budgetsStore.load();
     goalsStore.load();
     plannedItemsStore.load();
+    setDataGen((g) => g + 1);
+    forgetInvestmentActivity();
+    // What was worked out from the old data, until it is worked out again.
+    setPayoffPlan(null);
+    setPlanNotes([]);
+    // The Plan opens where the new plan says (a stop age already reached
+    // opens on Drawdown, PlanTab openingSegment). A chosen month is kept: a
+    // tab shows the nearest month it has, and RestoreCard also calls this
+    // after a cancelled undo or one bank's answer.
+    setPlanSegment(null);
   }, [loadNetWorth, loadTransactions, budgetsStore, goalsStore, plannedItemsStore]);
   /** The banner's way to the card: Settings > Your data and privacy, with
    *  focus moved to it. */
@@ -2036,7 +2058,11 @@ export default function Dashboard({
           />
           {/* Receipts and documents (#47): every file kept, and as ZIP
               files, beside the download of the rest. */}
-          {filesMode?.connected && <ReceiptsCard clerk={clerk} rows={txns} onChanged={txnEdits.refresh} />}
+          {/* Read again with dataGen, as the restore and the demo reset
+              below sit beside it: a reset deletes the files, a restore moves
+              their links. Not keyed: it draws nothing until its list is
+              read, and the card in use would move. */}
+          {filesMode?.connected && <ReceiptsCard clerk={clerk} rows={txns} onChanged={txnEdits.refresh} refreshKey={dataGen} />}
           {/* What Nya keeps about you, kind by kind (app/your-data),
               beside the download. */}
           <InventoryEntry />
@@ -2052,7 +2078,7 @@ export default function Dashboard({
           </div>
           {/* API tokens for the read-only API and the MCP server
               (components/ApiTokens.tsx). */}
-          <ApiTokens clerk={clerk} />
+          <ApiTokens clerk={clerk} changesKey={dataGen} />
         </>
       ),
     },
@@ -2093,9 +2119,6 @@ export default function Dashboard({
   );
   const budgetCarries = budgetMonth.view?.month === thisMonth ? budgetMonth.view.carries : null;
   const reviewOn = !!review.view?.on;
-  // What a detailed plan still needs said: the FI line works it out, once it has loaded.
-  const [planNotes, setPlanNotes] = useState<readonly FigureNote[]>([]);
-  const onPlanNotes = useCallback((notes: readonly FigureNote[]) => setPlanNotes((was) => (was.length === 0 && notes.length === 0 ? was : notes)), []);
   const attention = useMemo(() => {
     if (!homeShown) return null;
     const now = new Date();
@@ -2379,7 +2402,11 @@ export default function Dashboard({
               {clerk && <SharedWithMe refreshKey={reloadKey} viewer={viewer} />}
             </>
           ) : (
-            <>
+            // Keyed by dataGen: a tab left open while a restore ran (its
+            // sending is drawn in the card, so the tab bar is still there)
+            // read before it finished, and some of its parts save a whole
+            // object back (the plan, the allocation settings).
+            <Fragment key={dataGen}>
               {/* An unfinished restore, said on every tab. */}
               <RestoreBanner hold={restoreHold} onOpen={openRestore} />
               {tab === 'home' && (
@@ -2873,14 +2900,17 @@ export default function Dashboard({
                   tags={tagList.tags}
                 />
               )}
-            </>
+            </Fragment>
           )}
         </div>
         {/* At the foot of every tab: how the data is protected, and who can read it. */}
         <TrustLinks />
       </main>
-      {/* Mounted outside the tabs so what was typed into it lasts across tab switches and persists via /api/debt-payoff. */}
-      <DebtPayoff open={payoffOpen} onClose={closePayoff} institutions={institutions} series={recurring ?? undefined} onPlanChange={setPayoffPlan} />
+      {/* Mounted outside the tabs so what was typed into it lasts across tab switches and persists via /api/debt-payoff.
+          Keyed by dataGen: it reads the saved plan once and saves the whole
+          plan on each change, so one read before a restore would be saved
+          back over the restored plan. */}
+      <DebtPayoff key={dataGen} open={payoffOpen} onClose={closePayoff} institutions={institutions} series={recurring ?? undefined} onPlanChange={setPayoffPlan} />
       {/* The offer, from its row in Needs attention: a choice closes it and
           opens the sheet that confirms one, never one over the other. */}
       <CurrencyOfferSheet
@@ -2950,7 +2980,10 @@ export default function Dashboard({
       />
 
       <ImportSheet target={importTarget} institutions={institutions} onClose={() => setImportTarget(null)} onImported={onImported} />
+      {/* Keyed by dataGen: it keeps an account's imported months between
+          opens, which a restore replaces. */}
       <HistoryImportSheet
+        key={dataGen}
         target={historyTarget}
         onClose={() => setHistoryTarget(null)}
         onImported={(what) => {
