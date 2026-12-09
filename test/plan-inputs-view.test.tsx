@@ -1096,7 +1096,7 @@ describe('the Assumptions sheet, and Drawdown’s rows', () => {
     // Said in the answer's line (Drawdown's hero has no meta since the tax
     // plan's P) and on its row.
     expect(tab.panel('drawdown').textContent).toMatch(/Stress test\d+(\.\d)?%of 5,000 Monte Carlo runs lasted/);
-    expect(part(drawdownRow(tab, 'Assumptions')!, 'list-row-sub')?.textContent).toBe('Monte Carlo · 75/25/0 · Constant · 0.2% fee');
+    expect(part(drawdownRow(tab, 'Assumptions')!, 'list-row-sub')?.textContent).toBe('Monte Carlo · 75% stocks, 25% bonds, 0% cash · Constant · 0.2% fee');
     expect(part(tab.row('Assumptions')!, 'list-row-sub')?.textContent).toBe('3.5% withdrawal · 5% growth after inflation · 0% tax');
     await tab.unmount();
   });
@@ -1106,7 +1106,7 @@ describe('the Assumptions sheet, and Drawdown’s rows', () => {
     const tab = await mount();
     await act(async () => click(tab.tab('Drawdown')));
     const assumptions = drawdownRow(tab, 'Assumptions')!;
-    expect(part(assumptions, 'list-row-sub')?.textContent).toBe('Historical cycles · 75/25/0 · Constant · 0.1% fee');
+    expect(part(assumptions, 'list-row-sub')?.textContent).toBe('Historical cycles · 75% stocks, 25% bonds, 0% cash · Constant · 0.1% fee');
     // The About card is gone: its words are in the row's sheet.
     expect(tab.panel('drawdown').textContent).not.toContain('These results are hypothetical');
     await tap(drawdownRow(tab, 'About these numbers'));

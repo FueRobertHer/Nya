@@ -121,6 +121,7 @@ import { chevron, RIGHT } from './ActivityBar';
 import { planAccountsOf, planId, plansAskedFor, saveTaxFact, usePlanInputs, useSharedPlanInputs, workplacePlansOf, yearFrom } from './plan-inputs';
 import { createPlanInputsStore, type PlanInputsStore } from '@/lib/plan-inputs-store';
 import AllocationCard, { mixToOffer, useAllocation } from './AllocationCard';
+import { mixText } from './allocation-text';
 import type { AllocHolding, PlanMix } from '@/lib/allocation/allocation';
 import {
   DEFAULT_PLAN,
@@ -1812,8 +1813,10 @@ export default function PlanTab({
     if (inNumber && shown.view.spending.value !== null) lifeNotes.push(`FI number from ${retirementText(inNumber.spending, inNumber.lasting, shown.view.spending.value, money)}.`);
     const later = laterText(shown.events?.later ?? [], money);
     if (later) lifeNotes.push(later);
-    if (shownPlan.items.length > 0) lifeNotes.push(`${view.barista !== null ? 'Coast and Barista FI count' : 'Coast FI counts'} only lasting changes in spending, not ${entry ? 'this copy’s' : 'your plan’s'} other items.`);
   }
+  // What Coast and Barista FI take of the plan's items, said on their own
+  // rows, under the chart, rather than before either is named.
+  const lastingOnly = shown && shownPlan.items.length > 0 ? `It counts only lasting changes in spending, not ${entry ? 'this copy’s' : 'your plan’s'} other items.` : null;
   // How many plans there are, for the bar's and the card's Plans: none said
   // until they are listed (after a failed reload the client keeps the list
   // it had, but the sheet shows only why it couldn't load).
@@ -2117,6 +2120,7 @@ export default function PlanTab({
             <FiCard
               copyName={copyName}
               lifeNotes={lifeNotes}
+              lastingOnly={lastingOnly}
               retirementSpending={shown ? (numberSpending(shown)?.spending ?? null) : null}
               walked={shown?.walked ?? false}
               walkedSavings={shown?.walkedSavings ?? null}
@@ -2700,6 +2704,7 @@ const DETAIL_FAILED = 'Tax on this plan couldn’t be worked out on this page. I
 export function FiCard({
   copyName = null,
   lifeNotes = [],
+  lastingOnly = null,
   retirementSpending = null,
   onFiNumber,
   fiNumberRef,
@@ -2737,6 +2742,9 @@ export function FiCard({
   copyName?: string | null;
   /** What the plan's items do to these figures, a line each. */
   lifeNotes?: string[];
+  /** What Coast and Barista FI leave out of the plan's items, said on each
+   *  row with a figure; null with no items. */
+  lastingOnly?: string | null;
   /** Spending in retirement with the items' lasting changes, which
    *  the FI number is worked out from, when it differs from today's. */
   retirementSpending?: number | null;
@@ -3018,7 +3026,7 @@ export function FiCard({
           value={view.coast ? money(view.coast.number) : coastNeed({ age: plan.age, stopAge: view.stopAge, stopAtFi: plan.stopAtFi }, view, takes)}
           note={
             view.coast
-              ? `With this much invested today you could stop saving now: growing ${pct(view.growth)} a year after inflation, it reaches your FI number by age ${view.stopAge}. ${view.coast.reached === null ? 'Your invested assets aren’t measured (below), so whether you have that much isn’t said.' : view.coast.reached ? 'You have that much.' : `You have ${money(assets.value ?? 0)}.`}`
+              ? `With this much invested today you could stop saving now: growing ${pct(view.growth)} a year after inflation, it reaches your FI number by age ${view.stopAge}. ${view.coast.reached === null ? 'Your invested assets aren’t measured (below), so whether you have that much isn’t said.' : view.coast.reached ? 'You have that much.' : `You have ${money(assets.value ?? 0)}.`}${lastingOnly ? ` ${lastingOnly}` : ''}`
               : undefined
           }
         />
@@ -3029,7 +3037,7 @@ export function FiCard({
           <Row
             label="Barista FI"
             value={money(view.barista.number)}
-            note={`With ${money(plan.partTimeIncome)} a year of part-time income covering part of your spending${view.barista.yearsTo !== null ? (view.barista.yearsTo === 0 ? '. You have that much.' : view.barista.yearsTo === Infinity ? '. Not reached at this rate.' : `, ${yearsText(view.barista.yearsTo)} away.`) : notMeasuredWhat(view) ? `. How far away isn’t worked out: ${notMeasuredWhat(view)} measured (below).` : '.'}`}
+            note={`With ${money(plan.partTimeIncome)} a year of part-time income covering part of your spending${view.barista.yearsTo !== null ? (view.barista.yearsTo === 0 ? '. You have that much.' : view.barista.yearsTo === Infinity ? '. Not reached at this rate.' : `, ${yearsText(view.barista.yearsTo)} away.`) : notMeasuredWhat(view) ? `. How far away isn’t worked out: ${notMeasuredWhat(view)} measured (below).` : '.'}${lastingOnly ? ` ${lastingOnly}` : ''}`}
           />
         )}
         {view.atTargetAge !== null && view.stopAge !== null && (
@@ -3075,7 +3083,8 @@ const RULE_SHORT: Record<FirePlan['rule'], string> = {
 /**
  * Drawdown's last card (rollout 6d): Assumptions, a row opening the sheet
  * of every setting the test uses at its part, its sub what is set ("Historical
- * cycles · 75/25/0 · Constant · 0.1% fee"); and About these numbers, a row
+ * cycles · 75% stocks, 25% bonds, 0% cash · Constant · 0.1% fee"); and About
+ * these numbers, a row
  * opening the full statement and the data sources, said once here where each
  * result keeps its short label. Shown whatever the plan's state, as the
  * About card was. Held, a row stays in the tab order and opens nothing.
@@ -3091,7 +3100,6 @@ export function StressRows({
   onOpen: (kind: 'stress-assumptions' | 'numbers') => void;
   rowRef?: (kind: RowKind, el: HTMLElement | null) => void;
 }) {
-  const cash = 100 - plan.stocksPct - plan.bondsPct;
   const row = (kind: 'stress-assumptions' | 'numbers', title: string, sub: string | null) => (
     <li>
       <button
@@ -3114,7 +3122,7 @@ export function StressRows({
   );
   return (
     <ul className="card list-rows" aria-label="Drawdown's settings">
-      {row('stress-assumptions', 'Assumptions', `${METHOD_NAMES[plan.method]} · ${plan.stocksPct}/${plan.bondsPct}/${cash} · ${RULE_SHORT[plan.rule]} · ${pct(plan.fee)} fee`)}
+      {row('stress-assumptions', 'Assumptions', `${METHOD_NAMES[plan.method]} · ${mixText(plan)} · ${RULE_SHORT[plan.rule]} · ${pct(plan.fee)} fee`)}
       {row('numbers', 'About these numbers', null)}
     </ul>
   );
