@@ -173,7 +173,9 @@ export default function RuleSheet({
   const title = form?.id && asking ? 'Delete rule' : form?.id ? 'Edit rule' : 'New rule';
   // As a level, the sheet it is drawn in says its title, and waits while it saves.
   const onState = level?.onState;
-  useLayoutEffect(() => onState?.(title, busy), [onState, title, busy]);
+  useLayoutEffect(() => {
+    onState?.(title, busy);
+  }, [onState, title, busy]);
 
   if (!form) return null;
   // Rules that run before this one: none for a new rule, which goes first.

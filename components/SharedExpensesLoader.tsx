@@ -48,8 +48,8 @@ function SharedLoading() {
 
 /** The title the sheet for `open` opens with, for its stand-in, from what
  *  the page already has (the card, `card`): the usual one where it depends
- *  on more than that (a row already shared, a payment already confirmed,
- *  which way a handoff goes). */
+ *  on more than that (a payment already confirmed, which way a handoff
+ *  goes). */
 export function sheetTitle(open: SharedOpen | null, card: SharedExpenses['card']): string {
   switch (open?.kind) {
     case 'paid':
@@ -63,7 +63,7 @@ export function sheetTitle(open: SharedOpen | null, card: SharedExpenses['card']
     case 'handoff':
       return 'Ask for it';
     default:
-      return 'Share the cost';
+      return 'Shared expenses';
   }
 }
 

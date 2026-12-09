@@ -3,10 +3,12 @@
 // Your rules on the dashboard (lib/rules.ts): the list, loaded once and
 // replaced by the answer to every change (app/api/rules), and the one rule
 // being made or edited in the rule drawer (components/RuleSheet.tsx), opened
-// from the Rules screen in Settings, Transactions, from "Create a rule from this" on a
-// transaction, or from the offer to file every transaction with a name the way
-// one was just filed. Rules apply on the server, on every read: after a change
-// the dashboard reads the transactions again (`onChanged`).
+// from the Rules screen in Settings, Transactions. A rule made from a
+// transaction ("Create a rule from this", or the offer to file every
+// transaction with a name the way one was just filed) is the drawer's form
+// drawn as a level of the transaction's sheet, on its own draft
+// (draftFromTxn), not this one. Rules apply on the server, on every read:
+// after a change the dashboard reads the transactions again (`onChanged`).
 //
 // A DRAFT is a rule as its form holds it, every value as typed, so a field
 // half filled in is never lost or rewritten under the person's fingers; it

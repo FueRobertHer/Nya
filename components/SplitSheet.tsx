@@ -140,7 +140,9 @@ export default function SplitSheet({
   const title = (t?.split_parts?.length ?? 0) > 0 ? 'Edit split' : 'Split transaction';
   // As a level, the sheet it is drawn in says its title, and waits while it saves.
   const onState = level?.onState;
-  useLayoutEffect(() => onState?.(title, saving), [onState, title, saving]);
+  useLayoutEffect(() => {
+    onState?.(title, saving);
+  }, [onState, title, saving]);
   const back = level?.onBack ?? onClose;
   const done = level?.onDone ?? onClose;
 

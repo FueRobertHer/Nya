@@ -147,7 +147,9 @@ export default function GroupSheet({
   const title = group ? 'Edit group' : 'Group transactions';
   // As a level, the sheet it is drawn in says its title, and waits while it saves.
   const onState = level?.onState;
-  useLayoutEffect(() => onState?.(title, saving), [onState, title, saving]);
+  useLayoutEffect(() => {
+    onState?.(title, saving);
+  }, [onState, title, saving]);
   const back = level?.onBack ?? onClose;
   const done = level?.onDone ?? onClose;
 

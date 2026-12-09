@@ -101,7 +101,9 @@ export default function ShareCostSheet({
   const title = stored ? 'Who owes what' : 'Share the cost';
   // As a level, the sheet it is drawn in says its title, and waits while it saves.
   const onState = level?.onState;
-  useLayoutEffect(() => onState?.(title, saving), [onState, title, saving]);
+  useLayoutEffect(() => {
+    onState?.(title, saving);
+  }, [onState, title, saving]);
   const back = level?.onBack ?? onClose;
   const done = level?.onDone ?? onClose;
 
