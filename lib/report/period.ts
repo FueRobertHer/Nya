@@ -77,8 +77,14 @@ export function daysFrom(from: string, to: string): number {
 
 export { addDays };
 
+/** A year left for the server to choose (lib/report/default-year.ts): a
+ *  year's query with no `year`. Never a ReportRequest, which names its period
+ *  (resolvePeriod checks it, on the server and in the form). */
+export type YearToChoose = { kind: 'year'; year: null };
+export const isYearToChoose = (r: ReportRequest | YearToChoose): r is YearToChoose => r.kind === 'year' && r.year === null;
+
 /** The request a report's query asks for, and how it is to be answered. */
-export type ReportParams = { request: ReportRequest; timeZone: string; currency: string | null; format: 'json' | 'csv' };
+export type ReportParams = { request: ReportRequest | YearToChoose; timeZone: string; currency: string | null; format: 'json' | 'csv' };
 
 const PARAMS = new Set(['kind', 'year', 'start', 'end', 'tz', 'currency', 'format']);
 /** A currency as a row carries one: an ISO code, or Plaid's code for one
@@ -87,8 +93,9 @@ const CURRENCY = /^[A-Z0-9]{2,16}$/;
 
 /**
  * The report a query asks for, checked field by field, or why it can't be
- * read. `kind` is "year" (the default, with `year`) or "range" (with `start`
- * and `end`, each YYYY-MM-DD); `tz` is the time zone to read days in (UTC
+ * read. `kind` is "year" (the default, with `year`, or without it for the
+ * year the server chooses) or "range" (with `start` and `end`, each
+ * YYYY-MM-DD); `tz` is the time zone to read days in (UTC
  * when not given); `currency` picks the report's currency; `format` is "json"
  * (the default) or "csv". Nothing else is taken, and nothing twice. The
  * period's bounds are checked against today by resolvePeriod.
@@ -112,7 +119,8 @@ export function readReportParams(params: URLSearchParams): ReportParams | { erro
   if (kind === 'year') {
     if (params.has('start') || params.has('end')) return { error: 'A year takes no start or end.' };
     const year = params.get('year');
-    if (year === null || !/^\d{4}$/.test(year)) return { error: 'year must be a year, like 2025.' };
+    if (year === null) return { ...base, request: { kind: 'year', year: null } };
+    if (!/^\d{4}$/.test(year)) return { error: 'year must be a year, like 2025.' };
     return { ...base, request: { kind: 'year', year: Number(year) } };
   }
   if (params.has('year')) return { error: 'A range takes a start and an end, not a year.' };
