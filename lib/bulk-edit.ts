@@ -41,16 +41,19 @@
 // Should storage fail part way, what was saved is answered with its Undo, the
 // rest marked not reached (`incomplete`), so no saved row is left without one.
 //
-// THE UNDO. The answer carries what an Undo puts back (`undo`), which the page
-// keeps and sends back whole (PUT): for a category the words before and after,
+// THE UNDO. The answer carries what an Undo puts back (`undo`), sealed under
+// the container's key (sealUndo), which the page keeps and sends back whole
+// (PUT): so an Undo only ever does what a change of the person's wrote, never
+// what a page made up or garbled. For a category the words before and after,
 // and the approval's category before and after where it changed; for what is
 // said, only the fields the change wrote, as they were, and a fingerprint of
 // the record as saved (lib/txn-annotations.ts annotationFingerprint), so the
 // page never carries a note. Each row goes back only while it is exactly as
 // the change left it, in one compare-and-set; a row changed since is left as
 // it is and named, never written over, and a row already put back (an Undo
-// sent again) is left as it is. Nothing the page sends can write more than the
-// change wrote: what is said is put back field by field, only those fields.
+// sent again) is left as it is. What is said is put back field by field, only
+// the fields the change wrote. An approval changed since by another device
+// (approved again, say) keeps that change: the row's own category is back.
 
 import type { Ctx } from './containers';
 import { MANY_AT_ONCE, UnreadableEntriesError } from './repo';
@@ -76,6 +79,7 @@ import { liveTagIds, type Tag } from './tags';
 import { ensureTag, readTagSet } from './tags-store';
 import { finishDeleting } from './tag-delete';
 import { loggable } from './log-safe';
+import { decrypt, DecryptFailedError, encrypt, KeyNotForContainerError, MalformedCiphertextError, UnknownKeyError } from './crypto';
 
 /** The most transactions one change takes, as the review queue's approve. */
 export const MAX_BULK = 500;
@@ -195,6 +199,7 @@ export async function bulkEdit(ctx: Ctx, ask: BulkAsk, now: Date = new Date()): 
   let chosen: string | null = null;
   if (ask.action === 'category') {
     words = norm(await choiceForId(ctx, ask.category_id))!;
+    if (words.length > 60) throw new BulkError('Invalid category');
     chosen = categoryById(indexTaxonomy((await taxonomyForReading(ctx)).taxonomy), ask.category_id)?.id ?? null;
   }
 
@@ -425,10 +430,29 @@ export async function bulkEdit(ctx: Ctx, ask: BulkAsk, now: Date = new Date()): 
 async function noteApprovals(ctx: Ctx, entries: Map<string, Extract<UndoEntry, { kind: 'override' | 'row' }>>, rows: Map<string, BulkRow>, chosen: string): Promise<void> {
   const byApproval = new Map<string, string>();
   for (const id of entries.keys()) byApproval.set(rows.get(id)!.review_via ?? id, id);
+  // An approval that can't be read is left as it is, alone, as recategorize
+  // leaves one row's.
+  let ids = [...byApproval.keys()];
+  let held = new Map<string, Approval>();
   try {
-    const held = await approvalStore.getMany(ctx, byApproval.keys());
-    const moving = [...held].filter(([, a]) => a.category_id !== chosen).map(([id]) => id);
-    for (const chunk of chunks(moving, MANY_AT_ONCE)) {
+    for (;;) {
+      try {
+        held = await approvalStore.getMany(ctx, ids);
+        break;
+      } catch (err) {
+        if (!(err instanceof UnreadableEntriesError)) throw err;
+        const bad = new Set([...err.unreadable, ...err.unrecognised]);
+        if (!ids.some((id) => bad.has(id))) throw err;
+        ids = ids.filter((id) => !bad.has(id));
+      }
+    }
+  } catch (err) {
+    console.warn('bulk edit: the approvals were left as they were', loggable(err));
+    return;
+  }
+  const moving = [...held].filter(([, a]) => a.category_id !== chosen).map(([id]) => id);
+  for (const chunk of chunks(moving, MANY_AT_ONCE)) {
+    try {
       let was = new Map<string, string | null>();
       await approvalStore.updateMany(ctx, chunk, (current) => {
         was = new Map(); // this may run more than once
@@ -441,9 +465,40 @@ async function noteApprovals(ctx: Ctx, entries: Map<string, Extract<UndoEntry, {
         return next;
       });
       for (const [id, before] of was) entries.get(byApproval.get(id)!)!.approval = { id, before, after: chosen };
+    } catch (err) {
+      console.warn('bulk edit: some approvals were left as they were', loggable(err));
     }
+  }
+}
+
+/** What sealUndo writes first, so a value sealed for anything else never
+ *  reads as an Undo. */
+const TICKET = 'nya:bulk-undo:1\n';
+const TICKET_UNREADABLE = 'That Undo can’t be read, so nothing was changed. Change the transactions back from their rows.';
+
+/** An Undo sealed for the page to keep (see the header): only this container
+ *  can open it, and nothing but this module makes one. */
+export function sealUndo(ctx: Ctx, entries: UndoEntry[]): Promise<string> {
+  return encrypt(ctx, TICKET + JSON.stringify(entries));
+}
+
+/** What sealUndo sealed, parsed, for the route to check: BulkError when it
+ *  isn't one (made up, garbled, or another container's). */
+export async function openUndo(ctx: Ctx, ticket: string): Promise<unknown> {
+  let text: string;
+  try {
+    text = await decrypt(ctx, ticket);
   } catch (err) {
-    console.warn('bulk edit: some approvals were left as they were', loggable(err));
+    if (err instanceof DecryptFailedError || err instanceof MalformedCiphertextError || err instanceof UnknownKeyError || err instanceof KeyNotForContainerError) {
+      throw new BulkError(TICKET_UNREADABLE);
+    }
+    throw err;
+  }
+  if (!text.startsWith(TICKET)) throw new BulkError(TICKET_UNREADABLE);
+  try {
+    return JSON.parse(text.slice(TICKET.length));
+  } catch {
+    throw new BulkError(TICKET_UNREADABLE);
   }
 }
 
@@ -579,34 +634,29 @@ export async function undoBulkEdit(ctx: Ctx, entries: UndoEntry[], now: Date = n
     const r = results.get(id);
     return e.kind !== 'said' && e.approval && (r?.status === 'restored' || r?.status === 'already') ? [{ row: id, ...e.approval }] : [];
   });
-  try {
-    for (const chunk of chunks(approvals, MANY_AT_ONCE)) {
-      let outcome = new Map<string, boolean>();
+  for (const chunk of chunks(approvals, MANY_AT_ONCE)) {
+    try {
       await approvalStore.updateMany(
         ctx,
         chunk.map((a) => a.id),
         (current) => {
-          outcome = new Map(); // this may run more than once
           const next = new Map<string, Approval | null>();
           for (const a of chunk) {
             const cur = current.get(a.id) ?? null;
-            // Forgotten since (Make room): nothing to put back.
-            if (!cur || cur.category_id === a.before) outcome.set(a.row, true);
-            else if (cur.category_id === a.after) {
-              next.set(a.id, { ...cur, category_id: a.before });
-              outcome.set(a.row, true);
-            } else outcome.set(a.row, false);
+            // Forgotten since (Make room), already back, or changed since on
+            // another device (approved again): nothing of this change's to put back.
+            if (cur && cur.category_id === a.after) next.set(a.id, { ...cur, category_id: a.before });
           }
           return next;
         }
       );
-      for (const [row, ok] of outcome) if (!ok) changed(row);
+    } catch (err) {
+      if (!anyDone()) throw err;
+      console.error('bulk undo: approvals not put back', loggable(err));
+      // Their rows' categories are back; sent again, the Undo puts these back too.
+      for (const a of chunk) results.set(a.row, { transaction_id: a.row, status: 'not_reached' });
+      complete = false;
     }
-  } catch (err) {
-    if (!anyDone()) throw err;
-    console.error('bulk undo: approvals not put back', loggable(err));
-    for (const a of approvals) results.set(a.row, { transaction_id: a.row, status: 'not_reached' });
-    complete = false;
   }
 
   return {

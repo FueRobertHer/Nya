@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { dataCtx } from '@/lib/data-ctx';
 import { storeFailure } from '@/lib/store-failure';
-import { bulkEdit, BulkError, MAX_BULK, undoBulkEdit, type BulkAsk, type BulkRow, type SaidFields, type UndoEntry } from '@/lib/bulk-edit';
+import { bulkEdit, BulkError, MAX_BULK, openUndo, sealUndo, undoBulkEdit, type BulkAsk, type BulkRow, type SaidFields, type UndoEntry } from '@/lib/bulk-edit';
 import { isTransactionId } from '@/lib/txn-annotations';
 import { isSplitOrGroupId } from '@/lib/split-rows';
 import { isManualTxnId, MANUAL_TXN_PREFIX } from '@/lib/manual-txns';
@@ -29,16 +29,19 @@ import { LookupUnreadableError } from '@/lib/txn-lookup';
 // answers { results, undo, created_tag?, incomplete? }: each row saved,
 // unchanged (already as asked), refused (why, and for a category changed since
 // the list loaded what it is `now`) or not reached (storage failed part way:
-// `incomplete`), and what its Undo sends back.
+// `incomplete`), and what its Undo sends back, sealed (null when nothing was
+// saved).
 //
-// PUT { undo }: the `undo` a POST answered, sent back whole. Answers
+// PUT { undo }: the `undo` a POST answered, sent back as it came. Answers
 // { results, incomplete? }: each row restored, already as it was, refused
-// (changed since, gone, unreadable: left as it is) or not reached.
+// (changed since, gone, unreadable: left as it is) or not reached. What the
+// sealed Undo holds is checked again all the same.
 
 const MAX_BODY_CHARS = 512 * 1024;
 /** An Undo carries, for each row, two category names and an approval's ids,
- *  or a record's tags as they were and a fingerprint: never a note. */
-const MAX_UNDO_CHARS = 2 * 1024 * 1024;
+ *  or a record's tags as they were and a fingerprint: never a note. Sealed,
+ *  it grows by a third. */
+const MAX_UNDO_CHARS = 3 * 1024 * 1024;
 const ACTIONS = new Set(['category', 'add_tags', 'remove_tags', 'exclude', 'include']);
 const FIELDS: Record<string, readonly string[]> = {
   category: ['category_id'],
@@ -47,8 +50,9 @@ const FIELDS: Record<string, readonly string[]> = {
   exclude: [],
   include: [],
 };
-/** Category words, as app/api/recategorize takes them. */
-const WORDS_MAX = 60;
+/** Category words as a row may hold them: a download restored may bring back
+ *  up to 500 (lib/user-restore/check.ts), wider than an edit makes. */
+const WORDS_MAX = 500;
 const FINGERPRINT = /^[0-9a-f]{64}$/;
 const CATEGORY_ID = /^[A-Za-z0-9_.:-]{1,100}$/;
 
@@ -128,7 +132,7 @@ export async function POST(req: Request) {
     const body = await bodyOf(req, MAX_BODY_CHARS);
     if (body instanceof NextResponse) return body;
     const done = await bulkEdit(ctx, askOf(body));
-    return NextResponse.json(done);
+    return NextResponse.json({ ...done, undo: done.undo.length > 0 ? await sealUndo(ctx, done.undo) : null });
   } catch (err) {
     return failure(err, 'Failed to change those transactions');
   }
@@ -191,8 +195,8 @@ export async function PUT(req: Request) {
     const ctx = await dataCtx();
     const body = await bodyOf(req, MAX_UNDO_CHARS);
     if (body instanceof NextResponse) return body;
-    if (!only(body, ['undo'])) return bad('Say what to undo');
-    return NextResponse.json(await undoBulkEdit(ctx, undoOf(body.undo)));
+    if (!only(body, ['undo']) || typeof body.undo !== 'string') return bad('Say what to undo');
+    return NextResponse.json(await undoBulkEdit(ctx, undoOf(await openUndo(ctx, body.undo))));
   } catch (err) {
     return failure(err, 'Failed to undo that');
   }

@@ -60,12 +60,13 @@ const { rememberAccounts } = await import('@/lib/last-known');
 const { saveManualAccount } = await import('@/lib/manual');
 const { addManualTxn, newManualTxn, manualTxnStore } = await import('@/lib/manual-txns');
 const { getOverride, setOverride } = await import('@/lib/overrides');
+const { clearTransactionsCache } = await import('@/lib/cache');
 const { txnAnnotationStore } = await import('@/lib/txn-annotations');
 const { ensureTag } = await import('@/lib/tags-store');
 const { approvalStore } = await import('@/lib/review-store');
 const { approvalInputOf } = await import('@/lib/review-layer');
 const { PART_PREFIX } = await import('@/lib/split-rows');
-const { MAX_BULK } = await import('@/lib/bulk-edit');
+const { MAX_BULK, openUndo, sealUndo } = await import('@/lib/bulk-edit');
 
 function account(id: string) {
   return {
@@ -101,6 +102,8 @@ const listed = async () => (await route('transactions', 'GET')).body.transaction
 const shown = async () => new Map((await listed()).map((t) => [t.transaction_id, t]));
 const bulk = (body: unknown) => route('transactions/bulk', 'POST', body);
 const undo = (ticket: unknown) => route('transactions/bulk', 'PUT', { undo: ticket });
+/** What a sealed Undo holds, as only the server can read it. */
+const opened = (body: any) => openUndo(ctx, body.undo) as Promise<any[]>;
 const statuses = (body: any) => Object.fromEntries(body.results.map((r: any) => [r.transaction_id, r.status === 'refused' ? `refused: ${r.reason}` : r.status]));
 const quietly = async <T>(fn: () => Promise<T>): Promise<T> => {
   const [error, warn] = [console.error, console.warn];
@@ -154,8 +157,9 @@ describe('a category for many transactions', () => {
     expect(done.body.incomplete).toBeUndefined();
     const after = await shown();
     expect(ids.map((id) => after.get(id).category_name)).toEqual(['home improvement', 'home improvement', 'home improvement', 'home improvement']);
-    // What the page keeps for its Undo: the words before and after, nothing more.
-    expect(done.body.undo).toEqual([
+    // What the page keeps for its Undo, sealed: the words before and after, nothing more.
+    expect(typeof done.body.undo).toBe('string');
+    expect(await opened(done.body)).toEqual([
       { kind: 'override', transaction_id: 't_a', before: null, after: 'home improvement' },
       { kind: 'override', transaction_id: 't_b', before: 'transportation', after: 'home improvement' },
       { kind: 'row', transaction_id: typed, account_id: MANUAL, before: null, after: 'home improvement' },
@@ -184,7 +188,7 @@ describe('a category for many transactions', () => {
     await route('recategorize', 'POST', { transaction_id: 't_a', category_id: catId('home improvement') });
     const done = await bulk({ action: 'category', category_id: catId('home improvement'), rows: [{ transaction_id: 't_a' }, { transaction_id: 't_c' }] });
     expect(statuses(done.body)).toEqual({ t_a: 'unchanged', t_c: 'saved' });
-    expect(done.body.undo.map((e: any) => e.transaction_id)).toEqual(['t_c']);
+    expect((await opened(done.body)).map((e: any) => e.transaction_id)).toEqual(['t_c']);
   });
 
   test('an approved row with no category of its own shows as approved again after Undo', async () => {
@@ -199,12 +203,37 @@ describe('a category for many transactions', () => {
     const done = await bulk({ action: 'category', category_id: catId('home improvement'), rows: [{ transaction_id: 't_a' }] });
     expect(statuses(done.body)).toEqual({ t_a: 'saved' });
     expect((await approvalStore.get(ctx, 't_a'))!.category_id).toBe(catId('home improvement'));
-    expect(done.body.undo[0].approval).toEqual({ id: 't_a', before: catId('transportation'), after: catId('home improvement') });
+    expect((await opened(done.body))[0].approval).toEqual({ id: 't_a', before: catId('transportation'), after: catId('home improvement') });
 
     expect(statuses((await undo(done.body.undo)).body)).toEqual({ t_a: 'restored' });
     // Through the read: filed where it was approved, not where the change put it.
     expect((await shown()).get('t_a')).toEqual(before);
     expect((await approvalStore.get(ctx, 't_a'))!.category_id).toBe(catId('transportation'));
+  });
+
+  test('an approval changed since on another device keeps that change; the row’s own category comes back', async () => {
+    await route('review', 'POST', { action: 'start', today: daysAgo(0), since: daysAgo(10) });
+    const row = (await shown()).get('t_a');
+    await route('review', 'POST', { action: 'approve', items: [{ ...approvalInputOf(row), category_id: catId('transportation') }] });
+    const done = await bulk({ action: 'category', category_id: catId('home improvement'), rows: [{ transaction_id: 't_a' }] });
+    // Approved again on another device, in another category.
+    await approvalStore.update(ctx, 't_a', (a) => ({ ...a!, category_id: catId('general merchandise') }));
+    expect(statuses((await undo(done.body.undo)).body)).toEqual({ t_a: 'restored' });
+    expect(await getOverride(ctx, 't_a')).toBeNull();
+    expect((await approvalStore.get(ctx, 't_a'))!.category_id).toBe(catId('general merchandise'));
+  });
+
+  test('a category longer than an edit makes (one a restored download brought back) still comes back', async () => {
+    const long = 'groceries and household things bought at the market on the way home from work';
+    expect(long.length).toBeGreaterThan(60);
+    await setOverride(ctx, 't_a', long);
+    await clearTransactionsCache(ctx); // as every write of an override does
+    const loaded = await shown();
+    expect(loaded.get('t_a').category).toBe(long);
+    const done = await bulk({ action: 'category', category_id: catId('home improvement'), rows: [{ transaction_id: 't_a', expect: loaded.get('t_a').category }, { transaction_id: 't_c' }] });
+    expect(statuses(done.body)).toEqual({ t_a: 'saved', t_c: 'saved' });
+    expect(statuses((await undo(done.body.undo)).body)).toEqual({ t_a: 'restored', t_c: 'restored' });
+    expect(await getOverride(ctx, 't_a')).toBe(long);
   });
 
   test('a row changed on another device since the list loaded is left and named, and the rest are saved', async () => {
@@ -219,7 +248,7 @@ describe('a category for many transactions', () => {
     expect(refused.now).toBe('transportation');
     expect(refused.message).toBe('Its category was changed on another device since this list loaded, so it was left as it is there.');
     expect(await getOverride(ctx, 't_b')).toBe('transportation');
-    expect(done.body.undo.map((e: any) => e.transaction_id)).toEqual(['t_a', typed]);
+    expect((await opened(done.body)).map((e: any) => e.transaction_id)).toEqual(['t_a', typed]);
   });
 
   test('a write landing between the read and the compare-and-set is read again, and Undo puts back what it wrote over', async () => {
@@ -232,7 +261,7 @@ describe('a category for many transactions', () => {
     const done = await bulk({ action: 'category', category_id: catId('home improvement'), rows: [{ transaction_id: 't_a' }] });
     expect(landed).toBe(true);
     expect(statuses(done.body)).toEqual({ t_a: 'saved' });
-    expect(done.body.undo).toEqual([{ kind: 'override', transaction_id: 't_a', before: 'transportation', after: 'home improvement' }]);
+    expect(await opened(done.body)).toEqual([{ kind: 'override', transaction_id: 't_a', before: 'transportation', after: 'home improvement' }]);
     expect(await getOverride(ctx, 't_a')).toBe('home improvement');
     fake.beforeEval = null;
 
@@ -248,7 +277,7 @@ describe('a category for many transactions', () => {
     expect(done.status).toBe(200);
     expect(done.body.incomplete).toBe(true);
     expect(statuses(done.body)).toEqual({ t_a: 'saved', [typed]: 'not_reached' });
-    expect(done.body.undo).toEqual([{ kind: 'override', transaction_id: 't_a', before: null, after: 'home improvement' }]);
+    expect(await opened(done.body)).toEqual([{ kind: 'override', transaction_id: 't_a', before: null, after: 'home improvement' }]);
     fake.beforeEval = null;
     expect((await manualTxnStore.get(ctx, MANUAL))!.rows.find((r) => r.id === typed)!.category).toBeNull();
     expect(statuses((await undo(done.body.undo)).body)).toEqual({ t_a: 'restored' });
@@ -296,7 +325,7 @@ describe('tags and exclusions for many transactions', () => {
     expect(await txnAnnotationStore.get(ctx, 't_a')).toMatchObject({ untagged: [work], note: 'client lunch' });
     expect((await txnAnnotationStore.get(ctx, 't_a'))!.tags).toBeUndefined();
     // The note stays out of what the page keeps.
-    expect(JSON.stringify(done.body.undo)).not.toContain('client lunch');
+    expect(JSON.stringify(await opened(done.body))).not.toContain('client lunch');
 
     // Taken off again: already as asked.
     expect(statuses((await bulk({ action: 'remove_tags', tag_ids: [work], rows: [{ transaction_id: 't_a' }] })).body)).toEqual({ t_a: 'unchanged' });
@@ -352,16 +381,26 @@ describe('what the route refuses', () => {
     expect(await getOverride(ctx, 't_a')).toBeNull();
   });
 
-  test('an Undo asking to write more than the change wrote is refused', async () => {
+  test('only an Undo the server sealed is taken, and what it holds is checked again', async () => {
+    await route('transaction-annotations', 'PATCH', { transaction_id: 't_a', note: 'mine' });
     const done = await bulk({ action: 'exclude', rows: [{ transaction_id: 't_a' }] });
-    const [entry] = done.body.undo;
-    // A note slipped into what is put back.
-    const forged = { ...entry, before: { excluded: false, note: 'not mine', updated_at: new Date().toISOString() } };
-    expect((await undo([forged])).status).toBe(400);
-    // Tags slipped into an exclusion's Undo.
-    expect((await undo([{ ...entry, before: { tags: [], updated_at: new Date().toISOString() } }])).status).toBe(400);
-    // An override's Undo aimed at a manual row.
-    expect((await undo([{ kind: 'override', transaction_id: typed, before: null, after: 'x' }])).status).toBe(400);
-    expect((await txnAnnotationStore.get(ctx, 't_a'))!.excluded).toBe(true);
+    const [entry] = await opened(done.body);
+    const sealed = done.body.undo as string;
+    // Made up by a page: as it was answered, but unsealed, or with a null
+    // before that would take the whole record away.
+    expect((await undo([entry])).status).toBe(400);
+    expect((await undo([{ ...entry, before: null }])).status).toBe(400);
+    // Garbled.
+    const garbled = await undo(sealed.slice(0, -4) + (sealed.endsWith('AAAA') ? 'BBBB' : 'AAAA'));
+    expect([garbled.status, garbled.body.error]).toEqual([400, 'That Undo can’t be read, so nothing was changed. Change the transactions back from their rows.']);
+    // Sealed, yet asking for more than a change writes: a note, tags in an
+    // exclusion's Undo, an override's Undo aimed at a manual row.
+    const now = new Date().toISOString();
+    expect((await undo(await sealUndo(ctx, [{ ...entry, before: { excluded: false, note: 'not mine', updated_at: now } as any }]))).status).toBe(400);
+    expect((await undo(await sealUndo(ctx, [{ ...entry, before: { tags: [], updated_at: now } as any }]))).status).toBe(400);
+    expect((await undo(await sealUndo(ctx, [{ kind: 'override', transaction_id: typed, before: null, after: 'x' }]))).status).toBe(400);
+    expect(await txnAnnotationStore.get(ctx, 't_a')).toMatchObject({ excluded: true, note: 'mine' });
+    // The real one still works.
+    expect(statuses((await undo(sealed)).body)).toEqual({ t_a: 'restored' });
   });
 });
