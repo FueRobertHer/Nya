@@ -1018,7 +1018,7 @@ describe('what a seed sets up', () => {
           for (const a of held.accounts) {
             const sum = a.positions.reduce((n, p) => n + (p.value ?? 0), 0);
             const gap = balances[a.account_id] - sum;
-            if (Math.abs(gap) > ROUNDING) off.push(`${x.id} on ${day}: ${a.account_id} on ${month} by ${gap.toFixed(2)}`);
+            if (!(Math.abs(gap) <= ROUNDING)) off.push(`${x.id} on ${day}: ${a.account_id} on ${month} by ${gap.toFixed(2)}`);
           }
         }
       }

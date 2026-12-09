@@ -560,8 +560,10 @@ describe('Your figures', () => {
       const said = tab.container.findAll((e) => e.findAll(() => true).length === 0 && (e.textContent ?? '').includes('It counts only lasting'));
       expect(said).toHaveLength(rows);
       for (const e of said) expect(classOf(e.parentNode as Node)).not.toContain('as-of');
-      const words = tab.container.textContent ?? '';
-      expect(words.indexOf('Coast FI')).toBeLessThan(words.indexOf('It counts only lasting'));
+      // Each comes after Coast FI's own label, in the rows under the chart.
+      const all = tab.container.findAll(() => true);
+      const label = figure(tab, 'Coast FI')!.findAll((c) => classOf(c).includes('plan-row-label'))[0];
+      for (const e of said) expect(all.indexOf(e)).toBeGreaterThan(all.indexOf(label));
     };
 
     test('alone, on Coast FI’s row under the chart', async () => {
