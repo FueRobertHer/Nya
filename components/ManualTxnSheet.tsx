@@ -255,19 +255,27 @@ export default function ManualTxnSheet({
   /** Adding a manual account first, when there is none to add to. */
   newAccount: NewAccountStep;
 }) {
-  // A manual account added here (NO MANUAL ACCOUNT YET): offered until the
-  // dashboard's read brings it, and said, with its Undo; once undone, said
-  // on the account's form again, and no longer offered even before the read.
+  // The manual account added in this opening (NO MANUAL ACCOUNT YET): said,
+  // with its Undo; once undone, said on the account's form again.
   const [made, setMade] = useState<{ account: ManualAccount; undone: boolean } | null>(null);
+  // Accounts added here, and those its Undo deleted, kept across openings:
+  // the dashboard's read of them takes seconds, and can fail. One added is
+  // offered (and no account asked for) until the read lists it; one deleted
+  // is never offered again, whatever a read still out says (its id is never
+  // made again).
+  const [here, setHere] = useState<{ added: ManualAccount[]; removed: string[] }>({ added: [], removed: [] });
+  // Listed by the read, hidden or not: from then it is the read's.
+  useEffect(() => {
+    const read = new Set(institutions.flatMap((i) => i.accounts.map((a) => a.account_id)));
+    setHere((h) => (h.added.some((a) => read.has(a.account_id)) ? { ...h, added: h.added.filter((a) => !read.has(a.account_id)) } : h));
+  }, [institutions]);
   const accounts = useMemo<Account[]>(() => {
-    const listed = visibleManualAccounts(institutions);
-    if (!made) return listed;
-    const id = made.account.account_id;
-    if (made.undone) return listed.filter((a) => a.account_id !== id);
-    if (listed.some((a) => a.account_id === id)) return listed;
-    const a = made.account;
-    return [...listed, { account_id: id, name: a.name, type: a.type, balance: a.balance, currency: a.currency ?? null, institution_name: a.institution_name }];
-  }, [institutions, made]);
+    const listed = visibleManualAccounts(institutions).filter((a) => !here.removed.includes(a.account_id));
+    const waiting = here.added
+      .filter((a) => !listed.some((l) => l.account_id === a.account_id))
+      .map((a) => ({ account_id: a.account_id, name: a.name, type: a.type, balance: a.balance, currency: a.currency ?? null, institution_name: a.institution_name }));
+    return [...listed, ...waiting];
+  }, [institutions, here]);
   const categories = useMemo(() => categoryOptions(txns), [txns]);
   // Payees entered before, newest first, for the payee field to suggest.
   const pastRows = useMemo(() => pastPayeeRows(txns), [txns]);
@@ -323,7 +331,7 @@ export default function ManualTxnSheet({
     setMadeError('');
     setAccountBusy(false);
     // Only from Activity: an account's sheet names its own account.
-    const none = target.mode === 'add' && target.account_id === null && visibleManualAccounts(institutions).length === 0;
+    const none = target.mode === 'add' && target.account_id === null && accounts.length === 0;
     setStep(none ? 'account' : 'txn');
     setAccountDraft(none ? newManualDraft(newAccount.currency) : null);
     setHiddenOnly(none && institutions.some((i) => i.manual && !i.connector && i.accounts.length > 0));
@@ -348,15 +356,14 @@ export default function ManualTxnSheet({
     }
     setCategoryTouched(false);
     const last = readLastAccount();
-    const listed = visibleManualAccounts(institutions);
-    const start = target.account_id ?? (listed.some((a) => a.account_id === last) ? last : listed[0]?.account_id) ?? '';
+    const start = target.account_id ?? (accounts.some((a) => a.account_id === last) ? last : accounts[0]?.account_id) ?? '';
     setDraft({
       id: newManualTxnId(),
       direction: 'out',
       amount: '',
       // The account's own: the one chosen for it, or kept from a connector
       // (US dollars when it names none).
-      currency: listed.find((a) => a.account_id === start)?.currency ?? DEFAULT_CURRENCY,
+      currency: accounts.find((a) => a.account_id === start)?.currency ?? DEFAULT_CURRENCY,
       name: '',
       date: localDate(),
       account_id: start,
@@ -536,6 +543,7 @@ export default function ManualTxnSheet({
   /** The manual account added first: on to the transaction, on it. */
   function accountAdded(a: ManualAccount) {
     setMade({ account: a, undone: false });
+    setHere((h) => ({ ...h, added: [...h.added, a] }));
     setMadeError('');
     setDraft({ ...draft!, account_id: a.account_id, currency: a.currency ?? DEFAULT_CURRENCY, updateBalance: false });
     setStep('txn');
@@ -556,7 +564,9 @@ export default function ManualTxnSheet({
         body: JSON.stringify({ account_id: made.account.account_id }),
       });
       if (res.ok) {
+        const id = made.account.account_id;
         setMade({ ...made, undone: true });
+        setHere((h) => ({ added: h.added.filter((a) => a.account_id !== id), removed: [...h.removed, id] }));
         setDraft({ ...draft!, account_id: '', updateBalance: false });
         setStep('account');
         newAccount.onChanged();
@@ -738,7 +748,7 @@ export default function ManualTxnSheet({
             Cancel
           </button>
           <button type="button" className="btn" onClick={save} disabled={!ready || saving} aria-describedby={failed}>
-            <Masked>{saving ? 'Saving…' : edit ? 'Save' : amount !== null ? `Add ${formatMoney(amount, isCurrencyCode(currency) ? currency : null)}` : 'Add'}</Masked>
+            <Masked>{saving && !undoingMade ? 'Saving…' : edit ? 'Save' : amount !== null ? `Add ${formatMoney(amount, isCurrencyCode(currency) ? currency : null)}` : 'Add'}</Masked>
           </button>
         </>
       )}

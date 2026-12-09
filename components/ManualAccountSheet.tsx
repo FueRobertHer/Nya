@@ -219,13 +219,15 @@ export function AddManualAccountLevel({
 }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  // Saved, but the answer didn't say what: adding again would add it twice.
+  const [unread, setUnread] = useState(false);
   const errorId = useId();
   const { onBack, onState } = level;
   useEffect(() => onState('Add a manual account', saving), [onState, saving]);
   const incomplete = manualDraftIncomplete(draft);
 
   async function add() {
-    if (saving || incomplete) return;
+    if (saving || unread || incomplete) return;
     setSaving(true);
     setError('');
     try {
@@ -240,7 +242,7 @@ export function AddManualAccountLevel({
         return;
       }
       if (!data?.account) {
-        // Saved, but the answer didn't say what: adding again would add it twice.
+        setUnread(true);
         setError('Added, but this form couldn’t read it back. It’s on the Accounts tab.');
         return;
       }
@@ -270,7 +272,7 @@ export function AddManualAccountLevel({
         <button type="button" className="btn secondary" onClick={onBack} disabled={saving}>
           Cancel
         </button>
-        <button type="button" className="btn" onClick={() => void add()} disabled={saving || incomplete} aria-describedby={error ? errorId : undefined}>
+        <button type="button" className="btn" onClick={() => void add()} disabled={saving || unread || incomplete} aria-describedby={error ? errorId : undefined}>
           {saving ? 'Saving…' : 'Add account'}
         </button>
       </SheetFooter>

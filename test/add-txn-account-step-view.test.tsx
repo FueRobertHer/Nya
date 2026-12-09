@@ -36,6 +36,7 @@ for (const k of Object.keys(require.cache)) if (/react-dom[\\/](?:client\.js|cjs
 const { createRoot } = trackRoots(require('react-dom/client') as typeof import('react-dom/client'));
 const { default: ManualTxnSheet } = await import('@/components/ManualTxnSheet');
 const { default: MonthBreakdown } = await import('@/components/MonthBreakdown');
+const { Sheet } = await import('@/components/Sheet');
 type ManualTxnTarget = import('@/components/ManualTxnSheet').ManualTxnTarget;
 type SheetInstitution = import('@/components/ManualTxnSheet').SheetInstitution;
 type Txn = import('@/components/MonthBreakdown').Txn;
@@ -60,12 +61,13 @@ const HIDDEN: SheetInstitution = {
 };
 const VISIBLE: SheetInstitution = { institution_name: 'Cash', manual: true, accounts: [{ account_id: 'manual_wallet', name: 'Wallet', type: 'depository', balance: 100, currency: 'USD' }] };
 
-/** The account the server makes from what was typed. */
+/** The account the server makes from what was typed, each time with a new id. */
 const MADE = { account_id: 'manual_new', name: 'Wallet', institution_name: 'Cash', type: 'depository', subtype: 'cash', balance: 60, currency: 'USD' };
+let minted = 0;
 const answers = {
   accountAdded: async (s: Sent) =>
     s.url === '/api/manual-accounts' && s.method === 'POST'
-      ? { ok: true, status: 200, json: async () => ({ account: MADE }) }
+      ? { ok: true, status: 200, json: async () => ({ account: { ...MADE, account_id: minted++ === 0 ? 'manual_new' : `manual_new${minted}` } }) }
       : s.url === '/api/manual-transactions'
         ? {
             ok: true,
@@ -77,7 +79,15 @@ const answers = {
 
 beforeEach(() => {
   sent.length = 0;
+  minted = 0;
   answer = answers.accountAdded;
+});
+
+/** What the dashboard's read says once it lists the account added here. */
+const LISTED = (id = 'manual_new'): SheetInstitution => ({
+  institution_name: 'Cash',
+  manual: true,
+  accounts: [{ account_id: id, name: 'Wallet', type: 'depository', balance: 60, currency: 'USD' }],
 });
 
 async function mount(institutions: SheetInstitution[], start: ManualTxnTarget = { mode: 'add', account_id: null }) {
@@ -87,10 +97,12 @@ async function mount(institutions: SheetInstitution[], start: ManualTxnTarget = 
   let closed = 0;
   let changed = 0;
   let setInstitutions: (i: SheetInstitution[]) => void = () => {};
+  let open: (t: ManualTxnTarget) => void = () => {};
   function Harness() {
     const [target, setTarget] = React.useState<ManualTxnTarget | null>(start);
     const [list, setList] = React.useState(institutions);
     setInstitutions = setList;
+    open = setTarget;
     return (
       <ManualTxnSheet
         target={target}
@@ -125,7 +137,16 @@ async function mount(institutions: SheetInstitution[], start: ManualTxnTarget = 
   const footNote = () => footer()?.findAll((e) => (e.getAttribute('class') ?? '') === 'sheet-footer-note')[0] ?? null;
   const doneLine = () => dialog()?.findAll((e) => (e.getAttribute('class') ?? '') === 'notice done')[0] ?? null;
   const text = () => dialog()?.textContent ?? '';
+  /** The accounts the transaction's form offers, by id. */
+  const offered = () => field('Account').findAll((e) => e.tagName === 'OPTION').map((o) => (o as unknown as { value: string }).value);
   return {
+    offered,
+    /** Add a transaction from Activity again, once the sheet has closed. */
+    reopen: async () => {
+      await pass(300);
+      act(() => open({ mode: 'add', account_id: null }));
+      await pass(5);
+    },
     dialog,
     button,
     field,
@@ -222,6 +243,53 @@ describe('Activity offers Add a transaction with no manual account', () => {
     expect(calls).toEqual(['add']);
     v.unmount();
   });
+
+  test('its button drawn anew while the sheet is open (Import a file joins it): closed, focus comes back to the new one', async () => {
+    const host = dom.document.createElement('div');
+    dom.document.body.appendChild(host);
+    const root = createRoot(host as unknown as HTMLElement);
+    let ctl = { importable: (_on: boolean) => {}, close: () => {} };
+    function Empty() {
+      const [open, setOpen] = React.useState(false);
+      const [importable, setImportable] = React.useState(false);
+      ctl = { importable: setImportable, close: () => setOpen(false) };
+      return (
+        <>
+          <MonthBreakdown
+            txns={[]}
+            notes={[]}
+            loading={false}
+            taxonomy={taxonomy}
+            onRecategorize={() => {}}
+            onRename={() => {}}
+            onAddTransaction={() => setOpen(true)}
+            addMakesAccount={!importable}
+            onImport={importable ? () => {} : undefined}
+          />
+          <Sheet open={open} title="Add a manual account" onClose={() => setOpen(false)}>
+            <p>The form</p>
+          </Sheet>
+        </>
+      );
+    }
+    act(() => root.render(<Empty />));
+    const add = () => host.findAll((e) => e.tagName === 'BUTTON' && e.textContent === 'Add a transaction')[0]!;
+    const first = add();
+    act(() => {
+      first.focus();
+      click(first);
+    });
+    await pass(5);
+    // The account added: the read now lists it, and Import a file joins the button.
+    act(() => ctl.importable(true));
+    const again = add();
+    expect(again === first).toBe(false);
+    expect(host.findAll((e) => e.tagName === 'BUTTON' && e.textContent === 'Import a file')).toHaveLength(1);
+    act(() => ctl.close());
+    await pass(300);
+    expect(dom.document.activeElement === again).toBe(true);
+    act(() => root.unmount());
+  });
 });
 
 describe('no manual account: the account first, then the transaction on it', () => {
@@ -287,11 +355,28 @@ describe('no manual account: the account first, then the transaction on it', () 
     expect(dom.document.activeElement).toBe(line);
     expect([v.value('Account name'), v.value('Institution'), v.value('Type'), v.value('Current balance')]).toEqual(['Wallet', 'Cash', 'cash', '60']);
     expect(v.changed()).toBe(2);
-    // Added again, it goes on as before, the account offered anew.
+    // Added again, it goes on as before, the new account offered alone.
     act(() => click(v.button('Add account')!));
     await pass(5);
     expect(v.doneLine()!.textContent).toContain('Added Wallet to your accounts.');
-    expect(v.value('Account')).toBe('manual_new');
+    expect(v.value('Account')).toBe('manual_new2');
+    expect(v.offered()).toEqual(['manual_new2']);
+    v.unmount();
+  });
+
+  test('while Undo is out, it says Undoing… and the footer’s Add waits, saying nothing of a save', async () => {
+    const v = await mount([CHASE]);
+    await addAccount(v);
+    let release: () => void = () => {};
+    answer = (s) =>
+      s.method === 'DELETE' ? new Promise((resolve) => (release = () => resolve({ ok: true, status: 200, json: async () => ({ success: true }) }))) : answers.accountAdded(s);
+    act(() => click(v.button('Undo')!));
+    await pass(1);
+    expect(v.button('Undoing…')).not.toBeNull();
+    expect(v.footButtons()).toEqual(['Cancel', 'Add']);
+    act(() => release());
+    await pass(5);
+    expect(v.dialog()!.getAttribute('aria-label')).toBe('Add a manual account');
     v.unmount();
   });
 
@@ -338,6 +423,54 @@ describe('no manual account: the account first, then the transaction on it', () 
     await v.reload([CHASE, VISIBLE]);
     expect(v.dialog()!.getAttribute('aria-label')).toBe('Add a manual account');
     expect(v.value('Account name')).toBe('Wal');
+    v.unmount();
+  });
+});
+
+describe('while the dashboard’s read of the balances is still out, or failed', () => {
+  test('an account added, then Cancel: opened again, it is on the transaction on that account, not asking for another', async () => {
+    const v = await mount([CHASE]);
+    await addAccount(v);
+    act(() => click(v.button('Cancel')!));
+    await v.reopen();
+    expect(v.dialog()!.getAttribute('aria-label')).toBe('Add a transaction');
+    expect(v.offered()).toEqual(['manual_new']);
+    expect(v.doneLine()).toBeNull();
+    v.unmount();
+  });
+
+  test('listed by the read, undone, then added again: only the new one is offered', async () => {
+    const v = await mount([CHASE]);
+    await addAccount(v);
+    await v.reload([CHASE, LISTED()]);
+    act(() => click(v.button('Undo')!));
+    await pass(5);
+    act(() => click(v.button('Add account')!));
+    await pass(5);
+    expect(v.offered()).toEqual(['manual_new2']);
+    v.unmount();
+  });
+
+  test('listed, undone, then Cancel: opened again before the next read, it asks for an account, the deleted one never offered', async () => {
+    const v = await mount([CHASE]);
+    await addAccount(v);
+    await v.reload([CHASE, LISTED()]);
+    act(() => click(v.button('Undo')!));
+    await pass(5);
+    act(() => click(v.button('Cancel')!));
+    await v.reopen();
+    expect(v.dialog()!.getAttribute('aria-label')).toBe('Add a manual account');
+    v.unmount();
+  });
+
+  test('once the read lists it, the read decides: deleted from the Accounts tab, it is asked for again', async () => {
+    const v = await mount([CHASE]);
+    await addAccount(v);
+    await v.reload([CHASE, LISTED()]);
+    act(() => click(v.button('Cancel')!));
+    await v.reload([CHASE]);
+    await v.reopen();
+    expect(v.dialog()!.getAttribute('aria-label')).toBe('Add a manual account');
     v.unmount();
   });
 });

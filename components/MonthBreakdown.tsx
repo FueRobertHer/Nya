@@ -18,9 +18,10 @@
 // and reports. Each row shows the name of the category it is filed under
 // (lib/categories.ts), so renaming a category renames it here at once.
 
-import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import ActivityBar, { ACTIVITY_PANEL, segmentTabId, type ActivityMonth, type ActivitySegment } from "./ActivityBar";
 import { Menu } from "./Menu";
+import { focusInsteadOf } from "./Sheet";
 import { Segmented } from "./Segmented";
 import ReportsEntry, { ReportsQuickLink } from "./ReportsEntry";
 import { ActivityListSkeleton } from "./LoadingSkeletons";
@@ -474,6 +475,11 @@ export default function MonthBreakdown({
   // own (`n`): what was typed or offered in the last one doesn't carry over.
   const [sheet, setSheet] = useState<{ target: SheetTarget; open: boolean; seen: (string | null)[]; n: number } | null>(null);
   const listHeading = useRef<HTMLHeadingElement>(null);
+  // The empty card's Add a transaction, drawn anew while its sheet is open
+  // (Import a file joins it once a first manual account is added): focus
+  // comes back to the one there is then, or to the list's heading once the
+  // list has a row and the card is gone.
+  const addButton = useRef<HTMLButtonElement>(null);
   const [tagFilter, setTagFilter] = useState(""); // a tag's id; "" for every transaction
   const [accountFilter, setAccountFilter] = useState(""); // accountFilterKey; "" for every account
   const [accountAsked, setAccountAsked] = useState<number | null>(null);
@@ -957,17 +963,25 @@ export default function MonthBreakdown({
   // (added first when there is none to add to, which nothing is imported
   // into), while there is nothing to list: in the Transactions card's ⋯ once
   // there is.
+  const openAdd = (e: MouseEvent<HTMLButtonElement>) => {
+    focusInsteadOf(e.currentTarget, () => addButton.current ?? listHeading.current);
+    onAddTransaction?.();
+  };
   const addCard = onAddTransaction && (
     <div className="card">
       {onImport ? (
         <div className="button-pair" style={{ marginTop: 0 }}>
-          <button onClick={onAddTransaction}>Add a transaction</button>
+          <button ref={addButton} onClick={openAdd}>
+            Add a transaction
+          </button>
           <button className="secondary" onClick={onImport}>
             Import a file
           </button>
         </div>
       ) : (
-        <button onClick={onAddTransaction}>Add a transaction</button>
+        <button ref={addButton} onClick={openAdd}>
+          Add a transaction
+        </button>
       )}
       <p className="panel-note">
         {addMakesAccount

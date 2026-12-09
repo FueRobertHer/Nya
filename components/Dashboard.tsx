@@ -1787,6 +1787,15 @@ export default function Dashboard({
     requestBackfill(() => loadNetWorth());
     loadTransactions();
   }, [loadNetWorth, requestBackfill, loadTransactions]);
+  // A manual account added from Add a transaction, or deleted by its Undo
+  // (components/ManualTxnSheet.tsx): the balances and the estimated history,
+  // as above. Nothing is on it to list, so the transactions aren't read
+  // again: that read's skeleton would take the button the sheet came from,
+  // and its answer could land after the transaction saved on it.
+  const newAccountSaved = useCallback(async () => {
+    await loadNetWorth(true);
+    requestBackfill(() => loadNetWorth());
+  }, [loadNetWorth, requestBackfill]);
   const manualAccounts = useManualAccountSheets({
     currencies: accountCurrencies,
     onSaved: manualSaved,
@@ -2981,9 +2990,9 @@ export default function Dashboard({
         onClose={txnEdits.closeSheet}
         onSaved={txnEdits.onSaved}
         onBalanceStale={() => loadNetWorth(true)}
-        // With no manual account to add to: one first, read again as Add
-        // account's save is, and again when its Undo deletes it.
-        newAccount={{ currency: manualDefaultCurrency, currencies: accountCurrencies, onChanged: () => void manualSaved() }}
+        // With no manual account to add to: one first, its balances read
+        // again once added, and again when its Undo deletes it.
+        newAccount={{ currency: manualDefaultCurrency, currencies: accountCurrencies, onChanged: () => void newAccountSaved() }}
       />
 
       <ImportSheet target={importTarget} institutions={institutions} onClose={() => setImportTarget(null)} onImported={onImported} />
