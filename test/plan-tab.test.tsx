@@ -787,7 +787,9 @@ describe('the grid', () => {
     expect(html).toContain('80%');
     expect(html).toContain('plan-grid-cell own');
     expect(html).toContain('4% for 30 years: 99.9% of 1,470 starts lasted');
-    expect(html).toContain('to 1993');
+    // Each column says its length in words, and the year its last start is in.
+    const heads = [...html.matchAll(/<th scope="col"[^>]*>(.*?)<\/th>/g)].map((m) => text(m[1]).trim());
+    expect(heads).toEqual(['Rate', '30 years starts to 1993', '40 years']);
     expect(html).toContain('1,470 starts, 1871-01 to 1993-06');
     // A cell still being worked out says so rather than showing a number.
     expect(html).toContain('4% for 40 years: working it out');

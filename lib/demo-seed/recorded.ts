@@ -191,7 +191,11 @@ function positionsOn(a: SeedAccount, observed: readonly Position[], securities: 
       return { ...p, value: p.value === null ? null : round2(p.value * ratio), price_as_of: day };
     }
     const quantity = Math.round((quantities.get(seed.ticker) ?? 0) * 10_000) / 10_000;
-    const price = round2(priceOn(p.price, today, day, w));
+    // The price the day's balance was worked out at (worthRatio), not one
+    // rounded to the cent: times hundreds of units, a cent's rounding comes
+    // to more than ROUNDING (lib/allocation/allocation.ts), and the account
+    // would read as holding money beyond its positions.
+    const price = priceOn(p.price, today, day, w);
     const share = p.quantity > 0 ? quantity / p.quantity : 0;
     return { ...p, quantity, price, price_as_of: day, value: round2(quantity * price), cost_basis: p.cost_basis === null ? null : round2(p.cost_basis * share) };
   });

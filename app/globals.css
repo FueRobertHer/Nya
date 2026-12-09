@@ -5089,7 +5089,7 @@ button.plan-edit:disabled {
   border-bottom: none;
 }
 
-/* Column heads in sentence case, wrapping ("20 yrs / to 1993") rather
+/* Column heads in sentence case, wrapping ("20 years / starts to 1993") rather
    than running into each other on a narrow phone. */
 .plan-grid thead th {
   font-size: var(--fs-1);
