@@ -52,6 +52,8 @@ describe('the Add account sheet', () => {
     expect(html.match(/<button class="list-row"/g)).toHaveLength(6);
     expect(text(html)).toContain('Your own SimpleFIN account ($15 a year, paid to SimpleFIN), or Redbark');
     expect(text(html)).toContain('Monarch, YNAB, Lunch Money, Actual Budget or ZeroSum');
+    // A manual account's transactions are its person's to enter.
+    expect(text(html)).toContain('Any account, with a balance you enter in its own currency. You type in its transactions or import them from a file.');
   });
 
   test('brokerage and Lunch Flow only where the deployment offers them', () => {
