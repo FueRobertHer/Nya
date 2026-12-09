@@ -45,7 +45,7 @@
     "inlineLayoutStyles": 1
   },
   "components/ManualTxnSheet.tsx": {
-    "inlineLayoutStyles": 4
+    "inlineLayoutStyles": 3
   },
   "components/MigrationSheet.tsx": {
     "inlineLayoutStyles": 21

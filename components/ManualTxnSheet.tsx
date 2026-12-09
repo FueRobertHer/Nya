@@ -40,9 +40,20 @@
 // Undo deletes it, which puts back exactly what was there, so it is offered
 // only when the balance didn't move with it: deleting never moves a balance
 // back, so that one is said to be updated from the account instead.
+//
+// NO MANUAL ACCOUNT YET. Added from Activity by someone with no manual account
+// to add to (none, or hidden ones only), it starts on adding one, as a level
+// of this sheet (components/ManualAccountSheet.tsx AddManualAccountLevel),
+// then goes on to the transaction on it. The screen behind doesn't show the
+// new account, so the transaction's form says it was added, with focus on the
+// line, and an Undo that deletes it and brings the account's form back as
+// typed. Which it starts on is decided as it opens, so balances read again
+// meanwhile never move it from one to the other under a finger.
 
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Sheet } from './Sheet';
+import { AddManualAccountLevel, newManualDraft, type ManualDraft } from './ManualAccountSheet';
+import type { ManualAccount } from './accounts-format';
 import ActionRows from './ActionRows';
 import { Masked } from './HideAmounts';
 import { deleteFile, filesOn } from './attachment-client';
@@ -80,6 +91,20 @@ export type SheetInstitution = {
 };
 
 type Account = SheetInstitution['accounts'][number] & { institution_name: string };
+
+/** The accounts a transaction can be typed on: each manual one that is not
+ *  hidden (hidden ones aren't offered), never one SimpleFIN or Lunch Flow
+ *  feeds. */
+export function visibleManualAccounts(institutions: readonly SheetInstitution[]): Account[] {
+  return institutions
+    .filter((i) => i.manual && !i.connector)
+    .flatMap((i) => i.accounts.filter((a) => !a.hidden).map((a) => ({ ...a, institution_name: i.institution_name })));
+}
+
+/** What the form needs to add a manual account first, when there is none to
+ *  add to: the currency a new one starts in and those offered first, and the
+ *  dashboard's read again once one is added or its Undo deletes it. */
+export type NewAccountStep = { currency: string; currencies: readonly string[]; onChanged: () => void };
 
 /** What an add from an account's sheet saved, said once it has: the row,
  *  where it went, and the balance's move when it moved too (then no Undo).
@@ -211,6 +236,7 @@ export default function ManualTxnSheet({
   onClose,
   onSaved,
   onBalanceStale,
+  newAccount,
 }: {
   target: ManualTxnTarget | null;
   institutions: SheetInstitution[];
@@ -226,14 +252,22 @@ export default function ManualTxnSheet({
   onSaved: (result: TxnSaved) => void;
   /** The balance changed since the dashboard loaded it: reload it. */
   onBalanceStale: () => void;
+  /** Adding a manual account first, when there is none to add to. */
+  newAccount: NewAccountStep;
 }) {
-  const accounts = useMemo<Account[]>(
-    () =>
-      institutions
-        .filter((i) => i.manual && !i.connector)
-        .flatMap((i) => i.accounts.filter((a) => !a.hidden).map((a) => ({ ...a, institution_name: i.institution_name }))),
-    [institutions]
-  );
+  // A manual account added here (NO MANUAL ACCOUNT YET): offered until the
+  // dashboard's read brings it, and said, with its Undo; once undone, said
+  // on the account's form again, and no longer offered even before the read.
+  const [made, setMade] = useState<{ account: ManualAccount; undone: boolean } | null>(null);
+  const accounts = useMemo<Account[]>(() => {
+    const listed = visibleManualAccounts(institutions);
+    if (!made) return listed;
+    const id = made.account.account_id;
+    if (made.undone) return listed.filter((a) => a.account_id !== id);
+    if (listed.some((a) => a.account_id === id)) return listed;
+    const a = made.account;
+    return [...listed, { account_id: id, name: a.name, type: a.type, balance: a.balance, currency: a.currency ?? null, institution_name: a.institution_name }];
+  }, [institutions, made]);
   const categories = useMemo(() => categoryOptions(txns), [txns]);
   // Payees entered before, newest first, for the payee field to suggest.
   const pastRows = useMemo(() => pastPayeeRows(txns), [txns]);
@@ -259,6 +293,18 @@ export default function ManualTxnSheet({
   const [undoError, setUndoError] = useState('');
   const doneLine = useRef<HTMLDivElement>(null);
   const errorId = useId();
+  // Which it is on: the account to add first, or the transaction.
+  const [step, setStep] = useState<'account' | 'txn'>('txn');
+  const [accountDraft, setAccountDraft] = useState<ManualDraft | null>(null);
+  // The account's save is out: the sheet's close waits for it.
+  const [accountBusy, setAccountBusy] = useState(false);
+  // Manual accounts there are, all hidden: said, so one isn't added twice.
+  const [hiddenOnly, setHiddenOnly] = useState(false);
+  const [madeError, setMadeError] = useState('');
+  const [undoingMade, setUndoingMade] = useState(false);
+  const madeErrorId = useId();
+  const madeLine = useRef<HTMLDivElement>(null);
+  const onAccountState = useCallback((_title: string, busy: boolean) => setAccountBusy(busy), []);
 
   // A fresh draft each time it opens. Only on opening: balances reloading in
   // the background must not reset what is being typed.
@@ -273,6 +319,14 @@ export default function ManualTxnSheet({
     setAdded(null);
     setUndoError('');
     setSaving(false);
+    setMade(null);
+    setMadeError('');
+    setAccountBusy(false);
+    // Only from Activity: an account's sheet names its own account.
+    const none = target.mode === 'add' && target.account_id === null && visibleManualAccounts(institutions).length === 0;
+    setStep(none ? 'account' : 'txn');
+    setAccountDraft(none ? newManualDraft(newAccount.currency) : null);
+    setHiddenOnly(none && institutions.some((i) => i.manual && !i.connector && i.accounts.length > 0));
     if (target.mode === 'edit') {
       const t = target.txn;
       const start = editStart(t);
@@ -294,14 +348,15 @@ export default function ManualTxnSheet({
     }
     setCategoryTouched(false);
     const last = readLastAccount();
-    const start = target.account_id ?? (accounts.some((a) => a.account_id === last) ? last : accounts[0]?.account_id) ?? '';
+    const listed = visibleManualAccounts(institutions);
+    const start = target.account_id ?? (listed.some((a) => a.account_id === last) ? last : listed[0]?.account_id) ?? '';
     setDraft({
       id: newManualTxnId(),
       direction: 'out',
       amount: '',
       // The account's own: the one chosen for it, or kept from a connector
       // (US dollars when it names none).
-      currency: accounts.find((a) => a.account_id === start)?.currency ?? DEFAULT_CURRENCY,
+      currency: listed.find((a) => a.account_id === start)?.currency ?? DEFAULT_CURRENCY,
       name: '',
       date: localDate(),
       account_id: start,
@@ -316,6 +371,11 @@ export default function ManualTxnSheet({
   useEffect(() => {
     if (added) doneLine.current?.focus();
   }, [added]);
+  // The account added, and then its undoing, the same way. After the sheet's
+  // own focus on its panel, which the change of level moves.
+  useEffect(() => {
+    if (made) madeLine.current?.focus();
+  }, [made]);
 
   const edit = shown?.mode === 'edit' ? shown.txn : null;
   // An edited row's own account is always offered, so the form can never move
@@ -473,6 +533,45 @@ export default function ManualTxnSheet({
     }
   }
 
+  /** The manual account added first: on to the transaction, on it. */
+  function accountAdded(a: ManualAccount) {
+    setMade({ account: a, undone: false });
+    setMadeError('');
+    setDraft({ ...draft!, account_id: a.account_id, currency: a.currency ?? DEFAULT_CURRENCY, updateBalance: false });
+    setStep('txn');
+    newAccount.onChanged();
+  }
+
+  /** Takes back the account added first: deleted (nothing is on it yet),
+   *  and its form again, as typed. */
+  async function undoAccount() {
+    if (!made || made.undone || saving) return;
+    setSaving(true);
+    setUndoingMade(true);
+    setMadeError('');
+    try {
+      const res = await fetch('/api/manual-accounts', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ account_id: made.account.account_id }),
+      });
+      if (res.ok) {
+        setMade({ ...made, undone: true });
+        setDraft({ ...draft!, account_id: '', updateBalance: false });
+        setStep('account');
+        newAccount.onChanged();
+        return;
+      }
+      const data = await res.json().catch(() => null);
+      setMadeError(data?.error ?? 'Could not undo it. Please try again.');
+    } catch {
+      setMadeError('Could not reach the server.');
+    } finally {
+      setSaving(false);
+      setUndoingMade(false);
+    }
+  }
+
   /** Asked to delete: the files on it read first, to offer deleting them. */
   function askDelete() {
     setConfirmDelete(true);
@@ -532,6 +631,32 @@ export default function ManualTxnSheet({
   else if (account && currency !== keptIn && isCurrencyCode(currency))
     balanceNote = `${name}'s balance is kept in ${keptIn}, so a transaction in ${currency} leaves it as it is.`;
   else balanceNote = `Adding a transaction doesn't change ${name}'s balance, which stays what you typed${after !== null ? '. Tick the box to update it too.' : '.'}`;
+
+  // No manual account to add to: one first, a level of this sheet. Its
+  // Cancel closes the sheet, as there is nothing before it to go back to.
+  if (step === 'account' && accountDraft) {
+    return (
+      <Sheet open={!!target} title="Add a manual account" level="account" onClose={() => !accountBusy && !saving && onClose()}>
+        <AddManualAccountLevel
+          draft={accountDraft}
+          onDraft={setAccountDraft}
+          currencies={newAccount.currencies}
+          level={{ onBack: onClose, onState: onAccountState }}
+          onAdded={accountAdded}
+        >
+          {made?.undone && (
+            <Notice level="done" role="status" ref={madeLine} tabIndex={-1}>
+              Undone: {made.account.name} is no longer in your accounts.
+            </Notice>
+          )}
+          <p className="helper">
+            Transactions you type in go on a manual account: the cash in your wallet, or a bank Plaid can’t reach. Add one first, and the transaction comes next.
+          </p>
+          {hiddenOnly && <p className="helper">Your hidden manual accounts aren’t offered. To add to one, unhide it from the Hidden card on the Accounts tab.</p>}
+        </AddManualAccountLevel>
+      </Sheet>
+    );
+  }
 
   if (added) {
     const what = addedText(added.what);
@@ -658,13 +783,39 @@ export default function ManualTxnSheet({
 
   return (
     <Sheet open={!!target} title={edit ? 'Edit transaction' : 'Add a transaction'} onClose={() => !saving && onClose()} footer={footer}>
-      <div className="button-pair quick-add-choice" role="group" aria-label="Money out or in" style={{ marginTop: 0 }}>
-        <button className="secondary" aria-pressed={draft.direction === 'out'} disabled={busy} onClick={() => set({ direction: 'out' })}>
-          Spent
-        </button>
-        <button className="secondary" aria-pressed={draft.direction === 'in'} disabled={busy} onClick={() => set({ direction: 'in' })}>
-          Received
-        </button>
+      <div className="stack">
+        {/* The manual account added first (NO MANUAL ACCOUNT YET): said,
+            with its Undo until the transaction is saved. */}
+        {made && !made.undone && (
+          <>
+            <Notice level="done" role="status" ref={madeLine} tabIndex={-1}>
+              Added {made.account.name} to your accounts.
+            </Notice>
+            {!done && (
+              // In a row of its own: a .stack would stretch the button to its width.
+              <div>
+                <button type="button" className="btn ghost" onClick={() => void undoAccount()} disabled={saving} aria-describedby={madeError ? madeErrorId : undefined}>
+                  {undoingMade ? 'Undoing…' : 'Undo'}
+                </button>
+              </div>
+            )}
+            {madeError && (
+              <div id={madeErrorId}>
+                <Notice level="critical" role="alert">
+                  {madeError}
+                </Notice>
+              </div>
+            )}
+          </>
+        )}
+        <div className="button-pair quick-add-choice" role="group" aria-label="Money out or in">
+          <button className="secondary" aria-pressed={draft.direction === 'out'} disabled={busy} onClick={() => set({ direction: 'out' })}>
+            Spent
+          </button>
+          <button className="secondary" aria-pressed={draft.direction === 'in'} disabled={busy} onClick={() => set({ direction: 'in' })}>
+            Received
+          </button>
+        </div>
       </div>
       <div className="sheet-form">
         <div className="quick-add-pair">

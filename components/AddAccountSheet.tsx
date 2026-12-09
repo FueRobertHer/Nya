@@ -95,7 +95,7 @@ export default function AddAccountSheet({
     ...(onConnectLunchFlow
       ? [{ key: 'lunchflow', title: LUNCHFLOW_OPTION.label, sub: 'Your own Lunch Flow account (about $35 a year for two bank connections)', onSelect: then(onConnectLunchFlow) }]
       : []),
-    { key: 'manual', title: 'Add a manual account', sub: 'Any account, with a balance you enter in its own currency', onSelect: then(onAddManual) },
+    { key: 'manual', title: 'Add a manual account', sub: 'Any account, with a balance you enter in its own currency. You type in its transactions or import them from a file.', onSelect: then(onAddManual) },
     { key: 'switching', title: 'Switching from another app', sub: 'Monarch, YNAB, Lunch Money, Actual Budget or ZeroSum', onSelect: then(onSwitching) },
   ];
 

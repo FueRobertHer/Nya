@@ -64,7 +64,7 @@ import type { PathRange } from '@/lib/fire/path';
 import { historyPausedSince } from '@/lib/history-status';
 import MonthBreakdown, { findTxnRow, type Txn } from './MonthBreakdown';
 import DisconnectSheet from './DisconnectSheet';
-import ManualTxnSheet from './ManualTxnSheet';
+import ManualTxnSheet, { visibleManualAccounts } from './ManualTxnSheet';
 import type { ImportTarget } from './ImportSheet';
 import type { HistoryImportTarget } from './HistoryImportSheet';
 import { vanguardBalances } from './performance-balances';
@@ -1831,6 +1831,10 @@ export default function Dashboard({
   const shownCurrency = base ? base.currency : accountCurrency;
   // A new manual account's currency, until the person chooses another.
   const manualDefaultCurrency = base?.currency ?? accountCurrency ?? 'USD';
+  // A manual account to type or import transactions on (hidden ones aren't
+  // offered). Without one, Add a transaction adds one first
+  // (components/ManualTxnSheet.tsx), and Import a file isn't offered.
+  const hasManualAccount = useMemo(() => visibleManualAccounts(institutions).length > 0, [institutions]);
   const shownHistory = base ? base.history : history;
   // How much of the change came from exchange rates, when more than rounding
   // (decision 4). Written as it is drawn, so hiding amounts covers it.
@@ -2741,11 +2745,10 @@ export default function Dashboard({
                   taxonomy={categories.taxonomy}
                   onRecategorize={txnEdits.recategorize}
                   onRename={txnEdits.rename}
-                  // Only with a manual account to add to (hidden ones aren't offered).
-                  onAddTransaction={
-                    institutions.some((i) => i.manual && !i.connector && i.accounts.some((a) => !a.hidden)) ? () => txnEdits.openAdd() : undefined
-                  }
-                  onImport={() => setImportTarget({ account_id: null })}
+                  // Always offered: with no manual account to add to, it adds one first.
+                  onAddTransaction={() => txnEdits.openAdd()}
+                  addMakesAccount={!hasManualAccount}
+                  onImport={hasManualAccount ? () => setImportTarget({ account_id: null }) : undefined}
                   onEditTransaction={txnEdits.openEdit}
                   onToggleExcluded={txnEdits.toggleExcluded}
                   onUndoExcluded={txnEdits.undoExcluded}
@@ -2978,6 +2981,9 @@ export default function Dashboard({
         onClose={txnEdits.closeSheet}
         onSaved={txnEdits.onSaved}
         onBalanceStale={() => loadNetWorth(true)}
+        // With no manual account to add to: one first, read again as Add
+        // account's save is, and again when its Undo deletes it.
+        newAccount={{ currency: manualDefaultCurrency, currencies: accountCurrencies, onChanged: () => void manualSaved() }}
       />
 
       <ImportSheet target={importTarget} institutions={institutions} onClose={() => setImportTarget(null)} onImported={onImported} />

@@ -70,6 +70,7 @@ async function mount(start: ManualTxnTarget, institutions = [WALLET]) {
         }}
         onSaved={(r) => saved.push(r)}
         onBalanceStale={() => {}}
+        newAccount={{ currency: 'USD', currencies: ['USD'], onChanged: () => {} }}
       />
     );
   }

@@ -15,9 +15,13 @@
 // would move it between money held and owed, takes it off the list, so the
 // sheet stays open on what moved, with an Undo, as the account sheet's Hide
 // does (components/AccountSheet.tsx HiddenSaid), until Done.
+//
+// Its fields are also Add a transaction's first step for someone with no
+// manual account to add to (AddManualAccountLevel, a level of
+// components/ManualTxnSheet.tsx).
 
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { Sheet } from './Sheet';
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { Sheet, SheetFooter, type SheetLevel } from './Sheet';
 import { HiddenSaid, type HiddenStep } from './AccountSheet';
 import { Notice } from './TotalCaveats';
 import { CurrencyOptions, MovedBody, RelabelOffer } from './CurrencyChoiceSheet';
@@ -59,6 +63,220 @@ const MANUAL_TYPE_LABELS: { value: string; label: string }[] = [
   { value: 'loan', label: 'Loan (mortgage, auto, student)' },
   { value: 'other', label: 'Other (property, crypto)' },
 ];
+
+/** A new account's draft: `currency` is what its currency starts as (the
+ *  home currency, else the one most accounts are in), for the person to
+ *  change. The id is minted server-side on create, so a draft doesn't carry
+ *  one. */
+export function newManualDraft(currency: string): ManualDraft {
+  return { account_id: null, name: '', institution_name: '', type: 'depository', subtype: null, balance: '', currency, stored: null };
+}
+
+/** What a save sends of the draft: the balance as typed, parsed once here
+ *  (choosing its currency never changes the number). */
+export function manualAccountPayload(draft: ManualDraft) {
+  return {
+    name: draft.name,
+    institution_name: draft.institution_name,
+    type: draft.type,
+    subtype: draft.subtype,
+    balance: Number(draft.balance),
+    currency: draft.currency,
+  };
+}
+
+/** Whether the draft can't be saved as it stands: a name, an institution
+ *  and a balance are needed, and an amount owed isn't negative. */
+export function manualDraftIncomplete(draft: ManualDraft): boolean {
+  return (
+    !draft.name.trim() ||
+    !draft.institution_name.trim() ||
+    draft.balance.trim() === '' ||
+    !Number.isFinite(Number(draft.balance)) ||
+    (isOwedType(draft.type) && Number(draft.balance) < 0)
+  );
+}
+
+/** The line under the balance: how it counts. */
+const balanceHelp = (type: string) =>
+  isOwedType(type) ? 'Enter what you owe as a positive number. It subtracts from net worth.' : 'Negative balances are allowed (e.g. an overdrawn account).';
+
+/** The fields a manual account is typed into: its own form's, and Add a
+ *  transaction's first step (AddManualAccountLevel). */
+function ManualAccountFields({
+  draft,
+  onChange,
+  currencies,
+  disabled,
+  typeDescribedBy,
+}: {
+  draft: ManualDraft;
+  onChange: (draft: ManualDraft) => void;
+  /** The currencies offered first: the person's accounts', most first. */
+  currencies: readonly string[];
+  disabled: boolean;
+  /** What the Type field points at, when something is said of it. */
+  typeDescribedBy?: string;
+}) {
+  return (
+    <div className="sheet-form">
+      <label className="field">
+        Account name
+        <input
+          value={draft.name}
+          onChange={(e) => onChange({ ...draft, name: e.target.value })}
+          placeholder="e.g. Credit Union Checking"
+          maxLength={60}
+          disabled={disabled}
+        />
+      </label>
+      <label className="field">
+        Institution
+        <input
+          value={draft.institution_name}
+          onChange={(e) => onChange({ ...draft, institution_name: e.target.value })}
+          placeholder="Groups accounts into one card"
+          maxLength={60}
+          disabled={disabled}
+        />
+      </label>
+      <label className="field">
+        Type
+        <select
+          value={isCashOnHand(draft) ? 'cash' : draft.type}
+          onChange={(e) => {
+            const cash = e.target.value === 'cash';
+            onChange({
+              ...draft,
+              type: cash ? 'depository' : e.target.value,
+              // Cash only when chosen; another subtype is kept as it was.
+              subtype: cash ? CASH_SUBTYPE : draft.subtype === CASH_SUBTYPE ? null : draft.subtype,
+            });
+          }}
+          disabled={disabled}
+          aria-describedby={typeDescribedBy}
+        >
+          {MANUAL_TYPE_LABELS.map((t) => (
+            <option key={t.value} value={t.value}>
+              {t.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="field">
+        Currency
+        <select
+          value={draft.currency}
+          // The balance stays as typed: only what it is counted in changes.
+          onChange={(e) => onChange({ ...draft, currency: e.target.value })}
+          disabled={disabled}
+        >
+          <CurrencyOptions first={currencies} value={draft.currency} />
+        </select>
+      </label>
+      <label className="field">
+        {isOwedType(draft.type) ? 'Amount owed' : 'Current balance'}
+        <input
+          // Held as a string (see ManualDraft) so a leading "-" survives
+          // typing. Credit and loan balances are amounts owed, which
+          // subtract from net worth, so a negative would double-negate.
+          type="number"
+          inputMode="decimal"
+          step={String(10 ** -minorDigits(draft.currency))}
+          min={isOwedType(draft.type) ? 0 : undefined}
+          value={draft.balance}
+          onChange={(e) => onChange({ ...draft, balance: e.target.value })}
+          placeholder={zeroExample(minorDigits(draft.currency))}
+          disabled={disabled}
+        />
+      </label>
+    </div>
+  );
+}
+
+/** Adding a manual account as a level of another sheet: Add a transaction's
+ *  first step when there is no manual account to add to
+ *  (components/ManualTxnSheet.tsx). The draft is that sheet's, so its Undo
+ *  brings the form back as typed. Its buttons go in the sheet's footer
+ *  (SheetFooter), a refusal beside them. Saved, it hands on the account the
+ *  server made (`onAdded`) instead of SheetLevel's onDone: the sheet goes on
+ *  to the transaction rather than closing. Cancel is the level's onBack. */
+export function AddManualAccountLevel({
+  draft,
+  onDraft,
+  currencies,
+  level,
+  onAdded,
+  children,
+}: {
+  draft: ManualDraft;
+  onDraft: (draft: ManualDraft) => void;
+  currencies: readonly string[];
+  level: Pick<SheetLevel, 'onBack' | 'onState'>;
+  onAdded: (account: ManualAccount) => void;
+  /** Said first, above the fields: why it is asked for here. */
+  children?: ReactNode;
+}) {
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const errorId = useId();
+  const { onBack, onState } = level;
+  useEffect(() => onState('Add a manual account', saving), [onState, saving]);
+  const incomplete = manualDraftIncomplete(draft);
+
+  async function add() {
+    if (saving || incomplete) return;
+    setSaving(true);
+    setError('');
+    try {
+      const res = await fetch('/api/manual-accounts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(manualAccountPayload(draft)),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        setError(data?.error ?? 'Could not save. Please try again.');
+        return;
+      }
+      if (!data?.account) {
+        // Saved, but the answer didn't say what: adding again would add it twice.
+        setError('Added, but this form couldn’t read it back. It’s on the Accounts tab.');
+        return;
+      }
+      onAdded(data.account as ManualAccount);
+    } catch {
+      setError('Could not reach the server.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <>
+      <div className="stack">
+        {children}
+        <ManualAccountFields draft={draft} onChange={onDraft} currencies={currencies} disabled={saving} />
+        <p className="helper">{balanceHelp(draft.type)}</p>
+      </div>
+      <SheetFooter>
+        {error && (
+          <div className="sheet-footer-note" id={errorId}>
+            <Notice level="critical" role="alert">
+              {error}
+            </Notice>
+          </div>
+        )}
+        <button type="button" className="btn secondary" onClick={onBack} disabled={saving}>
+          Cancel
+        </button>
+        <button type="button" className="btn" onClick={() => void add()} disabled={saving || incomplete} aria-describedby={error ? errorId : undefined}>
+          {saving ? 'Saving…' : 'Add account'}
+        </button>
+      </SheetFooter>
+    </>
+  );
+}
 
 /** The value, or the last one that wasn't null: what a closing drawer keeps
  *  showing while it slides out. */
@@ -172,17 +390,7 @@ export function useManualAccountSheets(opts: {
     setMoved(null);
     setHid(null);
     setEditing(false);
-    // The id is minted server-side on create, so a draft doesn't carry one.
-    setDraft({
-      account_id: null,
-      name: '',
-      institution_name: '',
-      type: 'depository',
-      subtype: null,
-      balance: '',
-      currency,
-      stored: null,
-    });
+    setDraft(newManualDraft(currency));
   }, []);
 
   const startEdit = useCallback((account: ManualAccount) => {
@@ -202,15 +410,7 @@ export function useManualAccountSheets(opts: {
 
   const submit = () => {
     if (!draft) return;
-    const payload = {
-      name: draft.name,
-      institution_name: draft.institution_name,
-      type: draft.type,
-      subtype: draft.subtype,
-      // As typed: choosing its currency never changes the number.
-      balance: Number(draft.balance),
-      currency: draft.currency,
-    };
+    const payload = manualAccountPayload(draft);
     if (draft.account_id) {
       // The rows typed on it move too only when the person ticked it.
       const relabel = draft.relabel && draft.stored !== null && draft.stored !== draft.currency ? { relabel_from: draft.stored } : {};
@@ -261,14 +461,7 @@ export function useManualAccountSheets(opts: {
   const hidingNow = hid?.step === 'hiding';
 
   const showingMoved = !!moved && !draft;
-  const invalid =
-    !shown ||
-    !shown.name.trim() ||
-    !shown.institution_name.trim() ||
-    shown.balance.trim() === '' ||
-    !Number.isFinite(Number(shown.balance)) ||
-    crossing ||
-    (isOwedType(shown.type) && Number(shown.balance) < 0);
+  const invalid = !shown || manualDraftIncomplete(shown) || crossing;
   const formError = `${id}-error`;
   const deleteError = `${id}-delete-error`;
   const said = (note: string) =>
@@ -329,78 +522,13 @@ export function useManualAccountSheets(opts: {
               <p className="helper">
                 For institutions Plaid can&apos;t reach. The balance you type counts toward net worth and is recorded on the timeline each time you update it.
               </p>
-              <div className="sheet-form">
-                <label className="field">
-                  Account name
-                  <input
-                    value={shown.name}
-                    onChange={(e) => setDraft({ ...shown, name: e.target.value })}
-                    placeholder="e.g. Credit Union Checking"
-                    maxLength={60}
-                    disabled={saving || hidingNow}
-                  />
-                </label>
-                <label className="field">
-                  Institution
-                  <input
-                    value={shown.institution_name}
-                    onChange={(e) => setDraft({ ...shown, institution_name: e.target.value })}
-                    placeholder="Groups accounts into one card"
-                    maxLength={60}
-                    disabled={saving || hidingNow}
-                  />
-                </label>
-                <label className="field">
-                  Type
-                  <select
-                    value={isCashOnHand(shown) ? 'cash' : shown.type}
-                    onChange={(e) => {
-                      const cash = e.target.value === 'cash';
-                      setDraft({
-                        ...shown,
-                        type: cash ? 'depository' : e.target.value,
-                        // Cash only when chosen; another subtype is kept as it was.
-                        subtype: cash ? CASH_SUBTYPE : shown.subtype === CASH_SUBTYPE ? null : shown.subtype,
-                      });
-                    }}
-                    disabled={saving || hidingNow}
-                    aria-describedby={crossing ? OWED_FLIP_REASON : undefined}
-                  >
-                    {MANUAL_TYPE_LABELS.map((t) => (
-                      <option key={t.value} value={t.value}>
-                        {t.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="field">
-                  Currency
-                  <select
-                    value={shown.currency}
-                    // The balance stays as typed: only what it is counted in changes.
-                    onChange={(e) => setDraft({ ...shown, currency: e.target.value })}
-                    disabled={saving || hidingNow}
-                  >
-                    <CurrencyOptions first={currencies} value={shown.currency} />
-                  </select>
-                </label>
-                <label className="field">
-                  {isOwedType(shown.type) ? 'Amount owed' : 'Current balance'}
-                  <input
-                    // Held as a string (see ManualDraft) so a leading "-" survives
-                    // typing. Credit and loan balances are amounts owed, which
-                    // subtract from net worth, so a negative would double-negate.
-                    type="number"
-                    inputMode="decimal"
-                    step={String(10 ** -minorDigits(shown.currency))}
-                    min={isOwedType(shown.type) ? 0 : undefined}
-                    value={shown.balance}
-                    onChange={(e) => setDraft({ ...shown, balance: e.target.value })}
-                    placeholder={zeroExample(minorDigits(shown.currency))}
-                    disabled={saving || hidingNow}
-                  />
-                </label>
-              </div>
+              <ManualAccountFields
+                draft={shown}
+                onChange={setDraft}
+                currencies={currencies}
+                disabled={saving || hidingNow}
+                typeDescribedBy={crossing ? OWED_FLIP_REASON : undefined}
+              />
               {shown.stored !== null && shown.currency !== shown.stored && (
                 <p className="helper">
                   The balance you typed stays as it is, now in {shown.currency}: this account and its history are counted in {shown.currency} from now on.{' '}
@@ -422,9 +550,7 @@ export function useManualAccountSheets(opts: {
               {/* One child of the stack: the note's live region is there
                   while it says nothing, and would add a gap of its own. */}
               <div>
-                <p className="helper">
-                  {isOwedType(shown.type) ? 'Enter what you owe as a positive number. It subtracts from net worth.' : 'Negative balances are allowed (e.g. an overdrawn account).'}
-                </p>
+                <p className="helper">{balanceHelp(shown.type)}</p>
                 <OwedFlipNote
                   crossing={crossing}
                   toOwed={isOwedType(shown.type)}

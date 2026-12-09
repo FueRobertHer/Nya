@@ -328,6 +328,7 @@ export default function MonthBreakdown({
   onRecategorize,
   onRename,
   onAddTransaction,
+  addMakesAccount = false,
   onImport,
   onEditTransaction,
   onToggleExcluded,
@@ -377,11 +378,14 @@ export default function MonthBreakdown({
    *  to what went wrong, which the Rename vendor sheet says while it stays
    *  open (components/transaction-edits.ts rename). */
   onRename: (vendor_key: string, name: string) => unknown;
-  /** Opens the quick-add form; left out when there is no manual account to
-   *  add to, which hides the button. */
+  /** Opens the quick-add form (components/ManualTxnSheet.tsx); with no
+   *  manual account to add to, it adds one first. */
   onAddTransaction?: () => void;
-  /** Opens the import sheet (components/ImportSheet.tsx); left out, like the
-   *  quick-add form's, when there is no manual account to import into. */
+  /** There is no manual account to add to yet: the empty card says the
+   *  transaction goes on one added first. */
+  addMakesAccount?: boolean;
+  /** Opens the import sheet (components/ImportSheet.tsx); left out when there
+   *  is no manual account to import into. */
   onImport?: () => void;
   /** Opens a manual row's edit form. */
   onEditTransaction?: (t: Txn) => void;
@@ -949,9 +953,10 @@ export default function MonthBreakdown({
     );
   }
 
-  // Entering a transaction by hand or importing a file, on a manual account,
-  // while there is nothing to list: in the Transactions card's ⋯ once there
-  // is.
+  // Entering a transaction by hand, or importing a file, on a manual account
+  // (added first when there is none to add to, which nothing is imported
+  // into), while there is nothing to list: in the Transactions card's ⋯ once
+  // there is.
   const addCard = onAddTransaction && (
     <div className="card">
       {onImport ? (
@@ -965,8 +970,9 @@ export default function MonthBreakdown({
         <button onClick={onAddTransaction}>Add a transaction</button>
       )}
       <p className="panel-note">
-        On one of your manual accounts: cash, or a bank Plaid can&apos;t reach, typed in or imported from the
-        bank&apos;s file. It doesn&apos;t change the account&apos;s balance unless you ask.
+        {addMakesAccount
+          ? "Cash, or a bank Plaid can't reach: a transaction you type in goes on a manual account, which you add first. It doesn't change the account's balance unless you ask."
+          : "On one of your manual accounts: cash, or a bank Plaid can't reach, typed in or imported from the bank's file. It doesn't change the account's balance unless you ask."}
       </p>
     </div>
   );
@@ -1307,9 +1313,10 @@ export default function MonthBreakdown({
                   {filtering ? ` of ${countTransactions(listed)}` : ""}
                   {acrossAll ? " across 12 months" : ""}
                 </span>
-                {/* Adding to the list or importing into it, on a manual
-                    account: the list's own rare actions (with nothing to
-                    list, the empty card's buttons). A save that reads the
+                {/* Adding to the list (on a manual account, added first when
+                    there is none) or importing into it (only into one there
+                    is): the list's own rare actions (with nothing to list,
+                    the empty card's buttons). A save that reads the
                     list again (an import) replaces this card, ⋯ and all,
                     while its sheet is open: focus then comes back to the
                     list's heading. */}
