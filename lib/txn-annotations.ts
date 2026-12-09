@@ -83,6 +83,7 @@
 // every transaction, as approvals are (lib/review-store.ts), reads only the
 // shown rows' records instead (getMany).
 
+import { createHash } from 'node:crypto';
 import { defineMapStore } from './repo';
 import type { Ctx } from './containers';
 import { resolveId, type Link } from './link-core';
@@ -272,6 +273,14 @@ const canonical = (v: unknown): string =>
 /** Whether two records say the same, field for field (null: nothing said). */
 export function sameAnnotation(a: TxnAnnotation | null, b: TxnAnnotation | null): boolean {
   return canonical(a) === canonical(b);
+}
+
+/** A record's fingerprint (SHA-256 of it field for field, as sameAnnotation
+ *  compares; null: nothing said): what an Undo of a change to many
+ *  transactions keeps of the record it saved (lib/bulk-edit.ts), so the page
+ *  carries 64 characters for it rather than its note. */
+export function annotationFingerprint(record: TxnAnnotation | null): string {
+  return createHash('sha256').update(canonical(record), 'utf8').digest('hex');
 }
 
 /** Whether two records differ in nothing but what an exclusion change

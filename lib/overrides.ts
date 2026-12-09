@@ -4,9 +4,11 @@
 // Redis hash of transaction_id -> category, applied on top of the fetched data
 // in /api/transactions. Values are encrypted like everything else financial.
 
+import { createHash } from 'node:crypto';
 import { redis, kc } from './storage';
 import type { Ctx } from './containers';
-import { encrypt, decrypt } from './crypto';
+import { READ_ENTRIES, UPDATE_ENTRIES, UpdateConflictError } from './repo';
+import { encrypt, decrypt, DecryptFailedError, KeyNotForContainerError, MalformedCiphertextError, UnknownKeyError } from './crypto';
 import { contentKey, storedTransactionIds, type StoredTxn } from './transactions';
 import { resolveId, type Link } from './link-core';
 import { IMPORTED_TXN_PREFIX } from './history-import/store';
@@ -88,6 +90,65 @@ export async function setOverrides(ctx: Ctx, categories: ReadonlyMap<string, str
 export async function getOverride(ctx: Ctx, transaction_id: string): Promise<string | null> {
   const blob = await redis().hget<unknown>(OVERRIDES_HASH(ctx), transaction_id);
   return blob === null || blob === undefined ? null : decrypt(ctx, String(blob));
+}
+
+/** What changeOverrides did: each id's override as read on the attempt that
+ *  wrote (null: none), the overrides it wrote (null: taken off), and the ids
+ *  whose override couldn't be read, which were neither given to `fn` nor
+ *  written. */
+export type OverridesChange = { before: Map<string, string | null>; written: Map<string, string | null>; unreadable: string[] };
+
+/**
+ * Changes the overrides of many transactions as one compare-and-set (the
+ * storage seam's scripts, lib/repo.ts, as lib/manual.ts uses them): reads them
+ * exactly, gives `fn` each one it could read (null: none), and writes what
+ * `fn` answers (null takes one off; an id left out is left as it is) only if
+ * none of those has changed since it was read, else reads them again and asks
+ * `fn` again, a few times before it gives up. Every write encrypts afresh, so
+ * any write in between is seen. For a change to many rows the Activity tab's
+ * selection makes, and its Undo (lib/bulk-edit.ts), where setOverride's blind
+ * write could lose what another device wrote a moment before.
+ */
+export async function changeOverrides(
+  ctx: Ctx,
+  transaction_ids: readonly string[],
+  fn: (current: Map<string, string | null>) => Map<string, string | null>
+): Promise<OverridesChange> {
+  const ids = [...new Set(transaction_ids)];
+  if (ids.length === 0) return { before: new Map(), written: new Map(), unreadable: [] };
+  const key = OVERRIDES_HASH(ctx);
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const raw = (await redis().eval(READ_ENTRIES, [key], ids)) as string[];
+    const stored = new Map<string, string | null>();
+    const before = new Map<string, string | null>();
+    const unreadable: string[] = [];
+    for (const [i, id] of ids.entries()) {
+      const blob = raw[i] ? raw[i].slice(1) : null; // exactly as stored, past READ_ENTRIES's "v"
+      stored.set(id, blob);
+      if (blob === null) {
+        before.set(id, null);
+        continue;
+      }
+      try {
+        before.set(id, await decrypt(ctx, blob));
+      } catch (err) {
+        // The value's own fault; a deployment that can't decrypt anything
+        // (no master key, storage out of reach) is thrown.
+        if (!(err instanceof DecryptFailedError || err instanceof MalformedCiphertextError || err instanceof UnknownKeyError || err instanceof KeyNotForContainerError)) throw err;
+        unreadable.push(id);
+      }
+    }
+    const next = fn(new Map(before));
+    const args: string[] = [];
+    for (const [id, value] of next) {
+      if (!before.has(id)) throw new TypeError('changeOverrides may only write the overrides it read.');
+      const blob = stored.get(id) ?? null;
+      if (value === null && blob === null) continue; // none to take off
+      args.push(id, blob === null ? '' : createHash('sha1').update(blob, 'utf8').digest('hex'), value === null ? '' : await encrypt(ctx, value));
+    }
+    if (args.length === 0 || Number(await redis().eval(UPDATE_ENTRIES, [key], args)) === 1) return { before, written: next, unreadable };
+  }
+  throw new UpdateConflictError('categories chosen for transactions');
 }
 
 /** Deletes the overrides of rows that are gone (an undone import's rows into
