@@ -338,7 +338,20 @@ function ZipDownload({ send, needsPassword, onSaved }: ZipProps) {
 
 // ---- The card ----
 
-export default function ReceiptsCard({ clerk, rows, onChanged }: { clerk: boolean; rows: readonly PickRow[] | null; onChanged: () => void }) {
+/** `refreshKey`: read the files again whenever it changes, the list kept on
+ *  screen meanwhile (Dashboard's dataGen: a demo reset deletes them, a restore
+ *  moves their links). */
+export default function ReceiptsCard({
+  clerk,
+  rows,
+  onChanged,
+  refreshKey = 0,
+}: {
+  clerk: boolean;
+  rows: readonly PickRow[] | null;
+  onChanged: () => void;
+  refreshKey?: number;
+}) {
   // Drawn again when the switch changes; the flag itself answers where
   // there is no browser to subscribe to (a render in a test).
   const hidden = useAmountsHidden() || amountsHidden();
@@ -361,7 +374,7 @@ export default function ReceiptsCard({ clerk, rows, onChanged }: { clerk: boolea
   }, []);
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [load, refreshKey]);
 
   const files = useMemo(() => answer?.files ?? [], [answer]);
   const years = useMemo(() => [...new Set(files.map((f) => fileDay(f).slice(0, 4)))].sort().reverse(), [files]);

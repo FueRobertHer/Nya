@@ -189,31 +189,34 @@ function useTokens() {
   return { list, label, setLabel, access, setAccess, password, setPassword, busy, error, made, setMade, create, revoke };
 }
 
-/** The tokens, and the changes they made below them. */
-function WithChanges({ t, view }: { t: ReturnType<typeof useTokens>; view: ReactNode }) {
+/** The tokens, and the changes they made below them. The changes start over
+ *  when `changesKey` changes: a restore or a demo reset replaced the record of
+ *  them, while the tokens themselves (and a new one still shown) stay. */
+function WithChanges({ t, view, changesKey }: { t: ReturnType<typeof useTokens>; view: ReactNode; changesKey: number }) {
   return (
     <>
       {view}
-      {t.list.kind === 'ready' && <ApiChanges writes={t.list.writes === true} />}
+      {t.list.kind === 'ready' && <ApiChanges key={changesKey} writes={t.list.writes === true} />}
     </>
   );
 }
 
-function WithClerk() {
+function WithClerk({ changesKey }: { changesKey: number }) {
   const t = useTokens();
   const verified = useReverification((label: string, access: Access) => requestToken(label, null, access));
-  return <WithChanges t={t} view={<ApiTokensView {...t} needsPassword={false} onCreate={() => t.create(() => verified(t.label, t.access))} />} />;
+  return <WithChanges t={t} changesKey={changesKey} view={<ApiTokensView {...t} needsPassword={false} onCreate={() => t.create(() => verified(t.label, t.access))} />} />;
 }
 
-function WithPassword() {
+function WithPassword({ changesKey }: { changesKey: number }) {
   const t = useTokens();
-  return <WithChanges t={t} view={<ApiTokensView {...t} needsPassword onCreate={() => t.create(() => requestToken(t.label, t.password, t.access))} />} />;
+  return <WithChanges t={t} changesKey={changesKey} view={<ApiTokensView {...t} needsPassword onCreate={() => t.create(() => requestToken(t.label, t.password, t.access))} />} />;
 }
 
 /** `clerk`: whether sign-in is Clerk's (lib/auth-mode.ts). Clerk's hook only
- *  works inside its provider, which exists only then. */
-export default function ApiTokens({ clerk }: { clerk: boolean }) {
-  return clerk ? <WithClerk /> : <WithPassword />;
+ *  works inside its provider, which exists only then. `changesKey`: see
+ *  WithChanges (Dashboard's dataGen). */
+export default function ApiTokens({ clerk, changesKey = 0 }: { clerk: boolean; changesKey?: number }) {
+  return clerk ? <WithClerk changesKey={changesKey} /> : <WithPassword changesKey={changesKey} />;
 }
 
 /** The token being revoked, while the person is asked to confirm. */

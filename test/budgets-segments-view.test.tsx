@@ -368,6 +368,6 @@ describe('the dashboard', () => {
   test('the payoff plan moved from Accounts to Goals, offered by the accounts on screen', () => {
     expect(src).not.toContain('Payoff plan</span>');
     expect(src).toContain('onPayoff={allAccounts.some((a) => isOwedType(a.type)) ? () => setPayoffOpen(true) : undefined}');
-    expect(src).toContain('<DebtPayoff open={payoffOpen}');
+    expect(src).toContain('<DebtPayoff key={dataGen} open={payoffOpen}');
   });
 });

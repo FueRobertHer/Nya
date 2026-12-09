@@ -127,7 +127,9 @@ export type RulesState = {
   close: () => void;
 };
 
-export function useRules(): RulesState {
+/** `generation`: read again whenever it changes (Dashboard's dataGen, after a
+ *  restore or a demo reset replaced the rules). */
+export function useRules(generation = 0): RulesState {
   const [set, setSet] = useState<RuleSet | null>(null);
   const [problems, setProblems] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
@@ -159,7 +161,7 @@ export function useRules(): RulesState {
 
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [load, generation]);
 
   const open = useCallback((d: RuleDraft) => setDraft(d), []);
   const close = useCallback(() => setDraft(null), []);
