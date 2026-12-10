@@ -34,10 +34,10 @@ export type SheetAction = {
   onSelect: () => void;
 };
 
-export default function ActionRows({ rows }: { rows: readonly SheetAction[] }) {
+export default function ActionRows({ rows, label }: { rows: readonly SheetAction[]; /** The list's name, where the sheet's title alone wouldn't say whose actions they are. */ label?: string }) {
   if (rows.length === 0) return null;
   return (
-    <ul className="card list-rows">
+    <ul className="card list-rows" aria-label={label}>
       {rows.map((r) => (
         <li key={r.key}>
           <button type="button" ref={r.ref} className={r.neg ? 'list-row neg' : 'list-row'} aria-haspopup={r.opens ? 'dialog' : undefined} disabled={r.disabled} onClick={r.onSelect}>

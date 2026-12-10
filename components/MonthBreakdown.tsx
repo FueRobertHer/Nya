@@ -39,7 +39,8 @@ import { missingEmptyNotes, missingMonthNotes, noSpending, withoutNote, NO_CONNE
 import { importedRowsNote } from "@/lib/history-import/view";
 import { displayName, filedId, indexTaxonomy, type CategoryKind, type Taxonomy } from "@/lib/categories";
 import CategoryRollup from "./CategoryRollup";
-import type { CategoryChoice, ExclusionSaved } from "./transaction-edits";
+import type { BulkAnswer, BulkUndoAnswer, CategoryChoice, ExclusionSaved } from "./transaction-edits";
+import type { BulkAsk } from "@/lib/bulk-edit";
 import type { Tag } from "@/lib/tags";
 import TagChips from "./TagChips";
 import TagFilter from "./TagFilter";
@@ -61,6 +62,7 @@ import CardMode from "./CardMode";
 import type { SharedRowHooks } from "./SharedRows";
 import TransactionSheet, { findTarget, TxnNotes, type SheetTarget } from "./TransactionSheet";
 import type { SheetLevel } from "./Sheet";
+import BulkSheet from "./BulkSheet";
 import type { RuleDraft } from "./rules-state";
 import { provenanceWords, rowAccountNames, unsureCategory } from "./txn-words";
 import { shownName } from "@/lib/merchant-name";
@@ -338,6 +340,8 @@ export default function MonthBreakdown({
   onEditTransaction,
   onToggleExcluded,
   onUndoExcluded,
+  onBulkEdit,
+  onBulkUndo,
   actionError = null,
   incomplete = NO_GAPS,
   stopped = NO_STOPPED,
@@ -398,6 +402,11 @@ export default function MonthBreakdown({
   onToggleExcluded?: (t: Txn, excluded: boolean) => unknown;
   /** Undoes an exclusion or an include exactly, as it stood before. */
   onUndoExcluded?: (saved: ExclusionSaved) => Promise<string | null>;
+  /** One change to every row selected (components/transaction-edits.ts
+   *  bulkEdit), and its Undo: the selection's sheet (components/BulkSheet.tsx),
+   *  opened by Edit in the selection bar. Without them, no Edit. */
+  onBulkEdit?: (ask: BulkAsk) => Promise<BulkAnswer>;
+  onBulkUndo?: (undo: string) => Promise<BulkUndoAnswer>;
   /** Why the last change to a transaction didn't save. */
   actionError?: string | null;
   /** Connections that bring in no transactions (lib/no-transactions.ts): an
@@ -522,6 +531,10 @@ export default function MonthBreakdown({
   const selectAllBox = useRef<HTMLInputElement>(null);
   const inBar = useRef(false);
   const [selectionSaid, setSelectionSaid] = useState("");
+  // The selection's sheet (Edit): open, each opening afresh (`n`), and what
+  // the list's status line said as it opened, held while it is open so it
+  // doesn't speak over the sheet's done line.
+  const [bulk, setBulk] = useState<{ open: boolean; n: number; said: string }>({ open: false, n: 0, said: "" });
   const amountsHidden = useAmountsHidden();
   if (accountRequest && accountRequest.at !== accountAsked) {
     setAccountAsked(accountRequest.at);
@@ -864,6 +877,23 @@ export default function MonthBreakdown({
     if (chosen.size > 0) setChosen(NO_CHOSEN);
   }
   const chosenListed = useMemo(() => selectable.filter((id) => chosen.has(id)).length, [selectable, chosen]);
+  // The rows selected, in the list's order, for the selection's sheet.
+  const chosenRows = useMemo(() => days.flatMap((g) => g.entries.filter((t) => chosen.has(t.transaction_id))), [days, chosen]);
+  // Edit: the sheet on what is selected. Closed with the bar gone (none left
+  // selected), focus goes to Select all, as clearing it sends it (D3).
+  const openBulk = (from: HTMLButtonElement) => {
+    focusInsteadOf(from, () => selectAllBox.current ?? listHeading.current);
+    setSelectionSaid("");
+    setBulk((b) => ({ open: true, n: b.n + 1, said: selectedWords(chosen.size) }));
+  };
+  // An Undo's rows, selected again where the list shows them (the prune
+  // above takes out any it doesn't).
+  const reselect = (ids: string[]) =>
+    setChosen((prev) => {
+      const next = new Set(prev);
+      for (const id of ids) next.add(id);
+      return next;
+    });
   const allChosen = chosenListed > 0 && chosenListed === selectable.length;
   // A row's box: on or off, and with Shift every row from the last one
   // clicked to it (in this month and segment), as it now is.
@@ -1772,7 +1802,7 @@ export default function MonthBreakdown({
               {/* How many are selected, as it changes, and "Selection cleared."
                   once it is (D3): there before the first, so that is said too. */}
               <p className="visually-hidden" role="status">
-                {chosen.size > 0 ? selectedWords(chosen.size) : selectionSaid}
+                {bulk.open ? bulk.said : chosen.size > 0 ? selectedWords(chosen.size) : selectionSaid}
               </p>
             </div>
             {chosen.size > 0 && (
@@ -1783,6 +1813,7 @@ export default function MonthBreakdown({
                 onFocusWithin={(inside) => {
                   inBar.current = inside;
                 }}
+                onEdit={onBulkEdit && onBulkUndo ? openBulk : undefined}
               />
             )}
           </>
@@ -1820,6 +1851,29 @@ export default function MonthBreakdown({
         onAttachmentsChanged={onAttachmentsChanged}
         onManageTags={onManageTags}
       />
+
+      {/* The selection's sheet, from Edit in the bar: beside the row's
+          sheet, outside the list and the bar, so Escape in it is the
+          sheet's (back a level, or close), never the list's Clear. */}
+      {onBulkEdit && onBulkUndo && (
+        <BulkSheet
+          // Afresh each time it opens; its own key, beside the row's sheet's.
+          key={`bulk ${bulk.n}`}
+          open={bulk.open}
+          onClose={() => setBulk((b) => ({ ...b, open: false }))}
+          rows={chosenRows}
+          count={chosen.size}
+          loading={loading}
+          taxonomy={taxonomy}
+          tags={tags}
+          review={review}
+          reviewError={review?.error ?? null}
+          ruleLevel={ruleLevel}
+          onBulk={onBulkEdit}
+          onUndo={onBulkUndo}
+          onReselect={reselect}
+        />
+      )}
 
       {/* Card Mode, over the tab: its Split and Group open the sheets below, over it. */}
       {review && (

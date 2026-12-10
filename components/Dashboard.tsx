@@ -2761,6 +2761,9 @@ export default function Dashboard({
                   onEditTransaction={txnEdits.openEdit}
                   onToggleExcluded={txnEdits.toggleExcluded}
                   onUndoExcluded={txnEdits.undoExcluded}
+                  // The selection's sheet (Edit in the selection bar): one change to many.
+                  onBulkEdit={txnEdits.bulkEdit}
+                  onBulkUndo={txnEdits.undoBulk}
                   tags={tagList.tags}
                   onChangeTags={txnEdits.changeTags}
                   onSaveNote={txnEdits.saveNote}

@@ -195,14 +195,17 @@ export function useReview({
    * put back whole, each of a group's on its own: lib/split-rows.ts
    * bankRows), in requests of MAX_PER_REQUEST: shown at once, and answered
    * with what undoes it, or null when nothing was approved. A request that
-   * fails stops the rest, says why, and reads the list again.
+   * fails stops the rest, says why, and reads the list again. `untilSaved`
+   * shows them approved only once saved, so a refusal leaves the list (and
+   * a selection of it) as it was: the selection's sheet asks it.
    */
   const approve = useCallback(
-    async (rows: readonly Txn[]): Promise<ApprovalTicket | null> => {
+    async (rows: readonly Txn[], opts?: { untilSaved?: boolean }): Promise<ApprovalTicket | null> => {
       if (rows.length === 0) return null;
       setError(null);
       const at = new Date().toISOString();
-      setTxns((prev) => (prev ? withApproved(prev, new Set(rows.map((r) => r.transaction_id)), at) : prev));
+      const show = () => setTxns((prev) => (prev ? withApproved(prev, new Set(rows.map((r) => r.transaction_id)), at) : prev));
+      if (!opts?.untilSaved) show();
       const ticket: ApprovalTicket = { items: [] };
       for (let i = 0; i < rows.length; i += MAX_PER_REQUEST) {
         const batch = rows.slice(i, i + MAX_PER_REQUEST);
@@ -216,6 +219,7 @@ export function useReview({
         }
         for (const p of data.previous) ticket.items.push({ transaction_id: p.transaction_id, approved_at: data.approved_at, previous: p.previous ?? null });
       }
+      if (opts?.untilSaved) show();
       return ticket;
     },
     [setTxns, refresh]

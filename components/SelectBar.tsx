@@ -3,8 +3,9 @@
 // The bar that holds a selection of Activity's transactions
 // (components/MonthBreakdown.tsx, docs/design/design-system.md#selection-bar):
 // over the tab bar, in the content column, one line at every width. Clear
-// (×) and the count; no total, since a new figure would owe its own caveats
-// (currencies, excluded rows, split parts). The list says the count to a
+// (×), the count, and Edit, which opens the selection's sheet
+// (components/BulkSheet.tsx); no total, since a new figure would owe its own
+// caveats (currencies, excluded rows, split parts). The list says the count to a
 // screen reader, from a status line there before the bar is; the page gets
 // room under it in CSS (.wrap:has(.select-bar)).
 
@@ -16,6 +17,7 @@ export default function SelectBar({
   onClear,
   onKeyDown,
   onFocusWithin,
+  onEdit,
 }: {
   count: number;
   /** × (Clear selection): the selection goes, and focus to Select all. */
@@ -25,6 +27,8 @@ export default function SelectBar({
   /** Whether focus is in the bar, so the list can give it somewhere to go
    *  if the bar goes while it is there. */
   onFocusWithin?: (inside: boolean) => void;
+  /** Edit: the selection's sheet, opened from this button. Without it, none. */
+  onEdit?: (from: HTMLButtonElement) => void;
 }) {
   return (
     <div
@@ -46,6 +50,11 @@ export default function SelectBar({
         </svg>
       </button>
       <p className="select-bar-count">{selectedWords(count)}</p>
+      {onEdit && (
+        <button type="button" className="btn" aria-haspopup="dialog" aria-label={`Edit the ${selectedWords(count)}`} onClick={(e) => onEdit(e.currentTarget)}>
+          Edit
+        </button>
+      )}
     </div>
   );
 }
