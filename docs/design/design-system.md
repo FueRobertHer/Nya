@@ -33,7 +33,7 @@ Defined in `tokens.css` and copied into `app/globals.css`; Clerk's appearance an
 | Page | `--canvas` | `#0b1019` (ink) | `#f4f5f8` | Behind cards |
 | Card | `--surface` | `#131a27` | `#ffffff` | Cards, sheets |
 | Raised | `--elevated` | `#1b2333` | `#eef0f4` | Pressed and hovered rows, menus, a secondary button's fill (a field sits on `--canvas`) |
-| Chrome | `--glass` | 88% surface | 88% white | Header and tab bar over a blur |
+| Chrome | `--glass` | 96% surface | 96% white | Tab bar over a blur |
 | Divider | `--border-subtle` | `#222b3c` | `#e3e6ec` | Between rows |
 | Edge | `--border-strong` | `#2e384c` | `#d3d8e1` | Card and sheet edges. About 1.4:1, so it never marks a control on its own (a menu, which floats, takes `--border-input`) |
 | Control | `--border-input` | `#6f7b91` | `#737c8c` | A control's edge: fields, chips, and a secondary button on a fill of its own (a notice, the rule offer) (3:1 on canvas, card and raised) |
@@ -272,7 +272,7 @@ Replaces `.error`, `.stale-note`, `.as-of.stale`, `.status-note`, `.info-notice`
 ### Helper text and disclosure
 
 - **Helper text**: one line, `--fs-2`, `--text-2`, under the thing it explains. Replaces seven muted-note styles that differ only in size (11 to 14px) and margin: `.panel-note`, `.empty-note`, `.as-of`, `.chart-note`, `.lifecycle-note`, `.rename-hint`, `.review-note`. A word too long for its line breaks rather than running past the card or sheet (`overflow-wrap: break-word`, on `.helper` and on `.panel-note` while it lasts): a scenario's or plan's name is up to 40 letters, and one with no space is wider than a 320px screen. A word that fits is never broken, and nothing sized by its text (a flex row, a table column) changes, since `break-word`, unlike `anywhere`, leaves the text's narrowest width as it was.
-- **"Why?" / "How this works" disclosure**: a ghost button that expands an explanation in place. Every paragraph of prose that is on screen by default today (connect options, the download formats, the plan's derivations, About these numbers) moves behind one. Built as `components/Why.tsx`: a `<details class="why">` whose `<summary>` looks like a ghost button (44px, `--accent`), the explanation below it in `--fs-2`, `--text-2`. A `<details>` needs no script and is native to the keyboard and screen readers.
+- **"Why?" / "How this works" disclosure**: a ghost button that expands an explanation in place. Every paragraph of prose that is on screen by default today (connect options, the download formats, the plan's derivations, About these numbers) moves behind one. Built as `components/Why.tsx`: a `<details class="why">` whose `<summary>` looks like a ghost button (44px, `--accent`), the explanation below it in `--fs-2`, `--text-2`. A `<details>` needs no script and is native to the keyboard and screen readers. Its summary ends in a chevron that turns over while it is open, drawn in the label's color through a mask (`.why > summary::after`, as a chip's check is), so the `<summary>` holds only its label; the section and notice chevrons are SVG because their markup already carries one.
 
 ### Sheet
 

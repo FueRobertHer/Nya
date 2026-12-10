@@ -145,6 +145,8 @@ describe('design guard: controls and states read without color', () => {
     ['.segmented > button:is([aria-selected="true"], [aria-checked="true"]) {', 'border-bottom: 3px solid var(--accent)', 'the current item of a switch has a bar'],
     ['.segmented > button:is([aria-selected="true"], [aria-checked="true"]) {', 'font-weight: var(--fw-bold)', 'the current item of a switch is bold'],
     ['.chip:is([aria-pressed="true"], [aria-checked="true"], [aria-selected="true"], [data-on])::before {', 'mask', 'a chip that is on has a check'],
+    ['.why > summary::after {', 'mask', 'a Why disclosure shows a chevron'],
+    ['.why[open] > summary::after {', 'rotate(180deg)', 'an open Why disclosure turns its chevron'],
     ['.tab-bar button.active::before {', 'var(--accent)', 'the current tab has a bar'],
     ['.tab-bar {', 'calc((100% - var(--content-max)) / 2)', 'the tabs keep to the content column on a wide window'],
     ['.notice.critical {', 'border-color: currentColor', 'a critical notice has an edge'],
