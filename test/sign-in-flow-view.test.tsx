@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { SignInFlow, SignInPlaceholder } from '@/components/SignInFlow';
 import { demoStart, demoStep, type DemoState } from '@/components/sign-in-view';
@@ -24,10 +25,22 @@ describe('the sign-in page as the server draws it', () => {
     expect(html).toContain('aria-busy="true"');
   });
 
-  test('Clerk’s form’s place: its placeholder, said to be loading, and no notice yet', () => {
+  test('Clerk’s form’s place: its heading, hidden, then its placeholder, said to be loading, and no notice yet', () => {
     const html = renderToStaticMarkup(<SignInPlaceholder />);
-    expect(html).toStartWith('<div class="signin-skeleton" role="status"><span class="visually-hidden">Loading the sign-in form</span>');
+    expect(html).toStartWith(
+      '<h1 class="visually-hidden">Sign in to Nya</h1><div class="signin-skeleton" role="status"><span class="visually-hidden">Loading the sign-in form</span>'
+    );
     expect(html).not.toContain('notice');
+  });
+
+  // Clerk's form is headed by an h1 of its own ("Sign in to Nya", which
+  // Clerk's UI draws as an h1), so the name above it is not one: one h1 on
+  // the page, the placeholder's until the form replaces it.
+  test('the page’s name is not a heading, so Clerk’s title is its one h1', () => {
+    const source = readFileSync(new URL('../app/sign-in/[[...sign-in]]/page.tsx', import.meta.url), 'utf8');
+    expect(source).toContain('<Brand heading={false} />');
+    expect(source).not.toContain('<Brand />');
+    expect(source).not.toContain('<h1');
   });
 });
 
