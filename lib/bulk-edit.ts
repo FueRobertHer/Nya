@@ -78,11 +78,12 @@ import {
 import { liveTagIds, type Tag } from './tags';
 import { ensureTag, readTagSet } from './tags-store';
 import { finishDeleting } from './tag-delete';
+import { MAX_BULK } from './bulk-limit';
 import { loggable } from './log-safe';
 import { decrypt, DecryptFailedError, encrypt, KeyNotForContainerError, MalformedCiphertextError, UnknownKeyError } from './crypto';
 
 /** The most transactions one change takes, as the review queue's approve. */
-export const MAX_BULK = 500;
+export { MAX_BULK };
 
 export type BulkAction = 'category' | 'add_tags' | 'remove_tags' | 'exclude' | 'include';
 

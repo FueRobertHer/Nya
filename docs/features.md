@@ -28,6 +28,7 @@ How the main behaviours work, and why. The [README](../README.md) has the overvi
 - [Excluding a transaction](#excluding-a-transaction)
 - [Categories and groups](#categories-and-groups)
 - [Tags and notes](#tags-and-notes)
+- [Changing many transactions at once](#changing-many-transactions-at-once)
 - [Rules](#rules)
 - [Reviewing new transactions](#reviewing-new-transactions)
   - [What approving keeps](#what-approving-keeps)
@@ -875,6 +876,22 @@ Tags cut across categories: "reimbursable", "vacation 2026", "tax deductible", "
 - **Private.** Sharing never shows a tag or a note, on any account at any level. The [API](#the-api-and-the-mcp-server) and the [download](data-export.md) have them: they are yours.
 
 Limits: 250 tags, a name of 40 characters, 20 tags put on one transaction by hand and 100 taken off it, a note of 500 characters.
+
+## Changing many transactions at once
+
+Ten charges from one place shouldn't take ten sheets. On the Activity tab's list, a transaction's logo is a box: tick it, or **Select all** in the list's title row, and a bar over the tab bar counts what is selected, with **×** to clear it and **Edit**. Shift+click takes every row from the last one ticked. Another month, segment or tab clears the selection, and so does Escape in the list or the bar; a search, a filter or a change that takes a row out of the list takes it out of the selection, so an action never changes a row you can't see.
+
+**Edit** opens the selection's sheet: who they are and when, then its actions.
+
+- **Change category**, **Add a tag** and **Remove a tag** each open a step of the sheet whose footer says what will move before you press it ("Changes 5 from Restaurants (1 already is Coffee shops). Undo puts each back as it was."). Each sets what the transaction's own sheet sets: a category of your own (which beats a rule, so a later change to a rule won't move these), tags put on or taken off by hand. A row already as asked is left as it is and counted as such: one already shown in that category, or showing that tag, even by a rule.
+- **Exclude from budgets and reports**, **Include in budgets and reports** and, while the [review queue](#reviewing-new-transactions) is on, **Approve** act at once. Approve shows them approved only once it is saved, so a refusal leaves them, and the selection, as they were. With excluded and included rows both selected, it offers each way with its count.
+- **Once done**, the sheet says what moved, with an **Undo** that puts each row back exactly as it was, and the selection stays, so another action can follow. A row changed since the list loaded (on another device, say) is left as it is and named, with why: so is one holding 20 tags, the most a transaction can, or one past the 20,000 transactions Nya keeps tags, notes and exclusions for. Undo, likewise, leaves a row changed since as it is and names it. Should the request not reach Nya, or its answer not be readable, the sheet says so where you pressed, the list is read again (some may have saved), and you can press again: a row already as asked is left as it is. A request Nya refuses whole changes no transaction, and what the last action said, with its Undo, stays.
+- **A rule from it.** After Change category, when every row changed has the same name, the sheet offers to do the same for every transaction with that name, as a rule (the same offer a transaction's sheet makes). Once a rule is saved, Undo goes: with the rule in place, a row put back with no category of its own would file under the rule, not as it showed before.
+- **What it skips.** Pending transactions, a split transaction's parts, a group's transactions and an IOU have no box: each is changed in its own sheet. A split transaction can be selected for tags and exclusion, and Change category skips it, since its parts hold its categories.
+- **No merchant defaults.** A change to many is never counted toward a [merchant's default](#merchant-defaults), so one selection can't move a merchant's default on its own.
+- **Limits.** One change takes up to 500 transactions, as the review queue's approve does. Past that, the sheet asks for a narrower list.
+
+What Undo can't see: a category of your own taken off since the list loaded, on another device, reads as never set, so the change is made over it. Undo moves a manual transaction's "last changed" time forward. An approval another device changed since keeps that change, while the row's own category still goes back. The route is `app/api/transactions/bulk` (`lib/bulk-edit.ts`); the sheet is `components/BulkSheet.tsx`.
 
 ## Rules
 
