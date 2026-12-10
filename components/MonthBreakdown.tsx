@@ -1702,10 +1702,11 @@ export default function MonthBreakdown({
                                     type="checkbox"
                                     data-select-box=""
                                     checked={on}
-                                    // Shift+Space takes a range too; and a Shift
-                                    // left from a press that never clicked goes.
+                                    // Shift+Space takes a range too, and Space alone
+                                    // forgets a Shift left from a press that
+                                    // never clicked.
                                     onKeyDown={(e) => {
-                                      shiftPick.current = e.shiftKey;
+                                      if (e.key === " ") shiftPick.current = e.shiftKey;
                                     }}
                                     onChange={(e) => {
                                       const range = shiftPick.current || (e.nativeEvent as unknown as { shiftKey?: boolean }).shiftKey === true;

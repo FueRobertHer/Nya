@@ -7648,7 +7648,7 @@ button.cash-flow-show {
 }
 
 label.txn-select,
-.txn-select-all {
+label.txn-select-all {
   cursor: pointer;
 }
 
@@ -7809,6 +7809,12 @@ label.txn-select,
    list's last row, the Security and Privacy links) is left under it. */
 .wrap:has(.select-bar) {
   padding-bottom: calc(92px + 60px + 1px + env(safe-area-inset-bottom));
+}
+
+/* And a row that takes keyboard focus scrolls clear of both bars (the tab
+   bar's height, as .select-bar's bottom has it, and this bar's). */
+html:has(.select-bar) {
+  scroll-padding-bottom: calc(1px + 2 * var(--sp-2) + 22px + var(--sp-1) + var(--fs-1) * var(--lh-tight) + 60px + 1px + env(safe-area-inset-bottom));
 }
 
 /* Above the Activity list: which node's transactions it shows, and the way
