@@ -66,7 +66,7 @@ footer.doc-foot { color: var(--pg-muted); font-size: 13px; border-top: 1px solid
   --accent: #d4b680; --pos: #4ade9b; --neg: #f7857a; --warn: #fb9a4b;
   --accent-tint: #2a2a24; --pos-tint: #15302c; --neg-tint: #352229; --warn-tint: #35281e; --caveat-surface: #182031;
   --data: #d4b680; --data-tint: #2a2a24;
-  --accent-fill: #cdae74; --on-accent-fill: #0b1019; --danger-fill: #dc2626; --on-fill: #ffffff; --glass: rgba(19, 26, 39, 0.88); --scrim: rgba(0, 0, 0, 0.55);
+  --accent-fill: #cdae74; --on-accent-fill: #0b1019; --danger-fill: #dc2626; --on-fill: #ffffff; --glass: rgba(19, 26, 39, 0.96); --scrim: rgba(0, 0, 0, 0.55);
   color-scheme: dark;
 }
 .app[data-t="light"] {
@@ -76,7 +76,7 @@ footer.doc-foot { color: var(--pg-muted); font-size: 13px; border-top: 1px solid
   --accent: #22488a; --pos: #047857; --neg: #b91c1c; --warn: #a3410b;
   --accent-tint: #dde4f1; --pos-tint: #e8f5ef; --neg-tint: #fbecec; --warn-tint: #fcefe6; --caveat-surface: #f1f3f7;
   --data: #96732c; --data-tint: #f5eedf;
-  --accent-fill: #18243d; --on-accent-fill: #ffffff; --danger-fill: #dc2626; --on-fill: #ffffff; --glass: rgba(255, 255, 255, 0.88); --scrim: rgba(17, 24, 38, 0.4);
+  --accent-fill: #18243d; --on-accent-fill: #ffffff; --danger-fill: #dc2626; --on-fill: #ffffff; --glass: rgba(255, 255, 255, 0.96); --scrim: rgba(17, 24, 38, 0.4);
   color-scheme: light;
 }
 
@@ -187,6 +187,7 @@ footer.doc-foot { color: var(--pg-muted); font-size: 13px; border-top: 1px solid
 .app dl.kv dt { color: var(--text-2); }
 .app dl.kv dd { margin: 0; font-variant-numeric: tabular-nums; }
 .app .why { font-size: 13px; color: var(--accent); font-weight: 500; }
+.app .why.disclose::after { content: ""; display: inline-block; width: 14px; height: 14px; margin-left: 4px; vertical-align: -2px; background: currentColor; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat; }
 .app .bars { display: grid; gap: 8px; }
 .app .bar-row { display: grid; grid-template-columns: 82px 1fr 70px; gap: 8px; align-items: center; font-size: 13px; }
 .app .bar-row .track { height: 8px; border-radius: 99px; background: var(--elevated); overflow: hidden; }
@@ -213,7 +214,7 @@ footer.doc-foot { color: var(--pg-muted); font-size: 13px; border-top: 1px solid
 .app .signin-sk .foot { display: flex; justify-content: center; padding: 14px; border-top: 1px solid var(--border-subtle); }
 
 /* Tab bar */
-.app .tabbar { position: absolute; left: 0; right: 0; bottom: 0; height: 58px; background: var(--glass); border-top: 1px solid var(--border-subtle); display: grid; grid-template-columns: repeat(5, 1fr); backdrop-filter: blur(12px); }
+.app .tabbar { position: absolute; left: 0; right: 0; bottom: 0; height: 58px; background: var(--glass); border-top: 1px solid var(--border-subtle); display: grid; grid-template-columns: repeat(5, 1fr); backdrop-filter: blur(16px); }
 .app .tab { position: relative; display: grid; justify-items: center; align-content: center; gap: 2px; font-size: 12px; color: var(--text-3); }
 .app .tab.on { color: var(--accent); font-weight: 700; }
 .app .tab.on::before { content: ""; position: absolute; top: -1px; left: 50%; width: 32px; height: 3px; margin-left: -16px; border-radius: 0 0 999px 999px; background: var(--accent); }
@@ -499,7 +500,7 @@ footer.doc-foot { color: var(--pg-muted); font-size: 13px; border-top: 1px solid
             <div class="row"><span class="row-ico">L</span><div class="main"><span class="title">Your own Lunch Flow</span><span class="sub">Banks in many countries</span></div><svg class="chev"><use href="#i-chev"/></svg></div>
             <div class="row"><span class="row-ico">✎</span><div class="main"><span class="title">Manual account</span><span class="sub">You type the balance, and type in or import its transactions</span></div><svg class="chev"><use href="#i-chev"/></svg></div>
             <div class="row"><span class="row-ico">⇄</span><div class="main"><span class="title">Switching from another app</span><span class="sub">Monarch, YNAB, Lunch Money, Actual, ZeroSum</span></div><svg class="chev"><use href="#i-chev"/></svg></div>
-            <span class="why">Which should I use?</span>
+            <span class="why disclose">Which should I use?</span>
           </div>
           <nav class="tabbar"><span class="tab"><svg><use href="#i-home"/></svg>Home</span><span class="tab on"><svg><use href="#i-acct"/></svg>Accounts</span><span class="tab"><svg><use href="#i-act"/></svg>Activity</span><span class="tab"><svg><use href="#i-bud"/></svg>Budgets</span><span class="tab"><svg><use href="#i-plan"/></svg>Plan</span></nav>
         </div></div>
@@ -925,7 +926,7 @@ footer.doc-foot { color: var(--pg-muted); font-size: 13px; border-top: 1px solid
               <div class="xs t3">Hypothetical, from US history: not a prediction, and not advice.</div>
               <div class="notice info"><svg><use href="#i-info"/></svg><span>Starting from your FI number, <span class="money">$1,950,000</span>, not the <span class="money">$5,700,000</span> you’d have at 55.</span></div>
               <svg class="chart" viewBox="0 0 300 100" aria-hidden="true"><path d="M0,70 C80,60 160,40 300,10 L300,80 C160,90 80,88 0,78Z" fill="var(--data-tint)"/><path d="M0,74 C80,66 160,56 300,40" fill="none" stroke="var(--data)" stroke-width="2"/><line class="grid" x1="0" y1="96" x2="300" y2="96"/></svg>
-              <span class="why">Worst starting years</span>
+              <span class="why disclose">Worst starting years</span>
             </div>
             <div class="card flush">
               <div class="row"><div class="main"><span class="title">Assumptions</span><span class="sub">Historical cycles · 75% stocks, 25% bonds, 0% cash · Constant · 0.1% fee</span></div><svg class="chev"><use href="#i-chev"/></svg></div>
@@ -1035,7 +1036,7 @@ footer.doc-foot { color: var(--pg-muted); font-size: 13px; border-top: 1px solid
               <div class="row"><div class="main"><span class="title">ACA limit, then the 12% bracket, until 56</span></div><span class="money small">$3,434,652 · $592,155</span></div>
             </div>
             <div class="small muted">Tap a rule for Use in your plan or Try it in a copy.</div>
-            <span class="why">How are the rules compared?</span>
+            <span class="why disclose">How are the rules compared?</span>
           </div>
         </div></div>
         <figcaption><b>TUNE TO A GOAL</b>From the row at Compare conversions’ foot, on a plan on the Constant rule (a line says why on any other). No goal is chosen and Tune stays off until one is. The table is a table on the page, in Compare’s order, sorted by the goal only by Sort by your goal or a heading, and then it says you asked. Your plan’s own line comes first, and what Tune holds fixed sits behind Why. A row opens a second level: what moved first, as a note, then what the plan comes to once used, with what the rule crosses, Try it in a copy and Use in your plan in the sheet’s footer. G of the tax plan (PR #235), on for everyone.</figcaption>

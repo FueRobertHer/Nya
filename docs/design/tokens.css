@@ -79,7 +79,7 @@
   --canvas: #0b1019;
   --surface: #131a27;
   --elevated: #1b2333;
-  --glass: rgba(19, 26, 39, 0.88); /* header and tab bar, over a blur */
+  --glass: rgba(19, 26, 39, 0.96); /* the tab bar, over a blur */
 
   /* Lines */
   --border-subtle: #222b3c; /* dividers between rows */
@@ -146,7 +146,7 @@
     --canvas: #f4f5f8;
     --surface: #ffffff;
     --elevated: #eef0f4;
-    --glass: rgba(255, 255, 255, 0.88);
+    --glass: rgba(255, 255, 255, 0.96);
     --border-subtle: #e3e6ec;
     --border-strong: #d3d8e1;
     --border-input: #737c8c;
@@ -199,7 +199,7 @@
   --canvas: #f4f5f8;
   --surface: #ffffff;
   --elevated: #eef0f4;
-  --glass: rgba(255, 255, 255, 0.88);
+  --glass: rgba(255, 255, 255, 0.96);
   --border-subtle: #e3e6ec;
   --border-strong: #d3d8e1;
   --border-input: #737c8c;
