@@ -69,7 +69,9 @@ const FORM_LATE = 'The sign-in form hasn’t loaded. Check your connection, or a
  *  fallback>). Should it not come, the page says so after FORM_WAIT_MS, and
  *  what may be in its way, rather than a placeholder that never ends. A
  *  screen reader hears it from the placeholder's status, so the notice
- *  itself is hidden from one. */
+ *  itself is hidden from one. Clerk's form is headed by the page's one h1
+ *  (the name above it is not one: components/Brand.tsx), so until it comes
+ *  the placeholder holds that heading, hidden, in Clerk's words. */
 export function SignInPlaceholder() {
   const [late, setLate] = useState(false);
   useEffect(() => {
@@ -78,6 +80,7 @@ export function SignInPlaceholder() {
   }, []);
   return (
     <>
+      <h1 className="visually-hidden">Sign in to Nya</h1>
       <SignInSkeleton status={late ? FORM_LATE : 'Loading the sign-in form'} />
       {late && (
         <div className="notice caution auth-notice" aria-hidden="true">

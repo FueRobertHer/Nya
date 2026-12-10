@@ -524,7 +524,7 @@ describe('the Budgets tab, with the month loaded', () => {
 
   test('amounts from before budgets were kept by month are said to be assumed', () => {
     const t = tab(state(view({ recorded_since: NOW })));
-    expect(t).toMatch(/Nya began keeping budgets by month in \w+/);
+    expect(t).toMatch(/Budgets are kept by month from (\w+( \d{4})?), so months before then use each budget's \1 amount\./);
   });
 
   test('scattered incomplete months are named as such, never as a run', () => {

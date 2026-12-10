@@ -93,7 +93,7 @@ describe('the pages someone meets first', () => {
 
   test('the sign-in page: the name, the line, then the receipt, the demo, Clerk’s form and which banks work', () => {
     const page = source('app/sign-in/[[...sign-in]]/page.tsx');
-    const order = ['<Brand />', '<p className="auth-tagline">{TAGLINE}</p>', '<DeletionReceiptNotice />', '<DemoSignIn ', '<SignIn ', '<Why label="Which banks work?">', '<TrustLinks />'];
+    const order = ['<Brand heading={false} />', '<p className="auth-tagline">{TAGLINE}</p>', '<DeletionReceiptNotice />', '<DemoSignIn ', '<SignIn ', '<Why label="Which banks work?">', '<TrustLinks />'];
     const at = order.map((s) => page.indexOf(s));
     for (const i of at) expect(i).toBeGreaterThan(-1);
     expect([...at].sort((a, b) => a - b)).toEqual(at);
