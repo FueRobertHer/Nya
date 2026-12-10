@@ -71,7 +71,7 @@
   --canvas: #0b1019;
   --surface: #131a27;
   --elevated: #1b2333;
-  --glass: rgba(19, 26, 39, 0.88); /* header and tab bar, over a blur */
+  --glass: rgba(19, 26, 39, 0.96); /* the tab bar, over a blur */
 
   /* Lines */
   --border-subtle: #222b3c; /* dividers between rows */
@@ -138,7 +138,7 @@
     --canvas: #f4f5f8;
     --surface: #ffffff;
     --elevated: #eef0f4;
-    --glass: rgba(255, 255, 255, 0.88);
+    --glass: rgba(255, 255, 255, 0.96);
     --border-subtle: #e3e6ec;
     --border-strong: #d3d8e1;
     --border-input: #737c8c;
@@ -191,7 +191,7 @@
   --canvas: #f4f5f8;
   --surface: #ffffff;
   --elevated: #eef0f4;
-  --glass: rgba(255, 255, 255, 0.88);
+  --glass: rgba(255, 255, 255, 0.96);
   --border-subtle: #e3e6ec;
   --border-strong: #d3d8e1;
   --border-input: #737c8c;
@@ -1508,6 +1508,28 @@ button:active:not(:disabled):not([aria-disabled="true"]):not([class*="cl-"]) {
   display: none;
 }
 
+/* Its chevron, in the label's color through a mask as a chip's check is, so
+   the summary's markup stays as it is (components/Why.tsx). It turns over
+   while the explanation is open. */
+.why > summary::after {
+  content: "";
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  margin-left: var(--sp-1);
+  background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat;
+  transition: transform var(--dur-fast) var(--ease);
+  /* Kept in the summary's text color under forced colors, as .brand-mark is,
+     where a forced background would hide it. */
+  forced-color-adjust: none;
+}
+
+.why[open] > summary::after {
+  transform: rotate(180deg);
+}
+
 .why-body {
   color: var(--text-2);
   font-size: var(--fs-2);
@@ -2159,8 +2181,8 @@ button:is(:disabled, [aria-disabled="true"]):where(:not([class*="cl-"])) {
   z-index: var(--z-tabbar);
   display: flex;
   background: var(--glass);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
   border-top: 1px solid var(--border-subtle);
   padding-bottom: env(safe-area-inset-bottom);
   /* The glass spans the window, but the tabs keep to the content column
@@ -6391,7 +6413,7 @@ button.import-choice {
     --canvas: #f4f5f8;
     --surface: #ffffff;
     --elevated: #eef0f4;
-    --glass: rgba(255, 255, 255, 0.88);
+    --glass: rgba(255, 255, 255, 0.96);
     --border-subtle: #e3e6ec;
     --border-strong: #d3d8e1;
     --border-input: #737c8c;
