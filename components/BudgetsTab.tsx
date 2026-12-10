@@ -392,7 +392,7 @@ export default function BudgetsTab({
     (view.assumed.categories.length > 0 ||
       view.assumed.groups.length > 0 ||
       [...Object.values(view.carries.categories), ...Object.values(view.carries.groups)].some((c) => c.from < view.recorded_since))
-      ? `Nya began keeping budgets by month in ${nameOfMonth(view.recorded_since, thisMonth)}, so before then each budget counts its amount in ${nameOfMonth(view.recorded_since, thisMonth)}.`
+      ? `Budgets are kept by month from ${nameOfMonth(view.recorded_since, thisMonth)}, so months before then use each budget's ${nameOfMonth(view.recorded_since, thisMonth)} amount.`
       : null;
 
   // A change to rollover or income carryover, from the sheet that asked: it

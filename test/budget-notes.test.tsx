@@ -91,6 +91,15 @@ const IN_THE_SETTING = new Set([...recorded['income on'], ...recorded['income of
  *  warning, so not a note whose words must stay on screen. */
 const NOW_A_STATUS: Record<string, string> = { 'Loading budgets…': 'Loading budgets' };
 
+/** Notes reworded on purpose since the recording, checked in their new words
+ *  at the level they had. Not warnings: an information note whose month is
+ *  when the person's budgets were first kept, which the old words read as
+ *  the app's own history (the outside reviews of 2026-12-08). */
+const REWORDED: Record<string, string> = {
+  'Nya began keeping budgets by month in {month 0}, so before then each budget counts its amount in {month 0}.':
+    "Budgets are kept by month from {month 0}, so months before then use each budget's {month 0} amount.",
+};
+
 /** The one empty line that is now an empty state's title and line
  *  (components/EmptyState.tsx, the screen review after step 5): the old
  *  sentence split, its "Add one below" gone with the button now in the same
@@ -126,7 +135,7 @@ describe('every note the month said is still said, in its words and at its level
         .filter((n) => !(n.text in NOW_A_STATUS && html.includes(`role="status">${NOW_A_STATUS[n.text]}</p>`)))
         .filter((n) => !inEmptyState(html, n.text))
         .filter((n) => !deduplicatedPoolBadge(scene, html, n.text))
-        .map((n) => ({ text: filled(n.text), level: n.level }))
+        .map((n) => ({ text: filled(REWORDED[n.text] ?? n.text), level: n.level }))
         .filter((n) => !said.some((s) => s.level === n.level && s.text.includes(n.text)));
       expect(missing).toEqual([]);
     });

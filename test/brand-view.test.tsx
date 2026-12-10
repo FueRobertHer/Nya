@@ -17,6 +17,13 @@ describe('the logo mark', () => {
     expect(html).toContain('<h1>Nya</h1>');
   });
 
+  test('the name is the heading unless the page has its own, and then is styled text', () => {
+    const html = renderToStaticMarkup(<Brand heading={false} />);
+    expect(html).not.toContain('<h1');
+    expect(html).toContain('<p class="brand-name">Nya</p>');
+    expect(html).toContain('class="brand-mark"');
+  });
+
   test('the mask keeps the ring and the face, and cuts the disc and the features', () => {
     const html = renderToStaticMarkup(<BrandLogo />);
     const fills = [...html.matchAll(/<path fill="(white|black)"/g)].map((m) => m[1]);

@@ -41,12 +41,15 @@ export function BrandLogo() {
   );
 }
 
-// The logo and name, as in the dashboard header.
-export function Brand() {
+// The logo and name, as in the dashboard header: the page's heading, except
+// on the sign-in page, where Clerk's form brings its own ("Sign in to Nya")
+// and its placeholder holds one until it does (components/SignInFlow.tsx).
+// The name then looks the same without being a heading (.brand-name).
+export function Brand({ heading = true }: { heading?: boolean }) {
   return (
     <div className="brand">
       <BrandLogo />
-      <h1>Nya</h1>
+      {heading ? <h1>Nya</h1> : <p className="brand-name">Nya</p>}
     </div>
   );
 }

@@ -47,7 +47,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
   return (
     <SignInFlow demoTicket={demoTicket}>
       <ForgetDevice />
-      <Brand />
+      <Brand heading={false} />
       <p className="auth-tagline">{TAGLINE}</p>
       <DeletionReceiptNotice />
       {demos.length > 0 && <DemoSignIn demos={demos} loaded={loaded} unavailable={unavailable} />}
