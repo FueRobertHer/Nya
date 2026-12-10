@@ -261,6 +261,11 @@ export function contrastPairs(): [string, string, number][] {
   pairs.push(['text-1', 'caveat-surface', TEXT], ['text-2', 'caveat-surface', TEXT]);
   for (const k of ['accent', 'pos', 'neg', 'warn']) pairs.push([k, `${k}-tint`, TEXT], ['text-1', `${k}-tint`, TEXT]);
   pairs.push(['text-2', 'warn-tint', TEXT], ['text-2', 'neg-tint', TEXT]);
+  // A selected transaction on Activity's list (.txn-select-row.on): its
+  // subtitle, its checked box and the focus ring on it. An inflow's amount
+  // there is --text-1, not --pos (4.29:1 on the tint in light), by the rule
+  // .txn-select-row.on .txn-amount.inflow: its "+" still says money in.
+  pairs.push(['text-2', 'accent-tint', TEXT], ['accent-fill', 'accent-tint', UI], ['focus', 'accent-tint', UI]);
   pairs.push(['on-accent-fill', 'accent-fill', TEXT], ['on-fill', 'danger-fill', TEXT]);
   // Clerk's primary-colored states put the primary's label on --accent.
   pairs.push(['on-accent-fill', 'accent', TEXT]);

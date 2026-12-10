@@ -18,7 +18,7 @@
 // and reports. Each row shows the name of the category it is filed under
 // (lib/categories.ts), so renaming a category renames it here at once.
 
-import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import ActivityBar, { ACTIVITY_PANEL, segmentTabId, type ActivityMonth, type ActivitySegment } from "./ActivityBar";
 import { Menu } from "./Menu";
 import { focusInsteadOf } from "./Sheet";
@@ -67,6 +67,9 @@ import { shownName } from "@/lib/merchant-name";
 import { receiptRows, unknownNote, type ReceiptChoice } from "./receipt-filter";
 import { activityMonth, activityOpensOn, writeMonth, type ViewMonth } from "./view-month-state";
 import { Notice } from './TotalCaveats';
+import SelectBar, { BoxCheck, BoxDash } from "./SelectBar";
+import { canSelect, rangeOf, selectAllName, selectedWords, selectRowName } from "./txn-select";
+import { useAmountsHidden } from "./hide-amounts";
 
 // What a row and its sheet say of a transaction (components/txn-words.ts),
 // re-exported for code that imported them from here.
@@ -78,6 +81,7 @@ const NO_GAPS: Incomplete[] = [];
 const NO_STOPPED: Stopped[] = [];
 const NO_TAGS: Tag[] = [];
 const NO_NOTES: string[] = [];
+const NO_CHOSEN: ReadonlySet<string> = new Set();
 
 export type Txn = {
   transaction_id: string;
@@ -507,6 +511,18 @@ export default function MonthBreakdown({
   // The filter to the rows whose category Plaid wasn't sure of
   // (txn-words.ts unsureCategory), from the chip that counts them.
   const [unsureOnly, setUnsureOnly] = useState(false);
+  // Rows chosen for a change to many at once (components/txn-select.ts), by
+  // id; the last one clicked, for Shift+click, with the month and segment it
+  // was clicked in, and whether Shift was down on it; Select all, where focus
+  // goes once the bar is gone; whether focus is in the bar; and what a screen
+  // reader hears once the selection is cleared.
+  const [chosen, setChosen] = useState<ReadonlySet<string>>(NO_CHOSEN);
+  const anchor = useRef<{ id: string; scope: number } | null>(null);
+  const shiftPick = useRef(false);
+  const selectAllBox = useRef<HTMLInputElement>(null);
+  const inBar = useRef(false);
+  const [selectionSaid, setSelectionSaid] = useState("");
+  const amountsHidden = useAmountsHidden();
   if (accountRequest && accountRequest.at !== accountAsked) {
     setAccountAsked(accountRequest.at);
     setAccountFilter(accountRequest.key);
@@ -826,6 +842,79 @@ export default function MonthBreakdown({
     // An IOU's row (#49) is listed too, on its day, though no account has it.
     return groups.map((g) => ({ ...g, entries: bankRows(g.txns, { groups: "keep", ious: "keep" }) }));
   }, [visible, currency]);
+
+  // The rows a box is offered on, in the list's order (components/txn-select.ts),
+  // and how many rows are listed: Select all's words tell them apart.
+  const selectable = useMemo(() => days.flatMap((g) => g.entries.filter(canSelect).map((t) => t.transaction_id)), [days]);
+  const rowsListed = useMemo(() => days.reduce((n, g) => n + g.entries.length, 0), [days]);
+  const selectableSet = useMemo(() => new Set(selectable), [selectable]);
+  // The selection holds only rows listed: a search, a filter or a change that
+  // takes a row out of the list takes it out of the selection. Only against a
+  // list that is there: a reload's skeleton takes nothing out.
+  if (txns && !loading && chosen.size > 0 && [...chosen].some((id) => !selectableSet.has(id))) {
+    setChosen(new Set([...chosen].filter((id) => selectableSet.has(id))));
+  }
+  // Another month or segment clears it (another tab takes the list away).
+  const selectionScope = `${segment} ${selected ?? ""}`;
+  // Counted, so Shift+click never ranges from a row clicked before it, back
+  // in the same month or not.
+  const [scopeChosenIn, setScopeChosenIn] = useState({ scope: selectionScope, n: 0 });
+  if (selectionScope !== scopeChosenIn.scope) {
+    setScopeChosenIn({ scope: selectionScope, n: scopeChosenIn.n + 1 });
+    if (chosen.size > 0) setChosen(NO_CHOSEN);
+  }
+  const chosenListed = useMemo(() => selectable.filter((id) => chosen.has(id)).length, [selectable, chosen]);
+  const allChosen = chosenListed > 0 && chosenListed === selectable.length;
+  // A row's box: on or off, and with Shift every row from the last one
+  // clicked to it (in this month and segment), as it now is.
+  const pickRow = (id: string, range: boolean) => {
+    const on = !chosen.has(id);
+    const from = anchor.current?.scope === scopeChosenIn.n ? anchor.current.id : null;
+    const ids = range && from ? rangeOf(selectable, from, id) : [id];
+    const next = new Set(chosen);
+    for (const x of ids) {
+      if (on) next.add(x);
+      else next.delete(x);
+    }
+    anchor.current = { id, scope: scopeChosenIn.n };
+    setSelectionSaid("");
+    setChosen(next);
+  };
+  // Select all: every row listed that can be, or, with all of them, none.
+  const pickAll = () => {
+    anchor.current = null;
+    setSelectionSaid("");
+    setChosen(allChosen ? NO_CHOSEN : new Set(selectable));
+  };
+  // ×, or Escape: the selection goes and a screen reader hears so. From the
+  // bar, which goes with it, focus goes to Select all; from the list, it
+  // stays where it is.
+  const clearSelection = (fromBar: boolean) => {
+    anchor.current = null;
+    inBar.current = false;
+    setSelectionSaid("Selection cleared.");
+    setChosen(NO_CHOSEN);
+    if (fromBar) requestAnimationFrame(() => (selectAllBox.current ?? listHeading.current)?.focus({ preventScroll: true }));
+  };
+  const escapeIn = (fromBar: boolean) => (e: KeyboardEvent<HTMLElement>) => {
+    if (e.key !== "Escape" || chosen.size === 0 || e.defaultPrevented) return;
+    e.preventDefault();
+    clearSelection(fromBar);
+  };
+  // The bar gone while focus was in it (its last row taken out of the list),
+  // and focus lost with it: to Select all rather than to nothing. Focus that
+  // has moved on (to the search, say) stays where it is.
+  useEffect(() => {
+    if (chosen.size > 0 || !inBar.current) return;
+    inBar.current = false;
+    const now = document.activeElement;
+    if (now && now !== document.body && document.body.contains(now)) return;
+    (selectAllBox.current ?? listHeading.current)?.focus({ preventScroll: true });
+  }, [chosen]);
+  // Select all's dash for a screen reader, while some are selected.
+  useEffect(() => {
+    if (selectAllBox.current) selectAllBox.current.indeterminate = chosenListed > 0 && !allChosen;
+  });
   // Each split transaction whole, every part of it (#39), from all the rows:
   // a pick from the cash flow lists only the parts in its node under it, but
   // the transaction still says how many parts it has, and its split is edited
@@ -1320,6 +1409,26 @@ export default function MonthBreakdown({
                   (components/LoadingSkeletons.tsx), so the list never drops
                   when the ⋯ comes. */}
               <div className="card-header txn-list-header">
+                {/* Select all, over the rows' boxes: every row listed that can
+                    be selected; a dash says some are. With none that can be,
+                    its place is held, so the title doesn't move. */}
+                {selectable.length > 0 ? (
+                  <label className="txn-select-all" onMouseDown={(e) => e.shiftKey && e.preventDefault()} onKeyDown={escapeIn(false)}>
+                    <input
+                      ref={selectAllBox}
+                      type="checkbox"
+                      data-select-box=""
+                      checked={allChosen}
+                      onChange={pickAll}
+                      aria-label={selectAllName(selectable.length, rowsListed, chosenListed)}
+                    />
+                    <span className={`txn-box${allChosen ? " on" : chosenListed > 0 ? " some" : ""}`} aria-hidden="true">
+                      {allChosen ? <BoxCheck /> : chosenListed > 0 ? <BoxDash /> : null}
+                    </span>
+                  </label>
+                ) : (
+                  <span className="txn-select-all" aria-hidden="true" />
+                )}
                 <h2 ref={listHeading} tabIndex={-1}>Transactions</h2>
                 <span className="meta">
                   {/* Transactions, not rows: a split one is one, a group as many as it holds. */}
@@ -1500,7 +1609,7 @@ export default function MonthBreakdown({
                   </div>
                 )
               ) : (
-                <ul className="list-rows txn-list">
+                <ul className={`list-rows txn-list${chosen.size > 0 ? " selecting" : ""}`} onKeyDown={escapeIn(false)}>
                   {days.map((g) => (
                     <Fragment key={g.date}>
                       <li className="txn-day">
@@ -1522,9 +1631,17 @@ export default function MonthBreakdown({
                         const sub = [entryLabel(whole(t)), filed, where].filter(Boolean).join(" · ");
                         const provenance = t.shared_iou ? null : provenanceWords(t.source);
                         const unsure = unsureCategory(t);
+                        // A row's logo is its box (components/txn-select.ts),
+                        // beside the row's button, never inside it: the box
+                        // shows in its place while anything is selected, and
+                        // under the pointer or keyboard focus. A row with no
+                        // box keeps its logo in its button, the whole row
+                        // its target.
+                        const can = canSelect(t);
+                        const on = can && chosen.has(t.transaction_id);
+                        const logo = <TxnLogo src={t.logo_url || t.category_icon_url} name={t.name} />;
                         const body = (
                           <>
-                            <TxnLogo src={t.logo_url || t.category_icon_url} name={t.name} />
                             <span className="list-row-text">
                               <span className="list-row-title">
                                 {shownName(t)}
@@ -1570,10 +1687,54 @@ export default function MonthBreakdown({
                         const iou = t.shared_iou;
                         return (
                           <Fragment key={t.transaction_id}>
-                            <li>
+                            <li className={can ? `txn-select-row${on ? " on" : ""}` : undefined}>
+                              {can && (
+                                <label
+                                  className="txn-select"
+                                  onMouseDown={(e) => {
+                                    // Shift+click takes a range: read here, since the
+                                    // box's own click comes from the label's.
+                                    shiftPick.current = e.shiftKey;
+                                    if (e.shiftKey) e.preventDefault();
+                                  }}
+                                >
+                                  <input
+                                    type="checkbox"
+                                    data-select-box=""
+                                    checked={on}
+                                    // Shift+Space takes a range too, and Space alone
+                                    // forgets a Shift left from a press that
+                                    // never clicked.
+                                    onKeyDown={(e) => {
+                                      if (e.key === " ") shiftPick.current = e.shiftKey;
+                                    }}
+                                    onChange={(e) => {
+                                      const range = shiftPick.current || (e.nativeEvent as unknown as { shiftKey?: boolean }).shiftKey === true;
+                                      shiftPick.current = false;
+                                      pickRow(t.transaction_id, range);
+                                    }}
+                                    aria-label={spoken(
+                                      selectRowName(
+                                        shownName(t),
+                                        acrossAll ? fmtAllMonthsDate(g.date) : fmtTxnDate(g.date),
+                                        amountsHidden ? null : fmtTxnAmount(t.amount, currencyOf(t) ?? currency)
+                                      )
+                                    )}
+                                  />
+                                  <span className="txn-tile">
+                                    {logo}
+                                    <span className={`txn-box${on ? " on" : ""}`} aria-hidden="true">
+                                      {on && <BoxCheck />}
+                                    </span>
+                                  </span>
+                                </label>
+                              )}
                               {/* An IOU's row is no transaction: it opens the IOU, where there is one to open. */}
                               {iou && !shared ? (
-                                <div className="list-row txn-row">{body}</div>
+                                <div className="list-row txn-row">
+                                  {logo}
+                                  {body}
+                                </div>
                               ) : (
                                 <button
                                   type="button"
@@ -1582,6 +1743,7 @@ export default function MonthBreakdown({
                                   data-txn-row={t.transaction_id}
                                   onClick={() => (iou ? shared?.onIou(iou.item) : openSheet({ kind: "txn", id: t.transaction_id }))}
                                 >
+                                  {!can && logo}
                                   {body}
                                 </button>
                               )}
@@ -1607,7 +1769,22 @@ export default function MonthBreakdown({
                   ))}
                 </div>
               )}
+              {/* How many are selected, as it changes, and "Selection cleared."
+                  once it is (D3): there before the first, so that is said too. */}
+              <p className="visually-hidden" role="status">
+                {chosen.size > 0 ? selectedWords(chosen.size) : selectionSaid}
+              </p>
             </div>
+            {chosen.size > 0 && (
+              <SelectBar
+                count={chosen.size}
+                onClear={() => clearSelection(true)}
+                onKeyDown={escapeIn(true)}
+                onFocusWithin={(inside) => {
+                  inBar.current = inside;
+                }}
+              />
+            )}
           </>
         )
       )}

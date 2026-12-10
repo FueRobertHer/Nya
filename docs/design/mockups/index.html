@@ -154,6 +154,8 @@ footer.doc-foot { color: var(--pg-muted); font-size: 13px; border-top: 1px solid
 .app .seg span { flex: 1; text-align: center; font-size: 13px; font-weight: 500; padding: 6px 4px 9px; margin-bottom: -1px; color: var(--text-2); }
 .app .seg span.on { padding-bottom: 6px; border-bottom: 3px solid var(--accent); color: var(--text-1); font-weight: 600; }
 .app .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+/* Select all, first in the Activity list's title row (the bulk actions, PR 2): an empty box over the rows' logos. */
+.app .selbox { width: 20px; height: 20px; flex: none; margin: 0 -4px 0 6px; border: 2px solid var(--border-input); border-radius: 4px; background: var(--surface); }
 .app .chip { font-size: 12px; font-weight: 500; padding: 5px 10px; border-radius: 999px; border: 1px solid var(--border-input); color: var(--text-2); white-space: nowrap; }
 .app .chip.on { background: var(--accent-tint); border-color: var(--accent); color: var(--accent); }
 .app .chip.on::before { content: "\2713\00a0"; }
@@ -583,7 +585,7 @@ footer.doc-foot { color: var(--pg-muted); font-size: 13px; border-top: 1px solid
             <div class="field"><svg><use href="#i-search"/></svg>Search transactions</div>
             <div class="chips"><span class="chip"><span class="unsure"></span>Unsure category (1)</span><span class="chip on">To review</span><span class="chip">Tag</span><span class="chip">Receipt</span></div>
             <div class="card flush">
-              <div class="card-header"><h2>Transactions</h2><span class="meta">48</span><span class="ibtn" style="border:0;width:30px;height:30px"><svg><use href="#i-dots"/></svg></span></div>
+              <div class="card-header"><span class="selbox"></span><h2>Transactions</h2><span class="meta">48</span><span class="ibtn" style="border:0;width:30px;height:30px"><svg><use href="#i-dots"/></svg></span></div>
               <div class="daybar"><span>Thu, Oct 22</span><span class="money">-$84.17</span></div>
               <div class="row"><span class="row-ico">W</span><div class="main"><span class="title">Whole Foods Market</span><span class="sub">Groceries · Chase ••4421</span></div><div class="end"><span class="money">-$62.40</span></div></div>
               <div class="row"><span class="row-ico">S</span><div class="main"><span class="title">Shell</span><span class="sub">Gas <span class="badge">Pending</span></span></div><div class="end"><span class="money">-$21.77</span></div></div>

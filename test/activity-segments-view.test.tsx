@@ -308,7 +308,8 @@ describe('Activity: the bar and its segments', () => {
     // In the list's title row, after its count, as an institution card's ⋯
     // is in its header; never on the bar, the same row as Budgets'.
     const [header] = v.all((e) => e.getAttribute('class') === 'card-header txn-list-header');
-    expect((header.childNodes as FakeElement[]).map((c) => c.tagName)).toEqual(['H2', 'SPAN', 'DIV']);
+    // Select all leads it, over the rows' boxes (components/txn-select.ts).
+    expect((header.childNodes as FakeElement[]).map((c) => c.tagName)).toEqual(['LABEL', 'H2', 'SPAN', 'DIV']);
     // By identity: a fake element's diff never finishes printing.
     expect((trigger.parentNode as FakeElement).parentNode === header).toBe(true);
     const [bar] = v.all((e) => e.getAttribute('class') === 'activity-bar');

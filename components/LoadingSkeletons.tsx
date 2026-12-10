@@ -546,6 +546,10 @@ export function ActivityListSkeleton({ segment }: { segment: ActivitySegment }) 
             {/* As tall as the real header with its ⋯, so the list doesn't
                 drop when the ⋯ comes with it. */}
             <div className="card-header txn-list-header">
+              {/* Select all's place, so the title doesn't move when it comes. */}
+              <span className="txn-select-all" aria-hidden="true">
+                <span className="txn-box" />
+              </span>
               <h2>Transactions</h2>
               <span className="meta">
                 <span className="skeleton rows-skeleton-value" />
