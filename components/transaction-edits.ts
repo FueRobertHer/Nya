@@ -14,6 +14,9 @@
 // change that fails puts the list back as the server has it, and says why.
 // A vendor's name (app/api/rename) is the exception: its sheet waits for the
 // write and shows the name once saved, or says in the sheet why it wasn't.
+// So does a change to many at once (app/api/transactions/bulk, the Activity
+// tab's selection): its sheet waits for the answer and the list read again,
+// then says what moved, so what it says and the list behind it agree.
 
 import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import type { Txn } from './MonthBreakdown';
@@ -27,6 +30,8 @@ import type { TagChange } from './TxnTagsNote';
 import { isVendorKey, MAX_VENDOR_NAME } from '@/lib/vendor-defaults';
 import { localDate } from '@/lib/local-date';
 import type { ExclusionUndo } from '@/lib/txn-annotations';
+import type { BulkAsk, RowResult, UndoResult } from '@/lib/bulk-edit';
+import type { Failure } from './bulk-words';
 
 /** An exclusion or an include saved, for its Undo: what the server wrote over
  *  (lib/txn-annotations.ts ExclusionUndo), and how the rows it changed showed
@@ -119,6 +124,15 @@ export function withLayersOf(saved: Txn, prev: Txn): Txn {
 }
 
 /** What a save or delete in the quick-add form did. */
+/** A change to many (app/api/transactions/bulk) as answered: each row's
+ *  result and the sealed Undo to send back as it is (null when nothing was
+ *  saved, or when it couldn't be kept: `undo_unavailable`); or not gone
+ *  through (`Failure`: refused whole with the server's words, nothing
+ *  written; not reached; or answered unreadably). */
+export type BulkAnswer = { ok: true; results: RowResult[]; undo: string | null; undo_unavailable?: true; incomplete?: true } | ({ ok: false } & Failure);
+/** Its Undo as answered: each row's result; or not gone through. */
+export type BulkUndoAnswer = { ok: true; results: UndoResult[]; incomplete?: true } | ({ ok: false } & Failure);
+
 export type TxnSaved = {
   /** The balance moved too. */
   balanceChanged: boolean;
@@ -189,14 +203,15 @@ export function useTransactionEdits({
   const closeSheet = useCallback(() => setSheet(null), []);
 
   /** The list read again without a spinner, kept only if nothing changed here
-   *  meanwhile (else the newer change, already shown, stands). */
-  const refreshQuietly = useCallback(async () => {
+   *  meanwhile (else the newer change, already shown, stands). Resolves
+   *  whether it was kept. */
+  const readQuietly = useCallback(async (): Promise<boolean> => {
     const at = changes.current;
     try {
       const res = await fetch('/api/transactions');
-      if (!res.ok) return;
+      if (!res.ok) return false;
       const data = await res.json();
-      if (changes.current !== at || !Array.isArray(data?.transactions)) return;
+      if (changes.current !== at || !Array.isArray(data?.transactions)) return false;
       setTxns(data.transactions);
       setTxnNotes(Array.isArray(data.notes) ? data.notes : []);
       setTxnAside?.(Array.isArray(data.aside_notes) ? data.aside_notes : []);
@@ -204,10 +219,15 @@ export function useTransactionEdits({
       setTxnIncomplete(Array.isArray(data.incomplete) ? data.incomplete : []);
       setTxnWithout?.(noTransactionsView(data));
       onAnswer?.(data);
+      return true;
     } catch {
       // The list shown is the server's answer to the save; the next load reads it again.
+      return false;
     }
   }, [setTxns, setTxnNotes, setTxnAside, setTxnUnread, setTxnIncomplete, setTxnWithout, onAnswer]);
+  const refreshQuietly = useCallback(async () => {
+    await readQuietly();
+  }, [readQuietly]);
 
   /** After a save or delete: the row in the list, or out of it, at once, and
    *  when the balance moved too, net worth as after the account's Update form:
@@ -553,5 +573,73 @@ export function useTransactionEdits({
     [setTxns, loadTransactions]
   );
 
-  return { sheet, openAdd, openEdit, closeSheet, onSaved, recategorize, toggleExcluded, undoExcluded, changeTags, saveNote, rename, error, refresh: refreshQuietly };
+  /** After a change to many: the list as the server now has it, read
+   *  quietly, or with the spinner if that read wasn't kept, so what the
+   *  sheet says next (what they file under now, which have left the list)
+   *  is read from the rows as saved. */
+  const settleBulk = useCallback(async () => {
+    changes.current++;
+    if (!(await readQuietly())) await Promise.resolve(loadTransactions());
+  }, [readQuietly, loadTransactions]);
+
+  /** One change to many transactions (app/api/transactions/bulk): sent,
+   *  then the list read again, then answered. A tag made as typed joins the
+   *  list of tags. Refused whole by the route, nothing was written; not
+   *  reached, it may have been, so the list is read again. */
+  const bulkEdit = useCallback(
+    async (ask: BulkAsk): Promise<BulkAnswer> => {
+      setError(null);
+      changes.current++;
+      let res: Response;
+      try {
+        res = await fetch('/api/transactions/bulk', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(ask) });
+      } catch {
+        await settleBulk();
+        return { ok: false, error: null };
+      }
+      const data = await res.json().catch(() => null);
+      // Refused by the route, in its words: nothing was written. Any other
+      // failure (a timeout on the way, an answer that can't be read) may
+      // have come after a write, so the list is read again.
+      if (!res.ok && typeof data?.error === 'string') return { ok: false, error: data.error };
+      if (!res.ok || !data || !Array.isArray(data.results)) {
+        await settleBulk();
+        return { ok: false, error: null, unread: true };
+      }
+      if (data.created_tag) onTagMade?.(data.created_tag as Tag);
+      await settleBulk();
+      return {
+        ok: true,
+        results: data.results as RowResult[],
+        undo: typeof data.undo === 'string' ? data.undo : null,
+        ...(data.undo_unavailable === true ? { undo_unavailable: true as const } : {}),
+        ...(data.incomplete === true ? { incomplete: true as const } : {}),
+      };
+    },
+    [settleBulk, onTagMade]
+  );
+
+  /** A change to many undone, by the Undo its answer carried, sent back as
+   *  it came: then the list read again, then answered. */
+  const undoBulk = useCallback(
+    async (undo: string): Promise<BulkUndoAnswer> => {
+      setError(null);
+      changes.current++;
+      let res: Response;
+      try {
+        res = await fetch('/api/transactions/bulk', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ undo }) });
+      } catch {
+        await settleBulk();
+        return { ok: false, error: null };
+      }
+      const data = await res.json().catch(() => null);
+      if (!res.ok && typeof data?.error === 'string') return { ok: false, error: data.error };
+      await settleBulk();
+      if (!res.ok || !data || !Array.isArray(data.results)) return { ok: false, error: null, unread: true };
+      return { ok: true, results: data.results as UndoResult[], ...(data.incomplete === true ? { incomplete: true as const } : {}) };
+    },
+    [settleBulk]
+  );
+
+  return { sheet, openAdd, openEdit, closeSheet, onSaved, recategorize, toggleExcluded, undoExcluded, changeTags, saveNote, rename, bulkEdit, undoBulk, error, refresh: refreshQuietly };
 }
