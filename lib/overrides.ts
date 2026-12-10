@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
 import { redis, kc } from './storage';
 import type { Ctx } from './containers';
 import { READ_ENTRIES, UPDATE_ENTRIES, UpdateConflictError } from './repo';
-import { encrypt, decrypt, DecryptFailedError, KeyNotForContainerError, MalformedCiphertextError, UnknownKeyError } from './crypto';
+import { encrypt, decrypt, sealedAway, DecryptFailedError, KeyNotForContainerError, MalformedCiphertextError, UnknownKeyError } from './crypto';
 import { contentKey, storedTransactionIds, type StoredTxn } from './transactions';
 import { resolveId, type Link } from './link-core';
 import { IMPORTED_TXN_PREFIX } from './history-import/store';
@@ -132,9 +132,11 @@ export async function changeOverrides(
       try {
         before.set(id, await decrypt(ctx, blob));
       } catch (err) {
-        // The value's own fault; a deployment that can't decrypt anything
-        // (no master key, storage out of reach) is thrown.
-        if (!(err instanceof DecryptFailedError || err instanceof MalformedCiphertextError || err instanceof UnknownKeyError || err instanceof KeyNotForContainerError)) throw err;
+        // The value's own fault, by the seam's rules (lib/repo.ts openText);
+        // what the deployment can't open (a replaced key, a key the key store
+        // lacks, no master key, storage out of reach) is thrown.
+        if (sealedAway(err)) throw err;
+        if (!(err instanceof DecryptFailedError || err instanceof MalformedCiphertextError || err instanceof KeyNotForContainerError)) throw err;
         unreadable.push(id);
       }
     }
