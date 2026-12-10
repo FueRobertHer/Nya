@@ -312,7 +312,8 @@ export type Failure = { error: string | null; unread?: true };
 /** An action that didn't go through, said where it was made: `verb` what
  *  it would have done ("add Travel"). */
 export function failedWords(verb: string, { error, unread }: Failure): string {
-  if (error !== null) return `Couldn’t ${verb}. ${sentence(error)} Nothing was changed.`;
+  // No transaction: a tag typed may have been made before the refusal.
+  if (error !== null) return `Couldn’t ${verb}. ${sentence(error)} No transaction was changed.`;
   if (unread) return `Couldn’t ${verb}: Nya’s answer couldn’t be read, so some may have saved. Try again for the rest.`;
   return `Couldn’t ${verb}: Nya could not be reached. Check your connection and try again.`;
 }

@@ -497,7 +497,7 @@ describe('Add and Remove a tag (B3, B4)', () => {
     // Refused by Nya in its words: nothing was written.
     answerNext = () => ({ ok: false, error: 'That tag no longer exists. Reload to see your tags as they are.' });
     await v.press(v.button('Add to 3'));
-    expect(v.critical()).toEqual(['Critical: Couldn’t add Travel. That tag no longer exists. Reload to see your tags as they are. Nothing was changed.']);
+    expect(v.critical()).toEqual(['Critical: Couldn’t add Travel. That tag no longer exists. Reload to see your tags as they are. No transaction was changed.']);
     v.unmount();
   });
 

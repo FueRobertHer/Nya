@@ -213,11 +213,11 @@ describe('when it goes wrong (D1, D2)', () => {
     expect(failedWords('add Travel', { error: null })).toBe('Couldn’t add Travel: Nya could not be reached. Check your connection and try again.');
     expect(failedWords('add Travel', { error: null, unread: true })).toBe('Couldn’t add Travel: Nya’s answer couldn’t be read, so some may have saved. Try again for the rest.');
     expect(failedWords('add Travel', { error: 'That tag no longer exists. Reload to see your tags as they are.' })).toBe(
-      'Couldn’t add Travel. That tag no longer exists. Reload to see your tags as they are. Nothing was changed.'
+      'Couldn’t add Travel. That tag no longer exists. Reload to see your tags as they are. No transaction was changed.'
     );
     // A sentence of the route's without its full stop gets one.
     expect(failedWords('change the category', { error: 'Failed to change those transactions' })).toBe(
-      'Couldn’t change the category. Failed to change those transactions. Nothing was changed.'
+      'Couldn’t change the category. Failed to change those transactions. No transaction was changed.'
     );
     expect(sentence('Invalid tags')).toBe('Invalid tags.');
     expect(sentence('Done!')).toBe('Done!');

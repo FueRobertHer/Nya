@@ -7,6 +7,8 @@ import { installDom, trackRoots } from './mini-dom';
 // list is read again before the sheet hears back (quietly, or with the
 // spinner when that read isn't kept), and that a tag made as typed joins
 // the tags. Refused by Nya, nothing was written, so nothing is read again.
+// And the review queue's approve as the sheet asks it (untilSaved): the rows
+// shown approved only once saved, so a refusal leaves them as they were.
 
 const dom = installDom();
 
@@ -31,16 +33,33 @@ const { act } = React;
 for (const k of Object.keys(require.cache)) if (/react-dom[\\/](?:client\.js|cjs[\\/]react-dom-client\.)/.test(k)) delete require.cache[k];
 const { createRoot } = trackRoots(require('react-dom/client') as typeof import('react-dom/client'));
 const { useTransactionEdits } = await import('@/components/transaction-edits');
+const { useReview } = await import('@/components/review-state');
 type Edits = ReturnType<typeof useTransactionEdits>;
+type Txn = import('@/components/MonthBreakdown').Txn;
 type Tag = import('@/lib/tags').Tag;
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 let edits: Edits;
+let review: ReturnType<typeof useReview>;
+let txnsNow: Txn[] | null = [];
+let setRows: (t: Txn[]) => void = () => {};
 let reloads = 0;
 let made: Tag[] = [];
+/** In order: the queue's list changed ("shown"), its request sent ("asked"). */
+let events: string[] = [];
 function Host() {
-  const [txns, setTxns] = React.useState<import('@/components/MonthBreakdown').Txn[] | null>([]);
+  const [txns, setTxns] = React.useState<Txn[] | null>([]);
+  txnsNow = txns;
+  setRows = (t) => setTxns(t);
+  review = useReview({
+    setTxns: (u) => {
+      events.push('shown');
+      setTxns(u);
+    },
+    refresh: () => {},
+    reload: () => {},
+  });
   edits = useTransactionEdits({
     txns,
     setTxns,
@@ -53,12 +72,12 @@ function Host() {
   });
   return null;
 }
-const host = dom.document.createElement('div');
-dom.document.body.appendChild(host);
-const root = createRoot(host as unknown as HTMLElement);
-act(() => root.render(<Host />));
-
+// Mounted afresh for each test (test/mini-dom.ts unmounts each test's roots).
 beforeEach(() => {
+  const host = dom.document.createElement('div');
+  dom.document.body.appendChild(host);
+  const root = createRoot(host as unknown as HTMLElement);
+  act(() => root.render(<Host />));
   calls = [];
   reloads = 0;
   made = [];
@@ -143,5 +162,43 @@ describe('undoBulk', () => {
     expect(await run(() => edits.undoBulk('x'))).toEqual({ ok: false, error: null });
     answer = () => new Response('', { status: 502 });
     expect(await run(() => edits.undoBulk('x'))).toEqual({ ok: false, error: null, unread: true });
+  });
+});
+
+describe('the review queue’s approve, untilSaved', () => {
+  const row = { transaction_id: 'a', needs_review: true } as unknown as Txn;
+  const waits = () => txnsNow?.[0]?.needs_review === true;
+  function asked(res: () => Response) {
+    answer = () => {
+      events.push('asked');
+      return res();
+    };
+  }
+  beforeEach(() => {
+    act(() => setRows([row]));
+    events = [];
+  });
+
+  test('refused: the row never shows approved, and the queue says why', async () => {
+    asked(() => Response.json({ error: 'Approving is paused.' }, { status: 503 }));
+    expect(await run(() => review.approve([row], { untilSaved: true }))).toBeNull();
+    expect(events).toEqual(['asked']);
+    expect(waits()).toBe(true);
+    expect(review.error).toBe('Approving is paused.');
+  });
+
+  test('saved: shown approved once the answer is in', async () => {
+    asked(() => Response.json({ approved_at: '2026-12-09T10:00:00.000Z', previous: [{ transaction_id: 'a', previous: null }] }));
+    const ticket = await run(() => review.approve([row], { untilSaved: true }));
+    expect(ticket?.items.map((i) => i.transaction_id)).toEqual(['a']);
+    expect(events).toEqual(['asked', 'shown']);
+    expect(waits()).toBe(false);
+  });
+
+  test('without it, as before: shown approved at once', async () => {
+    asked(() => Response.json({ approved_at: '2026-12-09T10:00:00.000Z', previous: [{ transaction_id: 'a', previous: null }] }));
+    await run(() => review.approve([row]));
+    expect(events).toEqual(['shown', 'asked']);
+    expect(waits()).toBe(false);
   });
 });
