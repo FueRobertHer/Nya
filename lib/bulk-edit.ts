@@ -636,27 +636,48 @@ export async function undoBulkEdit(ctx: Ctx, entries: UndoEntry[], now: Date = n
     const r = results.get(id);
     return e.kind !== 'said' && e.approval && (r?.status === 'restored' || r?.status === 'already') ? [{ row: id, ...e.approval }] : [];
   });
+  // Whether this Undo has written anything, counted before the approvals
+  // mark any row not reached: a failure after a write answers what it did.
+  let wroteAny = anyDone();
   for (const chunk of chunks(approvals, MANY_AT_ONCE)) {
+    let left = chunk;
     try {
-      await approvalStore.updateMany(
-        ctx,
-        chunk.map((a) => a.id),
-        (current) => {
-          const next = new Map<string, Approval | null>();
-          for (const a of chunk) {
-            const cur = current.get(a.id) ?? null;
-            // Forgotten since (Make room), already back, or changed since on
-            // another device (approved again): nothing of this change's to put back.
-            if (cur && cur.category_id === a.after) next.set(a.id, { ...cur, category_id: a.before });
-          }
-          return next;
+      while (left.length > 0) {
+        const these = left;
+        try {
+          let wrote = false;
+          await approvalStore.updateMany(
+            ctx,
+            these.map((a) => a.id),
+            (current) => {
+              const next = new Map<string, Approval | null>();
+              for (const a of these) {
+                const cur = current.get(a.id) ?? null;
+                // Forgotten since (Make room), already back, or changed since on
+                // another device (approved again): nothing of this change's to put back.
+                if (cur && cur.category_id === a.after) next.set(a.id, { ...cur, category_id: a.before });
+              }
+              wrote = next.size > 0; // this may run more than once
+              return next;
+            }
+          );
+          if (wrote) wroteAny = true;
+          break;
+        } catch (err) {
+          // An approval that can't be read is left as it is, alone, as the
+          // change left one; its row's category is back.
+          if (!(err instanceof UnreadableEntriesError)) throw err;
+          const bad = new Set([...err.unreadable, ...err.unrecognised]);
+          if (!these.some((a) => bad.has(a.id))) throw err;
+          console.warn('bulk undo: an approval that can’t be read was left as it is', loggable(err));
+          left = these.filter((a) => !bad.has(a.id));
         }
-      );
+      }
     } catch (err) {
-      if (!anyDone()) throw err;
+      if (!wroteAny) throw err;
       console.error('bulk undo: approvals not put back', loggable(err));
       // Their rows' categories are back; sent again, the Undo puts these back too.
-      for (const a of chunk) results.set(a.row, { transaction_id: a.row, status: 'not_reached' });
+      for (const a of left) results.set(a.row, { transaction_id: a.row, status: 'not_reached' });
       complete = false;
     }
   }

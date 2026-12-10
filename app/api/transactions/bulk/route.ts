@@ -10,6 +10,7 @@ import { isApprovalId } from '@/lib/review-store';
 import { isTagId, MAX_TAGS_PER_TRANSACTION, TagError } from '@/lib/tags';
 import { CategoryError } from '@/lib/categories';
 import { LookupUnreadableError } from '@/lib/txn-lookup';
+import { loggable } from '@/lib/log-safe';
 
 // One change to many transactions at once, and its Undo: the Activity tab's
 // selection. What each change does, and why, is lib/bulk-edit.ts.
@@ -30,7 +31,8 @@ import { LookupUnreadableError } from '@/lib/txn-lookup';
 // unchanged (already as asked), refused (why, and for a category changed since
 // the list loaded what it is `now`) or not reached (storage failed part way:
 // `incomplete`), and what its Undo sends back, sealed (null when nothing was
-// saved).
+// saved). Should sealing fail once rows are saved, the answer still says what
+// was saved, with `undo: null` and `undo_unavailable`.
 //
 // PUT { undo }: the `undo` a POST answered, sent back as it came. Answers
 // { results, incomplete? }: each row restored, already as it was, refused
@@ -134,7 +136,14 @@ export async function POST(req: Request) {
     const body = await bodyOf(req, MAX_BODY_CHARS);
     if (body instanceof NextResponse) return body;
     const done = await bulkEdit(ctx, askOf(body));
-    return NextResponse.json({ ...done, undo: done.undo.length > 0 ? await sealUndo(ctx, done.undo) : null });
+    if (done.undo.length === 0) return NextResponse.json({ ...done, undo: null });
+    try {
+      return NextResponse.json({ ...done, undo: await sealUndo(ctx, done.undo) });
+    } catch (err) {
+      // The rows are saved: say which, and that they have no Undo.
+      console.error('bulk edit: the Undo could not be sealed', loggable(err));
+      return NextResponse.json({ ...done, undo: null, undo_unavailable: true });
+    }
   } catch (err) {
     return failure(err, 'Failed to change those transactions');
   }
@@ -143,7 +152,8 @@ export async function POST(req: Request) {
 // ---- The Undo ----
 
 const isTagList = (v: unknown) => v === undefined || (Array.isArray(v) && v.length <= 200 && v.every(isTagId));
-const isInstant = (v: unknown) => typeof v === 'string' && v.length <= 100 && !Number.isNaN(Date.parse(v));
+// As a stored record may hold it (isTxnAnnotation): any length that parses.
+const isInstant = (v: unknown) => typeof v === 'string' && !Number.isNaN(Date.parse(v));
 
 /** The fields of what is said a change wrote, as they were: only those. */
 function saidOf(v: unknown, fields: 'tags' | 'exclusion'): SaidFields | null {
