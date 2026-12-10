@@ -18,11 +18,17 @@ export type KeyLike = {
 };
 
 /** Whether the key goes to a field the person is typing in, or a list that
- *  reads its own keys. */
+ *  reads its own keys. A box on Activity's list (a row's, or Select all,
+ *  marked data-select-box) reads only Space, so the keys still work with
+ *  focus on one; any other checkbox (the keys' own switch) keeps them off. */
 export function isTyping(target: unknown): boolean {
   if (!target || typeof target !== 'object') return false;
-  const t = target as { tagName?: unknown; isContentEditable?: unknown };
-  return t.isContentEditable === true || (typeof t.tagName === 'string' && ['INPUT', 'SELECT', 'TEXTAREA'].includes(t.tagName.toUpperCase()));
+  const t = target as { tagName?: unknown; isContentEditable?: unknown; type?: unknown; hasAttribute?: unknown };
+  if (t.isContentEditable === true) return true;
+  if (typeof t.tagName !== 'string') return false;
+  const tag = t.tagName.toUpperCase();
+  const selectBox = tag === 'INPUT' && t.type === 'checkbox' && typeof t.hasAttribute === 'function' && (t as { hasAttribute: (n: string) => boolean }).hasAttribute('data-select-box');
+  return !selectBox && ['INPUT', 'SELECT', 'TEXTAREA'].includes(tag);
 }
 
 const withModifier = (e: KeyLike) => !!(e.altKey || e.ctrlKey || e.metaKey);

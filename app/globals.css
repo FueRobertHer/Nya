@@ -2182,6 +2182,9 @@ button:is(:disabled, [aria-disabled="true"]):where(:not([class*="cl-"])) {
   color: var(--text-2);
   font-size: var(--fs-1);
   font-weight: var(--fw-medium);
+  /* Set, not the font's own: the selection bar (.select-bar) sits on the
+     tab bar by its height. */
+  line-height: var(--lh-tight);
   padding: var(--sp-2) 0;
 }
 
@@ -7617,6 +7620,195 @@ button.cash-flow-show {
    ⋯ comes with it. */
 .txn-list-header {
   min-height: var(--tap);
+}
+
+/* Selecting transactions for a change to many at once (components/MonthBreakdown.tsx,
+   design-system.md List row). A row's tile is a checkbox of its own: a label
+   beside the row's button, never inside it, from the card's edge to just
+   past the tile and as tall as the row. The button's words start where they
+   did: the inset, the 32px tile, then 12px. */
+.txn-select-row {
+  display: flex;
+  align-items: stretch;
+}
+
+.txn-select-row > .list-row {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-left: var(--sp-2);
+}
+
+.txn-select {
+  position: relative;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  width: calc(var(--inset) + 36px);
+  padding-left: var(--inset);
+}
+
+label.txn-select,
+.txn-select-all {
+  cursor: pointer;
+}
+
+.txn-select input,
+.txn-select-all input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+}
+
+.txn-tile {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+}
+
+/* The box: 20px, in the logo's place while anything is selected, under the
+   pointer, and on keyboard focus with the ring on it. Empty, an edge in
+   --border-input as every control has; checked, --accent-fill with its
+   check, the row on --accent-tint: selected is a mark as well as a color.
+   Select all's dash for some is drawn the same. */
+.txn-box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--border-input);
+  border-radius: var(--r-xs);
+  background: var(--surface);
+  color: var(--on-accent-fill);
+}
+
+.txn-box svg {
+  width: 14px;
+  height: 14px;
+}
+
+.txn-box.on,
+.txn-box.some {
+  border-color: var(--accent-fill);
+  background: var(--accent-fill);
+  color: var(--on-accent-fill);
+}
+
+.txn-tile > .txn-box {
+  display: none;
+}
+
+.txn-list.selecting .txn-tile > .txn-box,
+.txn-select input:focus-visible + .txn-tile > .txn-box {
+  display: flex;
+}
+
+.txn-list.selecting label.txn-select .txn-tile > :not(.txn-box),
+.txn-select input:focus-visible + .txn-tile > :not(.txn-box) {
+  display: none;
+}
+
+.txn-select input:focus-visible + .txn-tile > .txn-box,
+.txn-select-all input:focus-visible + .txn-box {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.txn-select-row.on {
+  background: var(--accent-tint);
+}
+
+/* An inflow's amount on a selected row is --text-1: --pos falls under 4.5:1
+   on --accent-tint in light. Its "+" still says money in; a quieter amount
+   (excluded, a split's whole) keeps --text-2. */
+.txn-select-row.on .txn-amount.inflow:not(.excluded):not(.split-whole) {
+  color: var(--text-1);
+}
+
+/* The row is raised under the pointer, box and all, and its button doesn't
+   raise itself over a selected row's tint. */
+@media (hover: hover) {
+  .txn-select-row:hover:not(.on) {
+    background: var(--elevated);
+  }
+
+  .txn-select-row:hover label.txn-select .txn-tile > .txn-box {
+    display: flex;
+  }
+
+  .txn-select-row:hover label.txn-select .txn-tile > :not(.txn-box) {
+    display: none;
+  }
+
+  .txn-select-row > :is(button, a).list-row:hover:not(:disabled):not([aria-disabled="true"]):not([class*="cl-"]) {
+    background: transparent;
+  }
+}
+
+/* Select all, first in the title row, its box over the rows' boxes: a 44px
+   target, the title 4px after it. */
+.txn-select-all {
+  position: relative;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--tap);
+  height: var(--tap);
+  margin-left: calc((32px - var(--tap)) / 2);
+  margin-right: calc(var(--sp-1) - var(--sp-3));
+}
+
+/* Up to 360px a title row gives its title a line of its own; Select all
+   keeps that line with it, the title taking the rest: all of it but Select
+   all's 30px (its 44px, less what it gives back on each side) and the 12px
+   gap after it. */
+@media (max-width: 360px) {
+  .txn-list-header > .txn-select-all + h2 {
+    flex-basis: calc(100% - (var(--tap) + 32px) / 2 - var(--sp-1));
+  }
+}
+
+/* The bar that holds a selection (components/SelectBar.tsx): over the tab
+   bar, in the content column, on --surface with a sheet's edge and shadow,
+   one line at every width. Its bottom is the tab bar's height: the bar's
+   edge, a tab's padding, icon, gap and label line (.tab-bar button), and the
+   safe area under it. */
+.select-bar {
+  position: fixed;
+  z-index: var(--z-tabbar);
+  left: 0;
+  right: 0;
+  bottom: calc(1px + 2 * var(--sp-2) + 22px + var(--sp-1) + var(--fs-1) * var(--lh-tight) + env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  max-width: var(--content-max);
+  min-height: 60px;
+  margin: 0 auto;
+  padding: var(--sp-2) var(--sp-4) var(--sp-2) var(--sp-2);
+  background: var(--surface);
+  border-top: 1px solid var(--border-strong);
+  box-shadow: 0 -12px 40px var(--shadow);
+}
+
+.select-bar-count {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--fs-3);
+  font-weight: var(--fw-semibold);
+}
+
+/* The page's room under its foot (.wrap's, for the tab bar) grows by the
+   bar's 60px and its edge while it shows, so nothing at the foot (the
+   list's last row, the Security and Privacy links) is left under it. */
+.wrap:has(.select-bar) {
+  padding-bottom: calc(92px + 60px + 1px + env(safe-area-inset-bottom));
 }
 
 /* Above the Activity list: which node's transactions it shows, and the way
