@@ -3639,6 +3639,34 @@ span.meter-fill {
   display: block;
 }
 
+/* Setting every account at once, in a person's sheet (components/Sharing.tsx
+   LevelAll): a legend, a chip per level, a line on what a press does and,
+   after one, what it did. No class starting "share", and not peer-row. */
+fieldset.level-all {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.level-all > legend {
+  padding: 0;
+  margin-bottom: var(--sp-2);
+  font-size: var(--fs-2);
+  font-weight: var(--fw-semibold);
+  color: var(--text-1);
+}
+
+/* A chip that is off keeps room for the check one that is on leads with
+   (14px and its 4px gap), so a press never moves a chip to another line. */
+.level-all .chip:not([aria-pressed="true"]) {
+  padding-inline: calc(var(--sp-3) + 9px);
+}
+
+.level-all-said {
+  color: var(--text-1);
+}
+
 .button-pair {
   display: flex;
   gap: 8px;
