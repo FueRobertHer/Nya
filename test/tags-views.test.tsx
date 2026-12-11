@@ -202,5 +202,14 @@ describe('on the Activity tab', () => {
   test('the Tags card says how many there are', () => {
     expect(text(renderToStaticMarkup(<TagsCard tags={TAGS} onChanged={() => {}} />))).toContain('3 tags.');
     expect(text(renderToStaticMarkup(<TagsCard tags={[]} onChanged={() => {}} />))).toContain('Add tags');
+    // A card of the primitives: its title an h2, the count beside it once
+    // there is a tag, one helper line, its button in a row.
+    const html = renderToStaticMarkup(<TagsCard tags={TAGS} onChanged={() => {}} />);
+    expect(html).toMatch(/^<section class="card stack" aria-labelledby="([^"]+)"><div class="card-header"><h2 id="\1">Tags<\/h2><span class="badge">3<\/span><\/div><p class="helper">3 tags\./);
+    expect(html).toContain('<div class="btn-row"><button type="button" class="btn secondary">Edit tags</button></div>');
+    expect(html).not.toContain('style=');
+    const none = renderToStaticMarkup(<TagsCard tags={[]} onChanged={() => {}} />);
+    expect(none).not.toContain('class="badge"');
+    expect(none).toContain('<button type="button" class="btn secondary">Add tags</button>');
   });
 });

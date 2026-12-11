@@ -5,12 +5,6 @@
   "components/AllocationCard.tsx": {
     "inlineLayoutStyles": 4
   },
-  "components/CategoriesCard.tsx": {
-    "inlineLayoutStyles": 3
-  },
-  "components/CategoryManager.tsx": {
-    "inlineLayoutStyles": 9
-  },
   "components/CategoryTemplates.tsx": {
     "inlineLayoutStyles": 4
   },
@@ -68,14 +62,8 @@
   "components/PlanTab.tsx": {
     "inlineLayoutStyles": 3
   },
-  "components/ReviewSettingsCard.tsx": {
-    "inlineLayoutStyles": 2
-  },
   "components/RuleSheet.tsx": {
     "inlineLayoutStyles": 1
-  },
-  "components/RulesCard.tsx": {
-    "inlineLayoutStyles": 3
   },
   "components/ShareCostSheet.tsx": {
     "inlineLayoutStyles": 1
@@ -90,12 +78,6 @@
     "inlineLayoutStyles": 5
   },
   "components/SplitSheet.tsx": {
-    "inlineLayoutStyles": 1
-  },
-  "components/TagsCard.tsx": {
-    "inlineLayoutStyles": 6
-  },
-  "components/VendorDefaultsCard.tsx": {
     "inlineLayoutStyles": 1
   }
 }

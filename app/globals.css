@@ -6659,67 +6659,36 @@ button.rollup-toggle {
 }
 
 /* A group's heading opens the group: a whole row, as tall as a category's,
-   so it is as easy to tap on a phone. */
+   so it is as easy to tap on a phone, drawn as a heading over the group's
+   rows (its name, its kind as a badge, and a chevron), not as one of them. */
 button.cat-manage-group {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  background: none;
-  border: none;
-  border-radius: 0;
-  padding: 6px 2px;
+  gap: var(--sp-2);
+  width: 100%;
+  min-height: var(--tap);
   margin: 0;
-  color: var(--text);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text-2);
+  font-size: var(--fs-2);
+  font-weight: var(--fw-semibold);
   text-align: left;
-  font-weight: 400;
 }
 
 .cat-manage-group-name {
-  color: var(--text-2);
-  font-size: var(--fs-2);
-  font-weight: 600;
+  flex: 1;
+  min-width: 0;
   overflow-wrap: anywhere;
 }
 
-.cat-manage-kind {
-  color: var(--text-2);
-  font-size: var(--fs-1);
-}
-
-.cat-manage-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-button.cat-manage-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  background: none;
-  border: none;
-  border-top: 1px solid var(--line);
-  border-radius: 0;
-  padding: 10px 2px;
-  color: var(--text);
-  text-align: left;
-  font-weight: 400;
-  overflow-wrap: anywhere;
-}
-
-button.cat-manage-row.archived {
-  color: var(--text-2);
-}
-
-.cat-manage-tag {
-  flex: 0 0 auto;
-  color: var(--text-2);
-  font-size: var(--fs-1);
-  font-weight: 600;
+button.cat-manage-group > svg {
+  width: var(--icon);
+  height: var(--icon);
+  flex-shrink: 0;
+  color: var(--text-3);
 }
 
 /* --- the rest of the download's promise: an account's OFX statement and a
@@ -6927,7 +6896,6 @@ button.tag-color.chosen {
 
 .rule-list {
   list-style: none;
-  margin: 12px 0 0;
   padding: 0;
 }
 
@@ -6951,7 +6919,6 @@ button.tag-color.chosen {
   flex-wrap: wrap;
   gap: 4px 12px;
   align-items: center;
-  margin-top: 6px;
   font-size: var(--fs-2);
 }
 
@@ -6960,6 +6927,12 @@ button.tag-color.chosen {
   align-items: center;
   gap: 6px;
   min-height: var(--tap);
+}
+
+/* Up, Down and Edit: short words on ghost buttons, which have no width of
+   their own, so each is still a 44px target. */
+.rule-row-actions .btn {
+  min-width: var(--tap);
 }
 
 /* The offer, in a transaction's sheet after it is given another category,
@@ -7920,46 +7893,39 @@ html:has(.select-bar) {
 }
 
 /* The weekly summary (components/WeeklySummaryCard.tsx, app/unsubscribe):
-   its state beside the card's name, and the summary as it goes, in plain
-   text, wrapped to the sheet's width. */
-.weekly-summary-status {
-  font-size: var(--fs-2);
-  color: var(--text-2);
-}
-
-.weekly-summary-card > button,
+   the unsubscribe page's button, and the summary as it goes, in plain text,
+   wrapped to the sheet's width. */
 .unsubscribe-card > button {
   margin-top: 12px;
 }
 
-/* Its button's place while the setting loads, as tall as the button. */
+/* The card's button's place while the setting loads, the size of the
+   button (the card's stack spaces it). */
 .weekly-summary-card > .weekly-summary-skeleton-button {
-  display: block;
+  align-self: flex-start;
+  width: 12em;
+  max-width: 100%;
   height: var(--tap);
-  margin-top: 12px;
-}
-
-.weekly-summary-sheet > button:not(.link-btn) {
-  width: 100%;
-  margin-top: 8px;
+  border-radius: var(--r-md);
 }
 
 .weekly-summary-sheet > .quick-add-check {
   margin-bottom: 14px;
 }
 
-.weekly-summary-sheet > .link-btn {
-  display: flex;
-  justify-content: flex-start;
-  margin: 0 0 10px;
-  text-align: left;
-}
-
-/* What failed (a critical Notice), spaced as the card and the sheet space
-   their other parts. */
-.weekly-summary-card > .notice,
+/* A notice in the sheet, and a line under the preview, spaced as the sheet
+   spaces its other parts. */
 .weekly-summary-sheet > .notice {
   margin-top: 12px;
+}
+
+.weekly-summary-sheet > .helper {
+  margin-top: var(--sp-2);
+}
+
+/* Send me one now, a row of its own under the preview. */
+.weekly-summary-sheet > .card.list-rows {
+  margin-top: var(--sp-3);
 }
 
 .weekly-preview-title {
@@ -8066,8 +8032,9 @@ button.review-keys-toggle {
   margin: 0;
 }
 
-/* The switch that turns the Activity tab's keys off (WCAG 2.1.4). */
-.review-keys-switch {
+/* The switch that turns the Activity tab's keys off (WCAG 2.1.4), in the
+   keys' help; on the Review queue card it is a check row. */
+.review-keys .review-keys-switch {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -8076,7 +8043,7 @@ button.review-keys-toggle {
   color: var(--text);
 }
 
-.review-keys-switch input {
+.review-keys .review-keys-switch input {
   width: auto;
   margin: 0;
 }
@@ -8332,49 +8299,32 @@ button.review-keys-toggle {
   }
 }
 
-/* Turning the queue on: where it starts from. */
-.review-start {
-  border: none;
-  padding: 0;
-  margin: 0 0 12px;
-}
-
-/* Each choice's label is its radio's 44px target. */
-.review-start-choice {
+/* Settings > Defaults: each default's words as a row, with Clear beside it
+   (never inside it), inset from the card's edge as the row's words are. */
+.vendor-defaults > li {
   display: flex;
   align-items: center;
-  gap: 8px;
-  min-height: var(--tap);
-  padding: 6px 0;
-  font-size: var(--fs-3);
 }
 
-/* The Defaults list under Manage. */
-.vendor-defaults {
-  list-style: none;
-  padding: 0;
-  margin: 8px 0 0;
-}
-
-.vendor-defaults li {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 0;
-  border-top: 1px solid var(--line);
-}
-
-.vendor-defaults li > div {
-  flex: 1 1 auto;
+.vendor-defaults .list-row {
+  flex: 1;
   min-width: 0;
+  padding-inline-end: var(--sp-2);
+}
+
+.vendor-defaults .list-row-title {
   overflow-wrap: anywhere;
 }
 
-.vendor-defaults li button {
-  width: auto;
-  flex: 0 0 auto;
-  padding: 8px 12px;
-  font-size: var(--fs-2);
+.vendor-defaults .btn {
+  flex: none;
+  margin-inline-end: var(--inset);
+}
+
+/* Its skeleton sits in a wrapper, not on the card: run its rows to the card's
+   edges as the list's own are. */
+.vendor-defaults-skeleton {
+  margin-inline: calc(-1 * var(--inset));
 }
 
 /* --- sharing's other kinds: net worth, spending, holdings, budgets, goals
@@ -8633,14 +8583,6 @@ button.review-keys-toggle {
   margin-top: 12px;
 }
 
-.currency-card .button-pair {
-  flex-wrap: wrap;
-}
-
-.currency-rates-title {
-  margin-top: 16px;
-}
-
 /* The person's own rates: the rate and the ECB's beside it, its actions on
    the right, wrapping under it when the rate is long. */
 .own-rates {
@@ -8651,6 +8593,7 @@ button.review-keys-toggle {
 
 .own-rate-row {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: flex-start;
   gap: 12px;
@@ -8658,8 +8601,16 @@ button.review-keys-toggle {
   border-top: 1px solid var(--line);
 }
 
+/* The rate takes the line when it is narrower than 12em beside its actions
+   (a phone), and they wrap under it, on the right. */
 .own-rate-row > div:first-child {
+  flex: 1 1 12em;
   min-width: 0;
+}
+
+/* Change and Remove: short words on ghost buttons, each a 44px target. */
+.own-rate-row .btn {
+  min-width: var(--tap);
 }
 
 .own-rate-rate {
@@ -8672,6 +8623,7 @@ button.review-keys-toggle {
   display: flex;
   gap: 12px;
   flex-shrink: 0;
+  margin-left: auto;
 }
 
 /* "1 BTC is [rate] in [USD]": the rate wide, its currency narrow. */
@@ -8687,6 +8639,11 @@ button.review-keys-toggle {
 
 .currency-rate-pair .field:last-child {
   flex: 0 0 104px;
+}
+
+/* In the rate form's stack, which spaces the pair already. */
+.currency-rate-pair .field {
+  margin-bottom: 0;
 }
 
 /* --- Your data (components/DataInventory.tsx) and storage across accounts

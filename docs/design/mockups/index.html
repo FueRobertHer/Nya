@@ -1152,21 +1152,26 @@ footer.doc-foot { color: var(--pg-muted); font-size: 13px; border-top: 1px solid
         <div class="phone"><div class="app screen" data-app>
           <div class="scroll">
             <div class="topbar"><span class="ibtn" style="border:0"><svg><use href="#i-left"/></svg></span><span class="brand" style="font-size:17px">Preferences</span></div>
-            <div class="section-title">Theme</div>
-            <div class="seg"><span>System</span><span class="on">Dark</span><span>Light</span></div>
-            <div class="section-title">Home currency</div>
-            <div class="card flush">
-              <div class="row"><div class="main"><span class="title">US dollar</span><span class="sub">Net worth and its chart are shown in USD</span></div><span class="btn ghost sm">Change</span></div>
-              <div class="row"><div class="main"><span class="title">EUR rate</span><span class="sub">ECB daily reference rate</span></div><span class="muted small">Auto</span><svg class="chev"><use href="#i-chev"/></svg></div>
+            <div class="card">
+              <div class="card-header"><h2>Theme</h2></div>
+              <div class="seg"><span>System</span><span class="on">Dark</span><span>Light</span></div>
+              <span class="muted small">Always uses dark mode. The choice is kept on this device.</span>
             </div>
-            <div class="section-title">Weekly summary email</div>
-            <div class="card flush">
-              <div class="row"><div class="main"><span class="title">Send on</span><span class="sub">Arrives around 9 a.m. in New York</span></div><span class="muted small">Monday</span><svg class="chev"><use href="#i-chev"/></svg></div>
-              <div class="row"><div class="main"><span class="title">Preview this week's</span></div><svg class="chev"><use href="#i-chev"/></svg></div>
+            <div class="card">
+              <div class="card-header"><h2>Currency</h2><span class="badge accent">USD</span></div>
+              <span class="muted small">Your net worth is shown in USD, with accounts in other currencies converted at the ECB's daily reference rates.</span>
+              <div class="btn-row"><span class="btn secondary sm">Change</span><span class="btn secondary sm">Stop converting</span></div>
+              <span class="why disclose">About the rates</span>
+            </div>
+            <div class="card">
+              <div class="card-header"><h2>Weekly summary</h2><span class="badge accent">On, Mondays</span></div>
+              <span class="muted small">An email once a week, on the day you choose: how your spending compared with a usual week, budgets, bills, goals and banks that need you.</span>
+              <div class="btn-row"><span class="btn secondary sm">Change or preview</span></div>
+              <span class="why disclose">How it works</span>
             </div>
           </div>
         </div></div>
-        <figcaption><b>A SECTION</b>Each section is its own view with a back button; Bring back a download keeps its #bring-back anchor under Your data.</figcaption>
+        <figcaption><b>A SECTION</b>Each section is its own view with a back button, and each setting a card of its own: its name and state, one line, its buttons, the rest behind Why. Bring back a download keeps its #bring-back anchor under Your data.</figcaption>
       </figure>
     </div>
   </section>
