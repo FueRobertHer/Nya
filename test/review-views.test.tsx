@@ -1,7 +1,7 @@
-import { describe, expect, test } from 'bun:test';
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { isValidElement, type ReactElement, type ReactNode } from 'react';
+import { act, isValidElement, useCallback, useState, type ReactElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { Txn } from '@/components/MonthBreakdown';
 import CardMode, { CardCategoryPicker, cardsToDeal } from '@/components/CardMode';
@@ -21,12 +21,13 @@ import {
   writeActivityKeys,
 } from '@/components/activity-keys';
 import { cardCounts, cardPosition, currentCard, dealSkipped, openCards, pickerOn, undoStep, withoutStep, withStep } from '@/components/card-mode-state';
-import { withApproved, withUndone, reviewViewOf, type ReviewControls } from '@/components/review-state';
+import { withApproved, withUndone, reviewViewOf, type ReviewControls, type ReviewView } from '@/components/review-state';
 import { approvedAsImported, changedSinceWords, changedWords, defaultListWords, defaultWords, doneWords, endWords, suggestionWords, toReviewWords } from '@/components/review-text';
 import { merchantOf, recategorizedRow } from '@/components/transaction-edits';
 import { searchEntries } from '@/components/txn-search';
 import { localDate } from '@/lib/local-date';
 import { categoriesFor } from './category-fixture';
+import { installDom, trackRoots, click, type FakeElement } from './mini-dom';
 
 // The review queue's views: Card Mode's swipe by pointer, worked out by hand
 // (components/swipe.ts), its keys and the Activity tab's (never with a
@@ -432,8 +433,8 @@ describe('the Activity tab', () => {
     // On the card while the queue is on, whatever the device: "?" and the
     // help's link aren't there once the keys are off, or on a touch screen.
     const card = renderToStaticMarkup(<ReviewSettingsCard review={controls()} toReview={2} />);
-    expect(text(card)).toContain('Keyboard shortcuts on the Activity tab (R, N, Shift+A, U), on this device');
-    expect(card).toMatch(/<label class="review-keys-switch"><input type="checkbox" checked=""/);
+    expect(text(card)).toContain('Keyboard shortcuts on the Activity tab (R review, N filter, Shift+A approve, U undo), on this device');
+    expect(card).toMatch(/<label class="check-row review-keys-switch"><input type="checkbox" checked=""/);
     // One value for the page: turned off in one place, every place that shows it hears.
     forgetActivityKeysForTests();
     const heard: boolean[] = [];
@@ -584,6 +585,89 @@ describe('the settings in Settings, Transactions', () => {
     expect(on).toContain('Turning it off keeps your approvals.');
   });
 
+  /** The card, for the queue as `view` has it, saving or not. */
+  const card = (view: ReviewView | null, over: Partial<ReviewControls> = {}) =>
+    renderToStaticMarkup(<ReviewSettingsCard review={{ ...controls(), view, ...over } as ReviewControls} toReview={0} />);
+  const header = (html: string) => html.match(/<div class="card-header">(.*?)<\/div>/)?.[1];
+
+  test('a card titled Review queue, its badge On or Off, and none until the queue’s state is known', () => {
+    expect(header(card({ on: true, since: today, unread: false, unknown: 0 }))).toBe('<h2>Review queue</h2><span class="badge accent">On</span>');
+    expect(header(card({ on: false, since: null, unread: false, unknown: 0 }))).toBe('<h2>Review queue</h2><span class="badge">Off</span>');
+    // Not read yet, or its settings can't be read (a 409 answers on: false): no badge, never "Off".
+    expect(header(card(null))).toBe('<h2>Review queue</h2>');
+    const unread = card({ on: false, since: null, unread: true, unknown: 0 });
+    expect(header(unread)).toBe('<h2>Review queue</h2>');
+    expect(unread).toMatch(/<div class="notice caution">.*?Your review queue’s settings couldn’t be read \(a newer version of Nya may have saved them\), so nothing is marked to review until they can be\. They are kept as they are\.<\/div><\/div>/);
+    for (const html of [card(null), unread, card({ on: true, since: today, unread: false, unknown: 0 })]) {
+      expect(html).toStartWith('<div class="card stack">');
+      expect(html).not.toContain('style=');
+    }
+  });
+
+  test('one line on screen, the rest behind Why; Turn on a primary and Turn off a secondary, each in a row of buttons', () => {
+    const on = card({ on: true, since: today, unread: false, unknown: 0 });
+    expect(on).toContain('<p class="helper">Transactions from today on wait for you to approve them on the Activity tab: nothing is waiting now.</p><details class="why"><summary>How the review queue works</summary>');
+    expect(text(on)).toContain('How the review queue works An approved transaction keeps the category you approved it under until you change it: what a rule, a default or the bank would file it under is offered instead. A new amount from the bank puts it back here, still under that category.');
+    expect(on).toContain('<div class="btn-row"><button type="button" class="btn secondary">Turn off</button></div><p class="helper">Turning it off keeps your approvals.</p>');
+    const off = card({ on: false, since: null, unread: false, unknown: 0 });
+    expect(off).toContain('<p class="helper">Approve new transactions as they arrive, one at a time or all at once.</p><details class="why"><summary>How the review queue works</summary>');
+    expect(text(off)).toContain('How the review queue works An approved transaction keeps the category you approved it under until you change it; one approved without a category takes the one a rule or a default gives it later.');
+    expect(off).toContain('<div class="btn-row"><button type="button" class="btn">Turn on</button></div>');
+    // Turn on waits until the queue's state is known.
+    expect(card(null)).toContain('<button type="button" class="btn" disabled="">Turn on</button>');
+  });
+
+  test('where it starts from: radio rows under a visible legend, today picked', () => {
+    const off = card({ on: false, since: null, unread: false, unknown: 0 });
+    expect(off).toContain('<fieldset class="radio-rows"><legend class="section-label">Start from</legend>');
+    const radios = [...off.matchAll(/<input type="radio" name="review-since"([^>]*)\/>/g)].map((m) => [m[1].match(/value="([\d-]+)"/)?.[1], m[1].includes('checked=""')]);
+    expect(radios).toEqual(startChoices(today).map((c, i) => [c.value, i === 0]));
+    for (const c of startChoices(today)) expect(off).toContain(`<span class="radio-row-name">${c.label}</span>`);
+    expect(off).not.toContain('review-start');
+  });
+
+  test('its options are check rows: waiting while a change is saved when on, drafts when off; the keys’ switch never waits', () => {
+    const rows = (html: string) =>
+      [...html.matchAll(/<label class="check-row"><input type="checkbox"([^>]*)\/><span class="check-row-text"><span class="check-row-title">([^<]+)<\/span><\/span><\/label>/g)].map((m) => [
+        m[2],
+        m[1].includes('checked=""'),
+        m[1].includes('disabled=""'),
+      ]);
+    const view = { on: true, since: today, unread: false, unknown: 0, skip_transfers: true, posted_only: false };
+    expect(rows(card(view))).toEqual([
+      ['Skip transfers and loan payments', true, false],
+      ['Wait until pending transactions post', false, false],
+    ]);
+    const saving = card(view, { saving: true });
+    expect(rows(saving)).toEqual([
+      ['Skip transfers and loan payments', true, true],
+      ['Wait until pending transactions post', false, true],
+    ]);
+    expect(saving).toContain('<label class="check-row review-keys-switch"><input type="checkbox" checked=""/><span class="check-row-text"><span class="check-row-title">Keyboard shortcuts');
+    expect(saving).toContain('<button type="button" class="btn secondary" disabled="">Turn off</button>');
+    // Off: both checked to start, never waiting on a save.
+    expect(rows(card({ on: false, since: null, unread: false, unknown: 0 }, { saving: true }))).toEqual([
+      ['Skip transfers and loan payments', true, false],
+      ['Wait until pending transactions post', true, false],
+    ]);
+    expect(card(view)).toContain('<div class="check-rows">');
+  });
+
+  test('the keys the switch names are the Activity tab’s keys, each by what it does', () => {
+    const said = text(card({ on: true, since: today, unread: false, unknown: 0 })).match(/Keyboard shortcuts on the Activity tab \((.*?)\), on this device/)![1];
+    expect(said).toBe('R review, N filter, Shift+A approve, U undo');
+    const keys = said.split(', ').map((k) => k.split(' '));
+    const pressed = (k: string) => (k === 'Shift+A' ? { key: 'A', shiftKey: true } : { key: k.toLowerCase() });
+    expect(keys.map(([k]) => activityKey(pressed(k)))).toEqual(['review', 'filter', 'approve-listed', 'undo']);
+  });
+
+  test('approvals that couldn’t be read and approvals near the most kept are cautions, each with a way to act', () => {
+    const html = renderToStaticMarkup(<ReviewSettingsCard review={{ ...controls(), view: { on: true, since: today, unread: false, unknown: 2 } } as ReviewControls} toReview={0} />);
+    expect(html).toMatch(/<div class="notice caution">.*?Your approval of 2 transactions couldn’t be read, so whether they need review isn’t known\. Damaged ones can be deleted, which puts those transactions back in the queue; any saved by a newer version of Nya are kept\.<\/div><\/div><div class="btn-row"><button type="button" class="btn secondary">Delete the damaged approvals…<\/button><\/div>/);
+    // Nothing asks until it is pressed: no sheet on the page.
+    expect(html).not.toContain('role="dialog"');
+  });
+
   test('Card Mode shows Tag / Note and Exclude buttons when wired', () => {
     const html = renderToStaticMarkup(
       <CardMode
@@ -603,5 +687,208 @@ describe('the settings in Settings, Transactions', () => {
     );
     expect(html).toContain('Tag / Note');
     expect(html).toContain('Exclude');
+  });
+});
+
+describe('the review queue card’s confirmations, used as a person would', () => {
+  // react-dom/client over test/mini-dom.ts, for this describe alone: the
+  // rest of the file renders to a string with no document.
+  let dom: ReturnType<typeof installDom>;
+  let createRoot: ReturnType<typeof trackRoots>['createRoot'];
+  const realFetch = globalThis.fetch;
+  beforeAll(() => {
+    dom = installDom();
+    // React's client reads what the document supports once, when it loads.
+    for (const k of Object.keys(require.cache)) if (/react-dom[\\/](?:client\.js|cjs[\\/]react-dom-client\.)/.test(k)) delete require.cache[k];
+    createRoot = trackRoots(require('react-dom/client') as typeof import('react-dom/client')).createRoot;
+  });
+  afterAll(() => {
+    globalThis.fetch = realFetch;
+    dom.uninstall();
+  });
+
+  const classOf = (e: FakeElement) => (e.getAttribute('class') ?? '').split(' ');
+  const dialog = (title: string) => dom.document.body.findAll((e) => e.getAttribute('role') === 'dialog' && e.getAttribute('aria-label') === title)[0] ?? null;
+  const footerOf = (d: FakeElement | null) => d?.findAll((e) => classOf(e).includes('sheet-footer'))[0] ?? null;
+  const buttons = (within: FakeElement | null) => (within?.findAll((e) => e.tagName === 'BUTTON') ?? []).map((b) => [b.textContent, b.getAttribute('class')]);
+  const button = (within: FakeElement | null, words: string) => within?.findAll((e) => e.tagName === 'BUTTON' && e.textContent.trim() === words)[0] ?? null;
+  const focused = () => dom.document.activeElement;
+  /** The card itself: its sheets are drawn beside it. */
+  const cardOf = (host: FakeElement) => host.findAll((e) => e.getAttribute('class') === 'card stack')[0]!;
+  const settle = async () => {
+    for (let i = 0; i < 3; i++) await act(async () => void (await new Promise((r) => setTimeout(r, 5))));
+  };
+  const press = async (el: FakeElement | null | undefined) => {
+    if (!el) throw new Error('nothing to press');
+    await act(async () => click(el));
+    await settle();
+  };
+  /** Past the sheet's slide-out, when focus is handed back. */
+  const slideOut = () => act(async () => void (await new Promise((r) => setTimeout(r, 300))));
+
+  /** The server, as each test sets it: what GET answers, and each POST in turn. */
+  let answer: () => Response = () => Response.json({ error: 'Not here.' }, { status: 404 });
+  let posts: Response[] = [];
+  const sent: unknown[] = [];
+  const refreshed: string[] = [];
+  function serve() {
+    sent.length = 0;
+    refreshed.length = 0;
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const path = new URL(String(input), 'http://nya.test').pathname;
+      if (path !== '/api/review') return Response.json({ error: 'Not here.' }, { status: 404 });
+      if ((init?.method ?? 'GET') === 'GET') return answer();
+      sent.push(JSON.parse(String(init!.body)));
+      return posts.shift() ?? Response.json({ error: 'Nothing more.' }, { status: 500 });
+    }) as typeof fetch;
+  }
+
+  /** The card with the queue's state held as the page holds it. */
+  function Harness({ initial }: { initial: ReviewView | null }) {
+    const [view, setView] = useState<ReviewView | null>(initial);
+    const accept = useCallback((v: unknown) => setView(reviewViewOf(v)), []);
+    const review = { ...controls(), view, accept, refresh: () => refreshed.push('refresh'), updateOptions: async () => true } as unknown as ReviewControls;
+    return <ReviewSettingsCard review={review} toReview={0} />;
+  }
+
+  async function mount(initial: ReviewView | null) {
+    const host = dom.document.createElement('div');
+    dom.document.body.appendChild(host);
+    const root = createRoot(host as unknown as HTMLElement);
+    await act(async () => root.render(<Harness initial={initial} />));
+    await settle();
+    return { host, unmount: () => act(async () => root.unmount()) };
+  }
+
+  /** The sheet that asks: its question, then Cancel (with focus) and the
+   *  danger button that acts. */
+  function expectAsking(title: string, question: string, action: string) {
+    const ask = dialog(title);
+    expect(ask?.getAttribute('data-open')).toBe('true');
+    expect(ask!.textContent).toContain(question);
+    const footer = footerOf(ask)!;
+    expect(buttons(footer)).toEqual([
+      ['Cancel', 'btn secondary'],
+      [action, 'btn danger'],
+    ]);
+    expect(focused() === button(footer, 'Cancel')).toBe(true);
+    return footer;
+  }
+
+  test('settings that can’t be read: Delete asks in a sheet, Cancel goes back, a refusal stays in the sheet, then what was done is said with focus on it', async () => {
+    let damaged = true;
+    answer = () =>
+      damaged
+        ? Response.json({ error: 'Your saved review queue settings could not be read, so they were left untouched.', unreadable: true, repairable: true }, { status: 409 })
+        : Response.json({ review: { on: false, since: null }, approvals: { kept: 0, max: 50_000, room: 10_000 } });
+    posts = [Response.json({ error: 'They couldn’t be deleted just now.' }, { status: 500 }), Response.json({ removed: 0, settings: true, unrecognised: 1 })];
+    serve();
+    const v = await mount(null);
+    // A 409 answers on: false; no badge says Off.
+    expect(v.host.findAll((e) => classOf(e).includes('badge'))).toHaveLength(0);
+    expect(v.host.textContent).toContain('Your review queue’s settings couldn’t be read, so nothing is marked to review until they can be.');
+    const opener = button(v.host, 'Delete the damaged settings…')!;
+    expect(opener.getAttribute('class')).toBe('btn secondary');
+    await act(async () => opener.focus());
+    await press(opener);
+    const question = 'Delete your review queue’s settings that can’t be read, and any approval that can’t be read? It can’t be undone. Nothing that can be read is lost.';
+    expectAsking('Delete the damaged settings', question, 'Delete what’s damaged');
+
+    // Cancel: nothing sent, focus back on the button.
+    await press(button(footerOf(dialog('Delete the damaged settings')), 'Cancel'));
+    await slideOut();
+    expect(sent).toEqual([]);
+    expect(dialog('Delete the damaged settings')).toBeNull();
+    expect(focused() === button(v.host, 'Delete the damaged settings…')).toBe(true);
+
+    // Refused: said in the sheet's footer, the sheet still asking.
+    await press(button(v.host, 'Delete the damaged settings…'));
+    await press(button(footerOf(dialog('Delete the damaged settings')), 'Delete what’s damaged'));
+    expect(sent).toEqual([{ action: 'repair', confirm: true }]);
+    const footer = footerOf(dialog('Delete the damaged settings'))!;
+    const note = footer.findAll((e) => classOf(e).includes('sheet-footer-note'))[0]!;
+    expect(note.textContent).toContain('They couldn’t be deleted just now.');
+    expect(classOf(note.findAll((e) => classOf(e).includes('notice'))[0])).toEqual(['notice', 'critical']);
+    expect(button(footer, 'Delete what’s damaged')!.getAttribute('aria-describedby')).toBe(note.getAttribute('id'));
+    expect(cardOf(v.host).textContent).not.toContain('They couldn’t be deleted just now.');
+
+    // Done: the sheet closes, the settings are read again, and what was done
+    // is a done notice with focus on it.
+    damaged = false;
+    await press(button(footer, 'Delete what’s damaged'));
+    await slideOut();
+    await settle();
+    expect(sent).toEqual([
+      { action: 'repair', confirm: true },
+      { action: 'repair', confirm: true },
+    ]);
+    expect(dialog('Delete the damaged settings')).toBeNull();
+    const done = v.host.findAll((e) => classOf(e).includes('notice') && classOf(e).includes('done'))[0]!;
+    expect(done.getAttribute('role')).toBe('status');
+    expect(done.textContent).toContain('Deleted what was damaged. One record was saved by a newer version of Nya and kept as they are.');
+    expect(focused() === done).toBe(true);
+    // Read again: off, its badge said now.
+    expect(v.host.findAll((e) => classOf(e).includes('badge')).map((b) => [b.textContent, b.getAttribute('class')])).toEqual([['Off', 'badge']]);
+    await v.unmount();
+  });
+
+  test('near the most kept: Forget asks in a sheet with what it does, then says what was forgotten, with focus on it', async () => {
+    let kept = 40_000;
+    answer = () => Response.json({ review: { on: true, since: today }, approvals: { kept, max: 50_000, room: 10_000 } });
+    posts = [Response.json({ removed: 10_000, through: `${today}T09:00:00.000Z` })];
+    serve();
+    const v = await mount({ on: true, since: today, unread: false, unknown: 0 });
+    expect(v.host.findAll((e) => classOf(e).includes('badge')).map((b) => [b.textContent, b.getAttribute('class')])).toEqual([['On', 'badge accent']]);
+    const caution = v.host.findAll((e) => classOf(e).includes('notice'))[0]!;
+    expect(classOf(caution)).toEqual(['notice', 'caution']);
+    expect(caution.textContent).toContain('You have 40,000 approvals. Nya keeps up to 50,000, and past that approving is refused until you make room by forgetting the oldest.');
+    const opener = button(v.host, 'Forget the 10,000 oldest…')!;
+    await act(async () => opener.focus());
+    await press(opener);
+    expectAsking(
+      'Forget the oldest approvals',
+      'Forget your 10,000 oldest approvals? Their transactions stay, filed as ones you never approved are, by your rules, your defaults and the bank, so some may show another category, and those from the queue’s first day on wait for review again. It can’t be undone.',
+      'Forget them'
+    );
+    // The question is in the sheet, never on the card.
+    expect(cardOf(v.host).textContent).not.toContain('Forget your 10,000 oldest approvals?');
+
+    kept = 30_000;
+    await press(button(footerOf(dialog('Forget the oldest approvals')), 'Forget them'));
+    await slideOut();
+    await settle();
+    expect(sent).toEqual([{ action: 'make-room', confirm: true }]);
+    expect(refreshed).toEqual(['refresh']);
+    expect(dialog('Forget the oldest approvals')).toBeNull();
+    // Read again: no longer near the most, so no offer.
+    expect(button(v.host, 'Forget the 10,000 oldest…')).toBeNull();
+    const done = v.host.findAll((e) => classOf(e).includes('notice') && classOf(e).includes('done'))[0]!;
+    expect(done.textContent).toContain('Forgot 10,000 approvals, made up to today. Their transactions stay, filed as ones you never approved are.');
+    expect(focused() === done).toBe(true);
+    await v.unmount();
+  });
+
+  test('approvals that can’t be read: Delete asks in its own sheet, and an unreached server is said there', async () => {
+    answer = () => Response.json({ review: { on: true, since: today }, approvals: { kept: 3, max: 50_000, room: 10_000 } });
+    posts = [];
+    serve();
+    const v = await mount({ on: true, since: today, unread: false, unknown: 2 });
+    await press(button(v.host, 'Delete the damaged approvals…'));
+    expectAsking(
+      'Delete the damaged approvals',
+      'Delete the approvals that can’t be read? It can’t be undone. Their transactions go back in the queue; any saved by a newer version of Nya are kept.',
+      'Delete what’s damaged'
+    );
+    globalThis.fetch = (async () => {
+      throw new TypeError('offline');
+    }) as unknown as typeof fetch;
+    await press(button(footerOf(dialog('Delete the damaged approvals')), 'Delete what’s damaged'));
+    expect(footerOf(dialog('Delete the damaged approvals'))!.textContent).toContain('Could not reach the server.');
+    // Cancel takes the failure with it: asked again, the footer starts clean.
+    await press(button(footerOf(dialog('Delete the damaged approvals')), 'Cancel'));
+    await slideOut();
+    await press(button(v.host, 'Delete the damaged approvals…'));
+    expect(footerOf(dialog('Delete the damaged approvals'))!.textContent).not.toContain('Could not reach the server.');
+    await v.unmount();
   });
 });

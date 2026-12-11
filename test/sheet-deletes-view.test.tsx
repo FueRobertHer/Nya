@@ -3,13 +3,14 @@ import { installDom, trackRoots, click, type, type FakeElement } from './mini-do
 import { categoriesFor } from './category-fixture';
 
 // Deleting from a sheet (docs/design/design-system.md, Destructive action
-// row): a goal's, a rule's, the target allocation and a split. Each is the
-// sheet's last action row, never a button that acts at once; it opens a
-// level of the same sheet that says what goes and that it can't be undone,
-// with Cancel then Delete in the footer. The level's Cancel takes focus;
-// Cancel goes back to the form as it was typed, focus on the row; a refused
-// delete is said beside Delete; once deleted the sheet closes. Used as a
-// person would (react-dom/client over test/mini-dom.ts).
+// row): a goal's, a rule's, the target allocation, a split, a category's, a
+// group's and a tag's. Each is the sheet's last action row, never a button
+// that acts at once; it opens a level of the same sheet that says what goes
+// and that it can't be undone, with Cancel then Delete in the footer. The
+// level's Cancel takes focus; Cancel goes back to the form as it was typed,
+// focus on the row; a refused delete is said beside Delete; once deleted the
+// sheet closes, or goes back to its list, which says so. Used as a person
+// would (react-dom/client over test/mini-dom.ts).
 
 const dom = installDom();
 const realFetch = globalThis.fetch;
@@ -35,6 +36,12 @@ const { EMPTY_SETTINGS } = await import('@/lib/allocation/settings');
 const { initialListState } = await import('@/lib/whole-list-store');
 const { DEFAULT_PLAN } = await import('@/lib/fire/plan');
 const { localDate } = await import('@/lib/local-date');
+const { default: CategoryManager } = await import('@/components/CategoryManager');
+const { default: TagsCard } = await import('@/components/TagsCard');
+const { useTagList } = await import('@/components/tags-state');
+const { addGroup, renameCategory, renameGroup } = await import('@/lib/categories');
+type Taxonomy = import('@/lib/categories').Taxonomy;
+type Tag = import('@/lib/tags').Tag;
 type Goal = import('@/lib/goal-model').Goal;
 type GoalAccount = import('@/lib/goal-view').GoalAccount;
 type AllocationSettings = import('@/lib/allocation/settings').AllocationSettings;
@@ -54,6 +61,10 @@ const field = (within: FakeElement | null, label: string) =>
   within?.findAll((e) => e.tagName === 'LABEL' && e.textContent.startsWith(label))[0]?.findAll((e) => e.tagName === 'INPUT')[0] ?? null;
 const valueOf = (el: FakeElement | null) => (el as unknown as { value: string } | null)?.value;
 const focused = () => dom.document.activeElement;
+const backOf = (d: FakeElement | null) => d?.findAll((e) => e.tagName === 'BUTTON' && e.getAttribute('aria-label') === 'Back')[0] ?? null;
+/** The done notice a sheet ends on. */
+const doneIn = (d: FakeElement | null) => d?.findAll((e) => classOf(e).includes('notice') && classOf(e).includes('done'))[0] ?? null;
+const notesIn = (d: FakeElement | null) => footerOf(d)?.findAll((e) => classOf(e).includes('sheet-footer-note')).length ?? 0;
 const settle = async () => {
   for (let i = 0; i < 3; i++) await act(async () => void (await new Promise((r) => setTimeout(r, 5))));
 };
@@ -312,6 +323,272 @@ describe('the target allocation', () => {
     // The card's button, now Set a target, has focus back.
     expect(focused() === change).toBe(true);
     expect(change.textContent).toBe('Set a target');
+    await v.unmount();
+    globalThis.fetch = realFetch;
+  });
+});
+
+/** The categories route (app/api/categories), as it answers: the set after
+ *  each change, or `refuse` while it is set. */
+function categoriesRoute(start: Taxonomy) {
+  const route = { set: start, sent: [] as Record<string, unknown>[], refuse: null as string | null };
+  globalThis.fetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+    const asked = JSON.parse(String(init!.body)) as Record<string, string>;
+    route.sent.push(asked);
+    if (route.refuse) return Response.json({ error: route.refuse }, { status: 409 });
+    const t = route.set;
+    if (asked.action === 'delete-category') route.set = { ...t, categories: t.categories.filter((c) => c.id !== asked.id) };
+    else if (asked.action === 'delete-group') route.set = { ...t, groups: t.groups.filter((g) => g.id !== asked.id) };
+    else if (asked.action === 'rename-category') route.set = renameCategory(t, asked.id, asked.name);
+    else if (asked.action === 'rename-group') route.set = renameGroup(t, asked.id, asked.name);
+    return Response.json({ categories: route.set });
+  }) as typeof fetch;
+  return route;
+}
+
+/** The Categories sheet, holding the set it is given back. */
+function Categories({ start }: { start: Taxonomy }) {
+  const [set, setSet] = useState(start);
+  return <CategoryManager open taxonomy={set} onClose={() => {}} onTaxonomy={(t) => setSet(t as Taxonomy)} />;
+}
+
+describe('a category', () => {
+  const { taxonomy } = categoriesFor({}, { words: ['coffee'], groups: { coffee: 'Food' } });
+  const coffee = taxonomy.categories.find((c) => c.name === 'coffee')!.id;
+
+  test('Delete category is its last row; it asks in a level, Cancel keeps what was typed, a refusal says what to do instead, then the list says it went', async () => {
+    const route = categoriesRoute(taxonomy);
+    const v = await mount(<Categories start={taxonomy} />);
+    await press(row(dialog('Categories'), 'Coffee'));
+    const level = dialog('Coffee')!;
+    expect(level.findAll((e) => classOf(e).includes('danger-outline')).length).toBe(0);
+    expect(rowTitles(level)).toEqual(['Rename', 'Set icon', 'Move to group', 'Merge into another', 'Archive', 'Delete category']);
+    expect(row(level, 'Delete category')!.getAttribute('class')).toBe('list-row neg');
+    expect(row(level, 'Archive')!.getAttribute('class')).toBe('list-row');
+
+    // Rename's level: what is typed there survives Back, focus on its row.
+    await press(row(level, 'Rename'));
+    await act(async () => type(field(dialog('Rename category'), 'Name')!, 'Coffee shops'));
+    await press(backOf(dialog('Rename category')));
+    expect(focused() === row(dialog('Coffee'), 'Rename')).toBe(true);
+
+    await press(row(dialog('Coffee'), 'Delete category'));
+    expect(route.sent).toEqual([]);
+    expectAsking('Delete category', "Delete Coffee? It can’t be undone. Only a category nothing uses can be deleted.");
+
+    // Cancel: back to the category, focus on the row, Rename's words kept.
+    await press(button(footerOf(dialog('Delete category')), 'Cancel'));
+    expect(focused() === row(dialog('Coffee'), 'Delete category')).toBe(true);
+    await press(row(dialog('Coffee'), 'Rename'));
+    expect(valueOf(field(dialog('Rename category'), 'Name'))).toBe('Coffee shops');
+    await press(button(footerOf(dialog('Rename category')), 'Cancel'));
+    expect(focused() === row(dialog('Coffee'), 'Rename')).toBe(true);
+    expect(route.sent).toEqual([]);
+
+    // Refused: still asking, why beside Delete, and what to do instead.
+    route.refuse = 'coffee is used by 3 transactions, so it can’t be deleted. Merge it into another category, or archive it to hide it.';
+    await press(row(dialog('Coffee'), 'Delete category'));
+    await press(button(footerOf(dialog('Delete category')), 'Delete'));
+    expect(route.sent).toEqual([{ action: 'delete-category', id: coffee }]);
+    expectRefused('Delete category', route.refuse);
+    expect(dialog('Delete category')!.textContent).toContain('Merge it into another category to keep its transactions together, or archive it to hide it from the lists.');
+
+    // Out and in again: what the delete said stays with that try.
+    await press(button(footerOf(dialog('Delete category')), 'Cancel'));
+    expect(notesIn(dialog('Coffee'))).toBe(0);
+    await press(row(dialog('Coffee'), 'Delete category'));
+    expect(notesIn(dialog('Delete category'))).toBe(0);
+    expect(dialog('Delete category')!.textContent).not.toContain('to keep its transactions together');
+
+    // Deleted: back on the list, which says so, focus on the line.
+    route.refuse = null;
+    await press(button(footerOf(dialog('Delete category')), 'Delete'));
+    expect(route.sent).toEqual([
+      { action: 'delete-category', id: coffee },
+      { action: 'delete-category', id: coffee },
+    ]);
+    const list = dialog('Categories')!;
+    expect(list.getAttribute('data-open')).toBe('true');
+    expect(row(list, 'Coffee')).toBeNull();
+    expect(doneIn(list)!.textContent).toContain('Deleted Coffee.');
+    expect(focused() === doneIn(list)).toBe(true);
+    await v.unmount();
+    globalThis.fetch = realFetch;
+  });
+
+  test('the uncategorized one has no Merge, Archive or Delete, and says why', async () => {
+    categoriesRoute(taxonomy);
+    const v = await mount(<Categories start={taxonomy} />);
+    await press(row(dialog('Categories'), 'Other'));
+    const level = dialog('Other')!;
+    expect(rowTitles(level)).toEqual(['Rename', 'Set icon', 'Move to group']);
+    expect(level.textContent).toContain(
+      'Transactions that say nothing about their category are filed here. It can be renamed and moved to another spending group, but not archived, merged away or deleted.'
+    );
+    await v.unmount();
+    globalThis.fetch = realFetch;
+  });
+});
+
+describe('a group', () => {
+  const { taxonomy: seeded } = categoriesFor({}, { words: ['coffee'], groups: { coffee: 'Food' } });
+  const { taxonomy } = addGroup(seeded, { name: 'Kids', kind: 'expense' }, () => 'kids');
+  const header = (name: string) => dialog('Categories')!.findAll((e) => e.tagName === 'BUTTON' && (e.getAttribute('aria-label') ?? '').startsWith(`${name}, `))[0] ?? null;
+
+  test('with categories in it Delete group waits, saying why; empty, it asks in a level, Cancel keeps what was typed, a refusal is said, then the list says it went', async () => {
+    const route = categoriesRoute(taxonomy);
+    const v = await mount(<Categories start={taxonomy} />);
+    // Food holds categories: its Delete waits, the line beside the rows says why.
+    await press(header('Food'));
+    const food = dialog('Food')!;
+    expect(rowTitles(food)).toEqual(['Rename', 'Move up', 'Move down', 'Add a category to it', 'Delete group']);
+    expect(row(food, 'Delete group')!.hasAttribute('disabled')).toBe(true);
+    const inFood = taxonomy.categories.filter((c) => c.group === taxonomy.groups.find((g) => g.name === 'Food')!.id).length;
+    expect(inFood).toBeGreaterThan(1);
+    expect(food.textContent).toContain(`Move or merge its ${inFood} categories into other groups to delete it.`);
+    await press(backOf(food));
+
+    // Kids is empty: the list says so, and its Delete asks.
+    expect(dialog('Categories')!.textContent).toContain('KidsSpendingNo categories in it.');
+    await press(header('Kids'));
+    const kids = dialog('Kids')!;
+    expect(kids.textContent).toContain('Its categories count as spending.');
+    expect(row(kids, 'Delete group')!.getAttribute('class')).toBe('list-row neg');
+    expect(row(kids, 'Delete group')!.hasAttribute('disabled')).toBe(false);
+
+    await press(row(kids, 'Rename'));
+    await act(async () => type(field(dialog('Rename group'), 'Name')!, 'Children'));
+    await press(backOf(dialog('Rename group')));
+    expect(focused() === row(dialog('Kids'), 'Rename')).toBe(true);
+
+    await press(row(dialog('Kids'), 'Delete group'));
+    expectAsking('Delete group', "Delete Kids? It can’t be undone.");
+    await press(button(footerOf(dialog('Delete group')), 'Cancel'));
+    expect(focused() === row(dialog('Kids'), 'Delete group')).toBe(true);
+    await press(row(dialog('Kids'), 'Rename'));
+    expect(valueOf(field(dialog('Rename group'), 'Name'))).toBe('Children');
+    await press(button(footerOf(dialog('Rename group')), 'Cancel'));
+    expect(route.sent).toEqual([]);
+
+    route.refuse = 'Kids has a budget of its own, so it can’t be deleted.';
+    await press(row(dialog('Kids'), 'Delete group'));
+    await press(button(footerOf(dialog('Delete group')), 'Delete'));
+    expect(route.sent).toEqual([{ action: 'delete-group', id: 'kids' }]);
+    expectRefused('Delete group', route.refuse);
+    await press(backOf(dialog('Delete group')));
+    expect(notesIn(dialog('Kids'))).toBe(0);
+
+    route.refuse = null;
+    await press(row(dialog('Kids'), 'Delete group'));
+    await press(button(footerOf(dialog('Delete group')), 'Delete'));
+    const list = dialog('Categories')!;
+    expect(header('Kids')).toBeNull();
+    expect(doneIn(list)!.textContent).toContain('Deleted Kids.');
+    expect(focused() === doneIn(list)).toBe(true);
+    await v.unmount();
+    globalThis.fetch = realFetch;
+  });
+});
+
+describe('a tag', () => {
+  const at = '2026-10-01T00:00:00.000Z';
+
+  test('Delete tag is its last row; it asks in a level, Cancel keeps what was typed, a refusal is said, then the list says it went', async () => {
+    let tags: Tag[] = [
+      { id: 'gift', name: 'Gift', color: 'pink', created_at: at },
+      { id: 'trip', name: 'Trip', color: 'blue', created_at: at },
+    ];
+    let refuse: string | null = 'It couldn’t be deleted.';
+    const sent: unknown[] = [];
+    globalThis.fetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+      if ((init?.method ?? 'GET') !== 'GET') {
+        const asked = JSON.parse(String(init!.body)) as { action: string; id: string };
+        sent.push(asked);
+        if (refuse) return Response.json({ error: refuse }, { status: 500 });
+        if (asked.action === 'delete') tags = tags.filter((t) => t.id !== asked.id);
+      }
+      return Response.json({ tags: { version: 1, tags }, counts: { gift: 2 } });
+    }) as typeof fetch;
+    function Harness() {
+      const list = useTagList();
+      return <TagsCard tags={list.tags} ruleUses={{ gift: 1 }} onChanged={list.accept} />;
+    }
+    const v = await mount(<Harness />);
+    await press(button(v.host, 'Add tags'));
+    const list = dialog('Tags')!;
+    expect(rowTitles(list)).toEqual(['Gift', 'Trip']);
+    expect(list.textContent).toContain('Gift2 by hand, 1 rule');
+    await press(row(list, 'Gift'));
+    const level = dialog('Gift')!;
+    expect(level.findAll((e) => classOf(e).includes('danger-outline')).length).toBe(0);
+    expect(rowTitles(level)).toEqual(['Rename', 'Change color', 'Delete tag']);
+    expect(row(level, 'Delete tag')!.getAttribute('class')).toBe('list-row neg');
+
+    await press(row(level, 'Rename'));
+    await act(async () => type(field(dialog('Rename tag'), 'Name')!, 'Gifts'));
+    await press(backOf(dialog('Rename tag')));
+    expect(focused() === row(dialog('Gift'), 'Rename')).toBe(true);
+
+    await press(row(dialog('Gift'), 'Delete tag'));
+    expect(sent).toEqual([]);
+    expectAsking('Delete tag', "Gift comes off every transaction it is on (2 put on by hand) and out of the 1 rule that add it. This can’t be undone.");
+    await press(button(footerOf(dialog('Delete tag')), 'Cancel'));
+    expect(focused() === row(dialog('Gift'), 'Delete tag')).toBe(true);
+    await press(row(dialog('Gift'), 'Rename'));
+    expect(valueOf(field(dialog('Rename tag'), 'Name'))).toBe('Gifts');
+    await press(button(footerOf(dialog('Rename tag')), 'Cancel'));
+
+    await press(row(dialog('Gift'), 'Delete tag'));
+    await press(button(footerOf(dialog('Delete tag')), 'Delete'));
+    expect(sent).toEqual([{ action: 'delete', id: 'gift' }]);
+    expectRefused('Delete tag', 'It couldn’t be deleted.');
+    await press(button(footerOf(dialog('Delete tag')), 'Cancel'));
+    expect(notesIn(dialog('Gift'))).toBe(0);
+
+    refuse = null;
+    await press(row(dialog('Gift'), 'Delete tag'));
+    await press(button(footerOf(dialog('Delete tag')), 'Delete'));
+    const after = dialog('Tags')!;
+    expect(rowTitles(after)).toEqual(['Trip']);
+    expect(doneIn(after)!.textContent).toContain('Deleted Gift.');
+    expect(focused() === doneIn(after)).toBe(true);
+    await v.unmount();
+    globalThis.fetch = realFetch;
+  });
+
+  test('while a tag’s delete is on its way the sheet stays open, so its answer is said there, never on the next visit', async () => {
+    let tags: Tag[] = [{ id: 'gift', name: 'Gift', color: 'pink', created_at: at }];
+    let release = () => {};
+    globalThis.fetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+      if ((init?.method ?? 'GET') !== 'GET') {
+        await new Promise<void>((r) => (release = r));
+        tags = [];
+      }
+      return Response.json({ tags: { version: 1, tags }, counts: {} });
+    }) as typeof fetch;
+    function Harness() {
+      const list = useTagList();
+      return <TagsCard tags={list.tags} onChanged={list.accept} />;
+    }
+    const v = await mount(<Harness />);
+    await press(button(v.host, 'Add tags'));
+    await press(row(dialog('Tags'), 'Gift'));
+    await press(row(dialog('Gift'), 'Delete tag'));
+    await press(button(footerOf(dialog('Delete tag')), 'Delete'));
+    // Close, and a tap on the backdrop, wait for the answer.
+    const asking = dialog('Delete tag')!;
+    await press(asking.findAll((e) => e.tagName === 'BUTTON' && e.getAttribute('aria-label') === 'Close')[0]);
+    await press(body().findAll((e) => classOf(e).includes('sheet-backdrop'))[0]);
+    expect(dialog('Delete tag')!.getAttribute('data-open')).toBe('true');
+    await act(async () => release());
+    await settle();
+    const after = dialog('Tags')!;
+    expect(doneIn(after)!.textContent).toContain('Deleted Gift.');
+    // Closed now, it opens again saying nothing of the last visit.
+    await press(after.findAll((e) => e.tagName === 'BUTTON' && e.getAttribute('aria-label') === 'Close')[0]);
+    await act(async () => void (await new Promise((r) => setTimeout(r, 300))));
+    await press(button(v.host, 'Add tags'));
+    expect(doneIn(dialog('Tags'))).toBeNull();
     await v.unmount();
     globalThis.fetch = realFetch;
   });

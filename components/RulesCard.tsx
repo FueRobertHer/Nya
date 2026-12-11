@@ -15,9 +15,10 @@ import { indexTaxonomy, type Taxonomy } from '@/lib/categories';
 import { ruleSentence, sortedRules, type Rule } from '@/lib/rules';
 import type { Tag } from '@/lib/tags';
 import { draftFromRule, newDraft, type RulesState } from './rules-state';
-import { hiddenFigure } from '@/lib/format';
+import { hiddenFigure, plainNumber } from '@/lib/format';
 import { Masked } from './HideAmounts';
 import { Notice } from './TotalCaveats';
+import { Why } from './Why';
 import { focusInsteadOf } from './Sheet';
 
 /** An amount in a rule: a size, in whatever currency the transaction is
@@ -83,44 +84,50 @@ export default function RulesCard({
   };
 
   return (
-    <div className="card">
-      <div className="inst-header">
-        <div className="inst-name">Rules</div>
+    <div className="card stack">
+      <div className="card-header">
+        <h2>Rules</h2>
+        {list.length > 0 && <span className="badge">{plainNumber(list.length)}</span>}
       </div>
-      <p className="panel-note" style={{ marginTop: 0 }}>
+      <p className="helper">
         {list.length === 0
           ? 'A rule files, renames, tags or hides every transaction that matches it, past and future. Make one from a transaction’s detail on the Activity tab, or here.'
-          : `${list.length} rule${list.length === 1 ? '' : 's'}, in the order they run: when two set a transaction’s category or name, the higher one decides. What you set on one transaction always wins over a rule.`}
+          : `${list.length} rule${list.length === 1 ? '' : 's'}, in the order they run.`}
       </p>
+      <Why label="How rules work">
+        <p>When two rules set a transaction’s category or name, the higher one decides. What you set on one transaction always wins over a rule.</p>
+      </Why>
       {rules.error ? (
         <>
-          <p className="stale-note">{rules.error}</p>
-          <button className="secondary" style={{ marginTop: 12 }} onClick={() => void rules.load()}>
-            Try again
-          </button>
+          <Notice level="caution">{rules.error}</Notice>
+          <div className="btn-row">
+            <button type="button" className="btn secondary" onClick={() => void rules.load()}>
+              Try again
+            </button>
+          </div>
         </>
       ) : (
         <>
-          <div className="stack">
-            <button ref={newRule} className="secondary" style={{ marginTop: 12 }} onClick={() => rules.open(newDraft())} disabled={!rules.set}>
+          <div className="btn-row">
+            <button type="button" ref={newRule} className="btn secondary" onClick={() => rules.open(newDraft())} disabled={!rules.set}>
               New rule
             </button>
-            {error && (
-              <Notice level="critical" role="alert">
-                {error}
-              </Notice>
-            )}
           </div>
+          {error && (
+            <Notice level="critical" role="alert">
+              {error}
+            </Notice>
+          )}
           {list.length > 0 && (
             <ol className="rule-list">
               {list.map((r, i) => (
-                <li key={r.id} className={`rule-row${r.enabled ? '' : ' off'}`}>
+                <li key={r.id} className={`rule-row stack tight${r.enabled ? '' : ' off'}`}>
                   {/* Each control names the rule it acts on: its number, and
-                      its sentence as the description. */}
+                      its sentence, whole, as the description. */}
                   <div className="rule-sentence" id={`rule-${r.id}`}>
                     <Masked>{ruleSentence(r, names)}</Masked>
                   </div>
-                  {rules.problems[r.id] && <div className="stale-note">{rules.problems[r.id]}</div>}
+                  {rules.problems[r.id] && <Notice level="caution">{rules.problems[r.id]}</Notice>}
                   <div className="rule-row-actions">
                     <label>
                       <input
@@ -133,11 +140,20 @@ export default function RulesCard({
                       />
                       On
                     </label>
-                    <button className="link-btn" onClick={() => move(r, -1)} disabled={busy || i === 0} aria-label={`Run rule ${i + 1} earlier`} aria-describedby={`rule-${r.id}`}>
+                    {/* Up and Down wait at the ends of the list. */}
+                    <button
+                      type="button"
+                      className="btn ghost"
+                      onClick={() => move(r, -1)}
+                      disabled={busy || i === 0}
+                      aria-label={`Run rule ${i + 1} earlier`}
+                      aria-describedby={`rule-${r.id}`}
+                    >
                       Up
                     </button>
                     <button
-                      className="link-btn"
+                      type="button"
+                      className="btn ghost"
                       onClick={() => move(r, 1)}
                       disabled={busy || i === list.length - 1}
                       aria-label={`Run rule ${i + 1} later`}
@@ -146,7 +162,8 @@ export default function RulesCard({
                       Down
                     </button>
                     <button
-                      className="link-btn"
+                      type="button"
+                      className="btn ghost"
                       onClick={(e) => {
                         // A rule deleted from its drawer takes this row with it:
                         // focus then goes to New rule.

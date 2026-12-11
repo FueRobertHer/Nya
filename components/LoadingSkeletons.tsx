@@ -10,6 +10,7 @@
 import { useLayoutEffect, type ReactNode } from 'react';
 import { Brand } from './Brand';
 import { HideAmountsToggle } from './HideAmounts';
+import { Why } from './Why';
 import { GEAR, HeaderIcon, REFRESH } from './HeaderIcon';
 import ActivityBar, { type ActivitySegment } from './ActivityBar';
 import BudgetsBar, { type BudgetsSegment } from './BudgetsBar';
@@ -274,30 +275,33 @@ export function InvestmentActivitySkeleton() {
 
 /** Settings > Transactions' Defaults while they are read
  *  (components/VendorDefaultsCard.tsx), inside the card under its title:
- *  the line over the list, and two rows, each with its Clear button,
- *  unavailable. */
+ *  the line over the list, its How defaults work, and two rows, each with
+ *  its Clear button, unavailable. */
 export function VendorDefaultsSkeleton() {
   useInStep();
   return (
     <div aria-busy="true">
-      <div inert aria-hidden="true">
-        <p className="panel-note">
+      <div className="stack" inert aria-hidden="true">
+        <p className="helper">
           <span className="skeleton lines-skeleton-line" />
           <br />
           <span className="skeleton lines-skeleton-last" />
         </p>
-        <ul className="vendor-defaults">
+        <Why label="How defaults work">{null}</Why>
+        <ul className="list-rows vendor-defaults vendor-defaults-skeleton">
           {[0, 1].map((i) => (
             <li key={i}>
-              <div>
-                <div className="inst-name">
-                  <span className="skeleton rows-skeleton-title" />
-                </div>
-                <div className="rename-hint">
-                  <span className="skeleton rows-skeleton-sub" />
-                </div>
+              <div className="list-row">
+                <span className="list-row-text">
+                  <span className="list-row-title">
+                    <span className="skeleton rows-skeleton-title" />
+                  </span>
+                  <span className="list-row-sub">
+                    <span className="skeleton rows-skeleton-sub" />
+                  </span>
+                </span>
               </div>
-              <button className="secondary" disabled tabIndex={-1}>
+              <button type="button" className="btn secondary" disabled tabIndex={-1}>
                 Clear
               </button>
             </li>

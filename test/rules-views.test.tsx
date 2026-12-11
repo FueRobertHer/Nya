@@ -105,6 +105,59 @@ describe('the Rules screen', () => {
       'A rule files, renames, tags or hides every transaction that matches it, past and future.'
     );
   });
+
+  test('a card with a title and a count badge, one line of helper with the count sentence, and the rest behind Why', () => {
+    const set = rulesOf(
+      { conditions: [{ field: 'name', op: 'contains', value: 'amzn' }], actions: { set_category: shopping } },
+      { conditions: [{ field: 'amount', op: 'gt', value: 500, direction: 'out' }], actions: { add_tags: ['work'] } }
+    );
+    const html = renderToStaticMarkup(<RulesCard rules={state(set)} taxonomy={taxonomy} tags={TAGS} accounts={[]} onChanged={() => {}} />);
+    expect(html).toStartWith('<div class="card stack"><div class="card-header"><h2>Rules</h2><span class="badge">2</span></div><p class="helper">2 rules, in the order they run.</p>');
+    expect(html).toContain('<details class="why"><summary>How rules work</summary>');
+    expect(text(html)).toContain('How rules work When two rules set a transaction’s category or name, the higher one decides. What you set on one transaction always wins over a rule.');
+    expect(html).toContain('<div class="btn-row"><button type="button" class="btn secondary">New rule</button></div>');
+    // No spacing of its own: the card's stack spaces it.
+    expect(html).not.toContain('style=');
+    // One rule: the count says so in the singular.
+    const one = renderToStaticMarkup(<RulesCard rules={state(rulesOf({ conditions: [{ field: 'name', op: 'contains', value: 'amzn' }], actions: { hide: true } }))} taxonomy={taxonomy} tags={TAGS} accounts={[]} onChanged={() => {}} />);
+    expect(one).toContain('<h2>Rules</h2><span class="badge">1</span></div><p class="helper">1 rule, in the order they run.</p>');
+    // None: no badge, and New rule still there.
+    const none = renderToStaticMarkup(<RulesCard rules={state(emptyRuleSet())} taxonomy={taxonomy} tags={TAGS} accounts={[]} onChanged={() => {}} />);
+    expect(none).toContain('<div class="card-header"><h2>Rules</h2></div>');
+    expect(none).not.toContain('class="badge');
+    expect(none).toContain('Make one from a transaction’s detail on the Activity tab, or here.');
+    expect(text(none)).toContain('New rule');
+    // Before the rules are read, New rule waits.
+    expect(renderToStaticMarkup(<RulesCard rules={state(null)} taxonomy={taxonomy} tags={TAGS} accounts={[]} onChanged={() => {}} />)).toContain('<button type="button" class="btn secondary" disabled="">New rule</button>');
+  });
+
+  test('what keeps a rule from working, and rules that couldn’t be read, are cautions', () => {
+    const set = rulesOf({ conditions: [{ field: 'name', op: 'contains', value: 'amzn' }], actions: { set_category: shopping } });
+    const problem = 'A category it names was deleted, so it does nothing until you choose another.';
+    const html = renderToStaticMarkup(<RulesCard rules={state(set, { problems: { [set.rules[0].id]: problem } })} taxonomy={taxonomy} tags={TAGS} accounts={[]} onChanged={() => {}} />);
+    expect(html).toMatch(new RegExp(`<div class="notice caution">.*?${problem}</div></div>`));
+    const unread = 'Your rules couldn’t be read just now.';
+    const failed = renderToStaticMarkup(<RulesCard rules={state(null, { error: unread })} taxonomy={taxonomy} tags={TAGS} accounts={[]} onChanged={() => {}} />);
+    expect(failed).toMatch(new RegExp(`<div class="notice caution">.*?${unread}</div></div><div class="btn-row"><button type="button" class="btn secondary">Try again</button></div>`));
+    expect(text(failed)).not.toContain('New rule');
+  });
+
+  test('Up, Down and Edit are ghost buttons; Up waits on the first rule and Down on the last', () => {
+    const set = rulesOf(
+      { conditions: [{ field: 'name', op: 'contains', value: 'amzn' }], actions: { hide: true } },
+      { conditions: [{ field: 'name', op: 'contains', value: 'uber' }], actions: { hide: true } },
+      { conditions: [{ field: 'name', op: 'contains', value: 'lyft' }], actions: { hide: true } }
+    );
+    const html = renderToStaticMarkup(<RulesCard rules={state(set)} taxonomy={taxonomy} tags={TAGS} accounts={[]} onChanged={() => {}} />);
+    const control = (label: string) => html.match(new RegExp(`<button type="button" class="btn ghost"( disabled="")? aria-label="${label}"`));
+    expect([1, 2, 3].map((n) => [!!control(`Run rule ${n} earlier`)?.[1], !!control(`Run rule ${n} later`)?.[1], !!control(`Edit rule ${n}`)?.[1]])).toEqual([
+      [true, false, false],
+      [false, false, false],
+      [false, true, false],
+    ]);
+    // No link buttons left.
+    expect(html).not.toContain('link-btn');
+  });
 });
 
 describe('the rule drawer', () => {

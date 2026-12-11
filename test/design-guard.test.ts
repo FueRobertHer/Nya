@@ -171,7 +171,6 @@ describe('design guard: controls and states read without color', () => {
     [':where(input:not(', 'min-height: var(--tap)', 'a plain field is a 44px target'],
     ['.text-input {', 'min-height: var(--tap)', 'a .text-input is a 44px target'],
     ['.visually-hidden {', 'min-height: 0', 'a field hidden for a screen reader stays 1px, whatever the fields’ minimum'],
-    ['.review-start-choice {', 'min-height: var(--tap)', "a review start choice's label is its radio's 44px target"],
     // Plaid's doubt on a row: neutral, and drawn so forced colors keep it.
     ['.txn-check {', 'border: 4px solid currentColor', "a row's unsure-category dot is a border in its text color"],
     ['.txn-check {', 'color: var(--text-2)', "a row's unsure-category dot is neutral, never caution's orange"],

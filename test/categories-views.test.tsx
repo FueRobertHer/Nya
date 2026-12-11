@@ -231,17 +231,29 @@ describe('the Categories screen in Settings', () => {
 
   test('the card says how many, and opens the screen', () => {
     const archived = setArchived(taxonomy, id(taxonomy, 'coffee'), true);
-    const t = text(renderToStaticMarkup(<CategoriesCard categories={state(archived)} onChanged={() => {}} />));
+    const html = renderToStaticMarkup(<CategoriesCard categories={state(archived)} onChanged={() => {}} />);
+    const t = text(html);
     expect(t).toContain(`${archived.categories.length - 1} categories in 10 groups, and 1 archived.`);
     expect(t).toContain('Edit categories');
-    expect(text(renderToStaticMarkup(<CategoriesCard categories={state(null, 'Your categories couldn’t be loaded.')} onChanged={() => {}} />))).toContain('Try again');
+    // A card of the primitives: its title an h2 with the count beside it,
+    // one helper line, and its button in a row.
+    expect(html).toMatch(new RegExp(`^<section class="card stack" aria-labelledby="([^"]+)"><div class="card-header"><h2 id="\\1">Categories</h2><span class="badge">${archived.categories.length - 1}</span></div><p class="helper">`));
+    expect(html).toContain('<div class="btn-row"><button type="button" class="btn secondary">Edit categories</button></div>');
+    expect(html).not.toContain('style=');
+    // Not read: why, as a caution, and Try again; no count yet.
+    const failed = renderToStaticMarkup(<CategoriesCard categories={state(null, 'Your categories couldn’t be loaded.')} onChanged={() => {}} />);
+    expect(text(failed)).toContain('Try again');
+    expect(failed).toContain('<div class="notice caution">');
+    expect(text(failed)).toContain('Your categories couldn’t be loaded.');
+    expect(failed).not.toContain('class="badge"');
   });
 
   test('the screen: every group in order with its kind, each category, archived and uncategorized ones marked', () => {
     let t = setArchived(taxonomy, id(taxonomy, 'coffee'), true);
     t = moveCategory(t, id(t, 'loan payments'), group(t, 'Housing'));
     const s = text(renderToStaticMarkup(<CategoryManager open taxonomy={t} onClose={() => {}} onTaxonomy={() => {}} />));
-    expect(s).toContain('Add a category Add a group');
+    // Add a group, then Add a category, the primary, last in the footer.
+    expect(s).toContain('Add a group Add a category');
     expect(s).toContain('Food Spending');
     expect(s).toContain('Transfers Transfers');
     expect(s).toContain('Coffee Archived');

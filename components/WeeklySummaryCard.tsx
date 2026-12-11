@@ -20,9 +20,16 @@
 //
 // A setting that can't be read is said, and nothing is offered to save over
 // it (the route refuses that too, lib/repo.ts).
+//
+// WHY IT CAN'T BE SENT is said in the card and in the sheet at one level
+// (whyNotLevel): information for a demo account, since nothing is wrong and
+// nothing is to be done; a caution for anything else, a copy of Nya not set
+// up to send it, which whoever runs it can fix.
 
 import { useCallback, useEffect, useId, useState } from 'react';
 import { Sheet, SheetFooter } from './Sheet';
+import ActionRows from './ActionRows';
+import { Why } from './Why';
 import { DEFAULT_WEEKDAY, SENDS_NOW_PER_DAY, WEEKDAY_NAMES, type Weekday, type WeeklySetting } from '@/lib/weekly-summary/settings';
 import { RUN_TEXT, nextDelivery, sameClock, timeOfDay } from '@/lib/weekly-summary/when';
 import { LinesSkeleton } from './LoadingSkeletons';
@@ -62,6 +69,11 @@ export function statusLine(setting: WeeklySetting | null): string {
   if (!setting?.enabled) return 'Off';
   return `On, ${WEEKDAY_NAMES[setting.weekday]}s`;
 }
+
+/** The level why it can't be sent is said at, in the card and the sheet:
+ *  information for a demo account (the route's DEMO_REFUSAL), a caution for
+ *  any other reason (lib/weekly-summary/send-now.ts cannotSend). */
+export const whyNotLevel = (demo: boolean): 'info' | 'caution' => (demo ? 'info' : 'caution');
 
 /** A time zone's name as a person reads it: "America/New York". */
 export const zoneName = (zone: string) => zone.replaceAll('_', ' ');
@@ -213,18 +225,18 @@ export default function WeeklySummaryCard({ clerk }: { clerk: boolean }) {
   );
 }
 
-/** The card itself. */
+/** The card itself: one line on screen, how it works behind "Why?" at its end. */
 export function WeeklySummaryView({ loaded, clerk, onOpen }: { loaded: Loaded; clerk: boolean; onOpen: () => void }) {
+  const titleId = useId();
   return (
-    <div className="card weekly-summary-card">
-      <div className="inst-header">
-        <div className="inst-name">Weekly summary</div>
-        {loaded.kind === 'ready' && <div className="weekly-summary-status">{statusLine(loaded.setting)}</div>}
+    <section className="card stack weekly-summary-card" aria-labelledby={titleId}>
+      <div className="card-header">
+        <h2 id={titleId}>Weekly summary</h2>
+        {loaded.kind === 'ready' && <span className={loaded.setting?.enabled ? 'badge accent' : 'badge'}>{statusLine(loaded.setting)}</span>}
       </div>
-      <p className="panel-note">
+      <p className="helper">
         An email once a week, on the day you choose: how your spending compared with a usual week, budgets over or close, bills due, goals, bank
-        connections that need you and months that may be missing transactions. It never includes balances, amounts or account numbers: open Nya
-        for those. It goes to {clerk ? 'the email address you sign in with, once it is verified' : 'the address this copy of Nya sends its notices to'}.
+        connections that need you and months that may be missing transactions.
       </p>
       {/* When it goes, then its button, still to come, each as tall as it will be. */}
       {loaded.kind === 'loading' && (
@@ -242,13 +254,21 @@ export function WeeklySummaryView({ loaded, clerk, onOpen }: { loaded: Loaded; c
       {loaded.kind === 'ready' && (
         <>
           {whenLine(loaded.setting) && <p className="as-of">{whenLine(loaded.setting)}</p>}
-          {!loaded.canSend && loaded.whyNot && <p className="stale-note">{loaded.whyNot}</p>}
-          <button className="secondary" onClick={onOpen}>
-            {loaded.demo && !loaded.setting?.enabled ? 'Preview this week’s summary' : loaded.setting?.enabled ? 'Change or preview' : 'Set up and preview'}
-          </button>
+          {!loaded.canSend && loaded.whyNot && <Notice level={whyNotLevel(loaded.demo)}>{loaded.whyNot}</Notice>}
+          <div className="btn-row">
+            <button type="button" className="btn secondary" onClick={onOpen}>
+              {loaded.demo && !loaded.setting?.enabled ? 'Preview this week’s summary' : loaded.setting?.enabled ? 'Change or preview' : 'Set up and preview'}
+            </button>
+          </div>
         </>
       )}
-    </div>
+      <Why label="How it works">
+        <p>
+          It never includes balances, amounts or account numbers: open Nya for those. It goes to{' '}
+          {clerk ? 'the email address you sign in with, once it is verified' : 'the address this copy of Nya sends its notices to'}.
+        </p>
+      </Why>
+    </section>
   );
 }
 
@@ -278,6 +298,9 @@ export function WeeklySummarySheetBody(props: {
   const unchanged = saved ? saved.enabled === draft.enabled && saved.weekday === draft.weekday && saved.time_zone === draft.time_zone : !draft.enabled;
   const set = (d: Partial<Draft>) => onDraft({ ...draft, ...d });
   const errorId = useId();
+  // Why it can't be sent, under Send me one now: a demo account's as
+  // information, as its demo line above is; any other a caution.
+  const reason = !props.canSend && props.whyNot ? props.whyNot : null;
   return (
     <div className="sheet-form weekly-summary-sheet">
       {!demoPreviewOnly && (
@@ -313,19 +336,19 @@ export function WeeklySummarySheetBody(props: {
             </select>
           </label>
           {!sameClock(draft.time_zone, props.device, props.now) && (
-            <button className="link-btn" onClick={() => set({ time_zone: props.device })} disabled={props.saving}>
+            <button type="button" className="btn ghost" onClick={() => set({ time_zone: props.device })} disabled={props.saving}>
               Use this device’s time zone ({zoneName(props.device)})
             </button>
           )}
-          <p className="panel-note">
+          <p className="helper">
             Each summary covers the seven days before its day, on this time zone’s calendar. {comesText(draft.weekday, draft.time_zone, props.now)}
           </p>
         </>
       )}
       {props.demo && (
-        <p className="stale-note">
+        <Notice level={whyNotLevel(props.demo)}>
           Demo accounts can’t get the weekly summary: everyone who tries the demo shares its data. You can still preview what this week’s summary would say below.
-        </p>
+        </Notice>
       )}
       {/* Save and why it failed, kept in view at the sheet's foot over the long preview. */}
       <SheetFooter>
@@ -353,7 +376,7 @@ export function WeeklySummarySheetBody(props: {
       </SheetFooter>
 
       <h3 className="section-label weekly-preview-title">This week’s summary</h3>
-      {preview.kind === 'loading' && <p className="panel-note">Working it out…</p>}
+      {preview.kind === 'loading' && <p className="helper">Working it out…</p>}
       {preview.kind === 'error' && (
         <Notice level="critical" role="alert">
           {preview.message}
@@ -363,7 +386,7 @@ export function WeeklySummarySheetBody(props: {
         <>
           <p className="weekly-preview-subject">{preview.subject}</p>
           <pre className="weekly-preview">{preview.text}</pre>
-          <p className="panel-note">
+          <p className="helper">
             What the summary would say if it went now{demoPreviewOnly ? '' : ', for the day and time zone above'}, with the summary on. The one that goes is worked out when it
             goes, after your transactions are brought up to date, so it can say more, and its link to turn the summary off is made for each email. Your
             email provider can read it, as it can any email: it names your budgets, goals, bills, planned expenses and banks. A name of yours with a
@@ -373,21 +396,32 @@ export function WeeklySummarySheetBody(props: {
           </p>
         </>
       )}
+      {/* Send me one now: an action of the sheet, a row of its own, with why
+          it can't send and what came of a send under it. */}
       {!demoPreviewOnly && (
         <>
-          <button className="secondary" onClick={props.onSendNow} disabled={!props.canSend || props.demo || props.sending}>
-            {props.sending ? 'Sending…' : 'Send me one now'}
-          </button>
-          {!props.canSend && props.whyNot && <p className="panel-note">{props.whyNot}</p>}
+          <ActionRows
+            rows={[
+              {
+                key: 'send',
+                title: props.sending ? 'Sending…' : 'Send me one now',
+                sub: props.canSend ? `Up to ${SENDS_NOW_PER_DAY} a day.` : undefined,
+                disabled: !props.canSend || props.demo || props.sending,
+                onSelect: props.onSendNow,
+              },
+            ]}
+          />
+          {reason && <Notice level={whyNotLevel(props.demo)}>{reason}</Notice>}
           {props.sendNote &&
             (props.sendNote.ok ? (
-              <p className="status-note">{props.sendNote.text}</p>
+              <Notice level="done" role="status">
+                {props.sendNote.text}
+              </Notice>
             ) : (
               <Notice level="critical" role="alert">
                 {props.sendNote.text}
               </Notice>
             ))}
-          <p className="panel-note">Up to {SENDS_NOW_PER_DAY} a day.</p>
         </>
       )}
     </div>

@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { amountSamples, compactMoney, formatMoney, formatRate, hiddenFigure, hideAmountsIn, hideFiguresIn, MASK, setAmountsHidden, signedMoney, spoken, amountsHidden } from '@/lib/format';
+import { rateTextError } from '@/lib/fx/rate-text';
 import {
   HIDE_AMOUNTS_KEY,
   amountsHiddenNow,
@@ -1999,10 +2000,21 @@ const NOT_CODES = new RegExp(
   [String.raw`\b\d{1,2}:\d{2}(?=[\s\u00a0][A-Z]{3}\b)`, String.raw`(?<=\b[A-Z]{2,}[\s\u00a0](?!(?:${ISO_CODES})\b)[A-Z]{3}[\s\u00a0])\d+(?![\d.,])`].join('|'),
   'gu'
 );
+/** A rate the person typed with a decimal comma, said back with a full stop
+ *  in the rate form's own error (lib/fx/rate-text.ts rateTextError, its
+ *  words taken from there): a rate, never money, and already in the field
+ *  above it. Only the number right after those words, ending the sentence,
+ *  so a currency's symbol or code, or a figure, beside it is still read. */
+const TYPED_RATE_SAID = rateTextError('1,5')!.split('1.5')[0];
+const TYPED_RATE = new RegExp(
+  String.raw`(?<=${TYPED_RATE_SAID.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})\d+\.\d+(?=\.(?:$|\s)(?![\s\u00a0]*[-+]?[\d\p{Sc}]))`,
+  'gu'
+);
 function withoutLookalikes(line: string): string {
   return [...EXAMPLES, ...PRICES]
     .reduce((t, e) => t.split(e).join(''), line)
     .replace(RATE, '#')
+    .replace(TYPED_RATE, '#')
     .replace(COUNT, '#')
     .replace(NOT_CODES, '#');
 }
@@ -2024,6 +2036,7 @@ describe('a backstop over every view the suites draw, amounts hidden', () => {
       'published for information each working day around 16:00 CET; a weekend',
       'Aug 6, 2026 · SHELL OIL 5544',
       'ONLINE TRANSFER TO LANDLORD REF 99812',
+      rateTextError('0,92')!,
     ];
     for (const line of lookalikes) expect([line, AMOUNT.test(withoutLookalikes(line))]).toEqual([line, false]);
     const amounts = [
@@ -2067,6 +2080,10 @@ describe('a backstop over every view the suites draw, amounts hidden', () => {
       '2 USD = 1.73 EUR',
       '1,000 USD = 865.73 EUR',
       '1 USD is',
+      // The rate form's typed rate said back passes only alone: an amount
+      // after it, or a currency's code on it, is still one.
+      `${rateTextError('0,92')} €12`,
+      `${TYPED_RATE_SAID}0.92 EUR.`,
     ];
     for (const line of amounts) expect([line, AMOUNT.test(withoutLookalikes(line))]).toEqual([line, true]);
   });

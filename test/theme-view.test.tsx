@@ -122,6 +122,21 @@ describe('the Theme card', () => {
     v.unmount();
   });
 
+  test('a card’s heading, and a line under the choices that says what the one chosen does', () => {
+    const v = mount();
+    const heading = v.host.findAll((e) => e.getAttribute('id') === 'theme-title')[0];
+    expect(heading.tagName).toBe('H2');
+    const help = () => v.host.findAll((e) => e.getAttribute('id') === 'theme-help')[0].textContent;
+    expect(help()).toBe('System follows this device’s light or dark setting. The choice is kept on this device.');
+    act(() => click(v.radios()[1]));
+    expect(help()).toBe('Always uses dark mode. The choice is kept on this device.');
+    act(() => click(v.radios()[2]));
+    expect(help()).toBe('Always uses light mode. The choice is kept on this device.');
+    act(() => click(v.radios()[0]));
+    expect(help()).toBe('System follows this device’s light or dark setting. The choice is kept on this device.');
+    v.unmount();
+  });
+
   test('its names are the ones the Settings list says for Preferences', () => {
     expect(THEME_CHOICES.map((c) => c.label)).toEqual(['System', 'Dark', 'Light']);
     expect([themeLabel(null), themeLabel('dark'), themeLabel('light')]).toEqual(['System', 'Dark', 'Light']);
