@@ -16,7 +16,7 @@
     "upkeep": "bun scripts/upkeep.ts"
   },
   "dependencies": {
-    "@clerk/nextjs": "^7.12.2",
+    "@clerk/nextjs": "^7.13.0",
     "@upstash/redis": "^1.41.1",
     "@vercel/blob": "^2.9.0",
     "next": "16.3.0-canary.83",
@@ -28,7 +28,7 @@
   },
   "devDependencies": {
     "@types/bun": "^1.4.5",
-    "@types/node": "^22.20.7",
+    "@types/node": "^22.20.8",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "typescript": "^7.0.2"
