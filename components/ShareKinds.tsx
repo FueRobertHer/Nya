@@ -13,6 +13,7 @@
 
 import { inferences, RESIDUAL_NOTE, type FactAccount, type FactGoal, type Inference } from '@/lib/share-inference';
 import { KIND_NAME, KIND_WORDS, VIEW_KINDS, sharedKinds, type ShareViews, type ViewKind } from '@/lib/share-kinds';
+import { Notice } from './TotalCaveats';
 
 /** A goal I could share, as the drawer is sent them (app/api/connections). */
 export type ShareableGoal = { id: string; name: string; account_id: string | null };
@@ -132,17 +133,17 @@ function withChoice(views: ShareViews, kind: ViewKind, detail: string): ShareVie
 }
 
 /** What they could work out, beneath what is chosen or shown: each warning,
- *  and that no list is a promise. */
+ *  a caution, and that no list is a promise. */
 export function InferenceNotes({ found }: { found: readonly Inference[] }) {
   return (
-    <div className="kind-warnings" role="note">
+    <div className="kind-warnings stack tight" role="note">
       {found.length > 0 && <p className="section-label">What they could work out</p>}
       {found.map((i) => (
-        <p key={i.id} className="stale-note">
+        <Notice key={i.id} level="caution">
           {i.text}
-        </p>
+        </Notice>
       ))}
-      <p className="panel-note">{RESIDUAL_NOTE}</p>
+      <p className="helper">{RESIDUAL_NOTE}</p>
     </div>
   );
 }
@@ -183,11 +184,10 @@ export function KindsEditor({
       {label}
     </label>
   );
+  // Notes under a kind's choice keep the spacing of what it shows (.kind-what).
   return (
     <div className="kinds-editor">
-      <p className="section-label" style={{ marginTop: 16 }}>
-        More than accounts
-      </p>
+      <h3 className="section-label">More than accounts</h3>
       {VIEW_KINDS.map((kind) => (
         <div key={kind} className="kind-row">
           <div className="kind-choice">
@@ -200,7 +200,7 @@ export function KindsEditor({
               ))}
             </select>
           </div>
-          {views[kind] && <p className="panel-note kind-what">{WHAT[kind]}</p>}
+          {views[kind] && <p className="helper kind-what">{WHAT[kind]}</p>}
           {kind === 'net_worth' &&
             views.net_worth &&
             option('With the accounts in it whose balances you share above, each with its balance', views.net_worth.accounts, (on) =>
@@ -228,9 +228,11 @@ export function KindsEditor({
           {kind === 'goals' && views.goals && (
             <>
               {goals === null ? (
-                <p className="stale-note">Your goals couldn’t be read just now, so no more can be chosen. Those chosen stay chosen.</p>
+                <div className="kind-what">
+                  <Notice level="caution">Your goals couldn’t be read just now, so no more can be chosen. Those chosen stay chosen.</Notice>
+                </div>
               ) : goals.length === 0 ? (
-                <p className="panel-note">You have no goals to share.</p>
+                <p className="helper kind-what">You have no goals to share.</p>
               ) : (
                 goals.map((g) => (
                   <label key={g.id} className="plan-check">
@@ -240,14 +242,18 @@ export function KindsEditor({
                 ))
               )}
               {goals !== null && unlisted.length > 0 && (
-                <p className="panel-note">
+                <p className="helper kind-what">
                   {`${unlisted.length === 1 ? 'A goal you chose is' : `${unlisted.length} goals you chose are`} archived or deleted, so not shown; an archived one is shown again if you unarchive it. `}
-                  <button className="link-btn" onClick={() => onChange({ ...views, goals: { detail: views.goals!.detail, goals: [...chosen].filter((id) => !unlisted.includes(id)) } })}>
+                  <button
+                    type="button"
+                    className="btn ghost"
+                    onClick={() => onChange({ ...views, goals: { detail: views.goals!.detail, goals: [...chosen].filter((id) => !unlisted.includes(id)) } })}
+                  >
                     {unlisted.length === 1 ? 'Stop sharing it' : 'Stop sharing them'}
                   </button>
                 </p>
               )}
-              {views.goals.goals.length === 0 && <p className="panel-note">Choose the goals they see: until you do, none is shared.</p>}
+              {views.goals.goals.length === 0 && <p className="helper kind-what">Choose the goals they see: until you do, none is shared.</p>}
             </>
           )}
         </div>

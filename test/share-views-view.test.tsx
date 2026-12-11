@@ -613,7 +613,7 @@ describe('in the drawer', () => {
         endChoice="none"
         endDay=""
         busy={false}
-        error=""
+        saveError=""
         notice=""
         onChoose={noop}
         onViews={noop}
@@ -621,13 +621,13 @@ describe('in the drawer', () => {
         onEndChoice={noop}
         onEndDay={noop}
         onSave={noop}
+        onCancel={noop}
         onRenew={noop}
         onPreview={noop}
         records={null}
         recordsFailed={false}
         onShowAll={noop}
-        onClearRecord={noop}
-        onRemove={noop}
+        onAsk={noop}
       />
     );
   };

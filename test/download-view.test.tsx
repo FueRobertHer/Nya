@@ -35,6 +35,42 @@ describe('download my data, on screen', () => {
     expect(html).toContain('Investment transactions are in the JSON file only.');
   });
 
+  test('a card of its own: its heading, one line on screen, what is in it and left out behind “Why”, and the way to open a protected download in view', () => {
+    const html = view();
+    expect(html).toMatch(/^<div class="card stack download-card"><div class="card-header"><h2>Download my data<\/h2><\/div><p class="helper">A copy of what Nya keeps for you, in a file that isn’t encrypted unless you protect it with a passphrase, so keep it somewhere safe\.<\/p>/);
+    const why = /<details class="why"><summary>What is included and left out<\/summary>(.*?)<\/details>/.exec(html)?.[1] ?? '';
+    expect(why).toContain('Left out: the access tokens Nya uses to reach your banks through Plaid');
+    expect(why).toContain('such as caches and counters');
+    // Open a protected download is there before any passphrase is asked for.
+    expect(html).toMatch(/<input type="checkbox"(?![^>]*checked)/);
+    expect(html).toContain('<a href="/open-download">Open a protected download</a>');
+    // The formats are radio rows.
+    expect(html).toContain('<fieldset class="radio-rows">');
+    expect(html.match(/<input type="radio"/g)).toHaveLength(formatsFor(true).length);
+    expect(html).not.toMatch(/panel-note|class="download-format/);
+  });
+
+  test('inside another card, the form alone: no card and no heading of its own', () => {
+    const html = view({ embedded: true });
+    expect(html).toMatch(/^<div class="download-card stack"><p class="helper">A copy of what Nya keeps for you/);
+    expect(html).not.toContain('<h2');
+    expect(html).not.toMatch(/class="card[ "]/);
+    expect(html).toContain('<fieldset class="radio-rows">');
+    expect(button(html)[1]).toBe('Download');
+  });
+
+  test('two on one page: each one’s formats are a group of their own', () => {
+    const props = { format: 'json' as const, onFormat: noop, needsPassword: false, password: '', onPassword: noop, phase: { kind: 'idle' } as Phase, onDownload: noop };
+    const html = renderToStaticMarkup(
+      <>
+        <DownloadMyDataView {...props} />
+        <DownloadMyDataView {...props} embedded />
+      </>
+    );
+    const names = new Set([...html.matchAll(/<input type="radio"[^>]* name="([^"]+)"/g)].map((m) => m[1]));
+    expect(names.size).toBe(2);
+  });
+
   test('sharing is promised only where there is sharing', () => {
     expect(view()).toContain('and what you share');
     expect(view()).toContain('account links and sharing settings, in one file');
@@ -73,6 +109,10 @@ describe('download my data, on screen', () => {
     const html = view({ phase: { kind: 'done', filename: 'nya-data-2026-10-06.json', bytes: 1_572_864, notes: ['Nya could not save the newest transactions from Chase.'], incomplete: [] } });
     expect(html).toContain('Saved nya-data-2026-10-06.json (1.5 MB).');
     expect(html).toContain('Nya could not save the newest transactions from Chase.');
+    // Saved is a done notice; each caveat with it, a caution.
+    expect(html).toMatch(/<div class="notice done">.*?Saved nya-data-2026-10-06\.json/);
+    expect(html).toMatch(/<div class="notice caution">(?:(?!<div class="notice).)*Nya could not save the newest transactions from Chase\./);
+    expect(html).not.toMatch(/status-note|stale-note/);
     // A whole file is never called incomplete.
     expect(html).not.toContain('incomplete');
     // Two caveats with the same words are both shown (they are keyed by place, not text).
@@ -87,6 +127,7 @@ describe('download my data, on screen', () => {
     expect(html).toContain('This file is incomplete: some of what Nya keeps for you could not be read');
     expect(html.indexOf('This file is incomplete')).toBeLessThan(html.indexOf(missing));
     expect(html).toContain('Nothing was changed.');
+    expect(html).toMatch(/<div class="notice caution">(?:(?!<div class="notice).)*This file is incomplete/);
   });
 
   test('the file is named with the viewer’s own date', () => {

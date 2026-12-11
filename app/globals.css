@@ -3633,6 +3633,12 @@ span.meter-fill {
   max-width: 100%;
 }
 
+/* An account waiting for its balance: the line saying so goes under its
+   name (components/Sharing.tsx). */
+.peer-level-row .type-tag {
+  display: block;
+}
+
 .button-pair {
   display: flex;
   gap: 8px;
@@ -4459,6 +4465,12 @@ button.danger-outline {
 
 .download-card > button {
   margin-top: 8px;
+}
+
+/* Download my data, a stack (components/DownloadMyData.tsx): its fields take
+   the stack's gap, not a margin of their own. */
+.download-card.stack .field {
+  margin-top: 0;
 }
 
 /* --- the receipt after deleting an account (components/DeletionReceipt.tsx) --- */
@@ -5421,12 +5433,6 @@ button.plan-edit:disabled {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: var(--fs-1);
   resize: vertical;
-}
-
-.api-token-made .button-pair,
-.api-token-new > button,
-.api-token-new > .notice {
-  margin-top: 12px;
 }
 
 /* --- the developer page (app/developers) --- */
@@ -6702,10 +6708,6 @@ button.cat-manage-group > svg {
 
 .download-protect {
   margin: 12px 0 4px;
-}
-
-.download-protect .field {
-  margin-top: 10px;
 }
 
 .download-card code {
@@ -8443,10 +8445,6 @@ button.review-keys-toggle {
   margin-top: 12px;
 }
 
-.kind-warnings .stale-note {
-  margin: 0 0 8px;
-}
-
 /* --- switching from another app (components/MigrationSheet.tsx) --- */
 
 /* The way in: a line under the account buttons, its link wrapping on a
@@ -8979,14 +8977,6 @@ tbody .th-sort {
 }
 
 /* --- Changes made with your tokens (components/ApiChanges.tsx) --- */
-
-.api-access-choice {
-  min-height: 44px;
-}
-
-.api-access-warning {
-  margin: 4px 0 0;
-}
 
 .api-change-list {
   list-style: none;
@@ -9656,4 +9646,11 @@ button.receipts-item {
 
 .stack > * {
   margin-block: 0;
+}
+
+/* A live region kept on the page, so its words are announced when they come,
+   takes no room in a stack while it says nothing (as .txn-sheet-said). */
+.stack > [aria-live]:empty,
+.stack > [role='status']:empty {
+  position: absolute;
 }

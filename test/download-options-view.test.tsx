@@ -60,8 +60,12 @@ describe('a bank account’s or card’s statement', () => {
     expect(html).toContain('A loan has no statement in the OFX money apps read, and an investment account’s needs its holdings and trades');
     expect(html).toContain('their history is in the JSON file.');
     expect(downloadButton(html)[0]).not.toMatch(/disabled/);
-    // The picker is there only for OFX.
+    // The picker is there only for OFX, as that choice's own field under its
+    // row; why the rest aren't offered is behind its "Why".
     expect(view({ format: 'json', accounts: ACCOUNTS })).not.toContain('<select');
+    expect(html).toMatch(/<div class="radio-row-detail"><label class="field">Account<select/);
+    expect(html).toMatch(/<details class="why"><summary>Which accounts can export OFX<\/summary><div class="why-body"><p>Bank accounts and cards only/);
+    expect(html).not.toContain('panel-note');
   });
 
   test('offers the accounts that ended too, which the live list no longer holds, each once, labelled with its end', () => {
@@ -118,6 +122,9 @@ describe('a passphrase', () => {
     expect(html).not.toContain('new-password');
     expect(html).toContain('At least 12 characters. Four or more words you’ll remember that don’t belong together');
     expect(html).toContain('Nya never keeps your passphrase. If you lose it, the file can’t be opened, by you or by anyone running Nya.');
+    // A caution, as it always was.
+    expect(html).toMatch(/<div class="notice caution">(?:(?!<div class="notice).)*Nya never keeps your passphrase\./);
+    expect(html).not.toContain('stale-note');
     expect(html).toContain('href="/open-download"');
     expect(html).toContain('<code>age -d</code>');
     expect(downloadButton(html)[0]).not.toMatch(/disabled/);
@@ -138,6 +145,11 @@ describe('a passphrase', () => {
       expect(html).toContain(hint);
       expect(downloadButton(html)[0]).toMatch(/disabled/);
     }
+    // The length is said once: by what is missing while it is short, else by the tip.
+    const short = view({ protect: true, passphrase: 'short', confirm: 'short' });
+    expect(short).not.toContain('At least 12 characters.');
+    expect(short).toContain('Four or more words you’ll remember');
+    expect(view({ protect: true, passphrase: 'piano orbit lantern', confirm: '' })).toContain('At least 12 characters. Four or more words');
     // Off, nothing is asked of it.
     expect(downloadButton(view({ protect: false, passphrase: 'x', confirm: '' }))[0]).not.toMatch(/disabled/);
   });

@@ -71,6 +71,23 @@ describe('API tokens, on screen', () => {
     expect(t).not.toMatch(/[\u2013\u2014]/);
   });
 
+  test('a card: its heading with how many tokens it holds, one line, and the rest behind Security and limits', () => {
+    const html = view({ list: ready([info()], { unreadable: ['00000000000000aa'], unrecognised: ['00000000000000bb'] }) });
+    expect(html).toMatch(/^<div class="card stack"><div class="card-header"><h2>API tokens<\/h2><span class="badge">3<\/span><\/div>/);
+    // None held, no count.
+    expect(view()).toContain('<h2>API tokens</h2></div>');
+    expect(view({ list: { kind: 'loading' } })).not.toContain('class="badge"');
+    // One line on screen; what to keep in mind, and the limits, behind "Why".
+    expect(html).toContain('<p class="helper">A token lets a program you choose read your data: a script, a dashboard, or an AI assistant through Nya’s MCP server.</p>');
+    const why = /<details class="why"><summary>Security and limits<\/summary>(.*?)<\/details>/.exec(html)?.[1] ?? '';
+    expect(text(why)).toContain('keep it secret, and revoke any you no longer use');
+    expect(text(why)).toContain(`Up to ${MAX_TOKENS} tokens, and ${REQUESTS_PER_MINUTE} requests a minute each.`);
+    // What can't be read, or is another version's, is a caution.
+    expect(html.match(/<div class="notice caution">/g)).toHaveLength(2);
+    expect(html).not.toContain('stale-note');
+    expect(html).not.toContain('panel-note');
+  });
+
   test('loading, and a list that couldn’t be loaded: nothing can be made yet', () => {
     expect(text(view({ list: { kind: 'loading' } }))).toContain('Loading your tokens…');
     const failed = view({ list: { kind: 'error', message: 'Your API tokens couldn’t be loaded.' } });
@@ -254,7 +271,7 @@ describe('what a token can do, while this copy lets tokens write', () => {
     // Said as soon as it appears.
     expect(html).toMatch(/<div aria-live="polite"><\/div>/);
     for (const access of ['balances', 'write'] as const) {
-      expect(view({ list: writing(), label: 'Claude', access })).toContain('<div aria-live="polite"><p class="panel-note api-access-warning" id="api-access-warning">');
+      expect(view({ list: writing(), label: 'Claude', access })).toContain('<div aria-live="polite"><p class="helper" id="api-access-warning">');
       const chosen = text(view({ list: writing(), label: 'Claude', access }));
       expect(chosen).toContain(CHANGES_NOTE);
       expect(chosen).toContain('a token never gains kinds of changes added to Nya after it was made');

@@ -16,10 +16,11 @@
 //     in use is a whole number of quarter hours from UTC, so each quarter hour
 //     falls in exactly one of the reader's days.
 
-import { useState } from 'react';
+import { useState, type Ref } from 'react';
 import { ACCESS_LOG_DAYS, RECORD_FIRST_DAYS, type Level, type RecordSummary, type ShownDay } from '@/lib/share-rules';
 import type { DayViews } from '@/lib/share-kinds';
 import { formatDay, onDay } from '@/lib/format';
+import { Notice } from './TotalCaveats';
 
 /** "Sep 28", with the year only when it isn't this one, and "today" and
  *  "yesterday" (lib/format.ts formatDay), mid sentence unless `label` (a row's
@@ -114,7 +115,8 @@ export function endFor(choice: EndChoice, day: string, now: Date = new Date()): 
 
 /** The end choice: a select, and a date picker for "a date you choose", from
  *  today to two years from today (the server allows that, and a little more:
- *  SHARE_END_MAX_DAYS in lib/share-rules.ts). */
+ *  SHARE_END_MAX_DAYS in lib/share-rules.ts). One stack, so the date sits
+ *  close under the choice it belongs to. */
 export function EndPicker({
   saved,
   choice,
@@ -135,8 +137,8 @@ export function EndPicker({
   // season only in its months.
   const value = (choice === 'keep' && saved === null) || (choice === 'tax' && !tax) ? 'none' : choice;
   return (
-    <>
-      <label className="field end-picker" style={{ marginTop: 12 }}>
+    <div className="stack tight">
+      <label className="field end-picker">
         How long they can see it
         <select value={value} onChange={(e) => onChoice(e.target.value as EndChoice)}>
           {saved !== null && (
@@ -161,7 +163,7 @@ export function EndPicker({
           />
         </label>
       )}
-    </>
+    </div>
   );
 }
 
@@ -228,9 +230,10 @@ export function shownText(d: ShownDay, now: Date = new Date()): string {
  * RECORD_FIRST_DAYS first and the rest on "Show all" (fetched then), or, when
  * it has none, that nothing was recorded (never that nothing was shown: a
  * record only knows what it counted, and only since it began), or why it
- * can't be shown. `mine` is my own record (when what I share was shown to
- * them), which only I can clear, and only when it is unreadable; otherwise
- * theirs, of showings to me. `summary` is null while it loads.
+ * can't be shown, as a caution. `mine` is my own record (when what I share
+ * was shown to them), which only I can clear, and only when it is
+ * unreadable; otherwise theirs, of showings to me. `summary` is null while it
+ * loads. Its parts are laid out by the stack it is drawn in.
  */
 export function ShowingsRecord({
   who,
@@ -240,6 +243,7 @@ export function ShowingsRecord({
   failed,
   busy,
   onClear,
+  clearRef,
   onShowAll,
 }: {
   /** What I call them. */
@@ -251,21 +255,20 @@ export function ShowingsRecord({
   /** It couldn't be loaded. */
   failed: boolean;
   busy: boolean;
-  /** Clears my unreadable record (after confirming); absent when it can't be. */
+  /** Asks to clear my unreadable record (a level that confirms); absent when
+   *  it can't be. */
   onClear?: () => void;
+  /** Clear the record, for focus to come back to it after that level. */
+  clearRef?: Ref<HTMLButtonElement>;
   /** Asks for every day of it, when not all are here yet. */
   onShowAll: () => void;
 }) {
   const [all, setAll] = useState(false);
-  const note = (text: string) => (
-    <p className="stale-note" style={{ marginTop: 0 }}>
-      {text}
-    </p>
-  );
+  const note = (text: string) => <Notice level="caution">{text}</Notice>;
   if (!summary) {
     if (failed) return note('This record couldn’t be loaded. Try again later.');
     return (
-      <p className="panel-note" style={{ marginTop: 0 }} role="status">
+      <p className="helper" role="status">
         Loading…
       </p>
     );
@@ -274,14 +277,19 @@ export function ShowingsRecord({
     switch (summary.problem) {
       case 'unreadable':
         return mine ? (
-          <>
-            {note('This record can’t be read, so new showings aren’t being recorded. Clearing it starts a new one; nothing readable is lost.')}
-            {onClear && (
-              <button className="secondary" onClick={onClear} disabled={busy} style={{ marginTop: 10 }}>
-                Clear the record
-              </button>
-            )}
-          </>
+          // Its one action in it, as the list's notice of damaged records has.
+          <Notice level="caution">
+            <div className="stack tight">
+              <p>This record can’t be read, so new showings aren’t being recorded. Clearing it starts a new one; nothing readable is lost.</p>
+              {onClear && (
+                <div className="btn-row">
+                  <button type="button" ref={clearRef} className="btn secondary" onClick={onClear} disabled={busy}>
+                    Clear the record
+                  </button>
+                </div>
+              )}
+            </div>
+          </Notice>
         ) : (
           note(`${who}’s record of this can’t be read, so new showings aren’t being recorded.`)
         );
@@ -303,7 +311,7 @@ export function ShowingsRecord({
   if (summary.total_days === 0) {
     const recent = since !== null && Date.now() - Date.parse(since) < ACCESS_LOG_DAYS * 86_400_000;
     return (
-      <p className="panel-note" style={{ marginTop: 0 }}>
+      <p className="empty-note">
         {since === null ? 'Nothing recorded yet.' : recent ? `Nothing recorded since ${shortDate(since)}.` : `Nothing recorded in the last ${ACCESS_LOG_DAYS} days.`}
       </p>
     );
@@ -318,21 +326,24 @@ export function ShowingsRecord({
         ))}
       </ul>
       {waiting && (
-        <p className="panel-note" role="status">
+        <p className="helper" role="status">
           {failed ? 'The rest couldn’t be loaded. Try again later.' : 'Loading the rest…'}
         </p>
       )}
       {summary.total_days > RECORD_FIRST_DAYS && (
-        <button
-          className="link-btn"
-          aria-expanded={all}
-          onClick={() => {
-            if (!all && days.length < summary.total_days) onShowAll();
-            setAll(!all);
-          }}
-        >
-          {all ? 'Show fewer' : `Show all ${summary.total_days} days`}
-        </button>
+        <div className="btn-row">
+          <button
+            type="button"
+            className="btn ghost"
+            aria-expanded={all}
+            onClick={() => {
+              if (!all && days.length < summary.total_days) onShowAll();
+              setAll(!all);
+            }}
+          >
+            {all ? 'Show fewer' : `Show all ${summary.total_days} days`}
+          </button>
+        </div>
       )}
     </>
   );

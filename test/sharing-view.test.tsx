@@ -61,20 +61,20 @@ const panel = (data: any, opts: PanelOpts = {}) => {
       endChoice={opts.endChoice ?? (opts.current.expires_at ? 'keep' : 'none')}
       endDay={opts.endDay ?? ''}
       busy={false}
-      error={opts.error ?? ''}
-      notice=""
+      saveError={opts.error ?? ''}
+      notice={opts.notice ?? ''}
       onChoose={noop}
       onLabel={noop}
       onEndChoice={noop}
       onEndDay={noop}
       onSave={noop}
+      onCancel={noop}
       onRenew={noop}
       onPreview={noop}
       records={opts.records ?? null}
       recordsFailed={opts.recordsFailed ?? false}
       onShowAll={noop}
-      onClearRecord={noop}
-      onRemove={noop}
+      onAsk={noop}
     />
   );
 };
@@ -173,7 +173,8 @@ describe('Settings > Sharing, the list in place, and a person’s sheet', () => 
     const quiet = panel({ enabled: true, connections: [], accounts });
     expect(quiet).toContain('<div role="status"></div>');
     const done = panel({ enabled: true, connections: [], accounts }, { notice: 'Unblocked.' });
-    expect(done).toContain('<div role="status"><div class="notice done">');
+    // Focus can land on it, once a sheet that asked has gone with its button.
+    expect(done).toContain('<div role="status"><div class="notice done" tabindex="-1">');
     expect(text(done)).toContain('Unblocked.');
     const failed = panel({ enabled: true, connections: [], accounts }, { error: 'Something went wrong.' });
     expect(failed).toContain('<div class="notice critical" role="alert">');
@@ -210,13 +211,51 @@ describe('Settings > Sharing, the list in place, and a person’s sheet', () => 
 
   test('a connection: their introduction, each account with its level, remove and block', () => {
     const html = panel({ enabled: true, connections: [pat], accounts }, { current: pat, draft: { a: 'exists' } });
-    expect(html).toContain(`They introduced themselves as “Patricia”. Connected ${shortDate('2026-09-28')}.`);
+    expect(html).toContain(`<p class="helper">They introduced themselves as “Patricia”. Connected ${shortDate('2026-09-28')}.</p>`);
+    expect(html).not.toContain('Not who you meant to invite');
     expect(html).toContain('Pat can see 1 of your accounts');
     expect(html).toContain('Chase Checking ••1111');
     expect(html).toContain('<option value="exists" selected="">That it exists</option>');
     expect(html).toContain('>Remove<');
     expect(html).toContain('>Block<');
     expect(html).not.toContain('Create invite link');
+  });
+
+  // The sheet on the primitives (docs/design/guidelines.md): subheadings under
+  // the sheet's h2, helper text, Notices, rows for its actions, and Cancel
+  // and Save kept in view in its footer, never a button pair in the body.
+  test('a person’s sheet: h3 subheadings, What they see and Remove and Block as rows, Cancel then Save in its footer, and nothing on the classes they replace', () => {
+    const html = panel({ enabled: true, connections: [pat], accounts }, { current: pat, draft: { a: 'exists' }, records: recs() });
+    for (const h of ['What they can see', 'More than accounts', 'Shown to them', 'Shown to you']) expect(html).toContain(`<h3 class="section-label">${h}</h3>`);
+    // See what Pat sees opens the sheet's second level: a row with a chevron.
+    expect(html).toMatch(/<ul class="card list-rows"><li><button type="button" class="list-row" aria-haspopup="dialog"><span class="list-row-text"><span class="list-row-title">See what Pat sees<\/span><\/span><svg/);
+    // Remove and Block: rows in --neg that ask first, the last of the sheet's actions.
+    for (const w of ['Remove', 'Block'])
+      expect(html).toContain(
+        `<button type="button" class="list-row neg" aria-haspopup="dialog"><span class="list-row-text"><span class="list-row-title">${w}</span><span class="list-row-sub">Asks first.</span></span></button>`
+      );
+    expect(html.indexOf('Shown to you')).toBeLessThan(html.indexOf('>Remove<'));
+    // The footer, drawn in place outside a sheet: Cancel, then Save, and
+    // nothing else; the body has no Save of its own.
+    const footer = html.slice(html.indexOf('<div class="sheet-footer">'));
+    expect(footer).toBe('<div class="sheet-footer"><button type="button" class="btn secondary">Cancel</button><button type="button" class="btn">Save</button></div>');
+    expect(html.match(/>Save</g)).toHaveLength(1);
+    for (const old of ['panel-section', 'panel-note', 'stale-note', 'status-note', 'link-btn', 'button-pair', 'danger-outline', 'style=']) expect(html).not.toContain(old);
+    // The body's status region is there before anything is said in it.
+    expect(html).toContain('<div role="status"></div><label class="field">What you call them');
+  });
+
+  test('what a save did is a done line in the body’s status region; why Save failed is beside it in the footer, which it names', () => {
+    const done = panel({ enabled: true, connections: [pat], accounts }, { current: pat, notice: 'Saved.' });
+    expect(done).toMatch(/<div role="status"><div class="notice done" tabindex="-1"><svg[^]*?<span class="visually-hidden">Done: <\/span>Saved\.<\/div><\/div><\/div>/);
+    expect(done.slice(done.indexOf('<div class="sheet-footer">'))).not.toContain('Saved.');
+    const failed = panel({ enabled: true, connections: [pat], accounts }, { current: pat, error: 'That couldn’t be saved.' });
+    const footer = failed.slice(failed.indexOf('<div class="sheet-footer">'));
+    const id = /<div class="sheet-footer-note" id="([^"]+)"><div class="notice critical" role="alert">/.exec(footer)?.[1];
+    expect(id).toBeTruthy();
+    expect(footer).toContain('That couldn’t be saved.');
+    expect(footer).toContain(`<button type="button" class="btn" aria-describedby="${id}">Save</button>`);
+    expect(failed.slice(0, failed.indexOf('<div class="sheet-footer">'))).not.toContain('That couldn’t be saved.');
   });
 
   test('an account waiting for its balance is listed only where it is shared, to keep or end, and not counted as seen', () => {
@@ -232,6 +271,8 @@ describe('Settings > Sharing, the list in place, and a person’s sheet', () => 
     expect(html).toContain('Pat can see 1 of your accounts');
     expect(text(html)).toContain('Visa Waiting for its balance: shown to them again once it has one');
     // Only to keep at its level, or to end.
+    // Its own line under the name, as a class (no inline style).
+    expect(html).toContain('<span>Visa<span class="type-tag">Waiting for its balance: shown to them again once it has one</span></span>');
     const visa = html.slice(html.indexOf('What they see of My Bank Visa'), html.indexOf('</select>', html.indexOf('What they see of My Bank Visa')));
     expect(visa.match(/<option/g)).toHaveLength(2);
     expect(visa).toContain('<option value="none">Not shared</option>');
@@ -560,7 +601,10 @@ describe('a connection’s end, preview and records in the drawer', () => {
     expect(text(panel({ enabled: true, connections: [c], accounts }))).toContain(`Ended ${endLabel(past)} · since`);
     const html = panel({ enabled: true, connections: [c], accounts }, { current: c, draft: { a: 'exists' } });
     expect(text(html)).toContain(`Ended ${endLabel(past)}: Pat sees none of your accounts now. Your choices below are kept.`);
-    expect(html).toContain(`>Renew until ${endLabel(endAfterDays(RENEW_DAYS))}</button>`);
+    // Paused, and it needs the person: a caution, with Renew in it.
+    const ended = html.slice(html.indexOf('<div class="notice caution">'), html.indexOf('</button>', html.indexOf('<div class="notice caution">')) + 9);
+    expect(text(ended)).toContain(`Caution: Ended ${endLabel(past)}`);
+    expect(ended).toContain(`<button type="button" class="btn secondary">Renew until ${endLabel(endAfterDays(RENEW_DAYS))}</button>`);
     expect(html).toContain('<option value="exists" selected="">That it exists</option>');
     expect(text(html)).not.toContain('Pat can see 1 of your accounts');
   });
@@ -573,8 +617,13 @@ describe('a connection’s end, preview and records in the drawer', () => {
     expect(html).not.toContain('type="date"');
     const picking = panel({ enabled: true, connections: [pat], accounts }, { current: pat, endChoice: 'date' });
     expect(picking).toContain('type="date"');
-    expect(picking).toMatch(/<button disabled=""[^>]*>Save<\/button>/); // until a day is picked
-    expect(panel({ enabled: true, connections: [pat], accounts }, { current: pat, endChoice: 'date', endDay: '2026-12-31' })).toMatch(/<button style="[^"]*">Save<\/button>/);
+    // Save waits until a day is picked, and says so beside it, in the footer.
+    const waits = /<p class="helper sheet-footer-note" id="([^"]+)">To save, choose the last day they can see it\.<\/p>/.exec(picking)?.[1];
+    expect(waits).toBeTruthy();
+    expect(picking).toContain(`<button type="button" class="btn" disabled="" aria-describedby="${waits}">Save</button>`);
+    const picked = panel({ enabled: true, connections: [pat], accounts }, { current: pat, endChoice: 'date', endDay: '2026-12-31' });
+    expect(picked).toContain('<button type="button" class="btn">Save</button>');
+    expect(picked).not.toContain('sheet-footer-note');
   });
 
   test('a way to see exactly what they see', () => {
@@ -604,7 +653,7 @@ describe('a connection’s end, preview and records in the drawer', () => {
     const many = recs({ days: Array.from({ length: 5 }, (_, i) => day(`2026-09-0${8 - i}`, 1)), total_days: 8 });
     const long = panel({ enabled: true, connections: [pat], accounts }, { current: pat, records: many });
     expect(text(long).match(/Shown once/g)).toHaveLength(5);
-    expect(long).toContain('<button class="link-btn" aria-expanded="false">Show all 8 days</button>');
+    expect(long).toContain('<div class="btn-row"><button type="button" class="btn ghost" aria-expanded="false">Show all 8 days</button></div>');
     // Five or fewer in all: nothing more to show.
     expect(panel({ enabled: true, connections: [pat], accounts }, { current: pat, records })).not.toContain('Show all');
   });
@@ -637,6 +686,11 @@ describe('a connection’s end, preview and records in the drawer', () => {
     const damaged = shown(recs(problem('unreadable')));
     expect(damaged).toContain('This record can’t be read, so new showings aren’t being recorded. Clearing it starts a new one; nothing readable is lost.');
     expect(damaged).toContain('Clear the record');
+    // Each a caution, as before; Clear the record is a button in it (it asks first, in a level of the sheet).
+    const html = panel({ enabled: true, connections: [pat], accounts }, { current: pat, records: recs(problem('unreadable')) });
+    const caution = html.slice(html.indexOf('<div class="notice caution">'));
+    expect(text(caution)).toMatch(/^ ?Caution: This record can’t be read/);
+    expect(caution).toContain('<div class="btn-row"><button type="button" class="btn secondary">Clear the record</button></div>');
     const theirs = shown(recs(empty, problem('unreadable')));
     expect(theirs).toContain('Pat’s record of this can’t be read, so new showings aren’t being recorded.');
     const odd = shown(recs(problem('unrecognised')));
@@ -652,7 +706,11 @@ describe('a connection’s end, preview and records in the drawer', () => {
     for (const t of [theirs, odd, away, noId]) expect(t).not.toContain('Clear the record');
     // Never "nothing recorded" for a record that can't be shown.
     const toThem = (t: string) => t.slice(t.indexOf('Shown to them'), t.indexOf('Shown to you'));
-    const toMe = (t: string) => t.slice(t.indexOf('Shown to you'), t.indexOf('Connection Remove'));
+    // Up to the rows that end the sheet.
+    const toMe = (t: string) => {
+      expect(t.indexOf('Remove Asks first.')).toBeGreaterThan(t.indexOf('Shown to you'));
+      return t.slice(t.indexOf('Shown to you'), t.indexOf('Remove Asks first.'));
+    };
     for (const t of [damaged, odd, away, noId]) expect(toThem(t)).not.toContain('Nothing recorded');
     for (const t of [theirs, away, noId]) expect(toMe(t)).not.toContain('Nothing recorded');
     expect(toMe(damaged)).toContain('Nothing recorded');
