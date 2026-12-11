@@ -2,7 +2,7 @@
 
 // Deleting my account and all its data (lib/account-deletion.ts), on the
 // "Data & privacy" page of Clerk's account window (components/ProfileWindow.tsx),
-// from the account menu or Settings > Account.
+// opened from the account menu's Manage account (components/ClerkAccount.tsx).
 // Only with Clerk on. Asks for DELETE typed out;
 // the primary account is told why it can't be deleted here.
 //

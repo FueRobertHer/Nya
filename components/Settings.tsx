@@ -11,6 +11,8 @@
 
 import { useEffect, useRef, type ReactNode } from 'react';
 import type { SettingsSectionId, SettingsView } from '@/lib/dashboard-tab';
+import EmptyState from './EmptyState';
+import type { RowBadge } from './settings-rows';
 
 // The ids and what the address holds are in lib/dashboard-tab.ts, which the
 // server reads too.
@@ -33,6 +35,9 @@ export type SettingsSection = {
   title: string;
   /** One line under the title in the list: what is inside. */
   sub: string;
+  /** In the sub line's place, when the section needs the person
+   *  (components/settings-rows.ts). */
+  badge?: RowBadge;
   content: ReactNode;
 };
 
@@ -45,6 +50,39 @@ const LEFT = 'm15 18-6-6 6-6';
 const RIGHT = 'm9 18 6-6-6-6';
 /** The bar's arrow back (to the list, or out of Settings). */
 export const BACK_ARROW = chevron(LEFT);
+
+/** Settings > Connections when it has no card to list
+ *  (components/settings-rows.ts connectionsShown). 'on-accounts': every
+ *  connection has its card on the Accounts tab, which it goes to. 'none': no
+ *  connection at all, so it offers the first, in the Add account sheet,
+ *  opened over Settings. */
+export function ConnectionsEmpty({ kind, onGoToAccounts, onAdd }: { kind: 'on-accounts' | 'none'; onGoToAccounts: () => void; onAdd: () => void }) {
+  if (kind === 'none')
+    return (
+      <section className="card" aria-labelledby="connections-empty-title">
+        <EmptyState
+          heading="h2"
+          id="connections-empty-title"
+          title="No bank connections yet"
+          line="Connect a bank to keep its balances and transactions up to date on their own."
+          action={{ label: 'Add an account', onSelect: onAdd, opens: true }}
+        />
+      </section>
+    );
+  return (
+    <section className="card stack" aria-labelledby="connections-on-accounts-title">
+      <div className="card-header">
+        <h2 id="connections-on-accounts-title">Bank connections</h2>
+      </div>
+      <p className="helper">All your bank connections are on the Accounts tab.</p>
+      <div className="btn-row">
+        <button type="button" className="btn secondary" onClick={onGoToAccounts}>
+          Go to Accounts
+        </button>
+      </div>
+    </section>
+  );
+}
 
 export function SettingsScreen({
   view,
@@ -93,7 +131,7 @@ export function SettingsScreen({
               <button className="list-row" onClick={() => go(s.id)}>
                 <span className="list-row-text">
                   <span className="list-row-title">{s.title}</span>
-                  <span className="list-row-sub">{s.sub}</span>
+                  <span className="list-row-sub">{s.badge ? <span className={s.badge.tone ? `badge ${s.badge.tone}` : 'badge'}>{s.badge.text}</span> : s.sub}</span>
                 </span>
                 {chevron(RIGHT)}
               </button>
