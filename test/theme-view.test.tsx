@@ -67,6 +67,7 @@ const { act } = React;
 for (const k of Object.keys(require.cache)) if (/react-dom[\\/](?:client\.js|cjs[\\/]react-dom-client\.)/.test(k)) delete require.cache[k];
 const { createRoot } = trackRoots(require('react-dom/client') as typeof import('react-dom/client'));
 const { ThemeCard } = await import('@/components/ThemeCard');
+const { THEME_CHOICES, themeLabel } = await import('@/components/theme');
 
 // What the browser holds: the cookies written, and the metas the layout sent.
 const written: string[] = [];
@@ -119,6 +120,15 @@ describe('the Theme card', () => {
     expect(v.radios().map((b) => b.getAttribute('tabindex'))).toEqual(['0', '-1', '-1']);
     expect(v.host.textContent).toContain('kept on this device');
     v.unmount();
+  });
+
+  test('its names are the ones the Settings list says for Preferences', () => {
+    expect(THEME_CHOICES.map((c) => c.label)).toEqual(['System', 'Dark', 'Light']);
+    expect([themeLabel(null), themeLabel('dark'), themeLabel('light')]).toEqual(['System', 'Dark', 'Light']);
+    // The card takes them from there, never its own copy.
+    const card = readFileSync(join(import.meta.dir, '..', 'components', 'ThemeCard.tsx'), 'utf8');
+    expect(card).toContain("import { THEME_CHOICES as CHOICES, setTheme, useTheme } from './theme';");
+    expect(card).not.toContain("label: 'System'");
   });
 
   test('Light: kept in the cookie for a year, drawn at once, and the chrome told', () => {

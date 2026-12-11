@@ -7,14 +7,8 @@
 
 import { useRef, type KeyboardEvent } from 'react';
 import { segmentKey } from './ActivityBar';
-import { setTheme, useTheme } from './theme';
+import { THEME_CHOICES as CHOICES, setTheme, useTheme } from './theme';
 import type { ThemeChoice } from '@/lib/theme';
-
-const CHOICES: { value: ThemeChoice | null; label: string }[] = [
-  { value: null, label: 'System' },
-  { value: 'dark', label: 'Dark' },
-  { value: 'light', label: 'Light' },
-];
 
 export function ThemeCard({ onChanged }: { onChanged?: () => void }) {
   const theme = useTheme();

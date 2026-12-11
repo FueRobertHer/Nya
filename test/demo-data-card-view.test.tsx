@@ -26,7 +26,9 @@ describe('DemoDataView', () => {
   test('says why, offers the scenarios with the account’s own chosen, and the reset', () => {
     const html = view(INFO);
     expect(html).toContain('<h2>Demo data</h2>');
-    expect(html).toContain('can’t bring a download back');
+    // Where a demo account reads about itself: Settings has no Account
+    // section with Clerk, so this says it can't be deleted too.
+    expect(html).toContain('so it can’t be deleted or bring a download back.');
     expect(html).toContain('<option value="household" selected="">Two-income household</option>');
     expect(html).toContain('Two incomes and a child.');
     expect(html).toMatch(/<button type="button" class="btn secondary">Reset demo data<\/button>/);

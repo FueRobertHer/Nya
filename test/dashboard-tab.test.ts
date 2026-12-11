@@ -67,6 +67,16 @@ describe('Settings in the address', () => {
     expect(parseSettings({ settings: 'sharing' })).toBe('sharing');
   });
 
+  test('Account is offered only without Clerk, whose account menu holds it all: with it the address opens the list', () => {
+    expect(parseSettings({ settings: 'account' }, { account: false })).toBe('list');
+    expect(parseSettings({ settings: 'data' }, { account: false })).toBe('data');
+    expect(parseSettings({ settings: 'account' }, { sharing: false, account: true })).toBe('account');
+    expect(parseSettings({ settings: 'account' })).toBe('account');
+    // As the page passes it with Clerk: Sharing, never Account.
+    expect(parseSettings({ settings: 'account' }, { sharing: true, account: false })).toBe('list');
+    expect(parseSettings({ settings: 'sharing' }, { sharing: true, account: false })).toBe('sharing');
+  });
+
   test('Admin is offered only to the admin: for anyone else, or while who it is isn’t known, the address opens the list', () => {
     expect(parseSettings({ settings: 'admin' }, { admin: false })).toBe('list');
     expect(parseSettings({ settings: 'account' }, { admin: false })).toBe('account');
@@ -101,12 +111,13 @@ describe('where it is read and written', () => {
     const page = read('app/page.tsx');
     expect(page).toContain('const params = await searchParams;');
     expect(page).toContain('const tab = parseTab(params);');
-    // Sharing only where there is Clerk to share between people; Admin only
-    // for the admin: without Clerk the one person, with it read again once
-    // who is signed in is known, so the app loading has no Admin row.
-    expect(page).toContain('const settings = parseSettings(params, { sharing: clerkEnabled(), admin: !clerkEnabled() });');
+    // Sharing only where there is Clerk to share between people, Account
+    // only without it; Admin only for the admin: without Clerk the one
+    // person, with it read again once who is signed in is known, so the app
+    // loading has no Admin row.
+    expect(page).toContain('const settings = parseSettings(params, { sharing: clerkEnabled(), account: !clerkEnabled(), admin: !clerkEnabled() });');
     expect(page).toContain('<AppLoading account="clerk" tab={tab} settings={settings} />');
-    expect(page).toContain('const settings = parseSettings(params, { sharing: true, admin });');
+    expect(page).toContain('const settings = parseSettings(params, { sharing: true, account: false, admin });');
     expect(page.match(/initialTab=\{tab\} initialSettings=\{settings\}/g)?.length).toBe(2);
     // Whether the ops routes are open goes to the admin alone.
     expect(page).toContain('adminOps={admin ? await adminOps() : null}');
@@ -121,7 +132,7 @@ describe('where it is read and written', () => {
     expect(dashboard).toContain('}, [tab, settings]);');
     expect(dashboard).not.toContain('pushState');
     // The address it came with is read before anything writes over it.
-    const read1 = dashboard.indexOf('setSettings(parseSettings(query, { sharing: clerk, admin }));');
+    const read1 = dashboard.indexOf('setSettings(parseSettings(query, { sharing: clerk, account: !clerk, admin }));');
     const write = dashboard.indexOf('const href = settingsHref(');
     expect(read1).toBeGreaterThan(-1);
     expect(read1).toBeLessThan(write);

@@ -6,6 +6,7 @@ import { clientFlags, flagsNameAccounts, flagWho, opsOpenCached, type ClientFlag
 import type { OpsOpen } from '@/lib/flag-view';
 import type { ContainerId } from '@/lib/containers';
 import { parseSettings, parseTab, type Tab } from '@/lib/dashboard-tab';
+import { isDemoUser } from '@/lib/demo';
 import { lawAttention, type LawAttention } from '@/lib/law-card';
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ [key: string]: string | string[] | undefined }> }) {
@@ -16,7 +17,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ [
   // with it, so SignedInHome reads it again once they are).
   const params = await searchParams;
   const tab = parseTab(params);
-  const settings = parseSettings(params, { sharing: clerkEnabled(), admin: !clerkEnabled() });
+  const settings = parseSettings(params, { sharing: clerkEnabled(), account: !clerkEnabled(), admin: !clerkEnabled() });
   // Without Clerk there is one person, who is the admin (lib/admin-items.ts), so
   // nothing more is read about who it is. The feature switches come with the
   // page's other server values (lib/flag-read.ts clientFlags): whether to offer
@@ -90,6 +91,8 @@ async function SignedInHome({ tab, params }: { tab: Tab; params: { [key: string]
   // Evaluated for this account here, so the browser gets booleans alone; with
   // no container known, only Everyone and the variables count.
   const flags = await clientFlags(flagWho(container, userId ?? null, { admin }));
-  const settings = parseSettings(params, { sharing: true, admin });
-  return <Dashboard clerk viewer={userId ?? undefined} admin={admin} flags={flags} initialTab={tab} initialSettings={settings} adminOps={admin ? await adminOps() : null} adminLaw={admin ? adminLaw() : null} />;
+  const settings = parseSettings(params, { sharing: true, account: false, admin });
+  // A shared demo account (lib/demo.ts), for what Settings' Your data row lists.
+  const demo = !!userId && isDemoUser(userId);
+  return <Dashboard clerk viewer={userId ?? undefined} admin={admin} demo={demo} flags={flags} initialTab={tab} initialSettings={settings} adminOps={admin ? await adminOps() : null} adminLaw={admin ? adminLaw() : null} />;
 }
