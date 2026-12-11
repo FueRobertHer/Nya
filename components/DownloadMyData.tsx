@@ -29,8 +29,14 @@
 // dashboard shows; any format can be protected with a passphrase, typed
 // twice, sent with the request and kept nowhere: the fields are emptied once
 // the file is saved, as the password is.
+//
+// A CARD, OR INSIDE ANOTHER. On its own it is a Settings card with its
+// heading. Bring back a download (components/RestoreCard.tsx) offers it
+// before an undo or a forget, `embedded`: the form alone, with no card and no
+// heading of its own, so that card's heading stays its only one. The format
+// radios' name is the page's own (useId), as both can be on one page.
 
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useReverification } from '@clerk/nextjs';
 import { isReverificationCancelledError } from '@clerk/nextjs/errors';
 import { DOWNLOADS_PER_WINDOW } from '@/lib/download-limit';
@@ -38,6 +44,8 @@ import { localDate } from '@/lib/local-date';
 import { FORMAT_LABELS, OPEN_DOWNLOAD_PATH, ofxFilename, type DownloadFormat } from '@/lib/download-options';
 import { OfxAccountPicker, PassphraseFields, chosenAccount, passphraseHint, type DownloadAccount } from './DownloadOptions';
 import { Notice } from './TotalCaveats';
+import { Why } from './Why';
+import RadioRows from './RadioRows';
 
 export type Format = DownloadFormat;
 
@@ -286,17 +294,20 @@ function useDownload(accounts: readonly DownloadAccount[]) {
   return { view, password, setPassword, setPhase, request, run };
 }
 
-function WithClerk({ accounts }: { accounts: readonly DownloadAccount[] }) {
+type Shared = { accounts: readonly DownloadAccount[]; embedded: boolean };
+
+function WithClerk({ accounts, embedded }: Shared) {
   const d = useDownload(accounts);
   const verified = useReverification((request: DownloadRequest) => requestFile(request, null, d.setPhase));
-  return <DownloadMyDataView {...d.view} needsPassword={false} password="" onPassword={() => {}} onDownload={() => d.run(() => verified(d.request()))} />;
+  return <DownloadMyDataView {...d.view} embedded={embedded} needsPassword={false} password="" onPassword={() => {}} onDownload={() => d.run(() => verified(d.request()))} />;
 }
 
-function WithPassword({ accounts }: { accounts: readonly DownloadAccount[] }) {
+function WithPassword({ accounts, embedded }: Shared) {
   const d = useDownload(accounts);
   return (
     <DownloadMyDataView
       {...d.view}
+      embedded={embedded}
       needsPassword
       password={d.password}
       onPassword={d.setPassword}
@@ -307,9 +318,10 @@ function WithPassword({ accounts }: { accounts: readonly DownloadAccount[] }) {
 
 /** `clerk`: whether sign-in is Clerk's (lib/auth-mode.ts). Clerk's hook only
  *  works inside its provider, which exists only then. `accounts`: what an
- *  OFX statement can be of, from the dashboard. */
-export default function DownloadMyData({ clerk, accounts = [] }: { clerk: boolean; accounts?: readonly DownloadAccount[] }) {
-  return clerk ? <WithClerk accounts={accounts} /> : <WithPassword accounts={accounts} />;
+ *  OFX statement can be of, from the dashboard. `embedded`: the form alone,
+ *  inside another card (see the header). */
+export default function DownloadMyData({ clerk, accounts = [], embedded = false }: { clerk: boolean; accounts?: readonly DownloadAccount[]; embedded?: boolean }) {
+  return clerk ? <WithClerk accounts={accounts} embedded={embedded} /> : <WithPassword accounts={accounts} embedded={embedded} />;
 }
 
 export function DownloadMyDataView({
@@ -329,6 +341,7 @@ export function DownloadMyDataView({
   onPassphrase = () => {},
   confirm = '',
   onConfirm = () => {},
+  embedded = false,
 }: {
   format: Format;
   onFormat: (f: Format) => void;
@@ -346,44 +359,51 @@ export function DownloadMyDataView({
   onPassphrase?: (s: string) => void;
   confirm?: string;
   onConfirm?: (s: string) => void;
+  /** The form alone, with no card and no heading (see the header). */
+  embedded?: boolean;
 }) {
+  const group = useId();
   const busy = phase.kind === 'confirming' || phase.kind === 'preparing' || phase.kind === 'receiving';
   // With the shared password there are no people, so no sharing to include.
   const sharing = !needsPassword;
   // What is still missing before the file can be asked for.
   const blocked =
     (needsPassword && !password) || (format === 'ofx' && !chosenAccount(accounts, accountId)) || (protect && passphraseHint(passphrase, confirm) !== null);
-  return (
-    <div className="card download-card">
-      <div className="inst-header">
-        <div className="inst-name">Download my data</div>
-      </div>
-      <p className="panel-note">
-        A copy of what Nya keeps for you: your accounts and their balance history (recorded and estimated days marked),
-        every transaction with your own categories and merchant names, investment transactions, budgets, goals and
-        account links{sharing ? ', and what you share' : ''}. Unless you protect it with a passphrase, the file isn’t
-        encrypted, so keep it somewhere safe.
+  const form = (
+    <>
+      {/* One line; what the file holds and leaves out is behind "Why". */}
+      <p className="helper">
+        A copy of what Nya keeps for you, in a file that isn’t encrypted unless you protect it with a passphrase, so keep it somewhere safe.
       </p>
-      <p className="panel-note">
-        Left out: the access tokens Nya uses to reach your banks through Plaid (credentials, not your data, and they
-        only work for Nya), and the app’s own machinery, such as caches and counters. The file lists everything it
-        leaves out, and why.
+      <Why label="What is included and left out">
+        <p>
+          In it: your accounts and their balance history (recorded and estimated days marked), every transaction with your own categories and merchant names, investment
+          transactions, budgets, goals and account links{sharing ? ', and what you share' : ''}.
+        </p>
+        <p>
+          Left out: the access tokens Nya uses to reach your banks through Plaid (credentials, not your data, and they only work for Nya), and the app’s own machinery, such as
+          caches and counters. The file lists everything it leaves out, and why.
+        </p>
+      </Why>
+      {/* In view whether or not this download is protected: for one saved before. */}
+      <p className="helper">
+        Open a file you protected on <a href={OPEN_DOWNLOAD_PATH}>Open a protected download</a>.
       </p>
 
-      <fieldset className="download-formats" disabled={busy}>
-        <legend className="section-label">Format</legend>
-        {formatsFor(sharing).map((f) => (
-          <label key={f.value} className="download-format">
-            <input type="radio" name="download-format" value={f.value} checked={format === f.value} onChange={() => onFormat(f.value)} />
-            <span>
-              <span className="download-format-name">{f.label}</span>
-              <span className="download-format-note">{f.note}</span>
-            </span>
-          </label>
-        ))}
-      </fieldset>
-
-      {format === 'ofx' && <OfxAccountPicker accounts={accounts} value={accountId} onChange={onAccount} disabled={busy} />}
+      {/* The OFX statement's account is that choice's own field, under its row. */}
+      <RadioRows
+        legend="Format"
+        name={`download-format-${group}`}
+        options={formatsFor(sharing).map((f) => ({
+          value: f.value,
+          name: f.label,
+          note: f.note,
+          detail: f.value === 'ofx' ? <OfxAccountPicker accounts={accounts} value={accountId} onChange={onAccount} disabled={busy} /> : undefined,
+        }))}
+        value={format}
+        onChange={(v) => onFormat(v as Format)}
+        disabled={busy}
+      />
 
       <PassphraseFields
         on={protect}
@@ -410,62 +430,70 @@ export function DownloadMyDataView({
           />
         </label>
       ) : (
-        <p className="panel-note">If you haven’t signed in within the last few minutes, you’ll be asked to confirm it’s you first.</p>
+        <p className="helper">If you haven’t signed in within the last few minutes, you’ll be asked to confirm it’s you first.</p>
       )}
 
-      <button onClick={onDownload} disabled={busy || blocked}>
-        {busy ? 'Preparing…' : 'Download'}
-      </button>
-
-      <div className="stack tight">
-        <div aria-live="polite">
-          {phase.kind === 'confirming' && <p className="panel-note">Confirm it’s you in the window that opened.</p>}
-          {phase.kind === 'preparing' && (
-            <p className="panel-note">Preparing your file. Everything is read and decrypted first, so this can take a few seconds.</p>
-          )}
-          {phase.kind === 'receiving' && (
-            <p className="panel-note">
-              Downloading… {formatBytes(phase.bytes)} of {formatBytes(phase.total)}
-            </p>
-          )}
-          {phase.kind === 'done' && (
-            <>
-              <p className="status-note">
-                Saved {phase.filename} ({formatBytes(phase.bytes)}).
-              </p>
-              {phase.protected && (
-                <p className="panel-note">
-                  It is protected with your passphrase. Open it on <a href={OPEN_DOWNLOAD_PATH}>Open a protected download</a>{' '}
-                  or with the age app.
-                </p>
-              )}
-              {phase.incomplete.length > 0 && (
-                <p className="stale-note">
-                  This file is incomplete: some of what Nya keeps for you could not be read, so it isn’t in the file. What’s
-                  missing is below. Nothing was changed.
-                </p>
-              )}
-              {phase.notes.map((n, i) => (
-                <p key={i} className="stale-note">
-                  {n}
-                </p>
-              ))}
-            </>
-          )}
-        </div>
-        {phase.kind === 'error' && (
-          <Notice level="critical" role="alert">
-            {phase.message}
-          </Notice>
-        )}
+      <div className="btn-row">
+        <button type="button" className="btn" onClick={onDownload} disabled={busy || blocked}>
+          {busy ? 'Preparing…' : 'Download'}
+        </button>
       </div>
 
-      <p className="panel-note">
+      {/* Always on the page, so its words are announced when they come; it
+          takes no room in the stack while it says nothing. */}
+      <div className="stack tight" aria-live="polite">
+        {phase.kind === 'confirming' && <p className="helper">Confirm it’s you in the window that opened.</p>}
+        {phase.kind === 'preparing' && <p className="helper">Preparing your file. Everything is read and decrypted first, so this can take a few seconds.</p>}
+        {phase.kind === 'receiving' && (
+          <p className="helper">
+            Downloading… {formatBytes(phase.bytes)} of {formatBytes(phase.total)}
+          </p>
+        )}
+        {phase.kind === 'done' && (
+          <>
+            <Notice level="done">
+              Saved {phase.filename} ({formatBytes(phase.bytes)}).
+            </Notice>
+            {phase.protected && (
+              <p className="helper">
+                It is protected with your passphrase. Open it on <a href={OPEN_DOWNLOAD_PATH}>Open a protected download</a> or with the age app.
+              </p>
+            )}
+            {phase.incomplete.length > 0 && (
+              <Notice level="caution">
+                This file is incomplete: some of what Nya keeps for you could not be read, so it isn’t in the file. What’s missing is below. Nothing was changed.
+              </Notice>
+            )}
+            {phase.notes.map((n, i) => (
+              <Notice key={i} level="caution">
+                {n}
+              </Notice>
+            ))}
+          </>
+        )}
+      </div>
+      {phase.kind === 'error' && (
+        <Notice level="critical" role="alert">
+          {phase.message}
+        </Notice>
+      )}
+
+      <p className="helper">
         Up to {DOWNLOADS_PER_WINDOW} downloads an hour.{' '}
         <a href={FORMAT_GUIDE} target="_blank" rel="noreferrer">
           What each field means
         </a>
       </p>
+    </>
+  );
+  return embedded ? (
+    <div className="download-card stack">{form}</div>
+  ) : (
+    <div className="card stack download-card">
+      <div className="card-header">
+        <h2>Download my data</h2>
+      </div>
+      {form}
     </div>
   );
 }

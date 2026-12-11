@@ -144,9 +144,10 @@ describe('Your data, in words', () => {
     expect(hidden).not.toContain(MASK);
   });
 
-  test('the entry in Settings: the way to Your data, and no admin page, which Settings > Admin reaches', () => {
+  test('the entry in Settings: a card with its heading, one line, and the way to Your data as a button; no admin page, which Settings > Admin reaches', () => {
     const entry = renderToStaticMarkup(<InventoryEntry />);
-    expect(entry).toContain('href="/your-data"');
+    expect(entry).toMatch(/^<div class="card stack"><div class="card-header"><h2>Your data<\/h2><\/div><p class="helper">/);
+    expect(entry).toContain('<div class="btn-row"><a class="btn secondary" href="/your-data">See what Nya keeps</a></div>');
     expect(entry).not.toContain('/admin');
   });
 });

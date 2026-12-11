@@ -23,7 +23,13 @@
 // REVOKING one asks first, and takes effect on its next request. A token whose
 // record can't be read doesn't work; one with damaged bytes can be removed
 // once the person confirms, and one saved by another version of Nya is only
-// named (lib/repo.ts: never offered for removal).
+// named (lib/repo.ts: never offered for removal). Both are cautions.
+//
+// A card on the primitives: its heading with how many tokens it holds, one
+// line, and what to keep in mind (secrecy, sign-out, the limits) behind
+// "Why". What it can do is radio rows (components/RadioRows.tsx), each
+// choice beyond reading described by the warning about changes too, which is
+// said in a live region after the rows as soon as one is picked.
 
 import { useCallback, useEffect, useId, useState, type ReactNode } from 'react';
 import { useReverification } from '@clerk/nextjs';
@@ -31,8 +37,10 @@ import { isReverificationCancelledError } from '@clerk/nextjs/errors';
 import { Sheet } from './Sheet';
 import ApiChanges from './ApiChanges';
 import { CHANGES_KEEP_DAYS, DEMO_REFUSAL, LABEL_MAX, MAX_TOKENS, REQUESTS_PER_MINUTE, type Access } from '@/lib/api-limits';
-import { formatInstantDay } from '@/lib/format';
+import { formatInstantDay, plainNumber } from '@/lib/format';
 import { Notice } from './TotalCaveats';
+import { Why } from './Why';
+import RadioRows from './RadioRows';
 
 export type TokenInfo = { id: string; label: string; hint: string; created_at: string; last_used_at: string | null; access?: Access };
 
@@ -261,7 +269,10 @@ export function ApiTokensView({
   const [revokeError, setRevokeError] = useState<string | null>(null);
   const [copied, setCopied] = useState<'token' | 'config' | null>(null);
   const site = origin ?? (typeof window === 'undefined' ? '' : window.location.origin);
-  const atLimit = list.kind === 'ready' && list.tokens.length + list.unreadable.length + list.unrecognised.length >= list.limit;
+  // Every token this account holds, as the server counts them toward the
+  // limit: those that can't be read, or are another version's, too.
+  const held = list.kind === 'ready' ? list.tokens.length + list.unreadable.length + list.unrecognised.length : 0;
+  const atLimit = list.kind === 'ready' && held >= list.limit;
   const writes = list.kind === 'ready' && list.writes === true;
   const canCreate = list.kind === 'ready' && !atLimit && !busy && label.trim().length > 0 && (!needsPassword || password.length > 0);
 
@@ -280,45 +291,43 @@ export function ApiTokensView({
     else setRevoking(null);
   };
 
+  const signingOut = needsPassword
+    ? 'Signing out everywhere, or changing the app password, doesn’t revoke tokens. Turning on sign-in accounts does: make new ones once you sign in.'
+    : 'Signing out everywhere doesn’t revoke tokens.';
+
   return (
-    <div className="card api-tokens-card">
-      <div className="stack tight">
-        <div className="inst-header">
-          <div className="inst-name">API tokens</div>
-        </div>
+    <div className="card stack">
+      <div className="card-header">
+        <h2>API tokens</h2>
+        {held > 0 && <span className="badge">{plainNumber(held)}</span>}
+      </div>
+      <p className="helper">A token lets a program you choose read your data: a script, a dashboard, or an AI assistant through Nya’s MCP server.</p>
+      <Why label="Security and limits">
         {writes ? (
-          <p className="panel-note">
-            A token lets a program you choose read your data: a script, a dashboard, or an AI assistant through Nya’s MCP
-            server. It reads only what the <a href="/developers">developer page</a> lists, and changes nothing unless you
-            choose, when you make it, that it may update balances or make changes. Anyone holding it can do all it can, so
-            keep it secret, and revoke any you no longer use.{' '}
-            {needsPassword
-              ? 'Signing out everywhere, or changing the app password, doesn’t revoke tokens. Turning on sign-in accounts does: make new ones once you sign in.'
-              : 'Signing out everywhere doesn’t revoke tokens.'}
+          <p>
+            It reads only what the <a href="/developers">developer page</a> lists, and changes nothing unless you choose, when you make it, that it may update balances or make
+            changes. Anyone holding it can do all it can, so keep it secret, and revoke any you no longer use. {signingOut}
           </p>
         ) : (
-        <p className="panel-note">
-          A token lets a program you choose read your data: a script, a dashboard, or an AI assistant through Nya’s MCP
-          server. It can’t change anything, and reads only what the <a href="/developers">developer page</a> lists. Anyone
-          holding it can read all of that, so keep it secret, and revoke any you no longer use.{' '}
-          {needsPassword
-            ? 'Signing out everywhere, or changing the app password, doesn’t revoke tokens. Turning on sign-in accounts does: make new ones once you sign in.'
-            : 'Signing out everywhere doesn’t revoke tokens.'}
+          <p>
+            It can’t change anything, and reads only what the <a href="/developers">developer page</a> lists. Anyone holding it can read all of that, so keep it secret, and
+            revoke any you no longer use. {signingOut}
+          </p>
+        )}
+        <p>
+          Up to {MAX_TOKENS} tokens, and {REQUESTS_PER_MINUTE} requests a minute each.
         </p>
-        )}
+      </Why>
 
-        {list.kind === 'loading' && <p className="panel-note">Loading your tokens…</p>}
-        {list.kind === 'error' && (
-          <Notice level="critical" role="alert">
-            {list.message}
-          </Notice>
-        )}
-      </div>
+      {list.kind === 'loading' && <p className="helper">Loading your tokens…</p>}
+      {list.kind === 'error' && (
+        <Notice level="critical" role="alert">
+          {list.message}
+        </Notice>
+      )}
       {list.kind === 'ready' && (
         <>
-          {list.tokens.length === 0 && list.unreadable.length === 0 && list.unrecognised.length === 0 && (
-            <p className="empty-note">No tokens yet.</p>
-          )}
+          {held === 0 && <p className="empty-note">No tokens yet.</p>}
           {list.tokens.length > 0 && (
             <ul className="api-token-list">
               {list.tokens.map((t) => (
@@ -338,28 +347,28 @@ export function ApiTokensView({
             </ul>
           )}
           {list.unreadable.map((id) => (
-            <div key={id} className="stale-note api-token-problem">
+            <Notice key={id} level="caution">
               A token’s record couldn’t be read, so that token doesn’t work.{' '}
-              <button className="link-btn danger-link" onClick={() => setRevoking({ id, label: 'the token that can’t be read', unreadable: true })}>
+              <button type="button" className="btn ghost" onClick={() => setRevoking({ id, label: 'the token that can’t be read', unreadable: true })}>
                 Delete it
               </button>
-            </div>
+            </Notice>
           ))}
           {list.unrecognised.length > 0 && (
-            <p className="stale-note">
-              {list.unrecognised.length === 1 ? 'A token was' : `${list.unrecognised.length} tokens were`} saved by another version of Nya, which
-              this one can’t read, so {list.unrecognised.length === 1 ? 'it doesn’t' : 'they don’t'} work here. Nothing was changed.
-            </p>
+            <Notice level="caution">
+              {list.unrecognised.length === 1 ? 'A token was' : `${list.unrecognised.length} tokens were`} saved by another version of Nya, which this one can’t read, so{' '}
+              {list.unrecognised.length === 1 ? 'it doesn’t' : 'they don’t'} work here. Nothing was changed.
+            </Notice>
           )}
         </>
       )}
 
       {made ? (
-        <div className="api-token-made" aria-live="polite">
-          <p className="status-note">
+        <div className="stack tight" aria-live="polite">
+          <Notice level="done">
             Made “{made.info.label}”{writes && made.info.access && made.info.access !== 'read' ? `, which ${made.info.access === 'write' ? 'reads and makes changes' : 'updates balances'}` : ''}. Copy it now: Nya
             keeps only a hash of it, so it can’t show it again.
-          </p>
+          </Notice>
           <div className="invite-link">
             <input readOnly value={made.token} aria-label="API token" onFocus={(e) => e.target.select()} />
             <button
@@ -371,14 +380,14 @@ export function ApiTokensView({
               {copied === 'token' ? 'Copied' : 'Copy'}
             </button>
           </div>
-          <p className="panel-note">
-            Send it as <code>Authorization: Bearer</code> and the token, to <code>{site}/api/v1/…</code>. For an MCP client
-            that takes a server’s address and headers:
+          <p className="helper">
+            Send it as <code>Authorization: Bearer</code> and the token, to <code>{site}/api/v1/…</code>. For an MCP client that takes a server’s address and headers:
           </p>
           <textarea className="api-token-config" readOnly rows={9} value={mcpConfig(site, made.token)} aria-label="MCP client configuration" onFocus={(e) => e.target.select()} />
-          <div className="button-pair">
+          <div className="btn-row">
             <button
-              className="secondary"
+              type="button"
+              className="btn secondary"
               onClick={async (e) => {
                 const field = e.currentTarget.parentElement?.previousElementSibling as HTMLTextAreaElement | null;
                 if (await copy(mcpConfig(site, made.token), field)) copied2s('config');
@@ -386,17 +395,19 @@ export function ApiTokensView({
             >
               {copied === 'config' ? 'Copied' : 'Copy configuration'}
             </button>
-            <button onClick={() => setMade(null)}>Done</button>
+            <button type="button" className="btn" onClick={() => setMade(null)}>
+              Done
+            </button>
           </div>
         </div>
       ) : (
         list.kind === 'ready' && (
-          <div className="api-token-new">
+          <div className="stack">
             {list.demo ? (
               // Said before anything is filled in, as the server would refuse it.
               <Notice level="info">{DEMO_REFUSAL}</Notice>
             ) : atLimit ? (
-              <p className="panel-note">You have the most tokens you can ({list.limit}). Revoke one you no longer use to make another.</p>
+              <p className="helper">You have the most tokens you can ({list.limit}). Revoke one you no longer use to make another.</p>
             ) : (
               <>
                 <label className="field">
@@ -404,35 +415,31 @@ export function ApiTokensView({
                   <input value={label} maxLength={LABEL_MAX} onChange={(e) => setLabel(e.target.value)} placeholder="Claude, Raycast, my dashboard" disabled={busy} />
                 </label>
                 {writes && (
-                  <fieldset className="lifecycle-choices api-access-choices" disabled={busy}>
-                    <legend className="section-label">What it can do</legend>
-                    {ACCESS_CHOICES.map((c) => (
-                      <label key={c.value} className="lifecycle-choice api-access-choice">
-                        <input
-                          type="radio"
-                          name="api-token-access"
-                          value={c.value}
-                          checked={access === c.value}
-                          onChange={() => setAccess(c.value)}
-                          aria-describedby={c.value === 'read' ? `api-access-${c.value}` : `api-access-${c.value} api-access-warning`}
-                        />
-                        <span>
-                          <span className="lifecycle-choice-name">{c.name}</span>
-                          <span className="lifecycle-choice-note" id={`api-access-${c.value}`}>
-                            {c.note}
-                          </span>
-                        </span>
-                      </label>
-                    ))}
+                  <>
+                    <RadioRows
+                      legend="What it can do"
+                      name="api-token-access"
+                      options={ACCESS_CHOICES.map((c) => ({
+                        value: c.value,
+                        name: c.name,
+                        note: c.note,
+                        noteId: `api-access-${c.value}`,
+                        // Each choice beyond reading is described by the warning too.
+                        describedBy: c.value === 'read' ? undefined : 'api-access-warning',
+                      }))}
+                      value={access}
+                      onChange={(v) => setAccess(v as Access)}
+                      disabled={busy}
+                    />
                     {/* Said as soon as a choice beyond reading is made. */}
                     <div aria-live="polite">
                       {access !== 'read' && (
-                        <p className="panel-note api-access-warning" id="api-access-warning">
+                        <p className="helper" id="api-access-warning">
                           {CHANGES_NOTE}
                         </p>
                       )}
                     </div>
-                  </fieldset>
+                  </>
                 )}
                 {needsPassword ? (
                   <label className="field">
@@ -449,11 +456,13 @@ export function ApiTokensView({
                     />
                   </label>
                 ) : (
-                  <p className="panel-note">If you haven’t signed in within the last few minutes, you’ll be asked to confirm it’s you first.</p>
+                  <p className="helper">If you haven’t signed in within the last few minutes, you’ll be asked to confirm it’s you first.</p>
                 )}
-                <button onClick={onCreate} disabled={!canCreate}>
-                  {busy ? 'Making…' : 'Make a token'}
-                </button>
+                <div className="btn-row">
+                  <button type="button" className="btn" onClick={onCreate} disabled={!canCreate}>
+                    {busy ? 'Making…' : 'Make a token'}
+                  </button>
+                </div>
               </>
             )}
             {error && (
@@ -464,10 +473,6 @@ export function ApiTokensView({
           </div>
         )
       )}
-
-      <p className="panel-note">
-        Up to {MAX_TOKENS} tokens, and {REQUESTS_PER_MINUTE} requests a minute each.
-      </p>
 
       <RevokeSheet
         revoking={revoking}

@@ -402,7 +402,7 @@ function RestoreFlow({ ask: send, needsPassword, onChanged, autoScan = false, re
             onRemove={(r) => void removeDamaged(r)}
             download={
               downloadAt === 'forget' ? (
-                <DownloadMyData clerk={!needsPassword} />
+                <DownloadMyData clerk={!needsPassword} embedded />
               ) : (
                 <button className="secondary" onClick={() => setDownloadAt('forget')}>
                   Download my data first
@@ -576,7 +576,7 @@ function RestoreFlow({ ask: send, needsPassword, onChanged, autoScan = false, re
               </p>
               {/* The download first, here, whichever screen this card is on. */}
               {downloadAt === 'undo' ? (
-                <DownloadMyData clerk={!needsPassword} />
+                <DownloadMyData clerk={!needsPassword} embedded />
               ) : (
                 <button className="secondary" onClick={() => setDownloadAt('undo')}>
                   Download my data first
