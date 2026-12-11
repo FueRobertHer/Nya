@@ -5,7 +5,9 @@ import AccountSettings from './AccountSettings';
 import { Brand } from './Brand';
 import { useRouter } from 'next/navigation';
 import { GEAR, HeaderIcon, REFRESH } from './HeaderIcon';
-import { SETTINGS_TITLES, SettingsScreen, type SettingsSection, type SettingsView } from './Settings';
+import { ConnectionsEmpty, SETTINGS_TITLES, SettingsScreen, type SettingsSection, type SettingsView } from './Settings';
+import { connectionsRow, connectionsShown, dataRow, preferencesRow, transactionsRow } from './settings-rows';
+import { themeLabel, useTheme } from './theme';
 import { watchSignOut } from './sign-out-watch';
 import { LOCAL_CACHE_KEY, cacheKeyFor, reloadKeyAfter } from './device-cache';
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -232,6 +234,7 @@ export default function Dashboard({
   clerk = false,
   viewer,
   admin = false,
+  demo = false,
   flags = NO_FLAGS,
   initialTab = 'home',
   initialSettings = null,
@@ -242,6 +245,10 @@ export default function Dashboard({
   viewer?: string;
   /** Set by the server (app/page.tsx): only the admin is sent the admin panel. */
   admin?: boolean;
+  /** Set by the server (app/page.tsx): whether this is a shared demo account
+   *  (lib/demo.ts), which Settings' Your data row says has demo data, not a
+   *  download to bring back. */
+  demo?: boolean;
   /** Set by the server (app/page.tsx): the feature switches (lib/flags.ts) as
    *  they stand for this account, evaluated there (lib/flag-read.ts
    *  clientFlags), as booleans; never who else they are on for. */
@@ -276,6 +283,8 @@ export default function Dashboard({
   // Hiding amounts (components/hide-amounts.ts) changes what every formatter
   // writes, so the whole dashboard draws again when the switch changes.
   const amountsHidden = useAmountsHidden();
+  // The theme chosen on this device, which Settings' Preferences row names.
+  const theme = useTheme();
   const [tab, setTab] = useState<Tab>(initialTab);
   // Activity's segment: the tab comes back on the last one chosen while the
   // app is open (docs/design/information-architecture.md#navigation-model).
@@ -866,7 +875,7 @@ export default function Dashboard({
   useEffect(() => {
     const query = new URLSearchParams(window.location.search);
     setTab(parseTab(query));
-    setSettings(parseSettings(query, { sharing: clerk, admin }));
+    setSettings(parseSettings(query, { sharing: clerk, account: !clerk, admin }));
     if (query.get('view') === 'connections') setHealthFocus(true);
     // Once, as the page arrives: the address it came with.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1888,6 +1897,19 @@ export default function Dashboard({
     setDisconnectTarget(inst);
   };
 
+  // What the Settings list says under each title, and what Settings >
+  // Connections shows besides its cards (components/settings-rows.ts): from
+  // what is already loaded, with no request of its own. The connections are
+  // known as the Accounts tab's pill waits for them: this load's, read in full.
+  const reviewOn = !!review.view?.on;
+  const connectionsKnown = !loading && !balancesSaved && !balancesFailed && !!connectors.data && !connectors.error;
+  const connectionsHere = connectionsShown({
+    linked: sortedInstitutions.some((i) => !i.manual || !!i.connector),
+    cardless: cardless.length,
+    accountsTab: connected,
+    read: connectors.error ? 'failed' : connectionsKnown ? 'read' : 'loading',
+  });
+
   // Settings' sections (docs/design/information-architecture.md#settings):
   // the cards the Accounts tab's Manage mode used to append, unchanged,
   // each mounted only while its section is open.
@@ -1895,7 +1917,7 @@ export default function Dashboard({
     {
       id: 'preferences',
       title: SETTINGS_TITLES.preferences,
-      sub: 'Theme, home currency and rates, weekly summary email',
+      ...preferencesRow(themeLabel(theme)),
       content: (
         <>
           {/* System, Dark or Light, for this device (components/ThemeCard.tsx).
@@ -1916,7 +1938,7 @@ export default function Dashboard({
     {
       id: 'transactions',
       title: SETTINGS_TITLES.transactions,
-      sub: 'Categories, tags, rules, merchant defaults, review queue',
+      ...transactionsRow(reviewOn),
       content: (
         <>
           {/* Your categories and their groups (components/CategoriesCard.tsx):
@@ -1945,12 +1967,13 @@ export default function Dashboard({
     {
       id: 'connections',
       title: SETTINGS_TITLES.connections,
-      sub: cardless.length > 0 ? `${cardless.length} with no card on Accounts, reconnected accounts` : 'Reconnected accounts',
+      ...connectionsRow({ known: connectionsKnown, needYou: cardlessCount, worst: cardlessWorst, linkOffer: linkOffer.length }),
       content: (
         <>
-          {/* Before anything is connected there is no Accounts tab to point to. */}
-          {connected && (
-            <p className="panel-note">
+          {/* Only with a connection, and an Accounts tab to point to: with
+              no account at all there is no tab bar. */}
+          {connectionsHere.intro && (
+            <p className="helper">
               Each connection&apos;s status and actions are on its card on the Accounts tab. Here are the
               ones with no card, and accounts that may continue an earlier one.
             </p>
@@ -2002,8 +2025,10 @@ export default function Dashboard({
           })}
           {/* SimpleFIN and Lunch Flow connections with no card on the
               Accounts tab: nothing chosen yet, every account hidden or
-              ended, or accounts left from one that is gone. */}
-          {cardlessConnectors.size > 0 && (
+              ended, or accounts left from one that is gone. When they
+              couldn't be read, its card says so, in place of saying there
+              are none. */}
+          {(cardlessConnectors.size > 0 || !!connectors.error) && (
             <ConnectorCards data={connectors.data} error={connectors.error} only={cardlessConnectors} onAsk={setConnectorAsk} onChanged={() => connectorChanged(false)} />
           )}
           {/* Renders only when there is a reconnected account to link or a
@@ -2015,23 +2040,18 @@ export default function Dashboard({
               reloaded), and draws its title, which a jump may be waiting for. */}
           <AccountLinks onChanged={() => loadNetWorth(true)} onLoaded={linkOfferLoaded} refreshKey={reloadKey}
             empty={
-              connected && allHiddenInstitutions.length === 0 && cardlessConnectors.size === 0 ? (
-                <div className="card stack">
-                  <p className="panel-note">All your bank connections are on the Accounts tab.</p>
-                  <div className="btn-row">
-                    <button
-                      type="button"
-                      className="btn secondary"
-                      onClick={() => {
-                        closeSettings();
-                        openAccounts();
-                      }}
-                    >
-                      Go to Accounts
-                    </button>
-                  </div>
-                </div>
-              ) : null
+              connectionsHere.empty && (
+                <ConnectionsEmpty
+                  kind={connectionsHere.empty}
+                  onGoToAccounts={() => {
+                    closeSettings();
+                    openAccounts();
+                  }}
+                  // Over Settings, which stays open: closing it gives focus
+                  // back to what opened it, which would take it off the sheet.
+                  onAdd={() => setAddAccountOpen(true)}
+                />
+              )
             }
           />
         </>
@@ -2053,7 +2073,7 @@ export default function Dashboard({
     {
       id: 'data',
       title: SETTINGS_TITLES.data,
-      sub: filesMode?.connected ? 'Download, bring back a download, receipts, API tokens' : 'Download, bring back a download, API tokens',
+      ...dataRow({ demo, restore: flags.restore, restoreHeld: !!restoreHold, receipts: !!filesMode?.connected }),
       content: (
         <>
           {/* Download my data. It asks for a fresh sign-in itself. The
@@ -2095,14 +2115,19 @@ export default function Dashboard({
         </>
       ),
     },
-    {
-      id: 'account',
-      title: SETTINGS_TITLES.account,
-      sub: clerk ? 'Your profile, how you sign in, and deleting your account' : 'Sign out here, or on every device',
-      // Sign out is the account menu's own with Clerk, so the card says
-      // where it is, beside Manage account (components/AccountSettings.tsx).
-      content: <AccountSettings clerk={clerk} clearDevice={clearDevice} onSignOut={logout} onSignOutEverywhere={signOutEverywhere} />,
-    },
+    // Password mode's alone: Sign out and Sign out everywhere, which have no
+    // other home there (the header has the gear). With Clerk, the account
+    // menu holds the profile, signing out and deleting the account.
+    ...(!clerk
+      ? [
+          {
+            id: 'account' as const,
+            title: SETTINGS_TITLES.account,
+            sub: 'Sign out here, or on every device',
+            content: <AccountSettings onSignOut={logout} onSignOutEverywhere={signOutEverywhere} />,
+          },
+        ]
+      : []),
     // The admin's, last: one row to the admin page (components/AdminEntry.tsx),
     // where the deployment's switches, jobs and settings are. Only for the
     // admin, decided on the server (app/page.tsx).
@@ -2131,7 +2156,6 @@ export default function Dashboard({
     [sortedInstitutions]
   );
   const budgetCarries = budgetMonth.view?.month === thisMonth ? budgetMonth.view.carries : null;
-  const reviewOn = !!review.view?.on;
   const attention = useMemo(() => {
     if (!homeShown) return null;
     const now = new Date();
@@ -2366,7 +2390,7 @@ export default function Dashboard({
             // whole page then grows from; Settings as it will be, when the
             // address has it open.
             settings ? (
-              <SettingsSkeleton view={settings} sharing={clerk} admin={admin} />
+              <SettingsSkeleton view={settings} sharing={clerk} accountSection={!clerk} admin={admin} />
             ) : (
               <TabSkeleton tab={tab} segments={{ accounts: accountsSegment, activity: activitySegment, budgets: budgetsSegment, plan: planSegment }} />
             )
@@ -2525,7 +2549,7 @@ export default function Dashboard({
                   <div className="accounts-bar">
                     <AccountsStatus
                       entries={statusEntries}
-                      known={!loading && !balancesSaved && !balancesFailed && !!connectors.data && !connectors.error}
+                      known={connectionsKnown}
                       healthRead={!healthUnavailable}
                       syncing={sortedInstitutions.some((i) => !i.manual || !!i.connector) || cardless.length > 0}
                       onGo={goToFirstToFix}

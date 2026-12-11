@@ -710,9 +710,21 @@ export function PlanSkeleton({ segment = null }: { segment?: PlanSegment | null 
  *  has it open (a reload there, lib/dashboard-tab.ts): its bar with the title
  *  it will have, then its list's rows, or a section's first card, still to
  *  come (components/Settings.tsx). `sharing`: whether its list has Sharing,
- *  which it has only with Clerk; `admin`, whether it has Admin, which only the
- *  admin's has; so the rows are as many as it will draw. */
-export function SettingsSkeleton({ view, sharing = true, admin = false }: { view: SettingsView; sharing?: boolean; admin?: boolean }) {
+ *  which it has only with Clerk; `accountSection`, whether it has Account,
+ *  which it has only without Clerk (not `account`, which AppLoading uses for
+ *  the sign-in mode); `admin`, whether it has Admin, which only the admin's
+ *  has; so the rows are as many as it will draw. */
+export function SettingsSkeleton({
+  view,
+  sharing = true,
+  accountSection = true,
+  admin = false,
+}: {
+  view: SettingsView;
+  sharing?: boolean;
+  accountSection?: boolean;
+  admin?: boolean;
+}) {
   useInStep();
   return (
     <section className="settings" aria-busy="true" aria-labelledby="settings-loading-title">
@@ -723,7 +735,7 @@ export function SettingsSkeleton({ view, sharing = true, admin = false }: { view
         <h2 id="settings-loading-title">{view === 'list' ? 'Settings' : SETTINGS_TITLES[view]}</h2>
       </div>
       {view === 'list' ? (
-        <RowsSkeleton count={Object.keys(SETTINGS_TITLES).length - (sharing ? 0 : 1) - (admin ? 0 : 1)} className="card list-rows" />
+        <RowsSkeleton count={Object.keys(SETTINGS_TITLES).length - (sharing ? 0 : 1) - (accountSection ? 0 : 1) - (admin ? 0 : 1)} className="card list-rows" />
       ) : (
         <section className="card stack" aria-hidden="true">
           <div className="card-header">
@@ -797,7 +809,7 @@ export function AppLoading({ account, tab = 'home', settings = null }: { account
           )}
         </div>
       </div>
-      {settings ? <SettingsSkeleton view={settings} sharing={account === 'clerk'} admin={account === 'password'} /> : <TabSkeleton tab={tab} />}
+      {settings ? <SettingsSkeleton view={settings} sharing={account === 'clerk'} accountSection={account === 'password'} admin={account === 'password'} /> : <TabSkeleton tab={tab} />}
     </main>
   );
 }

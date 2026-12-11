@@ -3,10 +3,10 @@
 // The account menu when Clerk is on (lib/auth-mode.ts). For a real account,
 // Clerk's own button, with Settings and Sharing added to its menu and a
 // "Data & privacy" page (deleting the account, components/ProfileWindow.tsx)
-// added to its account window, which Settings > Account opens too. Clerk's
-// menu is the one place to sign out (Settings > Account only points to it),
-// and its account window lists this account's sessions, which replaces "sign
-// out everywhere".
+// added to its account window. It is the account's one home with Clerk:
+// Settings has no Account section then. Clerk's menu is the one place to sign
+// out, and its account window lists this account's sessions, which replaces
+// "sign out everywhere".
 //
 // A shared demo account (lib/demo.ts) never gets Clerk's button: its menu
 // shows the account's email, and its account window shows the sign-in
@@ -17,18 +17,25 @@
 // Settings, Sharing and Sign out. Which it is, the server says
 // (app/api/demo/me), never the browser; until it has, the circle the app
 // loading drew; when it can't say, Nya's menu, so a demo account is never
-// shown Clerk's for want of an answer.
+// shown Clerk's for want of an answer; that menu then says why there is no
+// Manage account (ACCOUNT_UNSURE).
 //
 // Signing out through Clerk's menu doesn't pass through this app, so what
 // this device keeps (`clearDevice`) is cleared when Clerk reports the session
 // gone; Nya's own Sign out clears it first as well.
 
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { UserButton, useClerk, useUser } from '@clerk/nextjs';
 import DeleteAccount from './DeleteAccount';
 import { GEAR } from './HeaderIcon';
 import { nextIndex } from './Menu';
 import { DATA_PAGE, dataPageIcon } from './ProfileWindow';
+import { Notice } from './TotalCaveats';
+
+/** Said under Nya's menu when the server couldn't say whether this is a demo
+ *  account ('unsure'): a real account then has no Manage account, and this
+ *  is the one place that says why, and to load the page again. */
+export const ACCOUNT_UNSURE = 'Your email and Manage account couldn’t be shown just now. Load the page again.';
 
 const icon = (d: string) => (
   <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -75,8 +82,11 @@ export function useSignInDetails(userId: string | null | undefined): SignInDetai
  *  focus to the first item, the arrow keys, Home and End move between them,
  *  Escape closes it and gives focus back to the button, and so does choosing
  *  one, so the Settings sheet gives focus back to it when it closes. Its
- *  own, not Menu itself, whose button is always the ⋯. */
-function OwnAccountMenu({ imageUrl, items }: { imageUrl: string | null; items: { label: string; onSelect: () => void }[] }) {
+ *  own, not Menu itself, whose button is always the ⋯. A `note` sits under
+ *  the items, in the same panel but outside the menu's list, so the arrow
+ *  keys never land on it; it describes the menu, so a screen reader says it
+ *  as focus enters the items. */
+function OwnAccountMenu({ imageUrl, items, note }: { imageUrl: string | null; items: { label: string; onSelect: () => void }[]; note?: ReactNode }) {
   const [open, setOpen] = useState(false);
   const id = useId();
   const wrap = useRef<HTMLDivElement>(null);
@@ -151,25 +161,28 @@ function OwnAccountMenu({ imageUrl, items }: { imageUrl: string | null; items: {
         // Under the button and aligned to its right edge, as a ⋯ menu's: the
         // button is the header's last, at the screen's right edge, so it is
         // never past either edge, nor short of room below.
-        <div id={id} role="menu" aria-label="Account" className="menu">
-          {items.map((item, i) => (
-            <button
-              key={item.label}
-              ref={(el) => {
-                itemRefs.current[i] = el;
-              }}
-              type="button"
-              role="menuitem"
-              tabIndex={-1}
-              className="menu-item"
-              onClick={() => {
-                close(true);
-                item.onSelect();
-              }}
-            >
-              {item.label}
-            </button>
-          ))}
+        <div className="menu stack tight">
+          <div id={id} role="menu" aria-label="Account" aria-describedby={note ? `${id}-note` : undefined}>
+            {items.map((item, i) => (
+              <button
+                key={item.label}
+                ref={(el) => {
+                  itemRefs.current[i] = el;
+                }}
+                type="button"
+                role="menuitem"
+                tabIndex={-1}
+                className="menu-item"
+                onClick={() => {
+                  close(true);
+                  item.onSelect();
+                }}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+          {note && <div id={`${id}-note`}>{note}</div>}
         </div>
       )}
     </div>
@@ -238,6 +251,7 @@ export default function ClerkAccount({
             { label: 'Sharing', onSelect: onOpenSharing },
             { label: 'Sign out', onSelect: signOut },
           ]}
+          note={details === 'unsure' ? <Notice level="caution">{ACCOUNT_UNSURE}</Notice> : undefined}
         />
       )}
     </div>

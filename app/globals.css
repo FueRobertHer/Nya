@@ -3583,17 +3583,6 @@ span.meter-fill {
   font-weight: 700;
 }
 
-/* Settings > Account: who is signed in (components/AccountSettings.tsx),
-   with Clerk's picture of them. */
-.account-identity img,
-.account-identity > .skeleton.block {
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  flex-shrink: 0;
-  object-fit: cover;
-}
-
 .avatar.small {
   width: 28px;
   height: 28px;

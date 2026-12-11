@@ -83,7 +83,7 @@ export function DemoDataView({ info, chosen, busy, error, done, onChoose, onAsk 
       <div className="card-header">
         <h2>Demo data</h2>
       </div>
-      <p className="helper">This demo account is shared by everyone who tries Nya, so it can’t bring a download back. Reset it to start again from a known set of accounts.</p>
+      <p className="helper">This demo account is shared by everyone who tries Nya, so it can’t be deleted or bring a download back. Reset it to start again from a known set of accounts.</p>
 
       {info.refused && <Notice level="caution">{info.refused}</Notice>}
       {running && <Notice level="info">This account is being reset now, so some of it may be missing. Load the page again in a minute.</Notice>}

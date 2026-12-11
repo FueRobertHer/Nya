@@ -49,6 +49,8 @@ Phase 8, the Plan track, comes before phase 7: the Plan tab was the screen peopl
 
 **Decided:** an in-app view (keeps the dashboard's loaded data, no URL), chosen over a `/settings` route (real URLs and back button, remounts the dashboard and refetches). A route can follow. With Clerk on, Settings > Account points to the account menu for the profile, Delete my account and Sign out (it had a Sign out of its own at first, which repeated the menu's and was taken out); embedding Clerk's profile there is left for later.
 
+*Update (2026-12-10, the Settings plan's PR 2):* with Clerk on, Settings has no Account section. Everything it held is in the avatar menu (Manage account opens Clerk's account window with the Data & privacy page; Sign out), so the section only repeated it: one home per thing. `?settings=account` opens the list there. Password mode keeps the section, the one home of Sign out and Sign out everywhere. When the server can't say whether the account is a demo, the caution that was on the section ("Your email and Manage account couldn’t be shown just now") is under the avatar menu's items, in the same words and severity.
+
 **Also done in phase 1:** every message, email, page and doc that sent people "under Manage" now names the Settings section or the account's Options instead.
 
 **Risks:** an action that was only reachable under Manage becomes unreachable (check every element gated on `manageMode` has a new home; the list is in the IA doc); RestoreCard must stay mounted with its id for `#bring-back`; admin-only items must stay admin-only (they are decided on the server in `app/page.tsx`).

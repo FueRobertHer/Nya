@@ -23,6 +23,19 @@ import { THEME_COOKIE, colorScheme, themeChoice, themeColors, type ThemeChoice }
 const YEAR = 365 * 24 * 60 * 60;
 const listeners = new Set<() => void>();
 
+/** The choices, in the order the Theme card offers them, with their names,
+ *  which the Settings list's Preferences row says too (components/settings-rows.ts). */
+export const THEME_CHOICES: readonly { value: ThemeChoice | null; label: string }[] = [
+  { value: null, label: 'System' },
+  { value: 'dark', label: 'Dark' },
+  { value: 'light', label: 'Light' },
+];
+
+/** A choice's name: System, Dark or Light. */
+export function themeLabel(choice: ThemeChoice | null): string {
+  return THEME_CHOICES.find((c) => c.value === choice)?.label ?? 'System';
+}
+
 /** The choice the page is drawn in, from the root's data-theme. */
 export function currentTheme(): ThemeChoice | null {
   return typeof document === 'undefined' ? null : themeChoice(document.documentElement.dataset.theme);

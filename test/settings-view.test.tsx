@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { SettingsScreen, type SettingsSection, type SettingsView } from '@/components/Settings';
+import { ConnectionsEmpty, SettingsScreen, type SettingsSection, type SettingsView } from '@/components/Settings';
 import { institutionMenu } from '@/components/InstitutionCard';
 import { CAUSES } from '@/lib/connection-state';
 
@@ -49,6 +49,48 @@ describe('SettingsScreen', () => {
     expect(html).toContain('>Settings</h2>');
     expect(html).toContain('list-row');
   });
+
+  test('a section that needs the person shows a badge in its sub line, toned as given; a plain line otherwise', () => {
+    const list = (badge: SettingsSection['badge']) =>
+      renderToStaticMarkup(<SettingsScreen view="list" sections={[{ id: 'connections', title: 'Connections', sub: 'Plain line', badge, content: null }]} onView={noop} onClose={noop} />);
+    expect(list({ text: '1 needs you', tone: 'neg' })).toContain('<span class="list-row-sub"><span class="badge neg">1 needs you</span></span>');
+    expect(list({ text: '2 need you', tone: 'warn' })).toContain('<span class="list-row-sub"><span class="badge warn">2 need you</span></span>');
+    // Information: neutral.
+    expect(list({ text: '1 reconnected account to link', tone: null })).toContain('<span class="list-row-sub"><span class="badge">1 reconnected account to link</span></span>');
+    expect(list({ text: '1 needs you', tone: 'neg' })).not.toContain('Plain line');
+    expect(list(undefined)).toContain('<span class="list-row-sub">Plain line</span>');
+  });
+});
+
+describe('Settings > Connections with no card to list', () => {
+  const connections = (kind: 'on-accounts' | 'none', on: { go?: () => void; add?: () => void } = {}) =>
+    renderToStaticMarkup(
+      <SettingsScreen
+        view="connections"
+        sections={[{ id: 'connections', title: 'Connections', sub: '', content: <ConnectionsEmpty kind={kind} onGoToAccounts={on.go ?? noop} onAdd={on.add ?? noop} /> }]}
+        onView={noop}
+        onClose={noop}
+      />
+    );
+
+  test('every connection on the Accounts tab: a card that says so and goes there, with no count', () => {
+    const html = connections('on-accounts');
+    expect(html).toContain('<section class="card stack" aria-labelledby="connections-on-accounts-title"><div class="card-header"><h2 id="connections-on-accounts-title">Bank connections</h2></div>');
+    expect(html).toContain('<p class="helper">All your bank connections are on the Accounts tab.</p>');
+    expect(html).toContain('<div class="btn-row"><button type="button" class="btn secondary">Go to Accounts</button></div>');
+    // No count: the card's words hold no figure.
+    expect(html.slice(html.indexOf('<section class="card stack"')).replace(/<[^>]*>/g, '')).not.toMatch(/\d/);
+  });
+
+  test('no connection at all: an empty state, its one primary opening the Add account sheet, naming no tab', () => {
+    const html = connections('none');
+    expect(html).toContain('<section class="card" aria-labelledby="connections-empty-title"><div class="empty-state"><h2 id="connections-empty-title">No bank connections yet</h2>');
+    expect(html).toContain('<button type="button" class="btn" aria-haspopup="dialog">Add an account</button>');
+    const line = /<p class="helper">([^<]*)<\/p>/.exec(html)?.[1] ?? '';
+    expect(line.length).toBeGreaterThan(0);
+    expect(line).not.toContain('tab');
+    expect(html).not.toContain('Go to Accounts');
+  });
 });
 
 describe('the dashboard', () => {
@@ -84,7 +126,7 @@ describe('the dashboard', () => {
     const homes: Record<string, string[]> = {
       preferences: ['<CurrencyCard', '<WeeklySummaryCard'],
       transactions: ['<CategoriesCard', '<TagsCard', '<RulesCard', '<VendorDefaultsCard', '<ReviewSettingsCard'],
-      connections: ['allHiddenInstitutions.map', '<AccountLinks', 'All your bank connections are on the Accounts tab.', 'Go to Accounts'],
+      connections: ['allHiddenInstitutions.map', '<AccountLinks', '<ConnectionsEmpty'],
       data: ['<DownloadMyData', '{filesMode?.connected && <ReceiptsCard', '<InventoryEntry', '<div id="bring-back" tabIndex={-1}>', '<ApiTokens'],
       // Its card (components/AccountSettings.tsx), with password mode's two.
       account: ['<AccountSettings', 'onSignOut={logout}', 'onSignOutEverywhere={signOutEverywhere}'],
@@ -96,14 +138,13 @@ describe('the dashboard', () => {
       const text = section(id);
       for (const card of cards) expect([id, card, text.includes(card)]).toEqual([id, card, true]);
     }
-    // With Clerk, signing out is the account menu's alone: Settings > Account
-    // points to it and repeats no Sign out of its own (its one button is
-    // Manage account, test/account-settings-view.test.tsx).
+    // No Account row with Clerk, whose account menu holds the profile,
+    // signing out and deleting the account; an Account row in password mode,
+    // the one home there of Sign out and Sign out everywhere.
+    expect(dashboard).toContain("...(!clerk\n      ? [\n          {\n            id: 'account' as const,");
+    expect(dashboard).not.toContain("id: 'account',");
     const card = readFileSync(join(import.meta.dir, '..', 'components', 'AccountSettings.tsx'), 'utf8').replace(/\r\n/g, '\n');
-    const clerkCard = card.slice(card.indexOf('function ClerkCard('), card.indexOf('export default function AccountSettings('));
-    expect(clerkCard.length).toBeGreaterThan(0);
-    expect(clerkCard).toContain('Sign out is in the account menu');
-    expect(clerkCard).not.toMatch(/SignOut|signOut|logout/);
+    expect(card).not.toMatch(/@clerk|Manage account|ClerkCard/);
     // Password mode's two say how they differ, and both say "Sign out".
     expect(card).toContain('Sign out everywhere also signs out every other device.');
     expect(dashboard).not.toContain('Log out');
@@ -111,7 +152,8 @@ describe('the dashboard', () => {
     // for the admin, last.
     expect(dashboard).toContain("...(clerk\n      ? [\n          {\n            id: 'sharing' as const,");
     expect(dashboard).toContain("...(admin\n      ? [\n          {\n            id: 'admin' as const,");
-    expect(dashboard.indexOf("id: 'admin' as const")).toBeGreaterThan(dashboard.indexOf("id: 'account',"));
+    expect(dashboard.indexOf("id: 'account' as const")).toBeGreaterThan(-1);
+    expect(dashboard.indexOf("id: 'admin' as const")).toBeGreaterThan(dashboard.indexOf("id: 'account' as const"));
     // The admin's items are on the admin page, not in Settings.
     expect(dashboard).not.toContain('AdminUnusedItems');
     expect(dashboard).toContain('<InventoryEntry />');
@@ -140,7 +182,7 @@ describe('the dashboard', () => {
     expect(dashboard).toContain("const target = opener?.isConnected ? opener : (avatarButton() ?? document.querySelector<HTMLElement>('.top-actions [aria-label=\"Settings\"]'));");
     // Nothing else sets Settings open but enterSettings, the address, and the tab bar's close.
     const opens = [...dashboard.matchAll(/setSettings\(([^)]*)\)/g)].map((m) => m[1]);
-    expect(opens.sort()).toEqual(['null', 'null', 'parseSettings(query, { sharing: clerk, admin }', 'view'].sort());
+    expect(opens.sort()).toEqual(['null', 'null', 'parseSettings(query, { sharing: clerk, account: !clerk, admin }', 'view'].sort());
   });
 
   test('Sharing is in place, one place: the account menu and the empty state open Settings > Sharing', () => {
@@ -152,7 +194,7 @@ describe('the dashboard', () => {
   });
 
   test('a reload in Settings shows Settings loading, not the tab under it', () => {
-    expect(dashboard).toContain('settings ? (\n              <SettingsSkeleton view={settings} sharing={clerk} admin={admin} />\n            ) : (\n              <TabSkeleton');
+    expect(dashboard).toContain('settings ? (\n              <SettingsSkeleton view={settings} sharing={clerk} accountSection={!clerk} admin={admin} />\n            ) : (\n              <TabSkeleton');
   });
 
   // The institution's card and its rows (components/InstitutionCard.tsx).

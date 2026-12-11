@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, test } from 'bun:test';
-import { installDom, trackRoots, click, FakeEvent, type FakeElement } from './mini-dom';
+import { installDom, trackRoots, click, type, FakeEvent, type FakeElement } from './mini-dom';
 import { mockForFile } from './scoped-mock';
 
 // The account menu with Clerk on (components/ClerkAccount.tsx), used as a
@@ -8,12 +8,12 @@ import { mockForFile } from './scoped-mock';
 // shared demo account never does: Clerk's menu shows the email and its
 // window every visitor's device with its address. It gets Nya's own menu
 // (Settings, Sharing, Sign out), and so does an account the server couldn't
-// answer for. Clerk is stubbed, and so is the server's answer
-// (app/api/demo/me).
+// answer for, with a caution saying why. Clerk is stubbed, and so is the
+// server's answer (app/api/demo/me).
 
 // What Clerk was asked to draw: its button (and for whom), and the pages
-// added to its window.
-const drawn: { userButton: number; pages: { label: string; url: string }[] } = { userButton: 0, pages: [] };
+// added to its window, with what each holds.
+const drawn: { userButton: number; pages: { label: string; url: string }[]; bodies: unknown[] } = { userButton: 0, pages: [], bodies: [] };
 let drawnFor: (string | undefined)[] = [];
 const calls: string[] = [];
 type User = { id: string; fullName: string | null; imageUrl: string; primaryEmailAddress: { emailAddress: string } | null };
@@ -36,8 +36,9 @@ await mockForFile('@clerk/nextjs', () => ({
     {
       MenuItems: () => null,
       Action: () => null,
-      UserProfilePage: ({ label, url }: { label: string; url: string }) => {
+      UserProfilePage: ({ label, url, children }: { label: string; url: string; children: unknown }) => {
         drawn.pages.push({ label, url });
+        drawn.bodies.push(children);
         return null;
       },
     }
@@ -66,7 +67,7 @@ const React = await import('react');
 const { act } = React;
 for (const k of Object.keys(require.cache)) if (/react-dom[\\/](?:client\.js|cjs[\\/]react-dom-client\.)/.test(k)) delete require.cache[k];
 const { createRoot } = trackRoots(require('react-dom/client') as typeof import('react-dom/client'));
-const { default: ClerkAccount } = await import('@/components/ClerkAccount');
+const { default: ClerkAccount, ACCOUNT_UNSURE } = await import('@/components/ClerkAccount');
 const { DATA_PAGE } = await import('@/components/ProfileWindow');
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -84,6 +85,7 @@ const settle = () => act(async () => void (await new Promise((r) => setTimeout(r
 beforeEach(() => {
   drawn.userButton = 0;
   drawn.pages = [];
+  drawn.bodies = [];
   drawnFor = [];
   calls.length = 0;
   asks = [];
@@ -136,11 +138,32 @@ describe('the account menu', () => {
     v.unmount();
   });
 
+  test('deleting the account from its Data & privacy page clears what this device keeps first, then signs out', async () => {
+    signedIn = { isLoaded: true, user: FUE };
+    const v = mount();
+    await settle();
+    // The page as Clerk would draw it in its window: what ClerkAccount gave it.
+    respond = (url) => Response.json(url === '/api/account' && asks.at(-1)?.init?.method === 'DELETE' ? {} : { enabled: true, can_delete: true, user: FUE.id, demo: false });
+    const body = drawn.bodies.at(-1) as React.ReactNode;
+    const host = dom.document.createElement('div');
+    dom.document.body.appendChild(host);
+    const root = createRoot(host as unknown as HTMLElement);
+    act(() => root.render(<>{body}</>));
+    await settle();
+    act(() => type(host.findAll((e: FakeElement) => e.getAttribute('aria-label') === 'Type DELETE to confirm')[0], 'DELETE'));
+    act(() => click(host.findAll((e: FakeElement) => e.tagName === 'BUTTON' && e.getAttribute('class') === 'danger-outline')[0]));
+    await settle();
+    expect(asks.map((a) => `${a.init?.method ?? 'GET'} ${a.url}`)).toEqual(['GET /api/demo/me', 'GET /api/account', 'DELETE /api/account']);
+    expect(calls).toEqual(['clearDevice', 'signOut']);
+    act(() => root.unmount());
+    v.unmount();
+  });
+
   test('a demo account never gets Clerk’s button: Nya’s menu, under its picture, with Settings, Sharing and Sign out, and no email', async () => {
     signedIn = { isLoaded: true, user: ALEX };
     const v = mount();
     await settle();
-    expect(drawn).toEqual({ userButton: 0, pages: [] });
+    expect(drawn).toEqual({ userButton: 0, pages: [], bodies: [] });
     const trigger = v.trigger();
     expect(trigger.getAttribute('aria-label')).toBe('Account');
     expect(trigger.getAttribute('aria-expanded')).toBe('false');
@@ -152,6 +175,10 @@ describe('the account menu', () => {
     act(() => click(trigger));
     expect(trigger.getAttribute('aria-expanded')).toBe('true');
     expect(v.items().map((e) => e.textContent)).toEqual(['Settings', 'Sharing', 'Sign out']);
+    // A demo account knows what it is: no caution under its items, and
+    // nothing describing them.
+    expect(v.host.findAll((e) => (e.getAttribute('class') ?? '').startsWith('notice '))).toHaveLength(0);
+    expect(v.host.findAll((e) => e.getAttribute('role') === 'menu')[0].getAttribute('aria-describedby')).toBeNull();
     // Nothing of the sign-in: no email, no Manage account, no way to Clerk's window.
     expect(v.host.textContent).not.toContain(ALEX.primaryEmailAddress!.emailAddress);
     expect(v.host.textContent).not.toContain('Manage account');
@@ -245,6 +272,22 @@ describe('the account menu', () => {
       const v = mount();
       await settle();
       expect({ why, userButton: drawn.userButton, menu: !!v.trigger() }).toEqual({ why, userButton: 0, menu: true });
+      // Its menu says why there is no Manage account, and to load the page
+      // again: a caution under the items, in the same panel, outside the
+      // menu's list, so the arrow keys never land on it; and it describes
+      // the list, so a screen reader says it as focus enters the items.
+      act(() => click(v.trigger()));
+      const notices = v.host.findAll((e) => (e.getAttribute('class') ?? '').startsWith('notice '));
+      expect({ why, notices: notices.map((e) => e.getAttribute('class')) }).toEqual({ why, notices: ['notice caution'] });
+      expect(notices[0].textContent).toContain(ACCOUNT_UNSURE);
+      const list = v.host.findAll((e) => e.getAttribute('role') === 'menu')[0];
+      expect(list.findAll((e) => (e.getAttribute('class') ?? '').startsWith('notice '))).toHaveLength(0);
+      const note = notices[0].parentNode as FakeElement;
+      expect(note.parentNode).toBe(list.parentNode);
+      expect(note.getAttribute('id')).toBe(`${list.getAttribute('id')}-note`);
+      expect(list.getAttribute('aria-describedby')).toBe(note.getAttribute('id'));
+      expect(v.trigger().getAttribute('aria-controls')).toBe(list.getAttribute('id'));
+      expect(v.items().map((e) => e.textContent)).toEqual(['Settings', 'Sharing', 'Sign out']);
       v.unmount();
     }
   });
