@@ -423,10 +423,6 @@ describe('Settings > Sharing', () => {
     expect(said().textContent).toBe('All 3 set to Balance. Not saved yet: Save sends it.');
     expect(asked).not.toContain('PUT /api/connections');
 
-    // Pressing the chip that is on changes nothing.
-    await press(chip('Balance'));
-    expect(said().textContent).toBe('All 3 set to Balance. Not saved yet: Save sends it.');
-
     // Then Not shared: the waiting one still keeps its level.
     await press(chip('Not shared'));
     expect(chosen(select('Ally Savings'))).toBe('balance');
@@ -457,6 +453,9 @@ describe('Settings > Sharing', () => {
     // Both at Balance: that chip is on, and the line has no "differently".
     expect(chip('Balance').getAttribute('aria-pressed')).toBe('true');
     expect(control().textContent).toContain('A choice sets every account listed here. Save sends it.');
+    // Pressing the chip that is on changes nothing: nothing is said.
+    await press(chip('Balance'));
+    expect(said().textContent).toBe('');
 
     // Not shared for both: More than accounts is left as it is, and said.
     await press(chip('Not shared'));
@@ -480,6 +479,17 @@ describe('Settings > Sharing', () => {
     act(() => click(button(dialog(), 'Close')));
     await settle(360);
     await done();
+
+    // Ended, and kept ended by Save: Not shared says nothing of what else
+    // they'd see, since they see nothing.
+    connections = [{ ...PAT, expires_at: '2020-01-01T08:00:00.000Z', sharing: { a: 'balance', b: 'balance' }, views: { net_worth: { detail: 'total', accounts: false } } }];
+    const ended = await mount();
+    await press(personRows(ended.host)[0], 5);
+    await press(chip('Not shared'));
+    expect(said().textContent).toBe('All 2 set to Not shared. Not saved yet: Save sends it.');
+    act(() => click(button(dialog(), 'Close')));
+    await settle(360);
+    await ended.done();
 
     // With one account to set (the other waiting), there is no control.
     accounts = [

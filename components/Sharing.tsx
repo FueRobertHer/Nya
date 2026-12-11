@@ -925,13 +925,6 @@ export function SharingListView({
   );
 }
 
-/** One person, in their sheet: what I call them, what they see of mine and
- *  until when, the way to see exactly that (the sheet's second level), both
- *  records of showings, and Remove and Block, each a row that opens a level
- *  asking first. Cancel and Save are its footer (SheetFooter), so What they
- *  see and the levels that ask don't carry them. What a save, a renewal or a
- *  clear did is said at the top, in a region always there; why Save failed,
- *  beside it in the footer. */
 /** Sets every account listed here that has a balance to one level at once,
  *  in the draft: Save sends it, as it does one account's choice. A chip per
  *  level, each a button of its own, so the arrow keys never change anything.
@@ -1007,6 +1000,13 @@ export function LevelAll({
   );
 }
 
+/** One person, in their sheet: what I call them, what they see of mine and
+ *  until when, the way to see exactly that (the sheet's second level), both
+ *  records of showings, and Remove and Block, each a row that opens a level
+ *  asking first. Cancel and Save are its footer (SheetFooter), so What they
+ *  see and the levels that ask don't carry them. What a save, a renewal or a
+ *  clear did is said at the top, in a region always there; why Save failed,
+ *  beside it in the footer. */
 export function ConnectionView({
   data,
   current,
@@ -1159,7 +1159,8 @@ export function ConnectionView({
               waiting={listed.filter((a) => a.waiting)}
               draft={draft}
               allSet={allSet}
-              kinds={kindsText(viewsDraft)}
+              // Ended and kept ended by Save, they see nothing of yours at all.
+              kinds={over && endChoice === 'keep' ? '' : kindsText(viewsDraft)}
               onChooseAll={onChooseAll}
             />
           )}
