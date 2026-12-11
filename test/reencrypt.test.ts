@@ -38,6 +38,7 @@ const {
 } = await import('@/lib/crypto');
 const { registryKey } = await import('@/lib/containers');
 const { reencrypt, classify, CAS_STRING, CAS_HASH, PROBE } = await import('@/lib/reencrypt');
+const { digest } = await import('@/lib/move');
 type Report = Awaited<ReturnType<typeof reencrypt>>;
 const route = await import('@/app/api/ops/reencrypt/route');
 
@@ -500,6 +501,23 @@ describe('the pass', () => {
       [`c:${A}:history:backfill-done`, undefined, 'listed as plaintext but holds encrypted data'],
       [`c:${A}:txns-blocked:item-1`, undefined, 'listed as plaintext but holds encrypted data'],
     ]);
+  });
+
+  test('the data move’s record of what it copied is plaintext: its hex digests are not taken for ciphertext, and the pass completes', async () => {
+    await seed(ctxA, 'a');
+    // As lib/move.ts records each key it copied: a SHA-1 digest in hex, 40
+    // characters, each of them in base64's alphabet too.
+    const record = new Map([
+      ['goals', digest({ kind: 'string', value: 'x' })!],
+      ['plaid:items', digest({ kind: 'hash', fields: [['item-1', '{}']] })!],
+    ]);
+    expect([...record.values()].every((d) => /^[0-9a-f]{40}$/.test(d))).toBe(true);
+    fake.hashes.set(ctxKey('move:copied', ctxA), new Map(record));
+    expect((await check()).unreadable).toEqual([]);
+    await run();
+    const settled = await run({ now: later });
+    expect(settled).toMatchObject({ unreadable: [], marked_moved: [A, B], complete: true });
+    expect([...fake.hashes.get(ctxKey('move:copied', ctxA))!]).toEqual([...record]);
   });
 
   test('a value under another container’s key is reported and left as it is', async () => {

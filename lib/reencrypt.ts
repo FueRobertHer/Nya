@@ -278,11 +278,15 @@ async function probe(client: ReencryptClient): Promise<void> {
 /**
  * A value in a key listed as plaintext that looks like ciphertext: v2, or v1
  * (base64 of at least a 12-byte IV and a 16-byte tag, so 40+ characters). No
- * plaintext store holds either: they keep dates, counters, JSON, ids and lock
- * tokens, none of which is long unbroken base64.
+ * plaintext store holds either: they keep dates, counters, JSON, ids, lock
+ * tokens and the data move's record of what it copied (lib/move.ts), none of
+ * which is long unbroken base64. That record's digests are SHA-1 in hex, 40
+ * characters that base64's alphabet also holds, so lowercase hex alone is never
+ * taken for v1: its base64 of random bytes is all hex about once in 10^24.
  */
 const looksEncrypted = (v: unknown) =>
-  typeof v === 'string' && (/^v2\.k[0-9]/.test(v) || (v.length >= 40 && v.length % 4 === 0 && /^[A-Za-z0-9+/]+={0,2}$/.test(v)));
+  typeof v === 'string' &&
+  (/^v2\.k[0-9]/.test(v) || (v.length >= 40 && v.length % 4 === 0 && /^[A-Za-z0-9+/]+={0,2}$/.test(v) && !/^[0-9a-f]+$/.test(v)));
 
 async function inBatches<T>(items: T[], fn: (item: T) => Promise<void>): Promise<void> {
   for (let i = 0; i < items.length; i += PARALLEL) await Promise.all(items.slice(i, i + PARALLEL).map(fn));
