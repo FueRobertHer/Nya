@@ -66,29 +66,34 @@ export function dataRow({ demo, restore, restoreHeld, receipts }: { demo: boolea
  *  saying each connection's status is on its card on the Accounts tab, when
  *  there is a connection and an Accounts tab (`accountsTab`: any account at
  *  all; with none there is no tab bar). `empty`, when it has no card to list
- *  (nothing hidden-only, nothing with no card), and only once the balances
- *  and the sync connections are both read in full from this load (`read`,
- *  as the Accounts tab's pill waits for): 'on-accounts' when there is a
- *  connection, all of them with a card on the Accounts tab; 'none' when
- *  there is none (manual accounts only, or nothing at all). Null until then,
- *  and when the sync connections couldn't be read (their card says so), so
- *  it never says there is no connection, or that all are on Accounts, from
- *  what it couldn't read. `linked`: whether any institution is a connection,
- *  a bank link or a SimpleFIN or Lunch Flow one (`!manual || connector`, as
- *  the Accounts tab's pill counts them). `cardless`: the connections listed
- *  here, with no card. */
+ *  (nothing hidden-only, nothing with no card) and the sync connections
+ *  (`syncs`) are read: 'on-accounts' when there is a connection, all of them
+ *  with a card on the Accounts tab, from the balances it has, a saved copy's
+ *  included; 'none' when there is no connection (manual accounts only, or
+ *  nothing at all), and only once the balances are read in full from this
+ *  load too (`balancesRead`), since a failed or saved load has no
+ *  institutions to go by. Null otherwise, and when the sync connections
+ *  couldn't be read (their card says so), so it never says there is no
+ *  connection, or that all are on Accounts, from what it couldn't read.
+ *  `linked`: whether any institution is a connection, a bank link or a
+ *  SimpleFIN or Lunch Flow one (`!manual || connector`, as the Accounts
+ *  tab's pill counts them). `cardless`: the connections listed here, with no
+ *  card. */
 export function connectionsShown({
   linked,
   cardless,
   accountsTab,
-  read,
+  syncs,
+  balancesRead,
 }: {
   linked: boolean;
   cardless: number;
   accountsTab: boolean;
-  read: 'loading' | 'read' | 'failed';
+  syncs: 'loading' | 'read' | 'failed';
+  balancesRead: boolean;
 }): { intro: boolean; empty: 'on-accounts' | 'none' | null } {
   const intro = accountsTab && (linked || cardless > 0);
-  if (cardless > 0 || read !== 'read') return { intro, empty: null };
-  return { intro, empty: linked ? 'on-accounts' : 'none' };
+  if (cardless > 0 || syncs !== 'read') return { intro, empty: null };
+  if (linked) return { intro, empty: 'on-accounts' };
+  return { intro, empty: balancesRead ? 'none' : null };
 }

@@ -63,6 +63,16 @@ describe('SettingsScreen', () => {
 });
 
 describe('Settings > Connections with no card to list', () => {
+  test('the dashboard says which from what it has read (components/settings-rows.ts): the balances in full from this load, and the sync connections apart', () => {
+    const dashboard = readFileSync(join(import.meta.dir, '..', 'components', 'Dashboard.tsx'), 'utf8').replace(/\r\n/g, '\n');
+    expect(dashboard).toContain(
+      "  const balancesRead = !loading && !balancesSaved && !balancesFailed;\n  const syncs = connectors.error ? 'failed' : connectors.data ? 'read' : 'loading';\n  const connectionsKnown = balancesRead && syncs === 'read';\n  const connectionsHere = connectionsShown({\n    linked: sortedInstitutions.some((i) => !i.manual || !!i.connector),\n    cardless: cardless.length,\n    accountsTab: connected,\n    syncs,\n    balancesRead,\n  });"
+    );
+    // The Accounts tab's pill and the Connections row wait for the same.
+    expect(dashboard).toContain('known={connectionsKnown}');
+    expect(dashboard).toContain('...connectionsRow({ known: connectionsKnown,');
+  });
+
   const connections = (kind: 'on-accounts' | 'none', on: { go?: () => void; add?: () => void } = {}) =>
     renderToStaticMarkup(
       <SettingsScreen

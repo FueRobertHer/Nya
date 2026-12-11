@@ -1902,12 +1902,15 @@ export default function Dashboard({
   // what is already loaded, with no request of its own. The connections are
   // known as the Accounts tab's pill waits for them: this load's, read in full.
   const reviewOn = !!review.view?.on;
-  const connectionsKnown = !loading && !balancesSaved && !balancesFailed && !!connectors.data && !connectors.error;
+  const balancesRead = !loading && !balancesSaved && !balancesFailed;
+  const syncs = connectors.error ? 'failed' : connectors.data ? 'read' : 'loading';
+  const connectionsKnown = balancesRead && syncs === 'read';
   const connectionsHere = connectionsShown({
     linked: sortedInstitutions.some((i) => !i.manual || !!i.connector),
     cardless: cardless.length,
     accountsTab: connected,
-    read: connectors.error ? 'failed' : connectionsKnown ? 'read' : 'loading',
+    syncs,
+    balancesRead,
   });
 
   // Settings' sections (docs/design/information-architecture.md#settings):
