@@ -8,11 +8,11 @@
 //     mine, per account (not shared, that it exists, balance, or balance and
 //     recent transactions) and until when, a preview of exactly what they see,
 //     both records of showings (when what I share was shown to them, and when
-//     what they share was shown to me), plus remove and block. The list and
-//     those controls load without any record: each connection's records are
-//     asked for on their own when it is opened, as days in this device's time
-//     zone, a few at a time, so no record can stand between anyone and Remove
-//     or Block;
+//     what they share was shown to me), plus Remove and Block, each asked in a
+//     level of the sheet before it acts. The list and those controls load
+//     without any record: each connection's records are asked for on their
+//     own when it is opened, as days in this device's time zone, a few at a
+//     time, so no record can stand between anyone and Remove or Block;
 //   - "Shared by ..." (components/SharedWithMe.tsx, its own module so that
 //     Home doesn't bring this one), on the Accounts tab whenever a connection
 //     shares something: their accounts, read-only, and until when. They
@@ -33,9 +33,11 @@
 // Class names avoid "share": ad blockers' social-share filters hide such
 // elements (Fanboy's list has ##.share-row).
 
-import { useCallback, useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type Ref } from 'react';
 import { ACCESS_LOG_DAYS, type Level, type RecordSummary } from '@/lib/share-rules';
-import { Sheet } from './Sheet';
+import { Sheet, SheetFooter } from './Sheet';
+import ConfirmSheet from './ConfirmSheet';
+import ActionRows from './ActionRows';
 import { RowsSkeleton, SharePreviewSkeleton } from './LoadingSkeletons';
 import { Notice } from './TotalCaveats';
 import { CAUTION, LevelWord } from './ConnectionStatus';
@@ -142,6 +144,53 @@ const LEVEL_LABEL: Record<Choice, string> = {
   transactions: 'Balance and transactions',
 };
 
+/** What a person's sheet asks before it acts, in a level of its own: Remove,
+ *  Block, or Clear the record (my record of showings on the connection, when
+ *  it can't be read). */
+export type Asking = 'remove' | 'block' | 'clear';
+
+/** Each level that asks: its title, its question and what the action does,
+ *  that it can't be undone, and its button (.btn.danger: none of the three
+ *  can be put back from the sheet). Removing or blocking also forgets both
+ *  records of showings (lib/sharing.ts removeConnection); a block can be
+ *  lifted, but that never brings the connection back. */
+const ASKING: Record<Asking, { title: (who: string) => string; question: (who: string) => string; what: string; action: string; busy: string }> = {
+  remove: {
+    title: (who) => `Remove ${who}`,
+    question: (who) => `Remove ${who}?`,
+    what: 'Everything shared both ways ends, and both records of showings go with it. This can’t be undone.',
+    action: 'Remove',
+    busy: 'Removing…',
+  },
+  block: {
+    title: (who) => `Block ${who}`,
+    question: (who) => `Block ${who}?`,
+    what: 'Everything shared both ways ends, and they can’t connect with you again. Both records of showings go with it, and unblocking them later doesn’t bring this connection back.',
+    action: 'Block',
+    busy: 'Blocking…',
+  },
+  clear: {
+    title: () => 'Clear the record',
+    question: () => 'Clear this record?',
+    what: 'It can’t be read, so nothing readable is lost, and the next showing starts a new one. This can’t be undone.',
+    action: 'Clear',
+    busy: 'Clearing…',
+  },
+};
+
+/** The level a person's sheet is on: theirs, What they see, or one that asks. */
+type SheetAt = 'person' | 'preview' | Asking;
+const asks = (at: SheetAt): at is Asking => at !== 'person' && at !== 'preview';
+
+/** Where a failed action is said: beside Save, in the footer of the sheet or
+ *  level that asked, or (null) where the person is: the list, or the top of
+ *  a person's sheet. */
+type FailedAt = 'save' | 'confirm' | null;
+
+/** Where focus goes once a change is drawn: a card's title, a done line, the
+ *  Cancel of a level that asks, or the row that opened a level just left. */
+type Landing = 'people' | 'blocked' | 'list-done' | 'sheet-done' | 'cancel' | Asking | 'preview';
+
 async function send(method: string, path: string, body: unknown): Promise<{ ok: boolean; body: any }> {
   const res = await fetch(path, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
   return { ok: !!res?.ok, body: await res?.json().catch(() => null) };
@@ -201,11 +250,20 @@ function useLast<T>(value: T | null): T | null {
 
 /** Settings > Sharing (docs/design/information-architecture.md#settings): the
  *  list in place (the invite, the people, the blocked), and each person in a
- *  sheet of their own, with "What they see" as its second level. Loads as the
- *  section opens: Settings mounts a section only while it is open. */
+ *  sheet of their own, with "What they see" as its second level, and Remove,
+ *  Block and Clear the record each asking first in a level of their own.
+ *  Clearing the damaged records no one is matched to asks from the list, in
+ *  a sheet of its own (components/ConfirmSheet.tsx). Loads as the section
+ *  opens: Settings mounts a section only while it is open. */
 export function SharingSettings() {
   const [data, setData] = useState<SharingPayload | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
+  // Whose sheet is open now, for a save that ends after it was closed or
+  // another was opened: its line and focus are for that sheet alone.
+  const openNow = useRef<string | null>(null);
+  useEffect(() => {
+    openNow.current = selected;
+  }, [selected]);
   const [draft, setDraft] = useState<Record<string, Choice>>({});
   // The other kinds, as being chosen (lib/share-kinds.ts).
   const [viewsDraft, setViewsDraft] = useState<ShareViews>({});
@@ -215,11 +273,20 @@ export function SharingSettings() {
   const [invite, setInvite] = useState<Invite>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  // Where the error is said (FailedAt).
+  const [errorAt, setErrorAt] = useState<FailedAt>(null);
   const [notice, setNotice] = useState('');
   // "What they see": a level below the connection.
   const [previewing, setPreviewing] = useState(false);
   const [preview, setPreview] = useState<SharePreview | null>(null);
   const [previewError, setPreviewError] = useState('');
+  // A level of the person's sheet that asks before it acts.
+  const [confirm, setConfirm] = useState<Asking | null>(null);
+  // The list's damaged records, asked about in a sheet of their own: what
+  // was asked about, kept while the sheet slides away.
+  const [clearAsk, setClearAsk] = useState<DamagedRecords | null>(null);
+  const [clearOpen, setClearOpen] = useState(false);
+  const confirmErrorId = useId();
   // Which preview request is the latest: an older answer that comes back
   // after a newer one (go back, save, look again) is dropped.
   const asked = useRef(0);
@@ -233,23 +300,42 @@ export function SharingSettings() {
   // The People card's title, where focus goes once a person is removed or
   // blocked: the row that opened their sheet is gone with them. The Blocked
   // card's, where it goes once someone is unblocked (People's, when that was
-  // the last and the card is gone).
+  // the last and the card is gone). The done lines, the Cancel of a level
+  // that asks, and the rows that open the sheet's levels, for focus to come
+  // back to.
   const people = useRef<HTMLHeadingElement>(null);
   const blockedTitle = useRef<HTMLHeadingElement>(null);
-  // Which of the two focus goes to, once the list that follows the change is
-  // drawn: only then is it known whether the Blocked card is still there.
-  const [landing, setLanding] = useState<'people' | 'blocked' | null>(null);
+  const listDone = useRef<HTMLDivElement>(null);
+  const sheetDone = useRef<HTMLDivElement>(null);
+  const confirmCancel = useRef<HTMLButtonElement>(null);
+  const rows = useRef<Partial<Record<Asking | 'preview', HTMLButtonElement | null>>>({});
+  const rowRef = useCallback(
+    (key: Asking | 'preview') => (el: HTMLButtonElement | null) => {
+      rows.current[key] = el;
+    },
+    []
+  );
+  // Where focus goes, once what follows the change is drawn: only then is it
+  // known whether the Blocked card is still there, and the line or the button
+  // to land on is on the page. After the sheet's own focus on its panel, as a
+  // level changes: this effect is its parent's, so it runs after.
+  const [landing, setLanding] = useState<Landing | null>(null);
   useEffect(() => {
     if (!landing) return;
-    (landing === 'blocked' ? (blockedTitle.current ?? people.current) : people.current)?.focus();
+    if (landing === 'cancel') confirmCancel.current?.focus({ preventScroll: true });
+    else if (landing === 'people') people.current?.focus();
+    else if (landing === 'blocked') (blockedTitle.current ?? people.current)?.focus();
+    else if (landing === 'list-done') listDone.current?.focus();
+    else if (landing === 'sheet-done') sheetDone.current?.focus();
+    else rows.current[landing]?.focus();
     setLanding(null);
   }, [landing]);
 
   const load = useCallback(async () => {
     const res = await fetch('/api/connections').catch(() => null);
-    if (!res?.ok) return setError('Could not load sharing.');
+    const body: SharingPayload | null = res?.ok ? await res.json().catch(() => null) : null;
+    if (!body) return setError('Could not load sharing.');
     setError('');
-    const body: SharingPayload = await res.json();
     setData(body);
     setSelected((s) => (s && body.connections?.some((c) => c.id === s) ? s : null));
   }, []);
@@ -274,7 +360,7 @@ export function SharingSettings() {
     loadDamaged();
   }, [load, loadDamaged]);
 
-  // Opening a connection starts its draft from what is saved.
+  // Opening a connection starts its draft from what is saved, on its own level.
   const openConnection = useCallback(
     (id: string) => {
       const c = data?.connections?.find((c) => c.id === id);
@@ -285,27 +371,37 @@ export function SharingSettings() {
       setEndChoice(savedChoice(c));
       setEndDay('');
       setPreviewing(false);
+      setConfirm(null);
       setNotice('');
       setError('');
+      setErrorAt(null);
       setSelected(id);
       loadRecords(id);
     },
     [data, loadRecords]
   );
 
+  // Sends a change, then reads the list again; its buttons wait for both.
+  // What was done is said once it is drawn; a failure, where `at` says.
   const act = useCallback(
-    async (method: string, path: string, body: unknown, done: string) => {
+    async (method: string, path: string, body: unknown, done: string, at: FailedAt = null) => {
       setBusy(true);
       setError('');
+      setErrorAt(null);
       setNotice('');
       const res = await send(method, path, body);
-      setBusy(false);
       if (!res.ok) {
+        setBusy(false);
         setError(res.body?.error ?? 'Something went wrong.');
+        setErrorAt(at);
         return null;
       }
+      try {
+        await load();
+      } finally {
+        setBusy(false);
+      }
       setNotice(done);
-      await load();
       return res.body;
     },
     [load]
@@ -324,36 +420,51 @@ export function SharingSettings() {
     setPreview(body);
   }, []);
 
-  // Clears records of mine that can't be read, once I confirm.
+  // Clears records of mine that can't be read, once asked (the level of a
+  // person's sheet, or the list's sheet). Done, the line saying so takes
+  // focus; a failure stays in the footer of what asked.
   const clearRecords = useCallback(
-    async (ids: string[], question: string) => {
-      if (ids.length === 0 || !window.confirm(question)) return;
+    async (ids: string[], from: 'sheet' | 'list') => {
       setBusy(true);
       setError('');
+      setErrorAt(null);
       setNotice('');
       let failed = '';
       for (const id of ids) {
         const res = await send('DELETE', '/api/connections/access-log', { id });
         if (!res.ok) failed ||= res.body?.error ?? 'Something went wrong.';
       }
-      setBusy(false);
-      if (failed) setError(failed);
-      else setNotice(ids.length === 1 ? 'Cleared.' : 'Cleared them.');
-      await Promise.all([load(), loadDamaged(), ...(selected ? [loadRecords(selected)] : [])]);
+      try {
+        await Promise.all([load(), loadDamaged(), ...(selected ? [loadRecords(selected)] : [])]);
+      } finally {
+        setBusy(false);
+      }
+      if (failed) {
+        setError(failed);
+        setErrorAt('confirm');
+        return;
+      }
+      setNotice(ids.length === 1 ? 'Cleared.' : 'Cleared them.');
+      if (from === 'sheet') setConfirm(null);
+      else setClearOpen(false);
+      setLanding(from === 'sheet' ? 'sheet-done' : 'list-done');
     },
     [load, loadDamaged, loadRecords, selected]
   );
 
-  // Removes, blocks or (block null) unblocks, after confirming the first two.
-  // A person removed or blocked from their sheet takes the sheet with them,
-  // and focus goes to the People card, under the line saying what was done.
+  // Removes, blocks (each asked first, in a level of the person's sheet) or
+  // (block null) unblocks. A person removed or blocked takes the sheet with
+  // them, and focus goes to the People card, under the line saying what was
+  // done. Their sheet keeps the level that asked while it slides away.
   const remove = useCallback(
     async (id: string, block: boolean | null) => {
-      const what = block
-        ? 'Block them? Everything shared both ways ends, and they can’t connect with you again.'
-        : 'Remove them? Everything shared both ways ends.';
-      if (block !== null && !window.confirm(what)) return;
-      const done = await act('DELETE', '/api/connections', { id, block: block === true }, block ? 'Blocked.' : block === null ? 'Unblocked.' : 'Removed.');
+      const done = await act(
+        'DELETE',
+        '/api/connections',
+        { id, block: block === true },
+        block ? 'Blocked.' : block === null ? 'Unblocked.' : 'Removed.',
+        block === null ? null : 'confirm'
+      );
       if (!done) return;
       if (block !== null) setSelected(null);
       setLanding(block === null ? 'blocked' : 'people');
@@ -361,9 +472,39 @@ export function SharingSettings() {
     [act]
   );
 
+  // Into a level that asks, Cancel first and with focus; back out of it to
+  // the row that opened it. What the last try said was about the other.
+  const ask = (what: Asking) => {
+    if (busy) return;
+    setError('');
+    setErrorAt(null);
+    setNotice('');
+    setConfirm(what);
+    setLanding('cancel');
+  };
+  const leaveConfirm = () => {
+    if (busy || !confirm) return;
+    setError('');
+    setErrorAt(null);
+    setConfirm(null);
+    setLanding(confirm);
+  };
+  // Closing the sheet (Close, Escape or Cancel) drops what wasn't saved: the
+  // next open starts from what is. Not while a level that asked acts.
+  const closeSheet = () => {
+    if (confirm && busy) return;
+    setSelected(null);
+    setConfirm(null);
+    setNotice('');
+    setError('');
+    setErrorAt(null);
+  };
+
   const current = data?.connections?.find((c) => c.id === selected) ?? null;
-  // What the sheet shows while it slides out, once closed.
+  // What the sheet shows while it slides out, once closed: the person, and
+  // the level it was on.
   const shown = useLast(current);
+  const at = useLast<SheetAt>(current ? (confirm ?? (previewing ? 'preview' : 'person')) : null) ?? 'person';
   const accounts = data?.accounts ?? [];
   // Unsaved changes to what they see: the preview shows what is saved.
   const unsaved =
@@ -371,47 +512,117 @@ export function SharingSettings() {
     (accounts.some((a) => (draft[a.id] ?? 'none') !== (current.sharing[a.id] ?? 'none')) ||
       !sameViews(viewsDraft, current.views) ||
       (endFor(endChoice, endDay) !== undefined && !(endChoice === 'none' && current.expires_at === null)));
+  // My unreadable record on the open connection, for Clear the record.
+  const recordId = current && records?.id === current.id ? (records.data?.record_id ?? null) : null;
+  const confirmFailed = errorAt === 'confirm' && error !== '';
+  // A level that asks: its footer, the way out first and the action last.
+  const askFooter = (what: Asking) => (
+    <>
+      {confirmFailed && (
+        <div className="sheet-footer-note" id={confirmErrorId}>
+          <Notice level="critical" role="alert">
+            {error}
+          </Notice>
+        </div>
+      )}
+      <button type="button" ref={confirmCancel} className="btn secondary" onClick={leaveConfirm} disabled={busy}>
+        Cancel
+      </button>
+      <button
+        type="button"
+        className="btn danger"
+        onClick={() => {
+          if (!current) return;
+          if (what !== 'clear') remove(current.id, what === 'block');
+          else if (recordId) clearRecords([recordId], 'sheet');
+        }}
+        disabled={busy || (what === 'clear' && !recordId)}
+        aria-describedby={confirmFailed ? confirmErrorId : undefined}
+      >
+        {busy ? ASKING[what].busy : ASKING[what].action}
+      </button>
+    </>
+  );
   return (
     <>
       <SharingListView
         data={data}
         invite={invite}
         busy={busy}
-        // What was done, or went wrong, on the list; a person's sheet says
-        // its own while it is open.
-        error={selected ? '' : error}
+        // What was done, or went wrong, on the list; a person's sheet, or the
+        // sheet asking to clear, says its own while it is open.
+        error={selected || errorAt === 'confirm' ? '' : error}
         notice={selected ? '' : notice}
         damaged={damaged}
         peopleRef={people}
         blockedRef={blockedTitle}
+        doneRef={listDone}
         onOpen={openConnection}
         onInvite={async (fromName, theirLabel) => {
           const body = await act('POST', '/api/connections/invite', { from_name: fromName, their_label: theirLabel }, '');
           if (body) setInvite(body);
         }}
-        onClearDamaged={() =>
-          clearRecords(
-            damaged?.damaged ?? [],
-            damaged?.maybe_connected
-              ? 'Clear what can’t be read? Nothing readable is lost.'
-              : 'Clear what can’t be read? It belongs to no one you’re connected with now, and nothing readable is lost.'
-          )
-        }
+        onClearDamaged={() => {
+          if (busy || !damaged) return;
+          setError('');
+          setErrorAt(null);
+          setNotice('');
+          setClearAsk(damaged);
+          setClearOpen(true);
+        }}
         onUnblock={(id) => remove(id, null)}
       />
+      <ConfirmSheet
+        open={clearOpen}
+        title="Clear what can’t be read"
+        action="Clear"
+        busyAction="Clearing…"
+        danger
+        busy={busy}
+        error={clearOpen && confirmFailed ? error : null}
+        onConfirm={() => {
+          const ids = damaged?.damaged ?? [];
+          if (ids.length > 0) clearRecords(ids, 'list');
+          else setClearOpen(false);
+        }}
+        onCancel={() => {
+          setClearOpen(false);
+          setError('');
+          setErrorAt(null);
+        }}
+      >
+        <p>Clear what can’t be read?</p>
+        <p className="helper">
+          {clearAsk?.maybe_connected ? 'Nothing readable is lost.' : 'It belongs to no one you’re connected with now, and nothing readable is lost.'} This can’t be undone.
+        </p>
+      </ConfirmSheet>
       {data && (
         <Sheet
           open={!!current}
-          title={shown ? (previewing ? `What ${shown.label} sees` : shown.label) : 'Sharing'}
-          onClose={() => {
-            setSelected(null);
-            setNotice('');
-            setError('');
-          }}
-          onBack={previewing ? () => setPreviewing(false) : undefined}
+          title={shown ? (at === 'person' ? shown.label : at === 'preview' ? `What ${shown.label} sees` : ASKING[at].title(shown.label)) : 'Sharing'}
+          level={at}
+          onClose={closeSheet}
+          onBack={
+            at === 'person'
+              ? undefined
+              : at === 'preview'
+                ? () => {
+                    setPreviewing(false);
+                    setLanding('preview');
+                  }
+                : leaveConfirm
+          }
+          // A level that asks has its own footer, and no ConnectionView under
+          // it: a mounted SheetFooter would put Cancel and Save beside it.
+          footer={asks(at) ? askFooter(at) : undefined}
         >
           {shown &&
-            (previewing ? (
+            (asks(at) ? (
+              <div className="stack">
+                <p>{ASKING[at].question(shown.label)}</p>
+                <p className="helper">{ASKING[at].what}</p>
+              </div>
+            ) : at === 'preview' ? (
               <PreviewView who={shown.label} expiresAt={shown.expires_at} preview={preview} error={previewError} unsaved={unsaved} />
             ) : (
               <ConnectionView
@@ -423,8 +634,10 @@ export function SharingSettings() {
                 endChoice={endChoice}
                 endDay={endDay}
                 busy={busy}
-                error={error}
+                saveError={errorAt === 'save' ? error : ''}
+                bodyError={errorAt === null ? error : ''}
                 notice={notice}
+                doneRef={sheetDone}
                 onChoose={(id, c) => setDraft((d) => ({ ...d, [id]: c }))}
                 onViews={setViewsDraft}
                 onLabel={setLabelDraft}
@@ -432,32 +645,44 @@ export function SharingSettings() {
                 onEndDay={setEndDay}
                 onSave={async () => {
                   if (!current) return;
+                  const id = current.id;
                   const expires_at = endFor(endChoice, endDay);
                   const saved = await act(
                     'PUT',
                     '/api/connections',
                     { id: current.id, label: labelDraft, accounts: draft, views: viewsToSave(viewsDraft), ...(expires_at !== undefined ? { expires_at } : {}) },
-                    'Saved.'
+                    'Saved.',
+                    'save'
                   );
+                  if (!saved || openNow.current !== id) return;
                   // What is saved now: a choice like "7 days" isn't sent again with the next save.
-                  if (saved && expires_at !== undefined) setEndChoice(expires_at === null ? 'none' : 'keep');
+                  if (expires_at !== undefined) setEndChoice(expires_at === null ? 'none' : 'keep');
+                  setLanding('sheet-done');
                 }}
+                onCancel={closeSheet}
                 onRenew={async () => {
                   if (!current) return;
+                  const id = current.id;
                   const expires_at = endAfterDays(RENEW_DAYS);
-                  const renewed = await act('PUT', '/api/connections', { id: current.id, expires_at }, `Renewed until ${endLabel(expires_at)}.`);
-                  if (renewed) setEndChoice('keep');
+                  const renewed = await act('PUT', '/api/connections', { id, expires_at }, `Renewed until ${endLabel(expires_at)}.`);
+                  if (!renewed || openNow.current !== id) return;
+                  setEndChoice('keep');
+                  setLanding('sheet-done');
                 }}
                 onPreview={() => {
-                  if (current) openPreview(current.id);
+                  if (!current) return;
+                  setNotice('');
+                  setError('');
+                  setErrorAt(null);
+                  openPreview(current.id);
                 }}
                 records={records && records.id === shown.id ? records.data : null}
                 recordsFailed={!!(records && records.id === shown.id && records.failed)}
                 onShowAll={() => {
                   if (current) loadRecords(current.id, true);
                 }}
-                onClearRecord={(id) => clearRecords([id], 'Clear this record? It can’t be read, so nothing readable is lost, and the next showing starts a new one.')}
-                onRemove={remove}
+                onAsk={ask}
+                rowRef={rowRef}
               />
             ))}
         </Sheet>
@@ -479,6 +704,7 @@ export function SharingListView({
   damaged,
   peopleRef,
   blockedRef,
+  doneRef,
   onOpen,
   onInvite,
   onClearDamaged,
@@ -496,10 +722,12 @@ export function SharingListView({
   peopleRef?: Ref<HTMLHeadingElement>;
   /** The Blocked card's title, for focus to land on. */
   blockedRef?: Ref<HTMLHeadingElement>;
+  /** The line saying what was done, for focus to land on. */
+  doneRef?: Ref<HTMLDivElement>;
   onOpen: (id: string) => void;
   onInvite: (fromName: string, theirLabel: string) => void;
-  /** Clears my unreadable records that belong to no connection now (after
-   *  confirming). */
+  /** Asks to clear my unreadable records that belong to no connection now,
+   *  in a sheet that confirms. */
   onClearDamaged: () => void;
   onUnblock: (id: string) => void;
 }) {
@@ -565,7 +793,7 @@ export function SharingListView({
         )}
         <div role="status">
           {notice && (
-            <div className="notice done">
+            <div className="notice done" ref={doneRef} tabIndex={-1}>
               {CHECK}
               <div>
                 <LevelWord level="done" />
@@ -684,7 +912,12 @@ export function SharingListView({
 }
 
 /** One person, in their sheet: what I call them, what they see of mine and
- *  until when, both records of showings, and Remove and Block. */
+ *  until when, the way to see exactly that (the sheet's second level), both
+ *  records of showings, and Remove and Block, each a row that opens a level
+ *  asking first. Cancel and Save are its footer (SheetFooter), so What they
+ *  see and the levels that ask don't carry them. What a save, a renewal or a
+ *  clear did is said at the top, in a region always there; why Save failed,
+ *  beside it in the footer. */
 export function ConnectionView({
   data,
   current,
@@ -694,21 +927,24 @@ export function ConnectionView({
   endChoice,
   endDay,
   busy,
-  error,
+  saveError,
+  bodyError = '',
   notice,
+  doneRef,
   onChoose,
   onViews = () => {},
   onLabel,
   onEndChoice,
   onEndDay,
   onSave,
+  onCancel,
   onRenew,
   onPreview,
   records,
   recordsFailed,
   onShowAll,
-  onClearRecord,
-  onRemove,
+  onAsk,
+  rowRef,
 }: {
   data: SharingPayload;
   /** The connection being looked at. */
@@ -720,14 +956,23 @@ export function ConnectionView({
   endChoice: EndChoice;
   endDay: string;
   busy: boolean;
-  error: string;
+  /** Why the last Save failed, said beside it. */
+  saveError: string;
+  /** Why something else failed (a renewal, reading the list again), said at
+   *  the top. */
+  bodyError?: string;
+  /** What the last save, renewal or clear did. */
   notice: string;
+  /** The line saying it, for focus to land on. */
+  doneRef?: Ref<HTMLDivElement>;
   onChoose: (id: string, c: Choice) => void;
   onViews?: (views: ShareViews) => void;
   onLabel: (label: string) => void;
   onEndChoice: (c: EndChoice) => void;
   onEndDay: (day: string) => void;
   onSave: () => void;
+  /** Leaves the sheet, dropping what wasn't saved, as closing it does. */
+  onCancel: () => void;
   /** Gives an ended share another RENEW_DAYS, as it was. */
   onRenew: () => void;
   onPreview: () => void;
@@ -737,22 +982,14 @@ export function ConnectionView({
   recordsFailed: boolean;
   /** Asks for every day of the open connection's records. */
   onShowAll: () => void;
-  /** Clears my unreadable record on a connection, by its id (after confirming). */
-  onClearRecord: (id: string) => void;
-  /** block: true blocks, false removes (each confirmed first). */
-  onRemove: (id: string, block: boolean) => void;
+  /** Opens the level that asks before Remove, Block or Clear the record. */
+  onAsk: (what: Asking) => void;
+  /** The rows that open the sheet's levels, for focus to come back to. */
+  rowRef?: (key: Asking | 'preview') => Ref<HTMLButtonElement>;
 }) {
   const accounts = data.accounts ?? [];
-  const status = (
-    <>
-      {error && (
-        <Notice level="critical" role="alert">
-          {error}
-        </Notice>
-      )}
-      {notice && <div className="status-note">{notice}</div>}
-    </>
-  );
+  const waitId = useId();
+  const failedId = useId();
 
   // What they can see now: a share on an account I've since hidden, or on
   // one waiting for its balance, is paused. One waiting is listed only
@@ -762,61 +999,83 @@ export function ConnectionView({
   // What they can see now, in words: accounts, and the other kinds.
   const sees = seenText(seen, current.views);
   const over = sees !== null && ended(current.expires_at);
+  // What Save waits on: the day, once "Until a date you choose" is picked.
+  const waits = endChoice === 'date' && endFor('date', endDay) === undefined ? 'To save, choose the last day they can see it.' : null;
+  const describedBy = [waits ? waitId : '', saveError ? failedId : ''].filter(Boolean).join(' ') || undefined;
+  const canClear = !!(records && records.shown_to_them.days === null && records.shown_to_them.problem === 'unreadable' && records.record_id);
   return (
     <>
-      <section className="panel-section">
-        <label className="field">
-          What you call them
-          <input value={labelDraft} onChange={(e) => onLabel(e.target.value)} maxLength={40} />
-        </label>
-        <p className="panel-note">
-          {current.introduced_as ? `They introduced themselves as “${current.introduced_as}”. ` : 'They didn’t give a name. '}
-          Connected {shortDate(current.since)}. Not who you meant to invite? Remove them.
-        </p>
-      </section>
-      <section className="panel-section">
-        <p className="section-label">What they can see</p>
-        {over ? (
-          <>
-            <p className="stale-note" style={{ margin: '0 0 6px' }}>
-              Ended {endLabel(current.expires_at!)}: {current.label} sees {sharedKinds(current.views).length > 0 ? 'nothing of yours' : 'none of your accounts'} now. Your choices below are kept.
-            </p>
-            <button className="secondary" onClick={onRenew} disabled={busy} style={{ marginBottom: 6 }}>
-              Renew until {endLabel(endAfterDays(RENEW_DAYS))}
-            </button>
-          </>
-        ) : (
-          <p className="panel-note" style={{ margin: '0 0 6px' }}>
-            {sees === null
-              ? `${current.label} can’t see any of your accounts.`
-              : `${current.label} can see ${sees}, read-only${current.expires_at ? `, until ${endLabel(current.expires_at)}` : ''}.`}
-          </p>
-        )}
-        {listed.length === 0 && <p className="panel-note">You have no accounts to share yet.</p>}
-        {byInstitution(listed).map(([institution, list]) => (
-          <div key={institution} className="institution-group">
-            <p className="institution-name">{institution}</p>
-            {list.map((a) => (
-              <div key={a.id} className="peer-row peer-level-row">
-                <span>
-                  {a.name ?? a.label}
-                  {a.waiting && (
-                    <span className="type-tag" style={{ display: 'block' }}>
-                      Waiting for its balance: shown to them again once it has one
-                    </span>
-                  )}
-                </span>
-                <select value={draft[a.id] ?? 'none'} onChange={(e) => onChoose(a.id, e.target.value as Choice)} aria-label={`What they see of ${a.label}`}>
-                  {(a.waiting ? (['none', current.sharing[a.id]] as Choice[]) : (Object.keys(LEVEL_LABEL) as Choice[])).map((c) => (
-                    <option key={c} value={c}>
-                      {LEVEL_LABEL[c]}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            ))}
+      <div className="stack loose">
+        <div className="stack tight">
+          {bodyError && (
+            <Notice level="critical" role="alert">
+              {bodyError}
+            </Notice>
+          )}
+          {/* What a save, a renewal or a clear did: a region always here, so
+              a line put in it is read out; focus goes to the line. */}
+          <div role="status">
+            {notice && (
+              <Notice level="done" ref={doneRef} tabIndex={-1}>
+                {notice}
+              </Notice>
+            )}
           </div>
-        ))}
+          <label className="field">
+            What you call them
+            <input value={labelDraft} onChange={(e) => onLabel(e.target.value)} maxLength={40} />
+          </label>
+          <p className="helper">
+            {current.introduced_as ? `They introduced themselves as “${current.introduced_as}”. ` : 'They didn’t give a name. '}
+            Connected {shortDate(current.since)}.
+          </p>
+        </div>
+        <div className="stack tight">
+          <h3 className="section-label">What they can see</h3>
+          {over ? (
+            // Paused, and needs the person: a caution, with its one action in it.
+            <Notice level="caution">
+              <div className="stack tight">
+                <p>
+                  Ended {endLabel(current.expires_at!)}: {current.label} sees {sharedKinds(current.views).length > 0 ? 'nothing of yours' : 'none of your accounts'} now. Your
+                  choices below are kept.
+                </p>
+                <div className="btn-row">
+                  <button type="button" className="btn secondary" onClick={onRenew} disabled={busy}>
+                    Renew until {endLabel(endAfterDays(RENEW_DAYS))}
+                  </button>
+                </div>
+              </div>
+            </Notice>
+          ) : (
+            <p className="helper">
+              {sees === null
+                ? `${current.label} can’t see any of your accounts.`
+                : `${current.label} can see ${sees}, read-only${current.expires_at ? `, until ${endLabel(current.expires_at)}` : ''}.`}
+            </p>
+          )}
+          {listed.length === 0 && <p className="empty-note">You have no accounts to share yet.</p>}
+          {byInstitution(listed).map(([institution, list]) => (
+            <div key={institution} className="institution-group">
+              <p className="institution-name">{institution}</p>
+              {list.map((a) => (
+                <div key={a.id} className="peer-row peer-level-row">
+                  <span>
+                    {a.name ?? a.label}
+                    {a.waiting && <span className="type-tag">Waiting for its balance: shown to them again once it has one</span>}
+                  </span>
+                  <select value={draft[a.id] ?? 'none'} onChange={(e) => onChoose(a.id, e.target.value as Choice)} aria-label={`What they see of ${a.label}`}>
+                    {(a.waiting ? (['none', current.sharing[a.id]] as Choice[]) : (Object.keys(LEVEL_LABEL) as Choice[])).map((c) => (
+                      <option key={c} value={c}>
+                        {LEVEL_LABEL[c]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
         <KindsEditor
           views={viewsDraft}
           onChange={onViews}
@@ -830,64 +1089,72 @@ export function ConnectionView({
             })}
         />
         <EndPicker saved={current.expires_at} choice={endChoice} day={endDay} onChoice={onEndChoice} onDay={onEndDay} />
-        <button onClick={onSave} disabled={busy || (endChoice === 'date' && endFor('date', endDay) === undefined)} style={{ marginTop: 4 }}>
+        <ActionRows rows={[{ key: 'preview', title: `See what ${current.label} sees`, opens: true, ref: rowRef?.('preview'), onSelect: onPreview }]} />
+        <div className="stack tight">
+          <h3 className="section-label">Shown to them</h3>
+          <ShowingsRecord
+            key={`them-${current.id}`}
+            who={current.label}
+            mine
+            since={records?.record_since ?? null}
+            summary={records?.shown_to_them ?? null}
+            failed={recordsFailed}
+            busy={busy}
+            onClear={canClear ? () => onAsk('clear') : undefined}
+            clearRef={rowRef?.('clear')}
+            onShowAll={onShowAll}
+          />
+          <p className="helper">
+            Counted each time their app loads what you share, which it does when that part of their Accounts tab comes into view. Kept {ACCESS_LOG_DAYS} days at
+            most, and only while you’re connected. They see this same record.
+          </p>
+        </div>
+        <div className="stack tight">
+          <h3 className="section-label">Shown to you</h3>
+          <ShowingsRecord
+            key={`me-${current.id}`}
+            who={current.label}
+            mine={false}
+            since={records?.record_since ?? null}
+            summary={records?.shown_to_me ?? null}
+            failed={recordsFailed}
+            busy={busy}
+            onShowAll={onShowAll}
+          />
+          <p className="helper">{current.label}’s record of each time what they share was shown to you: the same one they see.</p>
+        </div>
+        <div className="stack tight">
+          <ActionRows
+            rows={[
+              { key: 'remove', title: 'Remove', sub: 'Asks first.', opens: true, neg: true, ref: rowRef?.('remove'), disabled: busy, onSelect: () => onAsk('remove') },
+              { key: 'block', title: 'Block', sub: 'Asks first.', opens: true, neg: true, ref: rowRef?.('block'), disabled: busy, onSelect: () => onAsk('block') },
+            ]}
+          />
+          <p className="helper">Either ends everything shared, both ways. Blocking also stops them connecting with you again.</p>
+        </div>
+      </div>
+      {/* Kept in view at the sheet's foot: the way out, then Save, with what
+          Save waits on and why it failed beside them. */}
+      <SheetFooter>
+        {waits && (
+          <p className="helper sheet-footer-note" id={waitId}>
+            {waits}
+          </p>
+        )}
+        {saveError && (
+          <div className="sheet-footer-note" id={failedId}>
+            <Notice level="critical" role="alert">
+              {saveError}
+            </Notice>
+          </div>
+        )}
+        <button type="button" className="btn secondary" onClick={onCancel} disabled={busy}>
+          Cancel
+        </button>
+        <button type="button" className="btn" onClick={onSave} disabled={busy || waits !== null} aria-describedby={describedBy}>
           {busy ? 'Saving…' : 'Save'}
         </button>
-        <div className="stack tight">
-          <button className="secondary" onClick={onPreview} style={{ marginTop: 8 }}>
-            See what {current.label} sees
-          </button>
-          {status}
-        </div>
-      </section>
-      <section className="panel-section">
-        <p className="section-label">Shown to them</p>
-        <ShowingsRecord
-          key={`them-${current.id}`}
-          who={current.label}
-          mine
-          since={records?.record_since ?? null}
-          summary={records?.shown_to_them ?? null}
-          failed={recordsFailed}
-          busy={busy}
-          onClear={
-            records && records.shown_to_them.days === null && records.shown_to_them.problem === 'unreadable' && records.record_id
-              ? () => onClearRecord(records.record_id!)
-              : undefined
-          }
-          onShowAll={onShowAll}
-        />
-        <p className="panel-note">
-          Counted each time their app loads what you share, which it does when that part of their Accounts tab comes into view. Kept{' '}
-          {ACCESS_LOG_DAYS} days at most, and only while you’re connected. They see this same record.
-        </p>
-      </section>
-      <section className="panel-section">
-        <p className="section-label">Shown to you</p>
-        <ShowingsRecord
-          key={`me-${current.id}`}
-          who={current.label}
-          mine={false}
-          since={records?.record_since ?? null}
-          summary={records?.shown_to_me ?? null}
-          failed={recordsFailed}
-          busy={busy}
-          onShowAll={onShowAll}
-        />
-        <p className="panel-note">{current.label}’s record of each time what they share was shown to you: the same one they see.</p>
-      </section>
-      <section className="panel-section">
-        <p className="section-label">Connection</p>
-        <div className="button-pair">
-          <button className="danger-outline" onClick={() => onRemove(current.id, false)} disabled={busy}>
-            Remove
-          </button>
-          <button className="danger-outline" onClick={() => onRemove(current.id, true)} disabled={busy}>
-            Block
-          </button>
-        </div>
-        <p className="panel-note">Either ends everything shared, both ways. Blocking also stops them connecting with you again.</p>
-      </section>
+      </SheetFooter>
     </>
   );
 }
@@ -923,12 +1190,12 @@ export function PreviewView({
       ? `Your share ended ${endLabel(expiresAt!)}, so ${who} sees nothing of yours.`
       : `${who} sees nothing of yours.`;
   return (
-    <>
-      <p className="panel-note" style={{ marginTop: 4 }}>
-        Exactly what {who} sees of yours right now, read-only, on their Accounts tab. Their card carries their name for you, and shows its
-        dates in their own time zone, so one can fall a day apart from here.
+    <div className="stack">
+      <p className="helper">
+        Exactly what {who} sees of yours right now, read-only, on their Accounts tab. Their card carries their name for you, and shows its dates in their own
+        time zone, so one can fall a day apart from here.
       </p>
-      {unsaved && <p className="stale-note">You have changes you haven’t saved. This shows what is saved.</p>}
+      {unsaved && <Notice level="caution">You have changes you haven’t saved. This shows what is saved.</Notice>}
       {/* While it is read: their card as it will be, the words above it
           already there (components/LoadingSkeletons.tsx). */}
       {!preview ? (
@@ -939,15 +1206,15 @@ export function PreviewView({
             name="you"
             view={preview.view}
             note={
-              <p className="panel-note">
-                {preview.view.expires_at ? `Shared until ${endLabel(preview.view.expires_at)}. ` : ''}You see each time this is shown to them, and so
-                do they, in Sharing.
+              <p className="helper incoming-note">
+                {preview.view.expires_at ? `Shared until ${endLabel(preview.view.expires_at)}. ` : ''}You see each time this is shown to them, and so do they, in
+                Sharing.
               </p>
             }
           />
           {/* What they could work out from all of it: every warning needs another kind shared. */}
           {preview.inferences_unavailable ? (
-            <p className="stale-note">What they could work out from all of this couldn’t be worked out just now. Try again later.</p>
+            <Notice level="caution">What they could work out from all of this couldn’t be worked out just now. Try again later.</Notice>
           ) : (
             preview.view.views && <InferenceNotes found={preview.inferences ?? []} />
           )}
@@ -955,6 +1222,6 @@ export function PreviewView({
       ) : (
         <p className="empty-note">{nothing}</p>
       )}
-    </>
+    </div>
   );
 }

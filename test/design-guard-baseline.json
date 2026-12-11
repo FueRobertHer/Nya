@@ -68,15 +68,6 @@
   "components/ShareCostSheet.tsx": {
     "inlineLayoutStyles": 1
   },
-  "components/ShareKinds.tsx": {
-    "inlineLayoutStyles": 1
-  },
-  "components/Sharing.tsx": {
-    "inlineLayoutStyles": 6
-  },
-  "components/SharingDates.tsx": {
-    "inlineLayoutStyles": 5
-  },
   "components/SplitSheet.tsx": {
     "inlineLayoutStyles": 1
   }
