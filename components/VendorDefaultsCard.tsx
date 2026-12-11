@@ -5,14 +5,18 @@
 // and how many of its last three categorizations agree; with a way to clear
 // one. A default is set by the person's own categorizations, two of the last
 // three agreeing, never here. When they can't be read, it says so, and offers
-// to remove them only if their bytes are damaged, once confirmed.
+// to remove them only if their bytes are damaged, once confirmed in a sheet
+// (components/ConfirmSheet.tsx) that keeps a failed try in its footer.
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { categoryById, displayName, indexTaxonomy, type Taxonomy } from '@/lib/categories';
 import { defaultListWords } from './review-text';
 import { VendorDefaultsSkeleton } from './LoadingSkeletons';
-import { formatDay } from '@/lib/format';
+import { formatDay, plainNumber } from '@/lib/format';
 import { Notice } from './TotalCaveats';
+import { Why } from './Why';
+import ConfirmSheet from './ConfirmSheet';
+import { focusInsteadOf } from './Sheet';
 
 type Shown = { id: string; name: string; category_id: string; since: string; agree: number; set_at: string };
 
@@ -29,7 +33,12 @@ export default function VendorDefaultsCard({ taxonomy, onChanged }: { taxonomy: 
   // with a way to try again, never a spinner left turning.
   const [loadError, setLoadError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
+  // What a refused or unreached repair said, kept in its sheet's footer.
+  const [repairError, setRepairError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Where focus goes once the repair's button has gone with the damage: the
+  // card's title, which is still there whatever the list then holds.
+  const heading = useRef<HTMLHeadingElement>(null);
 
   const load = useCallback(async () => {
     try {
@@ -51,20 +60,43 @@ export default function VendorDefaultsCard({ taxonomy, onChanged }: { taxonomy: 
     void load();
   }, [load]);
 
-  const call = async (method: 'DELETE' | 'POST', body: unknown) => {
+  /** Clears one merchant's default; what went wrong is said on the card. */
+  const clear = async (id: string) => {
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch('/api/vendor-defaults', { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      const res = await fetch('/api/vendor-defaults', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) });
       if (!res.ok && res.status !== 404) {
         const data = await res.json().catch(() => null);
         setError(data?.error ?? 'Could not change your defaults. Please try again.');
       }
-      setConfirming(false);
       await load();
       onChanged();
     } catch {
       setError('Could not reach the server.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /** Removes the damaged defaults, once confirmed. A failure stays in the
+   *  sheet; once done, the list is read again before the sheet closes, so
+   *  the sheet closes onto what is there now. */
+  const repair = async () => {
+    setBusy(true);
+    setRepairError(null);
+    try {
+      const res = await fetch('/api/vendor-defaults', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'repair', confirm: true }) });
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        setRepairError(data?.error ?? 'Could not change your defaults. Please try again.');
+        return;
+      }
+      await load();
+      setConfirming(false);
+      onChanged();
+    } catch {
+      setRepairError('Could not reach the server.');
     } finally {
       setBusy(false);
     }
@@ -77,73 +109,110 @@ export default function VendorDefaultsCard({ taxonomy, onChanged }: { taxonomy: 
   };
 
   return (
-    <div className="card stack">
-      <div className="inst-header">
-        <div className="inst-name">Defaults</div>
-        {defaults && defaults.length > 0 && <div className="inst-total">{defaults.length}</div>}
-      </div>
-      {problem ? (
-        <>
-          <p className="stale-note">{problem.error} None files a transaction until they can be.</p>
-          {problem.repairable &&
-            (confirming ? (
-              <div className="button-pair">
-                <button disabled={busy} onClick={() => void call('POST', { action: 'repair', confirm: true })}>
-                  Remove them
-                </button>
-                <button className="secondary" onClick={() => setConfirming(false)}>
-                  Keep them
+    <>
+      <div className="card stack">
+        <div className="card-header">
+          <h2 ref={heading} tabIndex={-1}>
+            Defaults
+          </h2>
+          {defaults && defaults.length > 0 && <span className="badge">{plainNumber(defaults.length)}</span>}
+        </div>
+        {problem ? (
+          <>
+            <Notice level="caution">{problem.error} None files a transaction until they can be.</Notice>
+            {problem.repairable && (
+              <div className="btn-row">
+                <button
+                  type="button"
+                  className="btn secondary"
+                  onClick={(e) => {
+                    focusInsteadOf(e.currentTarget, () => heading.current);
+                    setRepairError(null);
+                    setConfirming(true);
+                  }}
+                >
+                  Remove the damaged defaults…
                 </button>
               </div>
-            ) : (
-              <button className="secondary" onClick={() => setConfirming(true)}>
-                Remove the damaged defaults…
-              </button>
-            ))}
-        </>
-      ) : defaults === null ? (
-        loadError ? (
-          <>
-            <p className="stale-note">{loadError}</p>
-            <button className="secondary" onClick={() => void load()}>
-              Try again
-            </button>
+            )}
           </>
-        ) : (
-          <VendorDefaultsSkeleton />
-        )
-      ) : defaults.length === 0 ? (
-        <p className="empty-note">
-          No defaults yet. When two of your last three categorizations of a merchant agree, Nya files its new transactions under that category, unless a rule or you give one another.
-        </p>
-      ) : (
-        <>
-          <p className="panel-note" style={{ marginTop: 0 }}>
-            Each files a merchant’s new transactions that a rule or you haven’t given a category. It changes when two of your last three categorizations agree on another, from that day on: what it
-            filed before stays. Clearing one puts what it filed back where your rules and the bank file it.
-          </p>
-          <ul className="vendor-defaults">
-            {defaults.map((d) => (
-              <li key={d.id}>
-                <div>
-                  <div className="inst-name">
-                    {d.name || 'A merchant'} → {nameOf(d.category_id)}
-                  </div>
-                  <div className="rename-hint">{defaultListWords(d, day)}</div>
-                </div>
-                <button className="secondary" disabled={busy} onClick={() => void call('DELETE', { id: d.id })} aria-label={`Clear the default for ${d.name || 'this merchant'}`}>
-                  Clear
+        ) : defaults === null ? (
+          loadError ? (
+            <>
+              <Notice level="caution">{loadError}</Notice>
+              <div className="btn-row">
+                <button type="button" className="btn secondary" onClick={() => void load()}>
+                  Try again
                 </button>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-      {error && (
-        <Notice level="critical" role="alert">
-          {error}
-        </Notice>
-      )}
-    </div>
+              </div>
+            </>
+          ) : (
+            <VendorDefaultsSkeleton />
+          )
+        ) : defaults.length === 0 ? (
+          <p className="empty-note">
+            No defaults yet. When two of your last three categorizations of a merchant agree, Nya files its new transactions under that category, unless a rule or you give one another.
+          </p>
+        ) : (
+          <>
+            <p className="helper">Each files a merchant’s new transactions that a rule or you haven’t given a category.</p>
+            <Why label="How defaults work">
+              <p>
+                It changes when two of your last three categorizations agree on another, from that day on: what it filed before stays. Clearing one puts what it filed back where your rules
+                and the bank file it.
+              </p>
+            </Why>
+            {/* Each row is words, with Clear beside it, never inside it. */}
+            <ul className="list-rows vendor-defaults">
+              {defaults.map((d) => (
+                <li key={d.id}>
+                  <div className="list-row">
+                    <span className="list-row-text">
+                      <span className="list-row-title">
+                        {d.name || 'A merchant'} → {nameOf(d.category_id)}
+                      </span>
+                      <span className="list-row-sub">{defaultListWords(d, day)}</span>
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn secondary"
+                    disabled={busy}
+                    onClick={() => void clear(d.id)}
+                    aria-label={`Clear the default for ${d.name || 'this merchant'}`}
+                  >
+                    Clear
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        {error && (
+          <Notice level="critical" role="alert">
+            {error}
+          </Notice>
+        )}
+      </div>
+      <ConfirmSheet
+        open={confirming}
+        title="Remove the damaged defaults"
+        action="Remove them"
+        busyAction="Removing…"
+        danger
+        busy={busy}
+        error={repairError}
+        onConfirm={() => void repair()}
+        onCancel={() => {
+          setConfirming(false);
+          setRepairError(null);
+        }}
+      >
+        <p>
+          Remove your merchants’ default categories that can’t be read? It can’t be undone. Nya sets new ones as you categorize, when two of your last three categorizations of a merchant
+          agree.
+        </p>
+      </ConfirmSheet>
+    </>
   );
 }

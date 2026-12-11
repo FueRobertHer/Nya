@@ -17,7 +17,7 @@ const HeroCurrencyNote = ({ base, main, onOpen }: { base: NetWorthBase; main: st
   </>
 );
 import { CurrencyChoiceBody, CurrencyOptions, choiceText, manualText } from '@/components/CurrencyChoiceSheet';
-import { CurrencyCardBody, OwnRateForm, draftProblem, ecbBeside, ownRateText, type RateDraft } from '@/components/CurrencyCard';
+import { CurrencyCardBody, CurrencyConfirm, OwnRateForm, draftProblem, ecbBeside, ownRateText, type Asking, type RateDraft } from '@/components/CurrencyCard';
 import { affectedText, type HealthInstitution } from '@/components/ConnectionHealth';
 import type { CurrencySettingsView } from '@/components/currency-state';
 import { ecbTable } from './fx-fixture';
@@ -451,9 +451,27 @@ describe('the Currency card', () => {
     view: { home: null, own: [], problem: null, removable: false, ecb: { date: DAY, rates: { USD: '1.1551', GBP: '0.85598' }, stale: false, fetch_ok: true }, ...view },
   });
   const card = (load: Parameters<typeof CurrencyCardBody>[0]['load'], over: Partial<Parameters<typeof CurrencyCardBody>[0]> = {}) =>
-    renderToStaticMarkup(
-      <CurrencyCardBody load={load} busy={false} confirm={null} error={null} onChoose={noop} onConfirm={noop} onStop={noop} onRepair={noop} onRemove={noop} onEdit={noop} onRateFor={noop} {...over} />
-    );
+    renderToStaticMarkup(<CurrencyCardBody load={load} busy={false} error={null} onChoose={noop} onAsk={noop} onEdit={noop} onRateFor={noop} {...over} />);
+  /** The sheet a card's button opens to ask first, open. */
+  const confirmSheet = (asking: Asking) =>
+    renderToStaticMarkup(<CurrencyConfirm asking={asking} open ecb={ready({}).view.ecb} busy={false} error={null} onConfirm={noop} onCancel={noop} />);
+  /** The notices in `html`, each as its level and its words. */
+  const notices = (html: string) => [...html.matchAll(/<div class="notice (\w+)"[^>]*>([\s\S]*?)<\/div><\/div>/g)].map((m) => [m[1], text(m[2])]);
+
+  test('its heading, and beside it the home currency or that it isn’t converting; no badge while it loads, fails or can’t be read', () => {
+    const off = card(ready({}));
+    const head = off.match(/^<section class="card stack currency-card" aria-labelledby="([^"]+)"><div class="card-header"><h2 id="([^"]+)">Currency<\/h2><span class="badge">Not converting<\/span><\/div>/);
+    expect(head).not.toBeNull();
+    expect(head![1]).toBe(head![2]);
+    expect(card(ready({ home: 'EUR' }))).toMatch(/>Currency<\/h2><span class="badge accent">EUR<\/span><\/div>/);
+    for (const none of [
+      card({ kind: 'loading' }),
+      card({ kind: 'error', message: 'Your currency settings couldn’t be loaded. Try again.' }),
+      card(ready({ problem: 'unreadable', removable: true })),
+      card(ready({ problem: 'unrecognised', removable: false })),
+    ])
+      expect(none).not.toContain('class="badge');
+  });
 
   test('while it loads: its lines as placeholders, said once, never "Loading…"', () => {
     const html = card({ kind: 'loading' });
@@ -478,8 +496,25 @@ describe('the Currency card', () => {
     expect(t).toContain('1 BTC = 61,000 USD, every day, past ones included The ECB doesn’t publish BTC');
     expect(t).toContain('1 USD = 0.92 EUR, from Sep 1 The ECB’s of Sep 14: 1 USD = 0.86573 EUR');
     expect(buttons(html)).toEqual(['Change', 'Stop converting', 'Change', 'Remove…', 'Change', 'Remove…', 'Add a rate']);
-    // Stopping is confirmed, and says what it keeps.
-    expect(text(card(ready({ home: 'EUR' }), { confirm: 'stop' }))).toContain('Every figure goes back to its own currency, as before you chose one. Your own rates are kept.');
+    // A rate's Change and Remove are ghost buttons, in the row beside it.
+    expect(html).toContain('<div class="own-rate-actions"><button type="button" class="btn ghost">Change</button><button type="button" class="btn ghost">Remove…</button></div>');
+    // Stopping is confirmed, in a sheet that says what it keeps: Cancel
+    // first, and a primary that acts, as choosing a home currency again puts
+    // it back.
+    const stop = confirmSheet({ kind: 'stop', home: 'EUR' });
+    expect(text(stop)).toContain('Stop converting your net worth into EUR?');
+    expect(text(stop)).toContain('Every figure goes back to its own currency, as before you chose one. Your own rates are kept.');
+    expect(stop).toContain('<div class="sheet-footer"><button type="button" class="btn secondary">Cancel</button><button type="button" class="btn">Stop converting</button></div>');
+  });
+
+  test('a rate’s Remove asks first, naming the rate and the ECB’s beside it, and confirms in danger', () => {
+    const html = confirmSheet({ kind: 'remove', rate: BTC_RATE });
+    expect(html).toContain('aria-label="Remove your rate for BTC"');
+    expect(text(html)).toContain('Remove your rate for BTC (1 BTC = 61,000 USD, every day, past ones included)?');
+    expect(text(html)).toContain('Every figure it reaches changes, past days included. The ECB doesn’t publish BTC.');
+    expect(html).toContain('<div class="sheet-footer"><button type="button" class="btn secondary">Cancel</button><button type="button" class="btn danger">Remove</button></div>');
+    const usd = confirmSheet({ kind: 'remove', rate: { currency: 'USD', rate: '0.92', quote: 'EUR', from: '2026-09-01', set_at: '2026-09-01T10:00:00.000Z' } });
+    expect(text(usd)).toContain('Every figure it reaches changes, past days included. The ECB’s of Sep 14: 1 USD = 0.86573 EUR.');
   });
 
   // The screen review: Currency was four paragraphs.
@@ -503,6 +538,9 @@ describe('the Currency card', () => {
     const html = card(ready({ home: 'ARS' }));
     expect(text(html)).toContain('The ECB doesn’t publish ARS, so nothing can be converted into it until you set a rate of your own for ARS.');
     expect(buttons(html)).toContain('Set a rate for ARS');
+    // A caution, as it was, with its way to set the rate inside it.
+    expect(notices(html)).toEqual([['caution', 'Caution: The ECB doesn’t publish ARS, so nothing can be converted into it until you set a rate of your own for ARS. Set a rate for ARS']]);
+    expect(html).toContain('<button type="button" class="btn ghost">Set a rate for ARS</button>');
     const priced = card(ready({ home: 'ARS', own: [{ currency: 'ARS', rate: '0.00071', quote: 'USD', from: null, set_at: '2026-09-01T10:00:00.000Z' }] }));
     expect(text(priced)).not.toContain('nothing can be converted into it');
     // Before Nya has any rates, nothing is said to be unpublished.
@@ -524,10 +562,18 @@ describe('the Currency card', () => {
   test('damaged settings can be removed once confirmed; a newer release’s are kept as they are', () => {
     const damaged = card(ready({ problem: 'unreadable', removable: true }));
     expect(text(damaged)).toContain('Your currency settings couldn’t be read, so nothing is converted until they can be.');
+    expect(notices(damaged)).toEqual([['caution', 'Caution: Your currency settings couldn’t be read, so nothing is converted until they can be.']]);
     expect(buttons(damaged)).toEqual(['Remove the damaged settings…']);
-    expect(buttons(card(ready({ problem: 'unreadable', removable: true }), { confirm: 'repair' }))).toEqual(['Remove them', 'Keep them']);
+    // Asked in a sheet: Cancel first, then Remove them, in danger, since
+    // what is removed can't be put back.
+    const repair = confirmSheet({ kind: 'repair' });
+    expect(buttons(repair)).toEqual(['Cancel', 'Remove them']);
+    expect(repair).toContain('<div class="sheet-footer"><button type="button" class="btn secondary">Cancel</button><button type="button" class="btn danger">Remove them</button></div>');
+    expect(text(repair)).toContain('Remove your currency settings that couldn’t be read?');
+    expect(text(repair)).toContain('This can’t be undone.');
     const newer = card(ready({ problem: 'unrecognised', removable: false }));
     expect(text(newer)).toContain('saved by a newer version of Nya');
+    expect(notices(newer)).toEqual([['caution', 'Caution: Your currency settings were saved by a newer version of Nya, so nothing is converted here. They are kept as they are.']]);
     expect(buttons(newer)).toEqual([]);
   });
 
@@ -543,6 +589,14 @@ describe('the Currency card', () => {
     expect(text(html)).toContain('The ECB’s of Sep 14: 1 USD = 0.86573 EUR');
     // Said where a rate is changed, now the card keeps it behind About the rates.
     expect(text(html)).toContain('Changing a rate changes every figure it reaches, past days included.');
+    // A stack on the primitives: the form spaced by it, its note helper text,
+    // and a rate it can't read a caution in its words.
+    expect(html).toMatch(/^<div class="sheet-form stack own-rate-form">/);
+    expect(html).toContain('<p class="helper">From that day on it is used instead of the ECB’s');
+    expect(notices(html)).toEqual([]);
+    const typo = renderToStaticMarkup(<OwnRateForm draft={draft} onDraft={noop} view={ready({}).view} currencies={['USD']} busy={false} error={null} onSave={noop} onCancel={noop} />);
+    expect(notices(typo)).toEqual([['caution', 'Caution: Use a full stop for decimals: 0.92.']]);
+    expect(typo).not.toMatch(/panel-note|stale-note/);
     expect(ownRateText(BTC_RATE)).toBe('1 BTC = 61,000 USD, every day, past ones included');
     expect(ecbBeside({ currency: 'GBP', quote: 'USD' }, ready({}).view.ecb)).toBe('The ECB’s of Sep 14: 1 GBP = 1.3494 USD');
   });

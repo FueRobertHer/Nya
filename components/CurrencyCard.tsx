@@ -7,11 +7,17 @@
 // ECB publishes the currency, so a bank's markup shows. Settings that can't
 // be read are said, and removed only when damaged, once confirmed.
 //
+// Stop converting, a rate's Remove and Remove the damaged settings each ask
+// first in a sheet of their own (components/ConfirmSheet.tsx), Cancel first
+// and with focus. Once one is done its button has left the card, so focus
+// goes to the card's way on from there: Choose a home currency, or Add a rate.
+//
 // A rate is not an amount of the person's money, so the rates here show
 // while amounts are hidden (lib/format.ts formatRate).
 
-import { useEffect, useId, useRef, useState } from 'react';
-import { Sheet, SheetFooter } from './Sheet';
+import { useEffect, useId, useRef, useState, type MouseEvent, type Ref } from 'react';
+import { Sheet, SheetFooter, focusInsteadOf } from './Sheet';
+import ConfirmSheet from './ConfirmSheet';
 import { Why } from './Why';
 import CurrencyChoiceSheet, { type ManualCurrency } from './CurrencyChoiceSheet';
 import { ecbCross, errorOf, useCurrencySettings, type CurrencyLoad, type CurrencySettingsView } from './currency-state';
@@ -38,8 +44,11 @@ type Props = {
 /** A rate being typed, as the sheet holds it. */
 export type RateDraft = { currency: string; rate: string; quote: string; every: boolean; from: string };
 
-/** What is waiting to be confirmed on the card. */
-export type Confirming = 'stop' | 'repair' | { remove: string } | null;
+/** What a card's button asks to confirm, with what its sheet says of it:
+ *  stopping (from the home currency named), removing damaged settings, or
+ *  removing one of the person's rates. Kept whole, so the sheet's words stay
+ *  as they were while it slides away after the card has changed. */
+export type Asking = { kind: 'stop'; home: string } | { kind: 'repair' } | { kind: 'remove'; rate: OwnRate };
 
 const today = () => new Date().toISOString().slice(0, 10);
 const tomorrow = () => new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
@@ -85,10 +94,8 @@ export function draftProblem(d: RateDraft): string | null {
 
 type Handlers = {
   onChoose: () => void;
-  onConfirm: (c: Confirming) => void;
-  onStop: () => void;
-  onRepair: () => void;
-  onRemove: (currency: string) => void;
+  /** A button that asks first: its sheet, opened from `from`. */
+  onAsk: (a: Asking, from: HTMLButtonElement) => void;
   onEdit: (o?: OwnRate) => void;
   /** The form for a new rate for this currency. */
   onRateFor: (currency: string) => void;
@@ -102,52 +109,55 @@ export function homeNeedsRate(view: CurrencySettingsView): boolean {
   return !!home && home !== 'EUR' && view.ecb.date !== null && !Object.hasOwn(view.ecb.rates, home) && !view.own.some((o) => o.currency === home);
 }
 
-/** The card, from what was loaded: for tests, and the card above. */
-export function CurrencyCardBody({ load, busy, confirm, error, ...on }: { load: CurrencyLoad; busy: boolean; confirm: Confirming; error: string | null } & Handlers) {
+/** The card, from what was loaded: for tests, and the card below.
+ *  `cardRef` is the card, to scroll to; `chooseRef` and `addRef` are its
+ *  Change (or Choose a home currency) and Add a rate, where focus goes once
+ *  an action that asked first is done. */
+export function CurrencyCardBody({
+  load,
+  busy,
+  error,
+  cardRef,
+  chooseRef,
+  addRef,
+  ...on
+}: { load: CurrencyLoad; busy: boolean; error: string | null; cardRef?: Ref<HTMLElement>; chooseRef?: Ref<HTMLButtonElement>; addRef?: Ref<HTMLButtonElement> } & Handlers) {
   const view = load.kind === 'ready' ? load.view : null;
+  const titleId = useId();
+  const ask = (a: Asking) => (e: MouseEvent<HTMLButtonElement>) => on.onAsk(a, e.currentTarget);
   return (
-    <>
-      <div className="stack">
-        <div className="inst-header">
-          <div className="inst-name">Currency</div>
-          {view && !view.problem && <div className="inst-total">{view.home ?? 'not converting'}</div>}
-        </div>
-        {load.kind === 'error' && (
-          <Notice level="critical" role="alert">
-            {load.message}
-          </Notice>
-        )}
+    <section className="card stack currency-card" ref={cardRef} aria-labelledby={titleId}>
+      <div className="card-header">
+        <h2 id={titleId}>Currency</h2>
+        {view && !view.problem && <span className={view.home ? 'badge accent' : 'badge'}>{view.home ?? 'Not converting'}</span>}
       </div>
+      {load.kind === 'error' && (
+        <Notice level="critical" role="alert">
+          {load.message}
+        </Notice>
+      )}
       {/* Its two lines still to come: the home currency, then the rates. */}
       {load.kind === 'loading' && <LinesSkeleton status="Loading your currency settings" lines={2} />}
       {view?.problem ? (
         <>
-          <p className="stale-note">
+          <Notice level="caution">
             {view.problem === 'unreadable'
               ? 'Your currency settings couldn’t be read, so nothing is converted until they can be.'
               : 'Your currency settings were saved by a newer version of Nya, so nothing is converted here. They are kept as they are.'}
-          </p>
-          {view.removable &&
-            (confirm === 'repair' ? (
-              <div className="button-pair">
-                <button disabled={busy} onClick={on.onRepair}>
-                  Remove them
-                </button>
-                <button className="secondary" onClick={() => on.onConfirm(null)}>
-                  Keep them
-                </button>
-              </div>
-            ) : (
-              <button className="secondary" onClick={() => on.onConfirm('repair')}>
+          </Notice>
+          {view.removable && (
+            <div className="btn-row">
+              <button type="button" className="btn secondary" onClick={ask({ kind: 'repair' })} disabled={busy}>
                 Remove the damaged settings…
               </button>
-            ))}
+            </div>
+          )}
         </>
       ) : (
         view && (
           <>
             {/* One line; the rest is behind "About the rates", at the card's end. */}
-            <p className="panel-note">
+            <p className="helper">
               {view.home
                 ? `Your net worth is shown in ${view.home}, with accounts in other currencies converted at the European Central Bank’s daily reference rates${view.own.length > 0 ? ', or your own' : ''}.`
                 : 'Nya shows each balance in its own currency, and adds your net worth up in the currency most of your accounts are in, unconverted.'}
@@ -161,41 +171,27 @@ export function CurrencyCardBody({ load, busy, confirm, error, ...on }: { load: 
               {view.ecb.date && view.ecb.stale ? ' Nya couldn’t fetch newer ones, so converted figures may be out of date.' : ''}
             </p>
             {homeNeedsRate(view) && (
-              <div className="stale-note">
+              <Notice level="caution">
                 The ECB doesn’t publish {view.home}, so nothing can be converted into it until you set a rate of your own for {view.home}.{' '}
-                <button className="link-btn" onClick={() => on.onRateFor(view.home!)} disabled={busy}>
+                <button type="button" className="btn ghost" onClick={() => on.onRateFor(view.home!)} disabled={busy}>
                   Set a rate for {view.home}
                 </button>
-              </div>
+              </Notice>
             )}
-            {confirm === 'stop' ? (
-              <>
-                <p className="panel-note">Every figure goes back to its own currency, as before you chose one. Your own rates are kept.</p>
-                <div className="button-pair">
-                  <button disabled={busy} onClick={on.onStop}>
-                    Stop converting
-                  </button>
-                  <button className="secondary" onClick={() => on.onConfirm(null)}>
-                    Keep {view.home}
-                  </button>
-                </div>
-              </>
-            ) : (
-              <div className="button-pair">
-                <button className="secondary" onClick={on.onChoose} disabled={busy}>
-                  {view.home ? 'Change' : 'Choose a home currency'}
+            <div className="btn-row">
+              <button type="button" ref={chooseRef} className="btn secondary" onClick={on.onChoose} disabled={busy}>
+                {view.home ? 'Change' : 'Choose a home currency'}
+              </button>
+              {view.home && (
+                <button type="button" className="btn secondary" onClick={ask({ kind: 'stop', home: view.home })} disabled={busy}>
+                  Stop converting
                 </button>
-                {view.home && (
-                  <button className="secondary" onClick={() => on.onConfirm('stop')} disabled={busy}>
-                    Stop converting
-                  </button>
-                )}
-              </div>
-            )}
+              )}
+            </div>
 
-            <h3 className="section-label currency-rates-title">Your rates</h3>
+            <h3 className="section-label">Your rates</h3>
             {view.own.length === 0 ? (
-              <p className="panel-note">None yet.</p>
+              <p className="empty-note">None yet.</p>
             ) : (
               <ul className="own-rates">
                 {view.own.map((o) => (
@@ -205,33 +201,22 @@ export function CurrencyCardBody({ load, busy, confirm, error, ...on }: { load: 
                       <div className="as-of">{ecbBeside(o, view.ecb)}</div>
                     </div>
                     <div className="own-rate-actions">
-                      {typeof confirm === 'object' && confirm?.remove === o.currency ? (
-                        <>
-                          <button className="link-btn danger-link" disabled={busy} onClick={() => on.onRemove(o.currency)}>
-                            Remove
-                          </button>
-                          <button className="link-btn" onClick={() => on.onConfirm(null)}>
-                            Keep
-                          </button>
-                        </>
-                      ) : (
-                        <>
-                          <button className="link-btn" onClick={() => on.onEdit(o)} disabled={busy}>
-                            Change
-                          </button>
-                          <button className="link-btn" onClick={() => on.onConfirm({ remove: o.currency })} disabled={busy}>
-                            Remove…
-                          </button>
-                        </>
-                      )}
+                      <button type="button" className="btn ghost" onClick={() => on.onEdit(o)} disabled={busy}>
+                        Change
+                      </button>
+                      <button type="button" className="btn ghost" onClick={ask({ kind: 'remove', rate: o })} disabled={busy}>
+                        Remove…
+                      </button>
                     </div>
                   </li>
                 ))}
               </ul>
             )}
-            <button className="secondary" onClick={() => on.onEdit()} disabled={busy}>
-              Add a rate
-            </button>
+            <div className="btn-row">
+              <button type="button" ref={addRef} className="btn secondary" onClick={() => on.onEdit()} disabled={busy}>
+                Add a rate
+              </button>
+            </div>
             <Why label="About the rates">
               <p>
                 {view.home
@@ -253,7 +238,57 @@ export function CurrencyCardBody({ load, busy, confirm, error, ...on }: { load: 
           {error}
         </Notice>
       )}
-    </>
+    </section>
+  );
+}
+
+/** The sheet that asks before a card's button acts (components/ConfirmSheet.tsx):
+ *  Stop converting confirms with a primary button, since choosing a home
+ *  currency again puts it back; the two that remove something Change can't
+ *  put back confirm in danger. `ecb` is the ECB's newest, said beside a rate
+ *  to remove. A failure stays in its footer, critical, as the card says one. */
+export function CurrencyConfirm({
+  asking,
+  open,
+  ecb,
+  busy,
+  error,
+  onConfirm,
+  onCancel,
+}: {
+  asking: Asking;
+  open: boolean;
+  ecb: CurrencySettingsView['ecb'] | null;
+  busy: boolean;
+  error: string | null;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  const sheet = { open, busy, error, onConfirm, onCancel };
+  if (asking.kind === 'stop')
+    return (
+      <ConfirmSheet {...sheet} title="Stop converting" action="Stop converting" busyAction="Stopping…">
+        <p>Stop converting your net worth into {asking.home}?</p>
+        <p className="helper">Every figure goes back to its own currency, as before you chose one. Your own rates are kept.</p>
+      </ConfirmSheet>
+    );
+  if (asking.kind === 'repair')
+    return (
+      <ConfirmSheet {...sheet} title="Remove the damaged settings" action="Remove them" busyAction="Removing…" danger>
+        <p>Remove your currency settings that couldn’t be read?</p>
+        <p className="helper">Nya then has no home currency and none of your own rates, and you can choose them again. This can’t be undone.</p>
+      </ConfirmSheet>
+    );
+  const o = asking.rate;
+  return (
+    <ConfirmSheet {...sheet} title={`Remove your rate for ${o.currency}`} action="Remove" busyAction="Removing…" danger>
+      <p>
+        Remove your rate for {o.currency} ({ownRateText(o)})?
+      </p>
+      <p className="helper">
+        Every figure it reaches changes, past days included.{ecb ? ` ${ecbBeside(o, ecb)}.` : ''}
+      </p>
+    </ConfirmSheet>
   );
 }
 
@@ -283,7 +318,7 @@ export function OwnRateForm({
   const problem = draftProblem(draft);
   const errorId = useId();
   return (
-    <div className="sheet-form own-rate-form">
+    <div className="sheet-form stack own-rate-form">
       <label className="field">
         Currency
         <input
@@ -320,7 +355,7 @@ export function OwnRateForm({
           </select>
         </label>
       </div>
-      {rateError && <p className="stale-note">{rateError}</p>}
+      {rateError && <Notice level="caution">{rateError}</Notice>}
       {view && code && code !== draft.quote && <p className="as-of">{ecbBeside({ currency: code, quote: draft.quote }, view.ecb)}</p>}
       <label className="quick-add-check">
         <input type="checkbox" checked={draft.every} onChange={(e) => onDraft({ ...draft, every: e.target.checked })} disabled={busy} />
@@ -332,7 +367,7 @@ export function OwnRateForm({
           <input type="date" value={draft.from} max={tomorrow()} onChange={(e) => onDraft({ ...draft, from: e.target.value })} disabled={busy} />
         </label>
       )}
-      <p className="panel-note">
+      <p className="helper">
         {draft.every ? 'It is used for every day, past ones too, instead of the ECB’s.' : 'From that day on it is used instead of the ECB’s; before it, the ECB’s rate where it publishes one.'} A
         rate in a currency other than the euro goes through the ECB’s rate for that currency each day. Changing a rate changes every figure it reaches, past days
         included.
@@ -362,24 +397,29 @@ export default function CurrencyCard({ currencies, manual, focus = null, onFocus
   const [draft, setDraft] = useState<RateDraft | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [confirm, setConfirm] = useState<Confirming>(null);
-  const ref = useRef<HTMLDivElement>(null);
+  // What a button is asking, and the last thing asked, which its sheet
+  // keeps saying while it slides away.
+  const [asking, setAsking] = useState<Asking | null>(null);
+  const [asked, setAsked] = useState<Asking>({ kind: 'repair' });
+  const ref = useRef<HTMLElement>(null);
+  const chooseRef = useRef<HTMLButtonElement>(null);
+  const addRef = useRef<HTMLButtonElement>(null);
 
   const view = load.kind === 'ready' ? load.view : null;
   // Opened for a currency's rate: its form, once the settings are in (a rate
   // already set for it is changed, not added beside).
-  const asked = focus?.rateFor ?? null;
+  const rateFor = focus?.rateFor ?? null;
   useEffect(() => {
     if (!focus || !ref.current) return;
-    if (asked && !view) return;
+    if (rateFor && !view) return;
     ref.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    if (asked && view) {
-      const mine = view.own.find((o) => o.currency === asked);
+    if (rateFor && view) {
+      const mine = view.own.find((o) => o.currency === rateFor);
       setError(null);
-      setDraft(mine ? draftOf(mine) : { ...newDraft(view), currency: asked });
+      setDraft(mine ? draftOf(mine) : { ...newDraft(view), currency: rateFor });
     }
     onFocused?.();
-  }, [focus, asked, view, onFocused]);
+  }, [focus, rateFor, view, onFocused]);
 
   /** A write, then Home's figures and this card read again. */
   const send = async (url: string, init: RequestInit, done: (data: any) => void) => {
@@ -392,7 +432,7 @@ export default function CurrencyCard({ currencies, manual, focus = null, onFocus
         return;
       }
       done(await res.json().catch(() => ({})));
-      setConfirm(null);
+      setAsking(null);
       onChanged();
       reload();
     } catch {
@@ -418,22 +458,51 @@ export default function CurrencyCard({ currencies, manual, focus = null, onFocus
     );
   };
 
+  // A button that asks first: once its action is done the button has left
+  // the card, so focus goes to the card's way on from there.
+  const ask = (a: Asking, from: HTMLButtonElement) => {
+    focusInsteadOf(from, () => (a.kind === 'remove' ? addRef.current : chooseRef.current));
+    setError(null);
+    setAsked(a);
+    setAsking(a);
+  };
+  const confirm = () => {
+    if (!asking) return;
+    if (asking.kind === 'stop') void send('/api/currency', { method: 'PUT', body: JSON.stringify({ home: null }) }, () => accept({ home: null }));
+    else if (asking.kind === 'repair') void send('/api/currency', { method: 'DELETE' }, () => accept({ home: null, own: [], problem: null, removable: false }));
+    else void send(`/api/currency/rates?currency=${encodeURIComponent(asking.rate.currency)}`, { method: 'DELETE' }, (d) => accept({ own: d.own ?? [] }));
+  };
+
   return (
-    <div className="card currency-card" ref={ref}>
+    <>
       <CurrencyCardBody
+        cardRef={ref}
+        chooseRef={chooseRef}
+        addRef={addRef}
         load={load}
         busy={busy}
-        confirm={confirm}
-        error={draft ? null : error}
+        // A failure is said where it was asked: in the rate's sheet, or the
+        // sheet that asked first.
+        error={draft || asking ? null : error}
         onChoose={() => setChoosing(true)}
-        onConfirm={setConfirm}
-        onStop={() => void send('/api/currency', { method: 'PUT', body: JSON.stringify({ home: null }) }, () => accept({ home: null }))}
-        onRepair={() => void send('/api/currency', { method: 'DELETE' }, () => accept({ home: null, own: [], problem: null, removable: false }))}
-        onRemove={(c) => void send(`/api/currency/rates?currency=${encodeURIComponent(c)}`, { method: 'DELETE' }, (d) => accept({ own: d.own ?? [] }))}
+        onAsk={ask}
         onEdit={edit}
         onRateFor={(currency) => {
           setError(null);
           setDraft({ ...newDraft(view), currency });
+        }}
+      />
+
+      <CurrencyConfirm
+        asking={asked}
+        open={asking !== null}
+        ecb={view?.ecb ?? null}
+        busy={busy}
+        error={asking ? error : null}
+        onConfirm={confirm}
+        onCancel={() => {
+          setAsking(null);
+          setError(null);
         }}
       />
 
@@ -458,6 +527,6 @@ export default function CurrencyCard({ currencies, manual, focus = null, onFocus
       >
         {draft && <OwnRateForm draft={draft} onDraft={setDraft} view={view} currencies={currencies} busy={busy} error={error} onSave={saveRate} onCancel={() => setDraft(null)} />}
       </Sheet>
-    </div>
+    </>
   );
 }
