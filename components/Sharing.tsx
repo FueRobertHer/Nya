@@ -258,6 +258,12 @@ function useLast<T>(value: T | null): T | null {
 export function SharingSettings() {
   const [data, setData] = useState<SharingPayload | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
+  // Whose sheet is open now, for a save that ends after it was closed or
+  // another was opened: its line and focus are for that sheet alone.
+  const openNow = useRef<string | null>(null);
+  useEffect(() => {
+    openNow.current = selected;
+  }, [selected]);
   const [draft, setDraft] = useState<Record<string, Choice>>({});
   // The other kinds, as being chosen (lib/share-kinds.ts).
   const [viewsDraft, setViewsDraft] = useState<ShareViews>({});
@@ -327,9 +333,9 @@ export function SharingSettings() {
 
   const load = useCallback(async () => {
     const res = await fetch('/api/connections').catch(() => null);
-    if (!res?.ok) return setError('Could not load sharing.');
+    const body: SharingPayload | null = res?.ok ? await res.json().catch(() => null) : null;
+    if (!body) return setError('Could not load sharing.');
     setError('');
-    const body: SharingPayload = await res.json();
     setData(body);
     setSelected((s) => (s && body.connections?.some((c) => c.id === s) ? s : null));
   }, []);
@@ -390,8 +396,11 @@ export function SharingSettings() {
         setErrorAt(at);
         return null;
       }
-      await load();
-      setBusy(false);
+      try {
+        await load();
+      } finally {
+        setBusy(false);
+      }
       setNotice(done);
       return res.body;
     },
@@ -425,8 +434,11 @@ export function SharingSettings() {
         const res = await send('DELETE', '/api/connections/access-log', { id });
         if (!res.ok) failed ||= res.body?.error ?? 'Something went wrong.';
       }
-      await Promise.all([load(), loadDamaged(), ...(selected ? [loadRecords(selected)] : [])]);
-      setBusy(false);
+      try {
+        await Promise.all([load(), loadDamaged(), ...(selected ? [loadRecords(selected)] : [])]);
+      } finally {
+        setBusy(false);
+      }
       if (failed) {
         setError(failed);
         setErrorAt('confirm');
@@ -633,6 +645,7 @@ export function SharingSettings() {
                 onEndDay={setEndDay}
                 onSave={async () => {
                   if (!current) return;
+                  const id = current.id;
                   const expires_at = endFor(endChoice, endDay);
                   const saved = await act(
                     'PUT',
@@ -641,7 +654,7 @@ export function SharingSettings() {
                     'Saved.',
                     'save'
                   );
-                  if (!saved) return;
+                  if (!saved || openNow.current !== id) return;
                   // What is saved now: a choice like "7 days" isn't sent again with the next save.
                   if (expires_at !== undefined) setEndChoice(expires_at === null ? 'none' : 'keep');
                   setLanding('sheet-done');
@@ -649,9 +662,10 @@ export function SharingSettings() {
                 onCancel={closeSheet}
                 onRenew={async () => {
                   if (!current) return;
+                  const id = current.id;
                   const expires_at = endAfterDays(RENEW_DAYS);
-                  const renewed = await act('PUT', '/api/connections', { id: current.id, expires_at }, `Renewed until ${endLabel(expires_at)}.`);
-                  if (!renewed) return;
+                  const renewed = await act('PUT', '/api/connections', { id, expires_at }, `Renewed until ${endLabel(expires_at)}.`);
+                  if (!renewed || openNow.current !== id) return;
                   setEndChoice('keep');
                   setLanding('sheet-done');
                 }}

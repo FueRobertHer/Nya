@@ -44,6 +44,10 @@ let recordUnreadable = false;
 // The next PUT or DELETE is turned away with these words.
 let refusePut: string | null = null;
 let refuseDelete: string | null = null;
+// The next read of the list answers 200 with a body that isn't JSON.
+let brokenRead = false;
+// PUTs are answered this many milliseconds late.
+let slowPut = 0;
 const asked: string[] = [];
 const bodies: Record<string, unknown>[] = [];
 beforeEach(() => {
@@ -53,6 +57,8 @@ beforeEach(() => {
   recordUnreadable = false;
   refusePut = null;
   refuseDelete = null;
+  brokenRead = false;
+  slowPut = 0;
   asked.length = 0;
   bodies.length = 0;
 });
@@ -77,8 +83,13 @@ globalThis.fetch = (async (url: string, init?: RequestInit) => {
     return Response.json({ removed: true });
   }
   if (path === '/api/connections' && method === 'PUT') {
+    if (slowPut) await new Promise((resolve) => setTimeout(resolve, slowPut));
     connections = connections.map((c) => (c.id === body.id ? { ...c, ...(body.label ? { label: body.label } : {}), ...('expires_at' in body ? { expires_at: body.expires_at } : {}) } : c));
     return Response.json({ saved: true });
+  }
+  if (path === '/api/connections' && brokenRead) {
+    brokenRead = false;
+    return new Response('<html>cut off', { status: 200 });
   }
   if (path === '/api/connections') return Response.json({ enabled: true, connections, blocked, accounts: [{ id: 'a', label: 'Chase Checking ••1111' }] });
   if (path === '/api/connections/access-log' && method === 'DELETE') {
@@ -318,6 +329,41 @@ describe('Settings > Sharing', () => {
     act(() => click(button(footerOf(dialog()), 'Cancel')));
     await settle(360);
     expect(dialog()).toBeUndefined();
+    await done();
+  });
+
+  test('a list that can’t be read again after a removal says so and leaves nothing waiting', async () => {
+    const { host, done } = await mount();
+    await press(personRows(host)[0], 5);
+    await press(row(dialog(), 'Remove'), 5);
+    brokenRead = true;
+    await press(button(footerOf(dialog()), 'Remove'));
+    await settle(360);
+    // The removal went through, so the sheet goes; the list says it couldn't
+    // be read again, and nothing is left waiting on it.
+    expect(asked).toContain('DELETE /api/connections');
+    expect(dialog()).toBeUndefined();
+    expect(host.textContent).toContain('Could not load sharing.');
+    expect(all(host, (e) => e.tagName === 'BUTTON' && e.getAttribute('disabled') !== null)).toEqual([]);
+    await done();
+  });
+
+  test('a Save that ends after its sheet was closed leaves focus where closing put it', async () => {
+    const { host, done } = await mount();
+    const first = personRows(host)[0];
+    await press(first, 5);
+    slowPut = 100;
+    await press(button(footerOf(dialog()), 'Save'), 5);
+    act(() => click(button(dialog(), 'Close')));
+    await settle(5);
+    expect(focused()).toBe(first);
+    // The save lands while the sheet slides away: its line isn't focused.
+    await settle(150);
+    expect(asked).toContain('PUT /api/connections');
+    expect(focused()).toBe(personRows(host)[0]);
+    await settle(360);
+    expect(dialog()).toBeUndefined();
+    expect(focused()).toBe(personRows(host)[0]);
     await done();
   });
 
