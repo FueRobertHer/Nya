@@ -33,7 +33,11 @@ const { SharingSettings } = await import('@/components/Sharing');
 
 (g as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-type Conn = { id: string; label: string; introduced_as: string | null; since: string; sharing: Record<string, string>; expires_at: string | null };
+type Conn = { id: string; label: string; introduced_as: string | null; since: string; sharing: Record<string, string>; expires_at: string | null; views?: Record<string, unknown> };
+type Account = { id: string; label: string; institution?: string; name?: string; waiting?: boolean };
+const ONE_ACCOUNT: Account[] = [{ id: 'a', label: 'Chase Checking ••1111' }];
+// The accounts the server lists (a hidden one is never among them).
+let accounts: Account[] = ONE_ACCOUNT;
 const PAT: Conn = { id: 'c1', label: 'Pat', introduced_as: 'Patricia', since: '2026-09-28', sharing: { a: 'balance' }, expires_at: null };
 const RECORD_ID = 'f'.repeat(32);
 let connections: Conn[] = [];
@@ -52,6 +56,7 @@ const asked: string[] = [];
 const bodies: Record<string, unknown>[] = [];
 beforeEach(() => {
   connections = [{ ...PAT }];
+  accounts = ONE_ACCOUNT;
   blocked = [];
   damaged = [];
   recordUnreadable = false;
@@ -91,7 +96,7 @@ globalThis.fetch = (async (url: string, init?: RequestInit) => {
     brokenRead = false;
     return new Response('<html>cut off', { status: 200 });
   }
-  if (path === '/api/connections') return Response.json({ enabled: true, connections, blocked, accounts: [{ id: 'a', label: 'Chase Checking ••1111' }] });
+  if (path === '/api/connections') return Response.json({ enabled: true, connections, blocked, accounts });
   if (path === '/api/connections/access-log' && method === 'DELETE') {
     damaged = damaged.filter((d) => d !== body.id);
     if (body.id === RECORD_ID) recordUnreadable = false;
@@ -127,6 +132,8 @@ const row = (within: FakeElement, title: string) =>
   all(within, (e) => e.tagName === 'BUTTON' && classOf(e).includes('list-row') && all(e, (t) => classOf(t).includes('list-row-title'))[0]?.textContent === title)[0];
 const personRows = (host: FakeElement) => all(host, (e) => e.tagName === 'BUTTON' && e.getAttribute('class') === 'list-row' && e.getAttribute('aria-haspopup') === 'dialog' && !e.textContent.startsWith('See what'));
 const focused = () => dom.document.activeElement;
+/** A select's chosen option's value, as React marks it. */
+const chosen = (select: FakeElement) => select.findAll((e) => e.tagName === 'OPTION' && (e as unknown as { selected: boolean }).selected)[0]?.getAttribute('value');
 /** Classes an ad blocker's social-share filters hide (##.share-row). */
 const shareClasses = (el: FakeElement) => all(el, (e) => /\bshare/.test(e.getAttribute('class') ?? '')).map((e) => e.getAttribute('class'));
 const press = async (el: FakeElement | undefined, ms = 20) => {
@@ -365,6 +372,125 @@ describe('Settings > Sharing', () => {
     expect(dialog()).toBeUndefined();
     expect(focused()).toBe(personRows(host)[0]);
     await done();
+  });
+
+  test('Set all: the accounts differ, so none is picked; a press sets each with a balance, never one waiting or hidden; Save sends it', async () => {
+    accounts = [
+      { id: 'a', label: 'Chase Checking', institution: 'Chase', name: 'Checking' },
+      { id: 'b', label: 'Chase Card', institution: 'Chase', name: 'Card' },
+      { id: 'c', label: 'Vanguard Brokerage', institution: 'Vanguard', name: 'Brokerage' },
+      { id: 'w', label: 'Ally Savings', institution: 'Ally', name: 'Savings', waiting: true },
+    ];
+    connections = [{ ...PAT, sharing: { a: 'transactions', b: 'balance', c: 'exists', w: 'balance', hidden_one: 'balance' } }];
+    const { host, done } = await mount();
+    await press(personRows(host)[0], 5);
+    const control = () => all(dialog(), (e) => e.tagName === 'FIELDSET' && classOf(e).includes('level-all'))[0];
+    const chips = () => all(control(), (e) => e.tagName === 'BUTTON');
+    const chip = (word: string) => chips().find((b) => b.textContent.trim() === word)!;
+    const select = (label: string) => all(dialog(), (e) => e.tagName === 'SELECT' && e.getAttribute('aria-label') === `What they see of ${label}`)[0];
+    const said = () => all(control(), (e) => e.getAttribute('role') === 'status')[0];
+
+    // Counted: the three with a balance. Four chips, each a button of its
+    // own (no radio group), none on while the accounts differ; the line says
+    // why and names the one waiting, which keeps its choice.
+    const legend = all(control(), (e) => e.tagName === 'LEGEND')[0].textContent;
+    expect(legend).toBe('Set all 3 accounts');
+    expect(legend.length).toBeLessThanOrEqual(25);
+    expect(chips().map((b) => [b.textContent.trim(), b.getAttribute('class'), b.getAttribute('aria-pressed'), b.getAttribute('role')])).toEqual([
+      ['Not shared', 'chip', 'false', null],
+      ['That it exists', 'chip', 'false', null],
+      ['Balance', 'chip', 'false', null],
+      ['Balance and transactions', 'chip', 'false', null],
+    ]);
+    const note = all(control(), (e) => e.tagName === 'P' && e.getAttribute('id') === control().getAttribute('aria-describedby'))[0];
+    expect(note.textContent).toBe(
+      'They’re set differently now, so none is picked. A choice sets every account listed here but Savings, which waits for its balance and keeps its choice. Save sends it.'
+    );
+    expect(said().textContent).toBe('');
+    expect(shareClasses(dialog())).toEqual([]);
+    expect(all(dialog(), (e) => classOf(e).includes('peer-row'))).toHaveLength(4);
+
+    // A press sets the three in the draft, and nothing is sent.
+    await press(chip('Balance'));
+    expect(['Chase Checking', 'Chase Card', 'Vanguard Brokerage', 'Ally Savings'].map((l) => chosen(select(l)))).toEqual([
+      'balance',
+      'balance',
+      'balance',
+      'balance',
+    ]);
+    expect(chip('Balance').getAttribute('aria-pressed')).toBe('true');
+    expect(note.textContent).toBe('A choice sets every account listed here but Savings, which waits for its balance and keeps its choice. Save sends it.');
+    expect(said().textContent).toBe('All 3 set to Balance. Not saved yet: Save sends it.');
+    expect(asked).not.toContain('PUT /api/connections');
+
+    // Pressing the chip that is on changes nothing.
+    await press(chip('Balance'));
+    expect(said().textContent).toBe('All 3 set to Balance. Not saved yet: Save sends it.');
+
+    // Then Not shared: the waiting one still keeps its level.
+    await press(chip('Not shared'));
+    expect(chosen(select('Ally Savings'))).toBe('balance');
+    expect(said().textContent).toBe('All 3 set to Not shared. Not saved yet: Save sends it.');
+
+    // Save sends the draft: the three at Not shared, the waiting one as it
+    // was, the hidden one unnamed (the server keeps it as it is).
+    await press(button(footerOf(dialog()), 'Save'));
+    expect(bodies.at(-1)).toMatchObject({ id: 'c1', accounts: { a: 'none', b: 'none', c: 'none', w: 'balance' } });
+    expect(Object.keys((bodies.at(-1) as { accounts: object }).accounts)).not.toContain('hidden_one');
+    expect(said().textContent).toBe('');
+    await done();
+  });
+
+  test('Set all: one account changed after empties the line; Not shared says what else they still see; Cancel puts them back; one account, no control', async () => {
+    accounts = [
+      { id: 'a', label: 'Chase Checking', institution: 'Chase', name: 'Checking' },
+      { id: 'b', label: 'Chase Card', institution: 'Chase', name: 'Card' },
+    ];
+    connections = [{ ...PAT, sharing: { a: 'balance', b: 'balance' }, views: { net_worth: { detail: 'total', accounts: false } } }];
+    const { host, done } = await mount();
+    await press(personRows(host)[0], 5);
+    const control = () => all(dialog(), (e) => e.tagName === 'FIELDSET' && classOf(e).includes('level-all'))[0];
+    const chip = (word: string) => all(control(), (e) => e.tagName === 'BUTTON' && e.textContent.trim() === word)[0];
+    const select = (label: string) => all(dialog(), (e) => e.tagName === 'SELECT' && e.getAttribute('aria-label') === `What they see of ${label}`)[0];
+    const said = () => all(control(), (e) => e.getAttribute('role') === 'status')[0];
+
+    // Both at Balance: that chip is on, and the line has no "differently".
+    expect(chip('Balance').getAttribute('aria-pressed')).toBe('true');
+    expect(control().textContent).toContain('A choice sets every account listed here. Save sends it.');
+
+    // Not shared for both: More than accounts is left as it is, and said.
+    await press(chip('Not shared'));
+    expect(said().textContent).toBe('All 2 set to Not shared. Not saved yet: Save sends it. Pat would still see your net worth, under More than accounts.');
+
+    // One account changed on its own: the line goes, and no chip is on.
+    act(() => type(select('Chase Card'), 'exists'));
+    await settle();
+    expect(said().textContent).toBe('');
+    expect(all(control(), (e) => e.getAttribute('aria-pressed') === 'true')).toHaveLength(0);
+
+    // Cancel drops it all: opened again, both are at Balance, as saved.
+    await press(chip('That it exists'));
+    act(() => click(button(footerOf(dialog()), 'Cancel')));
+    await settle(360);
+    expect(dialog()).toBeUndefined();
+    expect(asked).not.toContain('PUT /api/connections');
+    await press(personRows(host)[0], 5);
+    expect([select('Chase Checking'), select('Chase Card')].map((s) => chosen(s))).toEqual(['balance', 'balance']);
+    expect(said().textContent).toBe('');
+    act(() => click(button(dialog(), 'Close')));
+    await settle(360);
+    await done();
+
+    // With one account to set (the other waiting), there is no control.
+    accounts = [
+      { id: 'a', label: 'Chase Checking', institution: 'Chase', name: 'Checking' },
+      { id: 'w', label: 'Ally Savings', institution: 'Ally', name: 'Savings', waiting: true },
+    ];
+    connections = [{ ...PAT, sharing: { a: 'balance', w: 'balance' } }];
+    const again = await mount();
+    await press(personRows(again.host)[0], 5);
+    expect(all(dialog(), (e) => classOf(e).includes('level-all'))).toHaveLength(0);
+    await again.done();
   });
 
   test('Renew says what it did, or why it failed, at the top of the sheet, never in Save’s footer, and focus goes to the done line', async () => {

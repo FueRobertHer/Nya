@@ -41,7 +41,7 @@ import ActionRows from './ActionRows';
 import { RowsSkeleton, SharePreviewSkeleton } from './LoadingSkeletons';
 import { Notice } from './TotalCaveats';
 import { CAUTION, LevelWord } from './ConnectionStatus';
-import { InferenceNotes, KindsEditor, sameViews, seenText, viewsToSave, type ShareableGoal } from './ShareKinds';
+import { InferenceNotes, KindsEditor, kindsText, sameViews, seenText, viewsToSave, type ShareableGoal } from './ShareKinds';
 import { sharedKinds, type ShareViews } from '@/lib/share-kinds';
 import type { Inference } from '@/lib/share-inference';
 import {
@@ -265,6 +265,9 @@ export function SharingSettings() {
     openNow.current = selected;
   }, [selected]);
   const [draft, setDraft] = useState<Record<string, Choice>>({});
+  // The level every account was just set to at once, said until Save, a
+  // change to one account, or the sheet closing.
+  const [allSet, setAllSet] = useState<Choice | null>(null);
   // The other kinds, as being chosen (lib/share-kinds.ts).
   const [viewsDraft, setViewsDraft] = useState<ShareViews>({});
   const [labelDraft, setLabelDraft] = useState('');
@@ -371,6 +374,7 @@ export function SharingSettings() {
       setEndChoice(savedChoice(c));
       setEndDay('');
       setPreviewing(false);
+      setAllSet(null);
       setConfirm(null);
       setNotice('');
       setError('');
@@ -494,6 +498,7 @@ export function SharingSettings() {
   const closeSheet = () => {
     if (confirm && busy) return;
     setSelected(null);
+    setAllSet(null);
     setConfirm(null);
     setNotice('');
     setError('');
@@ -638,7 +643,15 @@ export function SharingSettings() {
                 bodyError={errorAt === null ? error : ''}
                 notice={notice}
                 doneRef={sheetDone}
-                onChoose={(id, c) => setDraft((d) => ({ ...d, [id]: c }))}
+                onChoose={(id, c) => {
+                  setDraft((d) => ({ ...d, [id]: c }));
+                  setAllSet(null);
+                }}
+                allSet={allSet}
+                onChooseAll={(ids, c) => {
+                  setDraft((d) => ({ ...d, ...Object.fromEntries(ids.map((id) => [id, c])) }));
+                  setAllSet(c);
+                }}
                 onViews={setViewsDraft}
                 onLabel={setLabelDraft}
                 onEndChoice={setEndChoice}
@@ -657,6 +670,7 @@ export function SharingSettings() {
                   if (!saved || openNow.current !== id) return;
                   // What is saved now: a choice like "7 days" isn't sent again with the next save.
                   if (expires_at !== undefined) setEndChoice(expires_at === null ? 'none' : 'keep');
+                  setAllSet(null);
                   setLanding('sheet-done');
                 }}
                 onCancel={closeSheet}
@@ -918,6 +932,81 @@ export function SharingListView({
  *  see and the levels that ask don't carry them. What a save, a renewal or a
  *  clear did is said at the top, in a region always there; why Save failed,
  *  beside it in the footer. */
+/** Sets every account listed here that has a balance to one level at once,
+ *  in the draft: Save sends it, as it does one account's choice. A chip per
+ *  level, each a button of its own, so the arrow keys never change anything.
+ *  A chip is on only while every account it sets is at its level, and
+ *  pressing it then changes nothing. An account waiting for its balance keeps
+ *  its own choice: the server refuses a new level for a paused share, and one
+ *  ended can't begin again until it has a balance. Hidden accounts aren't
+ *  listed, so never among them. No class starting "share" (ad blockers hide
+ *  those), and not peer-row. */
+export function LevelAll({
+  who,
+  settable,
+  waiting,
+  draft,
+  allSet,
+  kinds,
+  onChooseAll,
+}: {
+  who: string;
+  /** The listed accounts with a balance: what a press sets. */
+  settable: ShareableAccount[];
+  /** The listed accounts waiting for their balance, named and left alone. */
+  waiting: ShareableAccount[];
+  draft: Record<string, Choice>;
+  /** The level just set, said until Save. */
+  allSet: Choice | null;
+  /** The other kinds shared, in words ("your net worth"), or ''. */
+  kinds: string;
+  onChooseAll: (ids: string[], c: Choice) => void;
+}) {
+  const noteId = useId();
+  const levels = settable.map((a) => draft[a.id] ?? 'none');
+  const same = levels.every((l) => l === levels[0]) ? levels[0] : null;
+  const names = waiting.map((a) => a.name ?? a.label);
+  const but =
+    names.length === 0
+      ? ''
+      : ` but ${names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`}, which ${
+          names.length === 1 ? 'waits for its balance and keeps its choice' : 'wait for their balances and keep their choices'
+        }`;
+  const note = `${same ? '' : 'They’re set differently now, so none is picked. '}A choice sets every account listed here${but}. Save sends it.`;
+  const said = allSet
+    ? `All ${settable.length} set to ${LEVEL_LABEL[allSet]}. Not saved yet: Save sends it.${allSet === 'none' && kinds ? ` ${who} would still see ${kinds}, under More than accounts.` : ''}`
+    : '';
+  return (
+    <fieldset className="level-all" aria-describedby={noteId}>
+      <legend>{`Set all ${settable.length} accounts`}</legend>
+      <div className="stack tight">
+        <div className="chip-row">
+          {(Object.keys(LEVEL_LABEL) as Choice[]).map((c) => (
+            <button
+              key={c}
+              type="button"
+              className="chip"
+              aria-pressed={same === c}
+              onClick={() => {
+                if (same !== c) onChooseAll(settable.map((a) => a.id), c);
+              }}
+            >
+              {LEVEL_LABEL[c]}
+            </button>
+          ))}
+        </div>
+        <p className="helper" id={noteId}>
+          {note}
+        </p>
+        {/* After a press, what it did: always here, so it is read out. */}
+        <p className="helper level-all-said" role="status">
+          {said}
+        </p>
+      </div>
+    </fieldset>
+  );
+}
+
 export function ConnectionView({
   data,
   current,
@@ -932,6 +1021,8 @@ export function ConnectionView({
   notice,
   doneRef,
   onChoose,
+  allSet = null,
+  onChooseAll = () => {},
   onViews = () => {},
   onLabel,
   onEndChoice,
@@ -966,6 +1057,10 @@ export function ConnectionView({
   /** The line saying it, for focus to land on. */
   doneRef?: Ref<HTMLDivElement>;
   onChoose: (id: string, c: Choice) => void;
+  /** The level every account was just set to at once, until Save. */
+  allSet?: Choice | null;
+  /** Sets these accounts to one level, in the draft. */
+  onChooseAll?: (ids: string[], c: Choice) => void;
   onViews?: (views: ShareViews) => void;
   onLabel: (label: string) => void;
   onEndChoice: (c: EndChoice) => void;
@@ -996,6 +1091,9 @@ export function ConnectionView({
   // where it is shared, to keep or end.
   const seen = accounts.filter((a) => !a.waiting && current.sharing[a.id]).length;
   const listed = accounts.filter((a) => !a.waiting || current.sharing[a.id]);
+  // What setting them all at once reaches: those listed with a balance. One
+  // waiting keeps its own choice (PR 5 of the Settings plan, LevelAll).
+  const settable = listed.filter((a) => !a.waiting);
   // What they can see now, in words: accounts, and the other kinds.
   const sees = seenText(seen, current.views);
   const over = sees !== null && ended(current.expires_at);
@@ -1053,6 +1151,17 @@ export function ConnectionView({
                 ? `${current.label} can’t see any of your accounts.`
                 : `${current.label} can see ${sees}, read-only${current.expires_at ? `, until ${endLabel(current.expires_at)}` : ''}.`}
             </p>
+          )}
+          {settable.length >= 2 && (
+            <LevelAll
+              who={current.label}
+              settable={settable}
+              waiting={listed.filter((a) => a.waiting)}
+              draft={draft}
+              allSet={allSet}
+              kinds={kindsText(viewsDraft)}
+              onChooseAll={onChooseAll}
+            />
           )}
           {listed.length === 0 && <p className="empty-note">You have no accounts to share yet.</p>}
           {byInstitution(listed).map(([institution, list]) => (
