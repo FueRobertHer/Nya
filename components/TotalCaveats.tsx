@@ -12,7 +12,7 @@
 import type { ReactNode, Ref } from 'react';
 import type { Severity } from '@/lib/accounts-status';
 import { joinNames } from '@/lib/month-coverage';
-import { CAUTION, LevelWord, levelIcon } from './ConnectionStatus';
+import { CAUTION, LevelWord, levelIcon } from './level-icons';
 import { Masked } from './HideAmounts';
 import { Why } from './Why';
 
