@@ -41,10 +41,18 @@ import { localDate } from './local-date';
 // else. Days are not kept so: a day's words depend on the time zone too, which
 // can change while the page is open.
 const numberFormats = new Map<string, Intl.NumberFormat>();
+/** The Intl.NumberFormat the kept ones were made with. When another takes
+ *  its place (a test faking a German browser, then putting the real one
+ *  back), the kept ones are dropped and made anew with it. */
+let madeWith = Intl.NumberFormat;
 
 /** new Intl.NumberFormat(locale, options), made once for them. A code Intl
  *  refuses throws as ever, and nothing is kept. */
 function numberFormat(locale: string | undefined, options: Intl.NumberFormatOptions): Intl.NumberFormat {
+  if (Intl.NumberFormat !== madeWith) {
+    numberFormats.clear();
+    madeWith = Intl.NumberFormat;
+  }
   const key = `${locale ?? ''}|${JSON.stringify(options)}`;
   let f = numberFormats.get(key);
   if (f === undefined) {
