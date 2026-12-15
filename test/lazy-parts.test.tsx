@@ -94,7 +94,12 @@ describe("Home's code doesn't reach the parts loaded later", () => {
     expect(reached).toContain('components/Dashboard.tsx');
     const later = [
       'components/BudgetsTab.tsx',
+      'components/InvestmentGrowth.tsx',
+      'components/plan-drawdown.ts',
+      'lib/fire/plan.ts',
       'lib/fire/inputs.ts',
+      'components/AccountSheet.tsx',
+      'components/HoldingsRecorded.tsx',
       'components/MonthBreakdown.tsx',
       'lib/cash-flow.ts',
       'components/DebtPayoff.tsx',

@@ -2,7 +2,7 @@
 
 // Sheets whose code is loaded when they are first opened, or once Home has its
 // figures (components/lazy-part.tsx), not with Home: the payoff planner, the
-// switch from another app, and the file and history imports with their
+// switch from another app, an account's sheet, and the file and history imports with their
 // parsers. Each is mounted the first time it is opened and stays mounted, so
 // what was typed into it lasts until a reload, as when it came with Home.
 //
@@ -13,6 +13,7 @@
 // before.
 
 import { useEffect, useState, type ComponentProps, type ReactNode } from 'react';
+import { withMask } from '@/lib/account-names';
 import { RowsSkeleton } from './LoadingSkeletons';
 import { Sheet } from './Sheet';
 import { PartBoundary, PartUnavailable, lazyPart, useLazyPart, type LazyPart } from './lazy-part';
@@ -21,6 +22,7 @@ export const debtPayoffPart = lazyPart(() => import('./DebtPayoff'));
 export const migrationSheetPart = lazyPart(() => import('./MigrationSheet'));
 export const importSheetPart = lazyPart(() => import('./ImportSheet'));
 export const historyImportSheetPart = lazyPart(() => import('./HistoryImportSheet'));
+export const accountSheetPart = lazyPart(() => import('./AccountSheet'));
 
 /** How long a sheet waits for its code before opening without it. */
 export const SLOW_MS = 300;
@@ -99,6 +101,15 @@ type HistoryImportSheetProps = ComponentProps<typeof import('./HistoryImportShee
 export function HistoryImportSheet(props: HistoryImportSheetProps) {
   return (
     <LazySheet part={historyImportSheetPart} open={!!props.target} title={`Import ${props.target?.name ?? 'the account'}’s history`} onClose={props.onClose}>
+      {(m) => <m.default {...props} />}
+    </LazySheet>
+  );
+}
+
+type AccountSheetProps = ComponentProps<typeof import('./AccountSheet').default>;
+export function AccountSheet(props: AccountSheetProps) {
+  return (
+    <LazySheet part={accountSheetPart} open={props.open} title={props.account ? withMask(props.account.name, props.account.mask) : 'Account'} onClose={props.onDismiss}>
       {(m) => <m.default {...props} />}
     </LazySheet>
   );
