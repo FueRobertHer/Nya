@@ -138,9 +138,13 @@ export async function cachedFlags(now: number = Date.now()): Promise<{ flags: St
 }
 
 async function readOwners(): Promise<string[]> {
-  const [{ deploymentContainer }, { ownersOf }] = await Promise.all([import('./sessions'), import('./owners')]);
+  const [{ deploymentContainer }, { ownersByContainer }] = await Promise.all([import('./sessions'), import('./owners')]);
+  // The mapping, begun beside the registry rather than once it is in (one
+  // round trip, not two), and used only when there is a container.
+  const owners = ownersByContainer();
+  owners.catch(() => {});
   const dep = await deploymentContainer();
-  return dep.kind === 'container' ? ownersOf(dep.container) : [];
+  return dep.kind === 'container' ? ((await owners).get(dep.container) ?? []) : [];
 }
 
 /** The deployment's owners (the accounts that own its container) through

@@ -80,7 +80,7 @@ import { readManualTxnsForDisplay } from './manual-txns';
 import { readAnnotations, getCarriedAnnotations, carriedAnnotations, type CarriedAnnotation } from './txn-annotations';
 import { importedForActivity } from './history-import/read';
 import type { StoredTxn } from './transactions';
-import { filingSet, fileRows } from './category-store';
+import { filingSet, fileRows, taxonomyStore } from './category-store';
 import { indexTaxonomy, type Taxonomy } from './categories';
 import { liveTagIds, orderTagIds, type TagSet } from './tags';
 import { tagsForDisplay } from './tags-store';
@@ -94,6 +94,7 @@ import { compileRules, ruleCategories, type RuleSet, type RuleSubject } from './
 import { rulesForDisplay } from './rules-store';
 import { effectiveLinks, getLinks, resolveId } from './link-core';
 import { readReviewBasics, readReviewParts } from './review-read';
+import { approvalStore } from './review-store';
 import { reviewLayerOf } from './review-layer';
 import type { Incomplete } from './month-coverage';
 
@@ -579,7 +580,11 @@ export async function finishActivity(
   // and the transactions' own (a report's period can start before it).
   const readFrom = cutoff < since ? cutoff : since;
   // With them, the review queue's settings and the merchants' defaults; the
-  // approvals once the rows are known (lib/review-read.ts).
+  // approvals once the rows are known (lib/review-read.ts). The category set
+  // and the count of approvals, which the rows are filed and checked against
+  // below, need nothing these give: begun with them, awaited there.
+  const taxonomyRead = eager(taxonomyStore.get(ctx));
+  const approvalsCount = eager(approvalStore.count(ctx));
   const [read, annotations, tagRead, ruleRead, splitRead, groupRead, lifecycle, reviewBasics, shared] = await Promise.all([
     readManualTxnsForDisplay(ctx, { hidden, cutoff: readFrom }),
     readAnnotations(ctx),
@@ -647,8 +652,8 @@ export async function finishActivity(
   // know an account, beside the categories: neither reads them.
   const onAccount = rulesRead(ruleRead.set, (r) => r.conditions.some((c) => c.field === 'account'));
   const [filed, reviewParts, links] = await Promise.all([
-    filingSet(ctx, rows, { grow: !!opts.grow }),
-    readReviewParts(ctx, rows, reviewBasics),
+    filingSet(ctx, rows, { grow: !!opts.grow, read: taxonomyRead }),
+    readReviewParts(ctx, rows, reviewBasics, approvalsCount),
     ruleAccounts(ctx, onAccount || !!opts.followLinks),
   ]);
   const ix = indexTaxonomy(filed.taxonomy);

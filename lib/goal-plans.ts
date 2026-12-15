@@ -70,6 +70,7 @@
 
 import { defineMapStore, MANY_AT_ONCE, StoreRefusedError } from './repo';
 import type { Ctx } from './containers';
+import { eager } from './eager';
 import { getGoals, setGoals, type Goal as StoredGoal } from './goals';
 import { getLinks, effectiveLinks, liveAccountIds, resolveId, type Link } from './links';
 import { readLinks } from './link-core';
@@ -237,16 +238,21 @@ export type GoalsRead = { records: GoalRecord[]; entries: Map<string, GoalPlanEn
 
 /**
  * Every goal as read, in the blob's order, with the entries as stored and the
- * links followed (goalLinks, read after both stores). Strict: a blob or an
+ * links followed (goalLinks, begun beside the blob). Strict: a blob or an
  * entry that can't be read throws (StoredDataUnreadableError), never reads as
  * no goals or no plan. `readOnly` for a reader that must change nothing;
  * `strictLinks` for a writer, which decides on the links (whether a goal
  * moved) and so must never take links it couldn't read for none.
  */
 export async function readGoalRecords(ctx: Ctx, opts: { readOnly?: boolean; strictLinks?: boolean } = {}): Promise<GoalsRead> {
+  // The links need neither store, so they are begun beside the blob. The
+  // entries are still read once the blob is in (THE WRITE ORDER: a save
+  // writes them before the blob), so a blob from after a save is never
+  // paired with entries from before it.
+  const linksRead = eager(goalLinks(ctx, opts));
   const goals = await getGoals(ctx);
   const entries = await goalPlansStore.getAll(ctx);
-  const links = await goalLinks(ctx, opts);
+  const links = await linksRead;
   return { records: goals.map((g) => recordOf(coreOf(g), entries.get(coreOf(g).id), links)), entries, links };
 }
 
@@ -318,7 +324,8 @@ export async function goalLinks(ctx: Ctx, opts: { readOnly?: boolean; strictLink
     return effectiveLinks(links, live);
   }
   try {
-    return effectiveLinks(await getLinks(ctx), await liveAccountIds(ctx, { readOnly: opts.readOnly }));
+    const [links, live] = await Promise.all([getLinks(ctx), liveAccountIds(ctx, { readOnly: opts.readOnly })]);
+    return effectiveLinks(links, live);
   } catch {
     return new Map();
   }

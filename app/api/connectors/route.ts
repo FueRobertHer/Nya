@@ -8,7 +8,8 @@ import { OWED_SIGNS, type OwedSign } from '@/lib/connectors/store';
 import { isManualId } from '@/lib/manual';
 import { connectorError, isConnectionId, readJson } from '@/lib/connectors/respond';
 import { countedBanks } from '@/lib/user-restore/answering';
-import { carryOnView } from '@/lib/connectors/continue';
+import { carryOnView, waitingRestored } from '@/lib/connectors/continue';
+import { eager } from '@/lib/eager';
 import { flagOnCached, requestWho } from '@/lib/flag-read';
 
 // The connections to SimpleFIN or Lunch Flow the person made
@@ -23,6 +24,13 @@ export const maxDuration = 60;
 export async function GET() {
   try {
     const ctx = await dataCtx();
+    // What the answer reads that needs nothing read here, begun beside the
+    // connections and awaited where it always was: the accounts from a
+    // download that wait, whether carrying them on is offered, and the banks
+    // counted before a link (which never throws).
+    const waitingRead = eager(waitingRestored(ctx));
+    const carryOn = eager(requestWho(ctx).then((who) => flagOnCached('restore-carry-on', who)));
+    const counted = countedBanks(ctx);
     const [connections, accounts, requests] = await Promise.all([connectionsStore.getAll(ctx), connectorAccountsStore.getAll(ctx), requestsLeft(ctx)]);
     const all = [...accounts.values()];
     // Accounts whose connection is gone (a disconnect that stopped part way):
@@ -34,7 +42,7 @@ export async function GET() {
     // Carrying an account a restore brought back on (lib/connectors/
     // continue.ts): what Choose accounts asks, and what the first answers
     // found for each account carried on.
-    const { carry, evidence } = await carryOnView(ctx, connections, all, await flagOnCached('restore-carry-on', await requestWho(ctx)));
+    const { carry, evidence } = await carryOnView(ctx, connections, all, await carryOn, waitingRead);
     return NextResponse.json({
       connections: [...connections].map(([id, c]) => connectionView(id, c, all, othersOf(id), evidence)),
       carry_on: carry,
@@ -44,7 +52,7 @@ export async function GET() {
       // The banks from a download counted before a link, which an account
       // tracked here holds until it is answered for (Choose accounts says
       // so: lib/user-restore/answering.ts countedBanks).
-      restored_counted: await countedBanks(ctx),
+      restored_counted: await counted,
     });
   } catch (err) {
     return connectorError(err, 'Failed to load your connections');

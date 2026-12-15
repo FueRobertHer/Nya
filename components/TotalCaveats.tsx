@@ -9,14 +9,12 @@
 // place to each in its own words and color. A <details>, so it works with no
 // script, and the words stay on the page while it is closed.
 
-import type { ReactNode, Ref } from 'react';
-import type { Severity } from '@/lib/accounts-status';
+import type { ReactNode } from 'react';
 import { joinNames } from '@/lib/month-coverage';
-import { CAUTION, LevelWord, levelIcon } from './ConnectionStatus';
+import { CAUTION, LevelWord } from './level-icons';
+import { INFO, Notice, type CaveatSeverity } from './Notice';
 import { Masked } from './HideAmounts';
 import { Why } from './Why';
-
-export type CaveatSeverity = Severity | 'info';
 
 /** One caveat: its color, a few words for the summary line (never an
  *  amount), and what it says in full; for an information note, what explains
@@ -31,14 +29,6 @@ export function allHiddenCaveats(shownInstitutions: number, hiddenAccounts: numb
   const all = hiddenAccounts === 1 ? 'Your one account is' : `All ${hiddenAccounts} accounts are`;
   return [{ key: 'all-hidden', severity: 'info', summary: 'every account hidden', body: `${all} hidden, so the total counts nothing. Unhide one from Hidden on the Accounts tab.` }];
 }
-
-/** An information notice's icon, a circled i. */
-export const INFO = (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <circle cx="12" cy="12" r="9" />
-    <path d="M12 11v5M12 8h.01" />
-  </svg>
-);
 
 const CHEVRON = (
   <svg className="notice-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -63,45 +53,7 @@ export function summaryText(lesser: readonly Caveat[]): string {
   return `${lesser.length} notes: ${joinNames(left > 0 ? [...said, `${left} more`] : said)}`;
 }
 
-export { LevelWord };
-
-/** A done notice's icon, a check. */
-export const DONE = (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M20 6 9 17l-5-5" />
-  </svg>
-);
-
-/** One notice on its own, in its level's color, with its icon and its
- *  level said first: a caveat in full, an error said where it arose (a
- *  budget's sheet, the month's card), or what an action just did (`done`).
- *  One that appears after an action is announced: `role` "alert" for a
- *  critical one, "status" for the rest. One that takes focus after an
- *  action (where focus would otherwise be lost) gets a `ref` and a
- *  `tabIndex` of -1. */
-export function Notice({
-  level,
-  role,
-  ref,
-  tabIndex,
-  children,
-}: {
-  level: CaveatSeverity | 'done';
-  role?: 'alert' | 'status';
-  ref?: Ref<HTMLDivElement>;
-  tabIndex?: -1;
-  children: ReactNode;
-}) {
-  return (
-    <div className={`notice ${level}`} role={role} ref={ref} tabIndex={tabIndex}>
-      {level === 'info' ? INFO : level === 'done' ? DONE : levelIcon(level)}
-      <div>
-        <LevelWord level={level} />
-        {children}
-      </div>
-    </div>
-  );
-}
+export { LevelWord, Notice, INFO, type CaveatSeverity };
 
 function CaveatNotice({ caveat }: { caveat: Caveat }) {
   return (
