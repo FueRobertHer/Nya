@@ -86,16 +86,20 @@ describe('client imports', () => {
   });
 });
 
-// A signed-out page has no amounts to hide, so it doesn't load HideAmounts
-// (with lib/format, about 100 KB before gzip). The notice those pages draw
-// comes from components/Notice.tsx, which needs only components/level-icons.tsx;
-// TotalCaveats re-exports it but brings HideAmounts with it. Two are left
-// out: the sign-in page goes with password mode, and /open-download still
-// reaches HideAmounts through DownloadOptions and AccountLifecycle.
+// The public pages are drawn on the server and send the browser only the
+// client code they reach. Two client modules they have no use for stay out:
+// ConnectionStatus, with the connection card's code behind it (about 93 KB
+// before gzip), and HideAmounts, with lib/format (about 9 to 13 KB). Their
+// notice comes from components/Notice.tsx, which needs only
+// components/level-icons.tsx; ConnectionStatus and TotalCaveats re-export
+// both, but bring those modules with them. Two pages are left out: /login
+// goes with password mode, and /open-download still reaches HideAmounts
+// through DownloadOptions and AccountLifecycle.
 describe('the public pages stay light', () => {
   const PUBLIC_PAGES = ['privacy', 'security', 'developers', 'unsubscribe'];
+  const HEAVY = ['components/ConnectionStatus.tsx', 'components/HideAmounts.tsx'];
 
-  test.each(PUBLIC_PAGES)('/%s does not reach HideAmounts', (page) => {
+  test.each(PUBLIC_PAGES)('/%s reaches neither ConnectionStatus nor HideAmounts', (page) => {
     const start = join(ROOT, 'app', page, 'page.tsx');
     const via = new Map<string, string | null>([[start, null]]);
     const queue = [start];
@@ -108,9 +112,13 @@ describe('the public pages stay light', () => {
         queue.push(target);
       }
     }
-    const hide = [...via.keys()].find((f) => rel(f) === 'components/HideAmounts.tsx');
-    const parts: string[] = [];
-    for (let p: string | null | undefined = hide; p; p = via.get(p)) parts.unshift(rel(p));
-    expect(parts.join(' -> ')).toBe('');
+    const chains = [...via.keys()]
+      .filter((f) => HEAVY.includes(rel(f)))
+      .map((f) => {
+        const parts: string[] = [];
+        for (let p: string | null | undefined = f; p; p = via.get(p)) parts.unshift(rel(p));
+        return parts.join(' -> ');
+      });
+    expect(chains).toEqual([]);
   });
 });
