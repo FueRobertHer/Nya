@@ -1,6 +1,4 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { installDom, trackRoots, click, type FakeElement } from './mini-dom';
 
 // What others share with me before its code is in
@@ -9,10 +7,12 @@ import { installDom, trackRoots, click, type FakeElement } from './mini-dom';
 // device whose last good read had something shared holds the section's place
 // with its skeleton, as the cards hold it until their read answers
 // (test/shared-with-me-loading-view.test.tsx); any other device draws nothing.
-// If the cards stop while they run, that is said only where shares were
-// remembered. The read is held, so the cards never answer here. This file
-// loads the part (sharedWithMePart), which no other file asks to be unloaded
-// (test/lazy-parts.test.tsx).
+// If the code can't be loaded, or the cards stop while they run, that is
+// said only where shares were remembered, critical, as the cards say it when
+// none of what is shared can be shown. The read is held, so the cards never
+// answer here. This file loads the part (sharedWithMePart), which no other
+// file asks to be unloaded (test/lazy-parts.test.tsx). A failed load swaps
+// the part's own load for one that fails, and puts it back after.
 
 const dom = installDom();
 
@@ -122,11 +122,42 @@ describe('Shared with me while its code is on its way', () => {
 });
 
 describe("Shared with me when its code can't be loaded", () => {
-  // The import is the real file's, which can't be made to fail here: the
-  // stand-in's source says what it does.
-  const source = readFileSync(join(import.meta.dir, '..', 'components/SharedWithMeLoader.tsx'), 'utf8');
-
-  test('says so only on a device whose last read had shares', () => {
-    expect(source).toMatch(/if \(!expected\) return null;\r?\n\s*if \(failed\) return <SharedUnavailable reason="load" onRetry=\{retry\} \/>;/);
+  test('only a device whose last read had shares is told, as critically as the cards tell it, and Try again fetches it again', async () => {
+    const tryAgain = (el: FakeElement) => act(() => click(el.findAll((e) => e.tagName === 'BUTTON' && e.textContent === 'Try again')[0]));
+    // Its code can't be fetched, as offline before it was ever kept: none of
+    // it is here, whatever the tests above loaded.
+    const { load, loaded } = sharedWithMePart;
+    let tries = 0;
+    sharedWithMePart.load = () => {
+      tries++;
+      return Promise.reject(new Error('offline'));
+    };
+    sharedWithMePart.loaded = () => null;
+    let v: ReturnType<typeof mount>;
+    try {
+      v = mount();
+      await act(async () => {});
+      // The cards' own words when none of what is shared can be shown, as
+      // critical as theirs (SharedWithMeView), then why.
+      expect(v.seen.textContent).toBe('Critical: What is shared with you couldn’t be shown just now. Shared with me needs a connection the first time it opens after an update.Try againReload the page');
+      expect(critical(v.seen)).toHaveLength(1);
+      expect(v.none.childNodes).toHaveLength(0);
+      expect(tries).toBe(2);
+      tryAgain(v.seen);
+      await act(async () => {});
+      expect(tries).toBe(3);
+      expect(critical(v.seen)).toHaveLength(1);
+    } finally {
+      sharedWithMePart.load = load;
+      sharedWithMePart.loaded = loaded;
+    }
+    // Online again: Try again brings the cards, which hold the place until
+    // their read answers.
+    await sharedWithMePart.load();
+    tryAgain(v.seen);
+    expect(critical(v.seen)).toHaveLength(0);
+    expect(busy(v.seen)).toBe(1);
+    expect(v.none.childNodes).toHaveLength(0);
+    v.unmount();
   });
 });

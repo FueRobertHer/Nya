@@ -1,6 +1,4 @@
 import { afterAll, beforeEach, describe, expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { installDom, trackRoots, click, type, FakeEvent, type FakeElement } from './mini-dom';
 import { mockForFile } from './scoped-mock';
 
@@ -195,11 +193,46 @@ describe('the account menu', () => {
     v.unmount();
   });
 
-  test('if the Data & privacy page’s code can’t be loaded, it says so in its place', () => {
-    // The import is the real file's, which can't be made to fail here: the
-    // stand-in's source says what it does.
-    const source = readFileSync(join(import.meta.dir, '..', 'components/ClerkAccount.tsx'), 'utf8');
-    expect(source).toContain('if (failed) return <PartUnavailable what="This page" reason="load" onRetry={retry} />;');
+  test('if the Data & privacy page’s code can’t be loaded, it says so in its place, and Try again fetches it again', async () => {
+    signedIn = { isLoaded: true, user: FUE };
+    const v = mount();
+    await settle();
+    respond = () => Response.json({ enabled: true, can_delete: true, user: FUE.id, demo: false });
+    const body = drawn.bodies.at(-1) as React.ReactNode;
+    const host = dom.document.createElement('div');
+    dom.document.body.appendChild(host);
+    const root = createRoot(host as unknown as HTMLElement);
+    const tryAgain = () => act(() => click(host.findAll((e: FakeElement) => e.tagName === 'BUTTON' && e.textContent === 'Try again')[0]));
+    // Its code can't be fetched, as offline before it was ever kept: none of
+    // it is here, whatever an earlier test loaded.
+    const { load, loaded } = deleteAccountPart;
+    let tries = 0;
+    deleteAccountPart.load = () => {
+      tries++;
+      return Promise.reject(new Error('offline'));
+    };
+    deleteAccountPart.loaded = () => null;
+    try {
+      act(() => root.render(<>{body}</>));
+      await settle();
+      expect(host.textContent).toBe("This page couldn't be loaded. It needs a connection the first time it opens after an update.Try againReload the page");
+      expect(tries).toBe(1);
+      tryAgain();
+      await settle();
+      expect(tries).toBe(2);
+      expect(host.textContent).toContain("This page couldn't be loaded.");
+    } finally {
+      deleteAccountPart.load = load;
+      deleteAccountPart.loaded = loaded;
+    }
+    // Online again: Try again brings the page.
+    await deleteAccountPart.load();
+    tryAgain();
+    await settle();
+    expect(host.textContent).not.toContain("couldn't be loaded");
+    expect(host.findAll((e: FakeElement) => e.getAttribute('aria-label') === 'Type DELETE to confirm')).toHaveLength(1);
+    act(() => root.unmount());
+    v.unmount();
   });
 
   test('a demo account never gets Clerk’s button: Nya’s menu, under its picture, with Settings, Sharing and Sign out, and no email', async () => {
