@@ -109,10 +109,12 @@ async function seedKeys(ctx: Ctx): Promise<TaxonomyKeys> {
  * The set for the app's own routes, which may write: seeded if there is none
  * (with seedKeys), and grown by `keys` it lacks, in one compare-and-set. Reads
  * once and writes nothing when nothing is missing. Throws what a strict read
- * throws.
+ * throws. `read`: that read, begun already beside the caller's others
+ * (taxonomyStore.get), so it costs no round trip of its own; a write still
+ * reads again in its compare-and-set.
  */
-export async function ensureTaxonomy(ctx: Ctx, keys: TaxonomyKeys = {}): Promise<Taxonomy> {
-  const current = await taxonomyStore.get(ctx);
+export async function ensureTaxonomy(ctx: Ctx, keys: TaxonomyKeys = {}, read?: Promise<Taxonomy | null>): Promise<Taxonomy> {
+  const current = await (read ?? taxonomyStore.get(ctx));
   if (current && grown(current, keys, provisionalIds()) === current) return current;
   const extra = current ? {} : await seedKeys(ctx);
   const all: TaxonomyKeys = {

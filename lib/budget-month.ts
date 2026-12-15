@@ -64,6 +64,7 @@
 // for the first month with transactions (the month picker, the start months).
 
 import type { Ctx } from './containers';
+import { eager } from './eager';
 import { assembleBankRows, finishActivity, type BankSource, type PlaidPayload } from './activity';
 import { readHealthForDisplay } from './connection-health';
 import { noticesStore } from './connection-records';
@@ -377,9 +378,11 @@ export type AppBudgets = { budgetsNow: Budgets; taxonomy: Taxonomy; months: Budg
 /** The budgets as the app reads them, writing what lib/budget-months-store.ts
  *  writes on a read. Strict, as readBudgetMonth is. */
 export async function readAppBudgets(ctx: Ctx, today: string): Promise<AppBudgets> {
+  // Needs nothing the budgets give: begun beside them, awaited in its turn.
+  const incomeRead = eager(incomeCarryoverStore.get(ctx));
   const loaded = await loadBudgets(ctx);
   const months = await noteMonths(ctx, loaded.budgets, loaded.taxonomy, today);
-  const income = await incomeCarryoverStore.get(ctx);
+  const income = await incomeRead;
   return { budgetsNow: loaded.budgets, taxonomy: loaded.taxonomy, months, income };
 }
 
