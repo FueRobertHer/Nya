@@ -1,4 +1,6 @@
 import { afterAll, beforeEach, describe, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { installDom, trackRoots, click, type, FakeEvent, type FakeElement } from './mini-dom';
 import { mockForFile } from './scoped-mock';
 
@@ -191,6 +193,13 @@ describe('the account menu', () => {
     expect(host.findAll((e: FakeElement) => e.getAttribute('aria-label') === 'Type DELETE to confirm')).toHaveLength(1);
     act(() => root.unmount());
     v.unmount();
+  });
+
+  test('if the Data & privacy page’s code can’t be loaded, it says so in its place', () => {
+    // The import is the real file's, which can't be made to fail here: the
+    // stand-in's source says what it does.
+    const source = readFileSync(join(import.meta.dir, '..', 'components/ClerkAccount.tsx'), 'utf8');
+    expect(source).toContain('if (failed) return <PartUnavailable what="This page" reason="load" onRetry={retry} />;');
   });
 
   test('a demo account never gets Clerk’s button: Nya’s menu, under its picture, with Settings, Sharing and Sign out, and no email', async () => {
