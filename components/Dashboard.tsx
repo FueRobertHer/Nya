@@ -1,6 +1,6 @@
 'use client';
 
-import ClerkAccount from './ClerkAccount';
+import ClerkAccount, { deleteAccountPart } from './ClerkAccount';
 import AccountSettings from './AccountSettings';
 import { Brand } from './Brand';
 import { useRouter } from 'next/navigation';
@@ -15,7 +15,6 @@ import { type PlaidLinkOnExit, type PlaidLinkOnSuccess, type PlaidLinkOnSuccessM
 import PlaidLinkHandler, { useLinkStarting } from './PlaidLinkHandler';
 import { existingItemsAt } from '@/lib/existing-items';
 import NetWorthChart, { type HistoryPoint } from './NetWorthChart';
-import DownloadMyData from './DownloadMyData';
 import InventoryEntry from './InventoryEntry';
 import AdminEntry from './AdminEntry';
 // Settings' cards, and the sheets Home never opens itself, load when first
@@ -26,6 +25,7 @@ import {
   CategoriesCard,
   CurrencyCard,
   DemoDataCard,
+  DownloadMyData,
   ReceiptsCard,
   RestoreCard,
   ReviewSettingsCard,
@@ -40,20 +40,30 @@ import {
 import {
   AccountSheet,
   DebtPayoff,
+  DisconnectSheet,
   HistoryImportSheet,
   ImportSheet,
+  ManualTxnSheet,
   MigrationSheet,
+  MoneyInOutSheet,
+  TimelineNotesSheet,
   accountSheetPart,
   debtPayoffPart,
+  disconnectSheetPart,
   historyImportSheetPart,
   importSheetPart,
+  manualTxnSheetPart,
   migrationSheetPart,
+  moneyInOutSheetPart,
+  timelineNotesSheetPart,
 } from './LazySheets';
 import { onPartShown, preloadParts } from './lazy-part';
 import RestoreBanner from './RestoreBanner';
 import { downloadAccounts } from './DownloadOptions';
 import { localDate, localMonth } from '@/lib/local-date';
-import { SharedWithMe } from './SharedWithMe';
+// What others share with me loads when first drawn or once Home has its
+// figures (components/lazy-part.tsx).
+import { SharedWithMe, sharedWithMePart } from './SharedWithMeLoader';
 import { Sheet } from './Sheet';
 import { CoverageNote, TrustLinks } from './TrustLinks';
 import { SettingsSkeleton, TabSkeleton } from './LoadingSkeletons';
@@ -62,7 +72,6 @@ import ConnectButtons, { SwitchingLink } from './ConnectButtons';
 import AddAccountSheet from './AddAccountSheet';
 import { focusAfterHide } from './account-parts';
 import { forgetInvestmentActivity } from './InvestmentActivity';
-import MoneyInOutSheet from './MoneyInOutSheet';
 import type { MoneyInOutTarget } from './MoneyInOutFigures';
 import AccountsStatus from './AccountsStatus';
 import AccountsSummary from './AccountsSummary';
@@ -82,8 +91,7 @@ import type { Txn } from './MonthBreakdown';
 // figures (components/lazy-part.tsx); a row is found without it.
 import MonthBreakdown, { activityTabPart } from './ActivityTabLoader';
 import { findTxnRow } from './txn-rows';
-import DisconnectSheet from './DisconnectSheet';
-import ManualTxnSheet, { visibleManualAccounts } from './ManualTxnSheet';
+import { visibleManualAccounts } from './manual-txn-accounts';
 import type { ImportTarget } from './ImportSheet';
 import type { HistoryImportTarget } from './HistoryImportSheet';
 import { vanguardBalances } from './performance-balances';
@@ -121,7 +129,7 @@ import {
   type LifecycleDamage,
   withEndedAccounts,
 } from './AccountLifecycle';
-import { useTimelineNotes, TimelineNotesSheet } from './TimelineNotes';
+import { useTimelineNotes } from './timeline-notes-state';
 import { totalCaveats, type RestoreHoldNote } from './total-notes';
 import { stoppedConnections, type Incomplete } from '@/lib/month-coverage';
 import BudgetsTab, { budgetsTabPart } from './BudgetsTabLoader';
@@ -918,11 +926,11 @@ export default function Dashboard({
 
   // Once Home has its figures, the code of what it doesn't draw, while the
   // browser is idle, roughly in the order it is likely to be opened: the
-  // Activity and Budgets tabs, an account's sheet, shared expenses, Settings'
-  // cards, Investments and the other sheets.
+  // Activity and Budgets tabs, the sheets, shared expenses, Settings' cards,
+  // Investments and what others share.
   useEffect(() => {
-    if (!loading && !txnsLoading) preloadParts([activityTabPart, budgetsTabPart, accountSheetPart, sharedExpensesPart, settingsCardsPart, investmentGrowthPart, debtPayoffPart, importSheetPart, historyImportSheetPart, migrationSheetPart]);
-  }, [loading, txnsLoading]);
+    if (!loading && !txnsLoading) preloadParts([activityTabPart, budgetsTabPart, accountSheetPart, manualTxnSheetPart, sharedExpensesPart, settingsCardsPart, investmentGrowthPart, sharedWithMePart, timelineNotesSheetPart, moneyInOutSheetPart, disconnectSheetPart, debtPayoffPart, importSheetPart, historyImportSheetPart, migrationSheetPart, ...(clerk ? [deleteAccountPart] : [])]);
+  }, [loading, txnsLoading, clerk]);
   // Opened on Activity (a reload of `/?tab=activity`): its code is asked for
   // at once, alongside the dashboard's first load, not after it.
   useEffect(() => {

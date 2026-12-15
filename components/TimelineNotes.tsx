@@ -14,7 +14,7 @@
 // net-worth payload, so a note saved shows at once and a failure to read the
 // notes costs the chart nothing but its markers, said on the card and here.
 
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Sheet } from './Sheet';
 import { Why } from './Why';
 import { CAUTION, LevelWord } from './ConnectionStatus';
@@ -22,45 +22,14 @@ import { localDate } from '@/lib/local-date';
 import { formatDay } from '@/lib/format';
 import { Notice } from './TotalCaveats';
 
-export type TimelineNote = { id: string; date: string; text: string; kind: 'auto' | 'user'; account_id?: string };
+// The notes and their read (components/timeline-notes-state.ts), re-exported
+// for code that imported them from here.
+import type { TimelineNote } from './timeline-notes-state';
+export { useTimelineNotes, type TimelineNote } from './timeline-notes-state';
 
 /** "Today", "Mar 12", "Mar 12, 2025": a calendar day, read at local midnight
  *  (lib/format.ts formatDay); `sentence` for the middle of one. */
 const dayText = (iso: string, sentence = false) => formatDay(iso, { sentence });
-
-/** The notes, read again whenever `refreshKey` changes (a reload). */
-export function useTimelineNotes(refreshKey: unknown) {
-  const [notes, setNotes] = useState<TimelineNote[]>([]);
-  const [problem, setProblem] = useState<string | null>(null);
-  const [tick, setTick] = useState(0);
-  const reload = useCallback(() => setTick((t) => t + 1), []);
-  useEffect(() => {
-    let live = true;
-    fetch('/api/timeline-notes')
-      .then(async (res) => {
-        const data = await res.json().catch(() => null);
-        if (!live) return;
-        if (!res.ok || !Array.isArray(data?.notes)) {
-          // What the chart showed before is no longer known to be right.
-          setNotes([]);
-          setProblem('Your notes couldn’t be read just now, so the chart shows none.');
-          return;
-        }
-        setNotes(data.notes);
-        const flawed = (data.unreadable_ids?.length ?? 0) + (data.unrecognised_ids?.length ?? 0);
-        setProblem(flawed > 0 ? `${flawed === 1 ? 'One note' : `${flawed} notes`} couldn’t be read, so ${flawed === 1 ? 'it isn’t' : 'they aren’t'} shown.` : null);
-      })
-      .catch(() => {
-        if (!live) return;
-        setNotes([]);
-        setProblem('Your notes couldn’t be read just now, so the chart shows none.');
-      });
-    return () => {
-      live = false;
-    };
-  }, [refreshKey, tick]);
-  return { notes, problem, reload };
-}
 
 type Draft = { id: string | null; date: string; text: string };
 

@@ -67,7 +67,7 @@ const React = await import('react');
 const { act } = React;
 for (const k of Object.keys(require.cache)) if (/react-dom[\\/](?:client\.js|cjs[\\/]react-dom-client\.)/.test(k)) delete require.cache[k];
 const { createRoot } = trackRoots(require('react-dom/client') as typeof import('react-dom/client'));
-const { default: ClerkAccount, ACCOUNT_UNSURE } = await import('@/components/ClerkAccount');
+const { default: ClerkAccount, ACCOUNT_UNSURE, deleteAccountPart } = await import('@/components/ClerkAccount');
 const { DATA_PAGE } = await import('@/components/ProfileWindow');
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -145,6 +145,8 @@ describe('the account menu', () => {
     // The page as Clerk would draw it in its window: what ClerkAccount gave it.
     respond = (url) => Response.json(url === '/api/account' && asks.at(-1)?.init?.method === 'DELETE' ? {} : { enabled: true, can_delete: true, user: FUE.id, demo: false });
     const body = drawn.bodies.at(-1) as React.ReactNode;
+    // Its code first (components/lazy-part.tsx), as once Home has its figures.
+    await deleteAccountPart.load();
     const host = dom.document.createElement('div');
     dom.document.body.appendChild(host);
     const root = createRoot(host as unknown as HTMLElement);
@@ -155,6 +157,38 @@ describe('the account menu', () => {
     await settle();
     expect(asks.map((a) => `${a.init?.method ?? 'GET'} ${a.url}`)).toEqual(['GET /api/demo/me', 'GET /api/account', 'DELETE /api/account']);
     expect(calls).toEqual(['clearDevice', 'signOut']);
+    act(() => root.unmount());
+    v.unmount();
+  });
+
+  test('if the Data & privacy page stops while it runs, it says so in its place, and Try again starts it afresh', async () => {
+    signedIn = { isLoaded: true, user: FUE };
+    const v = mount();
+    await settle();
+    respond = () => Response.json({ enabled: true, can_delete: true, user: FUE.id, demo: false });
+    const body = drawn.bodies.at(-1) as React.ReactNode;
+    await deleteAccountPart.load();
+    const host = dom.document.createElement('div');
+    dom.document.body.appendChild(host);
+    const root = createRoot(host as unknown as HTMLElement);
+    // Its read of the account throws as the page starts.
+    const stub = globalThis.fetch;
+    globalThis.fetch = (() => {
+      throw new Error('stopped');
+    }) as unknown as typeof fetch;
+    const error = console.error;
+    console.error = () => {};
+    try {
+      act(() => root.render(<>{body}</>));
+    } finally {
+      globalThis.fetch = stub;
+      console.error = error;
+    }
+    expect(host.textContent).toBe('This page ran into a problem and stopped.Try againReload the page');
+    act(() => click(host.findAll((e: FakeElement) => e.tagName === 'BUTTON' && e.textContent === 'Try again')[0]));
+    await settle();
+    expect(host.textContent).not.toContain('stopped');
+    expect(host.findAll((e: FakeElement) => e.getAttribute('aria-label') === 'Type DELETE to confirm')).toHaveLength(1);
     act(() => root.unmount());
     v.unmount();
   });
