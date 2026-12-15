@@ -163,7 +163,7 @@ export function useTransactionEdits({
   /** What only the list says, beside the notes (the answer's `aside_notes`). */
   setTxnAside?: Dispatch<SetStateAction<string[]>>;
   /** Of the notes, those that say transactions couldn't all be read (the
-   *  answer's `unread_notes`, lib/fire/inputs.ts unreadNotesOf). */
+   *  answer's `unread_notes`, lib/fire/unread-notes.ts unreadNotesOf). */
   setTxnUnread?: Dispatch<SetStateAction<string[]>>;
   /** The institutions whose rows aren't all in the list (/api/transactions). */
   setTxnIncomplete: Dispatch<SetStateAction<Incomplete[]>>;

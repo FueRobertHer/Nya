@@ -421,7 +421,7 @@ export default function Dashboard({
     setSharedFacts(f && f.gone && Array.isArray(f.twice) ? f : null);
   }, []);
   // Of those, the ones that say transactions couldn't all be read, which the
-  // Plan weighs its figures by (lib/fire/inputs.ts unreadNotesOf): never one
+  // Plan weighs its figures by (lib/fire/unread-notes.ts unreadNotesOf): never one
   // that says how a rule, a category, a split or a group applies.
   const [txnUnread, setTxnUnread] = useState<string[]>([]);
   // Institutions whose transactions this load lacks, for Activity's month notes.
