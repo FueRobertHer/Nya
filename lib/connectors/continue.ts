@@ -386,8 +386,12 @@ export async function carryOnView(
   ctx: Ctx,
   connections: ReadonlyMap<string, ConnectorConnection>,
   accounts: readonly ConnectorAccount[],
-  enabled: boolean
+  enabled: boolean,
+  /** waitingRestored, begun already beside the caller's reads. */
+  waitingRead: Promise<WaitingAccount[]> = waitingRestored(ctx)
 ): Promise<{ carry: CarryView; evidence: Map<string, { until: string | null; matched: number; added: number }> }> {
+  // Begun before the rows below are read, and awaited after them.
+  waitingRead.catch(() => {});
   const evidence = new Map<string, { until: string | null; matched: number; added: number }>();
   const carried = accounts.filter((a) => a.continued);
   if (carried.length > 0) {
@@ -400,7 +404,7 @@ export async function carryOnView(
   }
   let waiting: WaitingAccount[] = [];
   try {
-    waiting = await waitingRestored(ctx);
+    waiting = await waitingRead;
   } catch (err) {
     console.warn('connectors: the accounts from a download that wait could not be read', loggable(err));
   }

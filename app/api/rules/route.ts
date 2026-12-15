@@ -1,8 +1,9 @@
 import { NextResponse } from 'next/server';
 import { dataCtx } from '@/lib/data-ctx';
 import { storeFailure } from '@/lib/store-failure';
-import { indexTaxonomy } from '@/lib/categories';
-import { ensureTaxonomy } from '@/lib/category-store';
+import { indexTaxonomy, type Taxonomy } from '@/lib/categories';
+import { ensureTaxonomy, taxonomyStore } from '@/lib/category-store';
+import { eager } from '@/lib/eager';
 import { liveTagIds } from '@/lib/tags';
 import { readTagSet, tagsForDisplay } from '@/lib/tags-store';
 import {
@@ -63,9 +64,12 @@ function failure(err: unknown, what: string): NextResponse {
 
 type Ctx = Awaited<ReturnType<typeof dataCtx>>;
 
+/** What the answer reads beside the rules, when begun with them. */
+type Begun = { taxonomy: Promise<Taxonomy | null>; tags: ReturnType<typeof tagsForDisplay> };
+
 /** The answer: the rules in order, and what keeps any from working. */
-async function answer(set: RuleSet, ctx: Ctx, extra: Record<string, unknown> = {}) {
-  const [taxonomy, tags] = await Promise.all([ensureTaxonomy(ctx), tagsForDisplay(ctx)]);
+async function answer(set: RuleSet, ctx: Ctx, extra: Record<string, unknown> = {}, begun?: Begun) {
+  const [taxonomy, tags] = await Promise.all([ensureTaxonomy(ctx, {}, begun?.taxonomy), begun?.tags ?? tagsForDisplay(ctx)]);
   const ix = indexTaxonomy(taxonomy);
   // Tags that can't be read leave each rule's as stored: an edit of a rule
   // shown without them would save it without them.
@@ -100,7 +104,10 @@ async function settled(ctx: Ctx, set: RuleSet): Promise<RuleSet> {
 export async function GET() {
   try {
     const ctx = await dataCtx();
-    return await answer((await readRuleSet(ctx)) ?? emptyRuleSet(), ctx);
+    // The categories and tags the answer reads, begun beside the rules and
+    // awaited after them, so the three cost one round trip.
+    const begun: Begun = { taxonomy: eager(taxonomyStore.get(ctx)), tags: eager(tagsForDisplay(ctx)) };
+    return await answer((await readRuleSet(ctx)) ?? emptyRuleSet(), ctx, {}, begun);
   } catch (err) {
     return failure(err, 'Failed to load your rules');
   }

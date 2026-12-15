@@ -49,7 +49,8 @@ import { defineValueStore, UpdateConflictError } from './repo';
 import type { Ctx } from './containers';
 import { getBudgets, getBudgetsReport, setBudgets } from './budgets';
 import { categoryById, indexTaxonomy, isProvisionalId, textKeys, type CategoryIndex, type Taxonomy } from './categories';
-import { ensureTaxonomy, grown, provisionalIds } from './category-store';
+import { ensureTaxonomy, grown, provisionalIds, taxonomyStore } from './category-store';
+import { eager } from './eager';
 import {
   BudgetError,
   budgetsAfterMerge,
@@ -122,10 +123,15 @@ const LOAD_ATTEMPTS = 3;
  */
 export async function loadBudgets(ctx: Ctx): Promise<{ budgets: Budgets; taxonomy: Taxonomy }> {
   for (let attempt = 1; ; attempt++) {
-    const legacy = legacyBudgets(await getBudgets(ctx));
-    const taxonomy = await ensureTaxonomy(ctx, { required: textKeys(Object.keys(legacy)) });
+    // The three reads begun together and awaited in their order: none needs
+    // another's answer, so they cost one round trip, not three.
+    const blobRead = eager(getBudgets(ctx));
+    const taxonomyRead = eager(taxonomyStore.get(ctx));
+    const setRead = eager(budgetSetStore.get(ctx));
+    const legacy = legacyBudgets(await blobRead);
+    const taxonomy = await ensureTaxonomy(ctx, { required: textKeys(Object.keys(legacy)) }, taxonomyRead);
     const ix = indexTaxonomy(taxonomy);
-    const set = await budgetSetStore.get(ctx);
+    const set = await setRead;
     const state = mirrorState(set, legacy);
     if (state === 'in-sync') return { budgets: budgetsOf(set!), taxonomy };
     if (state === 'unfinished' || state === 'behind') {

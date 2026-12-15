@@ -109,10 +109,12 @@ async function seedKeys(ctx: Ctx): Promise<TaxonomyKeys> {
  * The set for the app's own routes, which may write: seeded if there is none
  * (with seedKeys), and grown by `keys` it lacks, in one compare-and-set. Reads
  * once and writes nothing when nothing is missing. Throws what a strict read
- * throws.
+ * throws. `read`: that read, begun already beside the caller's others
+ * (taxonomyStore.get), so it costs no round trip of its own; a write still
+ * reads again in its compare-and-set.
  */
-export async function ensureTaxonomy(ctx: Ctx, keys: TaxonomyKeys = {}): Promise<Taxonomy> {
-  const current = await taxonomyStore.get(ctx);
+export async function ensureTaxonomy(ctx: Ctx, keys: TaxonomyKeys = {}, read?: Promise<Taxonomy | null>): Promise<Taxonomy> {
+  const current = await (read ?? taxonomyStore.get(ctx));
   if (current && grown(current, keys, provisionalIds()) === current) return current;
   const extra = current ? {} : await seedKeys(ctx);
   const all: TaxonomyKeys = {
@@ -126,10 +128,10 @@ export async function ensureTaxonomy(ctx: Ctx, keys: TaxonomyKeys = {}): Promise
  * The set for a reader that must not write (the read-only API, the data
  * download): the stored one, or the seed it would be, grown in memory by the
  * keys it lacks, with provisional ids. `stored` says whether one was stored.
- * Strict: a stored set that can't be read throws.
+ * Strict: a stored set that can't be read throws. `read`: as ensureTaxonomy's.
  */
-export async function taxonomyForReading(ctx: Ctx, keys: TaxonomyKeys = {}): Promise<{ taxonomy: Taxonomy; stored: boolean }> {
-  const stored = await taxonomyStore.get(ctx);
+export async function taxonomyForReading(ctx: Ctx, keys: TaxonomyKeys = {}, read?: Promise<Taxonomy | null>): Promise<{ taxonomy: Taxonomy; stored: boolean }> {
+  const stored = await (read ?? taxonomyStore.get(ctx));
   return { taxonomy: await readingSet(ctx, stored, keys), stored: stored !== null };
 }
 
@@ -235,14 +237,15 @@ export async function fileTransactions(ctx: Ctx, rows: (CategoryFacts & Filing)[
 export async function filingSet(
   ctx: Ctx,
   rows: readonly CategoryFacts[],
-  opts: { grow: boolean }
+  /** `read`: the set's read, begun already (ensureTaxonomy). */
+  opts: { grow: boolean; read?: Promise<Taxonomy | null> }
 ): Promise<{ taxonomy: Taxonomy; notes: string[]; unreadable?: true }> {
   const observed = observedKeys(rows);
   const notes: string[] = [];
   let taxonomy: Taxonomy;
   let unreadable: true | undefined;
   try {
-    taxonomy = opts.grow ? await ensureTaxonomy(ctx, { observed }) : (await taxonomyForReading(ctx, { observed })).taxonomy;
+    taxonomy = opts.grow ? await ensureTaxonomy(ctx, { observed }, opts.read) : (await taxonomyForReading(ctx, { observed }, opts.read)).taxonomy;
   } catch (err) {
     if (err instanceof StoredDataUnreadableError) {
       console.error('Stored categories unreadable:', describeUnreadable(err));
