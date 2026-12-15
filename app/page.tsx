@@ -2,7 +2,7 @@ import { Suspense } from 'react';
 import Dashboard from '@/components/Dashboard';
 import { AppLoading } from '@/components/LoadingSkeletons';
 import { clerkEnabled } from '@/lib/auth-mode';
-import { clientFlags, flagsNameAccounts, flagWho, opsOpenCached, type ClientFlags } from '@/lib/flag-read';
+import { cachedFlags, clientFlags, flagsNameAccounts, flagWho, opsOpenCached, type ClientFlags } from '@/lib/flag-read';
 import type { OpsOpen } from '@/lib/flag-view';
 import type { ContainerId } from '@/lib/containers';
 import { parseSettings, parseTab, type Tab } from '@/lib/dashboard-tab';
@@ -78,10 +78,15 @@ async function SignedInHome({ tab, params }: { tab: Tab; params: { [key: string]
   // registry) means not the admin.
   let admin = false;
   let container: ContainerId | null = null;
+  // What deciding the admin and the switches read (the registry, the stored
+  // switches), begun beside the account's container, which they wait for: each
+  // is kept a while in this instance, so they find it read when they ask.
+  const kept = Promise.allSettled([import('@/lib/sessions').then((m) => m.deploymentContainer()), cachedFlags()]);
   if (userId) {
     try {
       const [{ dataCtx }, { isAdmin }] = await Promise.all([import('@/lib/data-ctx'), import('@/lib/admin-items')]);
       const ctx = await dataCtx();
+      await kept;
       container = ctx.container;
       admin = await isAdmin(ctx);
     } catch {
