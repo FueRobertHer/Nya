@@ -171,6 +171,57 @@ describe('persistence round trip', () => {
   });
 });
 
+describe('a sync that starts over', () => {
+  // Plaid's rows changed between two pages (TRANSACTIONS_SYNC_MUTATION_DURING_PAGINATION):
+  // the sync starts again from the stored cursor, and nothing the first
+  // attempt did may reach the second. Each attempt works on a copy of the
+  // stored maps that shares their rows (syncItem), so this holds only while
+  // nothing in a sync changes a stored row or account in place. The state the
+  // sync read is kept as it was decoded, to show it is the same afterwards.
+  test('drops what the abandoned attempt did, and leaves the state it read as it was', async () => {
+    pages = [{ added: [txn(), txn({ transaction_id: 't2', amount: 5 })], next_cursor: 'cursor-1' }];
+    await syncItemTransactions(ctx, ITEM);
+
+    const read: { value: unknown; text: string }[] = [];
+    const parse = JSON.parse;
+    JSON.parse = ((text: string, reviver?: Parameters<typeof JSON.parse>[1]) => {
+      const value = parse(text, reviver);
+      if (read.length === 0 && value && typeof value === 'object' && 'txns' in value && 'cursor' in value) read.push({ value, text });
+      return value;
+    }) as typeof JSON.parse;
+    calls = [];
+    pages = [
+      // The first attempt: t1 changed, t2 removed, t3 added and a new balance, then the error.
+      {
+        modified: [txn({ amount: 99, name: 'CHANGED' })],
+        removed: [{ transaction_id: 't2' }],
+        added: [txn({ transaction_id: 't3' })],
+        accounts: [acct({ balances: { available: 1, current: 1, limit: null, iso_currency_code: 'USD' } })],
+        has_more: true,
+        next_cursor: 'c-2',
+      },
+      { error: 'TRANSACTIONS_SYNC_MUTATION_DURING_PAGINATION' },
+      // The second, from the stored cursor: nothing new.
+      {},
+    ];
+    let res: Awaited<ReturnType<typeof syncItemTransactions>>;
+    try {
+      res = await syncItemTransactions(ctx, ITEM);
+    } finally {
+      JSON.parse = parse;
+    }
+
+    expect(calls.map((c) => c.cursor)).toEqual(['cursor-1', 'c-2', 'cursor-1']);
+    expect(res.note).toBeNull();
+    expect(res.txns.map((t) => [t.transaction_id, t.name, t.amount]).sort()).toEqual([
+      ['t1', 'COFFEE SHOP', 12.34],
+      ['t2', 'COFFEE SHOP', 5],
+    ]);
+    expect(read).toHaveLength(1);
+    expect(read[0].value).toEqual(parse(read[0].text));
+  });
+});
+
 describe('retention beyond the display window', () => {
   test('rows older than the display window stay in the store', async () => {
     pages = [{ added: [txn({ transaction_id: 'old', date: daysAgo(700) }), txn()] }];
