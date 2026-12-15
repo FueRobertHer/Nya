@@ -201,8 +201,9 @@ describe('a sync that starts over', () => {
         next_cursor: 'c-2',
       },
       { error: 'TRANSACTIONS_SYNC_MUTATION_DURING_PAGINATION' },
-      // The second, from the stored cursor: nothing new.
-      {},
+      // The second, from the stored cursor: nothing new, and no accounts, so an
+      // account the first attempt changed in place is not written over again.
+      { accounts: [] },
     ];
     let res: Awaited<ReturnType<typeof syncItemTransactions>>;
     try {
