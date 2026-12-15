@@ -37,7 +37,7 @@ export async function readReviewBasics(ctx: Ctx): Promise<Pick<ReviewParts, 'set
 
 /** Everything the layer is built from, for these rows: the basics read
  *  first, and the approvals of the rows (only theirs, by id). */
-export async function readReviewParts(ctx: Ctx, rows: Iterable<Txn | OlderTxn>, basics: Awaited<ReturnType<typeof readReviewBasics>>): Promise<ReviewParts> {
-  const approvals = await readApprovalsForDisplay(ctx, approvalIdsOf(rows));
+export async function readReviewParts(ctx: Ctx, rows: Iterable<Txn | OlderTxn>, basics: Awaited<ReturnType<typeof readReviewBasics>>, count?: Promise<number>): Promise<ReviewParts> {
+  const approvals = await readApprovalsForDisplay(ctx, approvalIdsOf(rows), count);
   return { ...basics, approvals: approvals.approvals, approvalsUnknown: approvals.unknown };
 }
