@@ -140,11 +140,15 @@ export const RULE_NAME_MAX = MAX_PAYEE_CHARS;
  *  punctuation), and their look-alikes, as banks write them: ’ is '. */
 const APOSTROPHES = /[\u2018\u2019\u201A\u201B\u2032\u02BC\u00B4\uFF07]/g;
 const QUOTES = /[\u201C\u201D\u201E\u201F\u2033\u00AB\u00BB\uFF02]/g;
+const ASCII = /^[\x00-\x7F]*$/;
 
 /** Text as conditions compare it: in any case, accents, repeated spaces and
  *  the kind of apostrophe or quote ignored, "Ｃａｆé" the same as "cafe" and
  *  "Trader Joe’s" as "TRADER JOE'S". */
 export function matchText(s: string): string {
+  // Plain ASCII, as most bank text is, has no quote, accent or width to fold:
+  // only the spaces and the case, as the full path below would leave them.
+  if (ASCII.test(s)) return s.replace(/\s+/g, ' ').trim().toLowerCase();
   return s
     .replace(APOSTROPHES, "'")
     .replace(QUOTES, '"')

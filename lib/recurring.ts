@@ -1316,13 +1316,15 @@ export function olderRowsForDetection<T extends RecurringRow>(
     if (list) list.push(Math.abs(t.amount));
     else recentAmounts.set(key, [Math.abs(t.amount)]);
   }
+  // Each older row's group, worked out once for both passes below.
+  const olderKeys = older.map(groupKey);
   const olderCounts = new Map<string, number>();
-  for (const t of older) {
-    const key = groupKey(t);
+  for (let i = 0; i < older.length; i++) {
+    const key = olderKeys[i];
     if (key && recentAmounts.has(key)) olderCounts.set(key, (olderCounts.get(key) ?? 0) + 1);
   }
-  return older.filter((t) => {
-    const key = groupKey(t);
+  return older.filter((t, i) => {
+    const key = olderKeys[i];
     if (!key) return false;
     const amounts = recentAmounts.get(key);
     const o = olderCounts.get(key);
