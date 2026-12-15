@@ -104,6 +104,7 @@ describe("Home's code doesn't reach the parts loaded later", () => {
       'components/AccountSparkline.tsx',
       'components/DeleteAccount.tsx',
       'components/DeletionReceipt.tsx',
+      'lib/deletion-receipt.ts',
       'components/ManualTxnSheet.tsx',
       'components/MoneyInOutSheet.tsx',
       'components/DisconnectSheet.tsx',
