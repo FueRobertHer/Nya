@@ -926,8 +926,9 @@ export default function Dashboard({
 
   // Once Home has its figures, the code of what it doesn't draw, while the
   // browser is idle, roughly in the order it is likely to be opened: the
-  // Activity and Budgets tabs, the sheets, shared expenses, Settings' cards,
-  // Investments and what others share.
+  // Activity and Budgets tabs, an account's sheet and the quick-add form,
+  // shared expenses, Settings' cards, Investments, what others share, the
+  // other sheets, and with Clerk, deleting the account.
   useEffect(() => {
     if (!loading && !txnsLoading) preloadParts([activityTabPart, budgetsTabPart, accountSheetPart, manualTxnSheetPart, sharedExpensesPart, settingsCardsPart, investmentGrowthPart, sharedWithMePart, timelineNotesSheetPart, moneyInOutSheetPart, disconnectSheetPart, debtPayoffPart, importSheetPart, historyImportSheetPart, migrationSheetPart, ...(clerk ? [deleteAccountPart] : [])]);
   }, [loading, txnsLoading, clerk]);
