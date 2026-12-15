@@ -18,7 +18,7 @@ for (const k of Object.keys(require.cache)) if (/react-dom[\\/](?:client\.js|cjs
 const { createRoot } = trackRoots(require('react-dom/client') as typeof import('react-dom/client'));
 const { renderToStaticMarkup } = await import('react-dom/server');
 const { lazyPart, onPartShown, preloadParts, useLazyPart, PartBoundary, PartUnavailable } = await import('@/components/lazy-part');
-const { LazySheet, SLOW_MS } = await import('@/components/LazySheets');
+const { LazySheet, ManualTxnSheet, SLOW_MS, manualTxnSheetPart } = await import('@/components/LazySheets');
 const { default: BudgetsTabLoader, BudgetsUnavailable } = await import('@/components/BudgetsTabLoader');
 const { CardUnavailable, ApiTokens, RestoreCard, ThemeCard, settingsCard, settingsCardsPart } = await import('@/components/SettingsCardsLoader');
 const { ThemeCard: RealThemeCard } = await import('@/components/ThemeCard');
@@ -385,6 +385,33 @@ describe('a sheet loaded on demand', () => {
     await c.arrive({ default: RealSheet });
     expect(m.host.textContent).toContain('open');
     m.unmount();
+  });
+
+  test('the quick-add form, while its code is on its way, has the title it opens with', async () => {
+    // Its code never arrives here, and none of it is loaded.
+    const { load, loaded } = manualTxnSheetPart;
+    manualTxnSheetPart.load = () => new Promise(() => {});
+    manualTxnSheetPart.loaded = () => null;
+    try {
+      type Props = React.ComponentProps<typeof ManualTxnSheet>;
+      const wallet = { institution_name: 'Cash', manual: true, accounts: [{ account_id: 'a1', name: 'Wallet', type: 'depository', balance: 0, currency: null }] };
+      const titled = async (target: Props['target'], institutions: Props['institutions']) => {
+        const m = mount(<ManualTxnSheet {...({} as Props)} target={target} institutions={institutions} onClose={noop} />);
+        await settle(SLOW_MS + 50);
+        const title = elements(dom.document.body).find((e) => e.getAttribute('role') === 'dialog')?.getAttribute('aria-label');
+        m.unmount();
+        return title;
+      };
+      // From Activity with no manual account to add to, it asks for one first.
+      expect(await titled({ mode: 'add', account_id: null }, [])).toBe('Add a manual account');
+      expect(await titled({ mode: 'add', account_id: null }, [{ ...wallet, accounts: [{ ...wallet.accounts[0], hidden: true }] }])).toBe('Add a manual account');
+      expect(await titled({ mode: 'add', account_id: null }, [wallet])).toBe('Add a transaction');
+      expect(await titled({ mode: 'add', account_id: 'a1' }, [])).toBe('Add a transaction');
+      expect(await titled({ mode: 'edit', txn: {} as Extract<Props['target'], { mode: 'edit' }>['txn'] }, [])).toBe('Edit transaction');
+    } finally {
+      manualTxnSheetPart.load = load;
+      manualTxnSheetPart.loaded = loaded;
+    }
   });
 
   test("when its code can't be loaded, the sheet says so and Try again fetches it again", async () => {

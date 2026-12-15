@@ -16,6 +16,7 @@
 import { useEffect, useState, type ComponentProps, type ReactNode } from 'react';
 import { withMask } from '@/lib/account-names';
 import { RowsSkeleton } from './LoadingSkeletons';
+import { visibleManualAccounts } from './manual-txn-accounts';
 import { Sheet } from './Sheet';
 import { PartBoundary, PartUnavailable, lazyPart, useLazyPart, type LazyPart } from './lazy-part';
 
@@ -113,8 +114,12 @@ export function HistoryImportSheet(props: HistoryImportSheetProps) {
 
 type ManualTxnSheetProps = ComponentProps<typeof import('./ManualTxnSheet').default>;
 export function ManualTxnSheet(props: ManualTxnSheetProps) {
+  // Titled as the form opens: asked to add from Activity with no manual
+  // account to add to, it asks for one first (components/ManualTxnSheet.tsx).
+  const t = props.target;
+  const title = t?.mode === 'edit' ? 'Edit transaction' : t?.mode === 'add' && t.account_id === null && visibleManualAccounts(props.institutions).length === 0 ? 'Add a manual account' : 'Add a transaction';
   return (
-    <LazySheet part={manualTxnSheetPart} open={!!props.target} title={props.target?.mode === 'edit' ? 'Edit transaction' : 'Add a transaction'} onClose={props.onClose}>
+    <LazySheet part={manualTxnSheetPart} open={!!props.target} title={title} onClose={props.onClose}>
       {(m) => <m.default {...props} />}
     </LazySheet>
   );
