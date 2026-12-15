@@ -78,8 +78,9 @@ jobs:
       # a fresh global. Run in one process, the suite took about five minutes.
       # --update-timings writes this shard's durations to the first --timings
       # file, which starts empty, so both shards read the same timings and so
-      # split the suite the same way. The JUnit report says which files this
-      # shard ran, for the check after both.
+      # split the suite the same way. (The test script in package.json names
+      # that file first already, for local runs; it is named again here.) The
+      # JUnit report says which files this shard ran, for the check after both.
       - run: >-
           bun run test
           --shard=${{ matrix.shard }}/2
