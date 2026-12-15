@@ -17,5 +17,6 @@ scripts/screenshots.ts
 # data (encrypted, but with plain-text ids and dates) and must never be committed.
 *.ndjson
 
-# Per-file test durations that CI keeps between runs (.github/workflows/ci.yml).
+# Per-file test durations: `bun run test` keeps them between runs, to start the
+# slowest files first, as CI does (.github/workflows/ci.yml).
 .bun-test-timings.json
