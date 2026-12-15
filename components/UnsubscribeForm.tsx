@@ -10,7 +10,7 @@
 // browser's history.
 
 import { useEffect, useState } from 'react';
-import { Notice } from './TotalCaveats';
+import { Notice } from './Notice';
 
 export type UnsubscribePhase = { kind: 'idle' } | { kind: 'busy' } | { kind: 'done'; message: string } | { kind: 'error'; message: string };
 
