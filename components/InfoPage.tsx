@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { TrustLinks } from './TrustLinks';
 import { PageHeader } from './PageHeader';
-import { Notice } from './TotalCaveats';
+import { Notice } from './Notice';
 
 // The frame of the public pages (app/security, app/privacy, app/developers,
 // app/open-download, app/unsubscribe): the shared header back into the app

@@ -1,7 +1,7 @@
 // A notice's level, shown and said: its icon (never color alone) and the word
 // a screen reader hears first (design-system.md, Status and honesty). No
 // client directive and no state, so a server page (InfoPage's notice, through
-// components/TotalCaveats.tsx) can draw a notice without sending the browser
+// components/Notice.tsx) can draw a notice without sending the browser
 // components/ConnectionStatus.tsx and everything it imports.
 
 import type { ReactNode } from 'react';
