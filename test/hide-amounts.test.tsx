@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from 'bun:test';
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -1967,6 +1967,37 @@ describe('every module a page can load writes its amounts through the switch (a 
  *  the developers page's, whose API samples are figures by design. */
 const NOT_VIEWS = new Set(['hide-amounts.test.tsx', 'developers.test.tsx']);
 
+/** Whether a suite renders through react-dom/server, in its own file or a
+ *  module it loads (an import, import() or require, followed through the
+ *  repo). test/hidden-renders.ts makes again only those renders, so a suite
+ *  that draws through react-dom/client alone (the Plan tab's, on
+ *  test/mini-dom.ts) would add nothing to the backstop but its time. */
+const loads = new Map<string, { server: boolean; next: string[] }>();
+function rendersOnServer(suite: string): boolean {
+  const seen = new Set<string>();
+  const queue = [suite];
+  while (queue.length) {
+    const file = queue.pop()!;
+    if (seen.has(file)) continue;
+    seen.add(file);
+    let known = loads.get(file);
+    if (!known) {
+      const text = readFileSync(file, 'utf8');
+      const next: string[] = [];
+      for (const m of text.matchAll(/(?:\bfrom\s*|\bimport\s*\(\s*|\brequire\s*\(\s*|^\s*import\s+)['"]([^'"]+)['"]/gm)) {
+        const spec = m[1];
+        const base = spec.startsWith('@/') ? join(ROOT, spec.slice(2)) : spec.startsWith('.') ? join(dirname(file), spec) : null;
+        const found = base && [base, `${base}.ts`, `${base}.tsx`, join(base, 'index.ts'), join(base, 'index.tsx')].find((p) => existsSync(p) && statSync(p).isFile());
+        if (found) next.push(found);
+      }
+      loads.set(file, (known = { server: text.includes('react-dom/server'), next }));
+    }
+    if (known.server) return true;
+    queue.push(...known.next);
+  }
+  return false;
+}
+
 /** What a view draws that only looks like an amount: a file's example
  *  figures (EXAMPLES), a sync service's own price (SimpleFIN's, Lunch
  *  Flow's), an exchange rate (RATE), a count written with thousands,
@@ -2090,14 +2121,15 @@ describe('a backstop over every view the suites draw, amounts hidden', () => {
 
   test('each render the view suites make, made again with amounts hidden, shows no figure: in its text, a label read alone or an option', () => {
     // test/hidden-renders.ts makes each render twice in a run of the view
-    // suites, and writes down what the hidden one shows: a figure the scan of
-    // the source can't tell from text (a number drawn as it is) shows there.
-    // Its limit is for a hung run, not a budget: on CI's runners it has taken 93
-    // to 119 seconds, and more as the view suites grow.
+    // suites that render on the server (rendersOnServer), and writes down what
+    // the hidden one shows: a figure the scan of the source can't tell from
+    // text (a number drawn as it is) shows there. Its limit is for a hung
+    // run, not a budget: over every view suite it took 93 to 119 seconds on
+    // CI's runners, and it takes more as the suites grow.
     const dir = mkdtempSync(join(tmpdir(), 'nya-hidden-renders-'));
     try {
       const out = join(dir, 'shown.txt');
-      const suites = readdirSync(join(ROOT, 'test')).filter((f) => f.endsWith('.test.tsx') && !NOT_VIEWS.has(f));
+      const suites = readdirSync(join(ROOT, 'test')).filter((f) => f.endsWith('.test.tsx') && !NOT_VIEWS.has(f) && rendersOnServer(join(ROOT, 'test', f)));
       // A fresh environment: the suites read what they set themselves, or
       // what the .env files say, never what an earlier file of this run set.
       // The run reads bunfig.toml as any does: test/preload.ts loads first.

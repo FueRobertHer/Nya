@@ -2,7 +2,6 @@ import { afterAll, afterEach, beforeEach, expect, mock } from 'bun:test';
 import { FakeRedis, storageMock, registerTestContainer, unscopedDataKeys } from './fake-redis';
 import { installDom, trackRoots, click, type, fakeClock, FakeElement } from './mini-dom';
 import { simulateOnPage } from './plan-on-page';
-import { mockForFile } from './scoped-mock';
 
 // The Plan tab on the page for the suites of the tax plan's E2 (the Timeline,
 // the item sheet, Household and the FI number): rendered and used as a person
@@ -33,22 +32,19 @@ export async function planPage() {
   // on fewer starts (289, not 1,290, for 46 years), and its cells at the flat rate,
   // unless a test asks for them. A flat plan's jobs run as ever.
   let realGrid = false;
-  const jobs = { ...(await import('@/lib/fire/jobs')) };
   const { makeMarket } = await import('@/lib/fire/market');
   const whole = (await import('@/lib/fire/us-market')).usMarket();
   const MONTHS = 70 * 12;
   const shorter = makeMarket(whole.firstMonth, whole.stocks.subarray(0, MONTHS), whole.bonds.subarray(0, MONTHS), whole.inflation.subarray(0, MONTHS));
-  await mockForFile('@/lib/fire/jobs', () => ({
-    ...jobs,
-    runPlanJob: (job: import('@/lib/fire/jobs').PlanJob, market: import('@/lib/fire/market').Market) => {
-      // D9's earliest stop that lasts: a detailed plan's on the shorter history too.
-      if (job.kind === 'earliest') return jobs.runPlanJob(job, job.detailed ? shorter : market);
-      if (!job.plan.tax) return jobs.runPlanJob(job, market);
-      if (job.kind !== 'grid-cell' || realGrid) return jobs.runPlanJob(job, shorter);
-      const { tax: _, ...flat } = job.plan;
-      return jobs.runPlanJob({ ...job, plan: flat }, market);
-    },
-  }));
+  // Each on the page, and each worked out once for the file (test/plan-on-page.ts).
+  simulateOnPage((run) => (job, market) => {
+    // D9's earliest stop that lasts: a detailed plan's on the shorter history too.
+    if (job.kind === 'earliest') return run(job, job.detailed ? shorter : market);
+    if (!job.plan.tax) return run(job, market);
+    if (job.kind !== 'grid-cell' || realGrid) return run(job, shorter);
+    const { tax: _, ...flat } = job.plan;
+    return run({ ...job, plan: flat }, market);
+  });
   afterEach(() => void (realGrid = false));
 
   const dom = installDom();
@@ -133,7 +129,6 @@ export async function planPage() {
   });
 
   const pass = fakeClock();
-  simulateOnPage();
   /** Lets `ms` pass on the fake clock, then more until no route has been
    *  answering for three steps, and what the answers start. A route seals what
    *  it reads and writes on a real thread (crypto.subtle, lib/crypto.ts), so

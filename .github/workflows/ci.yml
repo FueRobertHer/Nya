@@ -78,8 +78,9 @@ jobs:
       # a fresh global. Run in one process, the suite took about five minutes.
       # --update-timings writes this shard's durations to the first --timings
       # file, which starts empty, so both shards read the same timings and so
-      # split the suite the same way. The JUnit report says which files this
-      # shard ran, for the check after both.
+      # split the suite the same way. (The test script in package.json names
+      # that file first already, for local runs; it is named again here.) The
+      # JUnit report says which files this shard ran, for the check after both.
       - run: >-
           bun run test
           --shard=${{ matrix.shard }}/2
@@ -129,10 +130,11 @@ jobs:
           path: .bun-test-timings-all.json
           key: bun-test-timings-all-${{ github.run_id }}-${{ github.run_attempt }}
 
-  # test/hide-amounts.test.tsx on a runner of its own. Its backstop runs every
-  # view suite again in a nested `bun test --parallel`; beside the suite above
-  # the two runs shared the same cores, and the backstop alone held the job for
-  # about 160 of its 233 seconds. It needs neither Redis nor the timings.
+  # test/hide-amounts.test.tsx on a runner of its own. Its backstop runs the
+  # view suites that render on the server again, in a nested `bun test
+  # --parallel`. When it ran every view suite, beside the suite above, the two
+  # runs shared the same cores, and the backstop alone held the job for about
+  # 160 of its 233 seconds. It needs neither Redis nor the timings.
   hidden-amounts:
     runs-on: ubuntu-latest
     steps:
