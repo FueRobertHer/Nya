@@ -2277,6 +2277,12 @@ export default function Dashboard({
 
   const [openTxnReq, setOpenTxnReq] = useState<{ id: string; at: number } | null>(null);
   const clearOpenTxnReq = useCallback(() => setOpenTxnReq(null), []);
+  // Activity opens it once it has the transaction, and Activity is drawn only
+  // on its tab: dropped when the person leaves first (the tab's code can
+  // still be on its way), so it can't open by itself on a later visit.
+  useEffect(() => {
+    if (tab !== 'activity') setOpenTxnReq(null);
+  }, [tab]);
   // An account sheet's Transactions: Activity's list, filtered to it.
   const [accountTxnsReq, setAccountTxnsReq] = useState<{ key: string; at: number } | null>(null);
   const seeAccountTransactions = useCallback((key: string) => {
