@@ -63,9 +63,10 @@ const statuses = (el: FakeElement) => el.findAll((e) => e.getAttribute('role') =
 /** The critical notices announced in a device's place (components/TotalCaveats.tsx Notice). */
 const critical = (el: FakeElement) => el.findAll((e) => e.getAttribute('class') === 'notice critical' && e.getAttribute('role') === 'alert');
 
-/** Waits, in real time, for the part's code to come from the disk. */
+/** Waits for the part's code to come from the disk: the import the
+ *  stand-in started, however long it takes. */
 async function arrival() {
-  for (let i = 0; i < 100 && !sharedWithMePart.loaded(); i++) await act(async () => void (await new Promise((r) => setTimeout(r, 20))));
+  await act(async () => void (await sharedWithMePart.load()));
   expect(sharedWithMePart.loaded()).not.toBeNull();
 }
 
