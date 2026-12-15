@@ -1127,8 +1127,13 @@ async function syncItem(ctx: Ctx,
 
   for (let attempt = 0; attempt < MAX_MUTATION_RETRIES; attempt++) {
     // Fresh working copy per attempt so a mid-pagination restart can't apply a
-    // page's deltas onto an already-mutated set.
-    const state: ItemState = JSON.parse(JSON.stringify(stored));
+    // page's deltas onto an already-mutated set. A copy of the two maps, not
+    // of the rows: a page only puts a new row or account in or takes one out,
+    // never changes a stored one in place, and nothing after the loop does
+    // either (keepImportedTwins and settleAfterSync only read them). So
+    // `stored` stays as it was read, for the retry and for comparing what
+    // changed, without a JSON round trip of every row on each sync.
+    const state: ItemState = { ...stored, accounts: { ...stored.accounts }, txns: { ...stored.txns } };
     // The rows the bank removed that this store held, or that an earlier page
     // of this sync added.
     const removed = new Set<string>();
