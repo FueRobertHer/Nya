@@ -85,3 +85,32 @@ describe('client imports', () => {
     expect(found).toEqual([]);
   });
 });
+
+// A signed-out page has no amounts to hide, so it doesn't load HideAmounts
+// (with lib/format, about 100 KB before gzip). The notice those pages draw
+// comes from components/Notice.tsx, which needs only components/level-icons.tsx;
+// TotalCaveats re-exports it but brings HideAmounts with it. Two are left
+// out: the sign-in page goes with password mode, and /open-download still
+// reaches HideAmounts through DownloadOptions and AccountLifecycle.
+describe('the public pages stay light', () => {
+  const PUBLIC_PAGES = ['privacy', 'security', 'developers', 'unsubscribe'];
+
+  test.each(PUBLIC_PAGES)('/%s does not reach HideAmounts', (page) => {
+    const start = join(ROOT, 'app', page, 'page.tsx');
+    const via = new Map<string, string | null>([[start, null]]);
+    const queue = [start];
+    while (queue.length) {
+      const file = queue.shift()!;
+      for (const spec of importsOf(file)) {
+        const target = resolveLocal(file, spec);
+        if (!target || via.has(target)) continue;
+        via.set(target, file);
+        queue.push(target);
+      }
+    }
+    const hide = [...via.keys()].find((f) => rel(f) === 'components/HideAmounts.tsx');
+    const parts: string[] = [];
+    for (let p: string | null | undefined = hide; p; p = via.get(p)) parts.unshift(rel(p));
+    expect(parts.join(' -> ')).toBe('');
+  });
+});
