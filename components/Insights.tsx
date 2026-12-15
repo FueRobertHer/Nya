@@ -509,7 +509,10 @@ export default function Insights({
       // as detection takes it, for its date (lib/recurring.ts).
       const asBank = new Map(bankRows(txns, { groups: 'keep' }).map((t) => [t.transaction_id, t]));
       const bills = series.filter((s) => s.kind === 'bill' && !gone.has(s.id));
-      const isBill = (t: Txn) => bills.some((s) => inSeries({ ...t, pending: false }, s));
+      const isBill = (t: Txn) => {
+        const posted = { ...t, pending: false };
+        return bills.some((s) => inSeries(posted, s));
+      };
       const purchases = bankRows(counted.rows, { groups: 'keep' }).filter(
         (t) =>
           t.date.slice(0, 7) === thisMonth &&

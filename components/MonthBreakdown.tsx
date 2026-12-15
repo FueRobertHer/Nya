@@ -1640,10 +1640,13 @@ export default function MonthBreakdown({
                 )
               ) : (
                 <ul className={`list-rows txn-list${chosen.size > 0 ? " selecting" : ""}`} onKeyDown={escapeIn(false)}>
-                  {days.map((g) => (
+                  {days.map((g) => {
+                    // The day's words, once: its heading and each of its rows' names say them.
+                    const dayWords = acrossAll ? fmtAllMonthsDate(g.date) : fmtTxnDate(g.date);
+                    return (
                     <Fragment key={g.date}>
                       <li className="txn-day">
-                        <span>{acrossAll ? fmtAllMonthsDate(g.date) : fmtTxnDate(g.date)}</span>
+                        <span>{dayWords}</span>
                         <span className="money" title={g.hasTransfer ? "Day net excludes transfers and loan payments listed below" : undefined}>
                           {g.nets.size === 0 ? "--" : <Masked>{fmtDayNet(g.nets, currency)}</Masked>}
                         </span>
@@ -1746,7 +1749,7 @@ export default function MonthBreakdown({
                                     aria-label={spoken(
                                       selectRowName(
                                         shownName(t),
-                                        acrossAll ? fmtAllMonthsDate(g.date) : fmtTxnDate(g.date),
+                                        dayWords,
                                         amountsHidden ? null : fmtTxnAmount(t.amount, currencyOf(t) ?? currency)
                                       )
                                     )}
@@ -1784,7 +1787,8 @@ export default function MonthBreakdown({
                         );
                       })}
                     </Fragment>
-                  ))}
+                  );
+                  })}
                 </ul>
               )}
 
