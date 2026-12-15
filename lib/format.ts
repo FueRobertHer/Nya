@@ -34,6 +34,34 @@
 
 import { localDate } from './local-date';
 
+// MADE ONCE. Intl's number formatters cost far more to make than to use, and
+// a list writes hundreds of amounts at a time (a month of Activity's rows), so
+// each one here is made once for its options and kept: the same options in the
+// same locale write the same text, and a number's text depends on nothing
+// else. Days are not kept so: a day's words depend on the time zone too, which
+// can change while the page is open.
+const numberFormats = new Map<string, Intl.NumberFormat>();
+/** The Intl.NumberFormat the kept ones were made with. When another takes
+ *  its place (a test faking a German browser, then putting the real one
+ *  back), the kept ones are dropped and made anew with it. */
+let madeWith = Intl.NumberFormat;
+
+/** new Intl.NumberFormat(locale, options), made once for them. A code Intl
+ *  refuses throws as ever, and nothing is kept. */
+function numberFormat(locale: string | undefined, options: Intl.NumberFormatOptions): Intl.NumberFormat {
+  if (Intl.NumberFormat !== madeWith) {
+    numberFormats.clear();
+    madeWith = Intl.NumberFormat;
+  }
+  const key = `${locale ?? ''}|${JSON.stringify(options)}`;
+  let f = numberFormats.get(key);
+  if (f === undefined) {
+    f = new Intl.NumberFormat(locale, options);
+    numberFormats.set(key, f);
+  }
+  return f;
+}
+
 /** What a hidden amount's figures are written as: four dots, whatever the
  *  amount's size. */
 export const MASK = '••••';
@@ -78,7 +106,7 @@ export function amountsHidden(): boolean {
  *  Intl doesn't take. */
 export function minorDigits(currency: string): number {
   try {
-    return new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 2;
+    return numberFormat('en', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 2;
   } catch {
     return 2;
   }
@@ -116,7 +144,7 @@ export function hiddenMoney(amount: number, currency?: string | null, sign: Sign
     try {
       let out = '';
       let masked = false;
-      for (const p of withMinus(new Intl.NumberFormat(undefined, { style: 'currency', currency, signDisplay: sign }).formatToParts(n))) {
+      for (const p of withMinus(numberFormat(undefined, { style: 'currency', currency, signDisplay: sign }).formatToParts(n))) {
         if (!FIGURES.has(p.type)) out += p.value;
         else if (!masked) {
           out += MASK;
@@ -234,12 +262,12 @@ export function centsRuns(parts: readonly { type: string; value: string }[]): Mo
  *  runs, which fullMoney joins. `plain` is toLocaleString with these
  *  options, which Intl's parts make up exactly. */
 function fullMoneyRuns(amount: number, currency?: string | null): MoneyRun[] {
-  const plainRuns = (abs: number) => centsRuns(new Intl.NumberFormat(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).formatToParts(abs));
+  const plainRuns = (abs: number) => centsRuns(numberFormat(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).formatToParts(abs));
   const sign = amount < 0 ? MINUS : '';
   if (currency) {
     let format: Intl.NumberFormat | null = null;
     try {
-      format = new Intl.NumberFormat(undefined, { style: 'currency', currency });
+      format = numberFormat(undefined, { style: 'currency', currency });
     } catch {
       // A code Intl refuses: "−12.50 DOGE", as withCode writes it.
     }
@@ -268,7 +296,7 @@ export function signedMoney(amount: number, currency: string | null, opts: { alw
   if (currency) {
     try {
       return joinedParts(
-        new Intl.NumberFormat(undefined, {
+        numberFormat(undefined, {
           style: 'currency',
           currency,
           signDisplay: opts.always ? 'always' : 'exceptZero',
@@ -315,7 +343,7 @@ function fullCompact(amount: number, currency?: string | null): string {
   if (currency) {
     try {
       return joinedParts(
-        new Intl.NumberFormat(undefined, {
+        numberFormat(undefined, {
           style: 'currency',
           currency,
           notation: 'compact',
@@ -325,7 +353,7 @@ function fullCompact(amount: number, currency?: string | null): string {
       );
     } catch {
       // A code Intl refuses: the compact number, the code after it.
-      const compact = new Intl.NumberFormat(undefined, {
+      const compact = numberFormat(undefined, {
         notation: 'compact',
         minimumFractionDigits: 0,
         maximumFractionDigits: 1,
@@ -350,7 +378,7 @@ function fullCompact(amount: number, currency?: string | null): string {
  * it to that.
  */
 export function formatRate(rate: number, from: string, to: string): string {
-  return `1 ${from} = ${new Intl.NumberFormat(undefined, { maximumSignificantDigits: 5 }).format(rate)} ${to}`;
+  return `1 ${from} = ${numberFormat(undefined, { maximumSignificantDigits: 5 }).format(rate)} ${to}`;
 }
 
 /** A fraction as a percentage to a tenth, signed: "+9.2%", "−1.4%", and
@@ -368,7 +396,7 @@ export function signedPercent(fraction: number): string {
  *  no name. Words, not an amount: no figure is written. */
 export function currencyPlural(code: string): string {
   try {
-    const part = new Intl.NumberFormat('en', { style: 'currency', currency: code, currencyDisplay: 'name' })
+    const part = numberFormat('en', { style: 'currency', currency: code, currencyDisplay: 'name' })
       .formatToParts(2)
       .find((p) => p.type === 'currency');
     return part ? part.value.charAt(0).toUpperCase() + part.value.slice(1) : code;

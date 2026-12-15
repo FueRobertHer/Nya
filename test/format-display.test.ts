@@ -113,3 +113,53 @@ describe('a span of days', () => {
     expect(formatDaySpan('2026-10-29', '2026-10-29', { now, sentence: true })).toBe('today');
   });
 });
+
+describe('the number formatters, each made once', () => {
+  /** `fn` run with Intl.NumberFormat as `make` makes it of the real one,
+   *  put back after. */
+  function withNumberFormat<T>(make: (real: typeof Intl.NumberFormat) => typeof Intl.NumberFormat, fn: () => T): T {
+    const real = Intl.NumberFormat;
+    Intl.NumberFormat = make(real);
+    try {
+      return fn();
+    } finally {
+      Intl.NumberFormat = real;
+    }
+  }
+  /** A browser in German: a formatter given no locale writes German. */
+  const german = (real: typeof Intl.NumberFormat) =>
+    class extends real {
+      constructor(locales?: Intl.LocalesArgument, options?: Intl.NumberFormatOptions) {
+        super(locales ?? 'de-DE', options);
+      }
+    } as unknown as typeof Intl.NumberFormat;
+
+  test('a stand-in Intl.NumberFormat is used while it is in place, and nothing it made is kept after', () => {
+    // Intl's own text for a currency, in German and here.
+    const inGerman = (currency: string) => new Intl.NumberFormat('de-DE', { style: 'currency', currency }).format(1234.5);
+    const here = (currency: string) => new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(1234.5);
+    expect(inGerman('EUR')).not.toBe(here('EUR'));
+    // Made before the stand-in: it doesn't hide it.
+    expect(formatMoney(1234.5, 'EUR')).toBe(here('EUR'));
+    expect(withNumberFormat(german, () => formatMoney(1234.5, 'EUR'))).toBe(inGerman('EUR'));
+    expect(formatMoney(1234.5, 'EUR')).toBe(here('EUR'));
+    // First made by the stand-in: it doesn't outlive it.
+    expect(withNumberFormat(german, () => formatMoney(1234.5, 'NOK'))).toBe(inGerman('NOK'));
+    expect(formatMoney(1234.5, 'NOK')).toBe(here('NOK'));
+  });
+
+  test('one formatter for the same options; a code Intl refuses is tried again each time, and still written with its code', () => {
+    const made: unknown[] = [];
+    const counted = (real: typeof Intl.NumberFormat) =>
+      class extends real {
+        constructor(locales?: Intl.LocalesArgument, options?: Intl.NumberFormatOptions) {
+          made.push(options?.currency);
+          super(locales, options);
+        }
+      } as unknown as typeof Intl.NumberFormat;
+    const written = withNumberFormat(counted, () => [1, 2, 3].flatMap((n) => [formatMoney(n, 'USD'), formatMoney(-n, 'DOGE')]));
+    expect(written).toEqual(['$1.00', '−1.00 DOGE', '$2.00', '−2.00 DOGE', '$3.00', '−3.00 DOGE']);
+    expect(made.filter((c) => c === 'USD')).toHaveLength(1);
+    expect(made.filter((c) => c === 'DOGE')).toHaveLength(3);
+  });
+});
