@@ -290,7 +290,13 @@ const DAY_MS = 86_400_000;
 
 /** Days since 1970-01-01 of a YYYY-MM-DD calendar day. */
 export function dayNumber(iso: string): number {
-  return Math.round(Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10))) / DAY_MS);
+  const y = Number(iso.slice(0, 4));
+  const m = Number(iso.slice(5, 7));
+  const d = Number(iso.slice(8, 10));
+  // A day of a month the table holds is its first day's number plus the day,
+  // as Date.UTC counts it; anything else (no real date) goes to Date.UTC.
+  if (Number.isInteger(y) && y >= 100 && Number.isInteger(m) && m >= 1 && m <= 12 && Number.isInteger(d)) return monthOf(y * 12 + m - 1).first + d - 1;
+  return Math.round(Date.UTC(y, m - 1, d) / DAY_MS);
 }
 
 /** The YYYY-MM-DD calendar day of a day number. */
@@ -313,17 +319,40 @@ function monthIso(index: number): string {
   return `${y}-${String(index - y * 12 + 1).padStart(2, '0')}`;
 }
 
+/** Each month's first day number and its length, by month index, worked out
+ *  once: fitting a schedule asks for the same few months' days many times
+ *  over (bestFit), and a Date for each answer was most of detection's time. */
+const months = new Map<number, { first: number; length: number }>();
+
+function monthOf(index: number): { first: number; length: number } {
+  let m = months.get(index);
+  if (m === undefined) {
+    const y = Math.floor(index / 12);
+    const mi = index - y * 12;
+    m = { first: Math.round(Date.UTC(y, mi, 1) / DAY_MS), length: new Date(Date.UTC(y, mi + 1, 0)).getUTCDate() };
+    months.set(index, m);
+  }
+  return m;
+}
+
 /** The day number of day `day` of month `index`, or of its last day when the
  *  month is shorter: the 31st of April is April 30th. */
 function dayOfMonth(index: number, day: number): number {
-  const y = Math.floor(index / 12);
-  const m = index - y * 12;
-  const last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
-  return Math.round(Date.UTC(y, m, Math.min(day, last)) / DAY_MS);
+  const m = monthOf(index);
+  // Date.UTC takes whole days only; a day that isn't one goes to it.
+  if (!Number.isInteger(day)) return Math.round(Date.UTC(Math.floor(index / 12), index - Math.floor(index / 12) * 12, Math.min(day, m.length)) / DAY_MS);
+  return m.first + Math.min(day, m.length) - 1;
 }
 
 /** Whether a calendar day is the last of its month. */
 function isMonthEnd(iso: string): boolean {
+  const y = Number(iso.slice(0, 4));
+  const m = Number(iso.slice(5, 7));
+  const d = Number(iso.slice(8, 10));
+  if (Number.isInteger(y) && y >= 100 && Number.isInteger(m) && m >= 1 && m <= 12 && Number.isInteger(d)) {
+    const { length } = monthOf(y * 12 + m - 1);
+    if (d >= 1 && d <= length) return d === length;
+  }
   return addDays(iso, 1).slice(8, 10) === '01';
 }
 
