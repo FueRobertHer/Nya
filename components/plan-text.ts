@@ -9,6 +9,11 @@ import type { Method, Rebalance } from '@/lib/fire/simulate';
 import type { PathAfter } from '@/lib/fire/path';
 import type { BucketMove, HistoryMove } from '@/lib/fire/account-growth';
 
+/** wholeMoney's formatter for each currency, made once: making one costs far
+ *  more than writing a figure with it, and a chart or its table writes
+ *  hundreds. */
+const wholeFormats = new Map<string, Intl.NumberFormat>();
+
 /** Whole currency units: plan figures are estimates, and cents would claim
  *  a precision they don't have. */
 export function wholeMoney(n: number, currency: string | null): string {
@@ -17,7 +22,9 @@ export function wholeMoney(n: number, currency: string | null): string {
   if (amountsHidden()) return hiddenMoney(value, currency);
   if (currency) {
     try {
-      return trueMinus(new Intl.NumberFormat(undefined, { style: 'currency', currency, maximumFractionDigits: 0, minimumFractionDigits: 0 }).format(value));
+      let format = wholeFormats.get(currency);
+      if (!format) wholeFormats.set(currency, (format = new Intl.NumberFormat(undefined, { style: 'currency', currency, maximumFractionDigits: 0, minimumFractionDigits: 0 })));
+      return trueMinus(format.format(value));
     } catch {
       // An unknown code falls through to "$", like lib/format.ts.
     }
