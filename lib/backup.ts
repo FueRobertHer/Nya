@@ -650,6 +650,16 @@ async function readStatus(): Promise<Status | null> {
   return parsed && typeof parsed === 'object' ? (parsed as Status) : null;
 }
 
+/** One read of the backups' record, for a caller that asks both backupNotice
+ *  and attachmentSweepProblem at once: each takes it as its own read. Never
+ *  rejects unhandled; each caller still answers a failed read its own way. */
+export type BackupRecordRead = Promise<Status | null>;
+export function readBackupRecord(): BackupRecordRead {
+  const read = readStatus();
+  read.catch(() => {});
+  return read;
+}
+
 /** How long recording an outcome may take. Upstash sets no timeout, and this
  *  runs in the minute the step limits leave before maxDuration. */
 export const RECORD_LIMIT_MS = 15_000;
@@ -837,10 +847,10 @@ function problemOf(status: Status, now: Date): BackupProblem | null {
 /** What the dashboard says of backups: backupProblem's, and, where backups
  *  are kept, that none has been recorded at all (`none`). From the one read
  *  backupProblem makes. Never throws. */
-export async function backupNotice(now: Date = new Date()): Promise<BackupProblem | null> {
+export async function backupNotice(now: Date = new Date(), record?: BackupRecordRead): Promise<BackupProblem | null> {
   let status: Status | null;
   try {
-    status = await readStatus();
+    status = await (record ?? readStatus());
   } catch {
     return null;
   }
@@ -948,10 +958,10 @@ export type AttachmentSweepProblem = { last_ok: string | null; reason: string | 
  *  succeeded for nine days (it walks every account at least weekly). Null
  *  when it never ran (no files kept here) or the record can't be read: a
  *  notice, never a reason to fail a page. */
-export async function attachmentSweepProblem(now: Date = new Date()): Promise<AttachmentSweepProblem | null> {
+export async function attachmentSweepProblem(now: Date = new Date(), record?: BackupRecordRead): Promise<AttachmentSweepProblem | null> {
   let status: Status | null;
   try {
-    status = await readStatus();
+    status = await (record ?? readStatus());
   } catch {
     return null;
   }

@@ -1,4 +1,4 @@
-import { attachmentSweepProblem, backupNotice, type AttachmentSweepProblem, type BackupProblem } from '@/lib/backup';
+import { attachmentSweepProblem, backupNotice, readBackupRecord, type AttachmentSweepProblem, type BackupProblem } from '@/lib/backup';
 import { NextResponse } from 'next/server';
 import { dataCtx } from '@/lib/data-ctx';
 import type { Ctx } from '@/lib/containers';
@@ -95,7 +95,9 @@ async function staleFlag(
   // (lib/attachment-sweep.ts): a notice, never a reason to fail the load.
   // A backups record missing altogether is said too (backupNotice), and the
   // sweep pauses then, which it says.
-  const [done, backup_problem, drawn, attachments_problem] = await Promise.all([isBackfillDone(ctx), backupNotice(), readDrawState(ctx), attachmentSweepProblem()]);
+  // One read of the backups' record answers both.
+  const record = readBackupRecord();
+  const [done, backup_problem, drawn, attachments_problem] = await Promise.all([isBackfillDone(ctx), backupNotice(undefined, record), readDrawState(ctx), attachmentSweepProblem(undefined, record)]);
   // The accounts that ended too (lib/lifecycle.ts), which the chart leaves
   // out from their end day: an end that can't be read fails the load itself,
   // so here it only says nothing more.
