@@ -156,26 +156,46 @@ const NOTHING: RuleOutcome = { tags: [], matched: [] };
  * account it is on as known now, its institution, the category it is filed
  * under (the person's choice, else the bank's) and where it came from.
  */
-export function subjectOf(t: Row, ix: CategoryIndex | null, account: (id: string) => string = (id) => id): RuleSubject {
+export function subjectOf(
+  t: Row,
+  ix: CategoryIndex | null,
+  account: (id: string) => string = (id) => id,
+  /** matchText, or the same with a memo (applyLayers). */
+  text: (s: string) => string = matchText,
+  /** Whether to say what a preview reads (keeps_category, keeps_name), which
+   *  no rule's conditions do. */
+  preview = true
+): RuleSubject {
   const names = new Set<string>();
-  for (const n of [t.name, t.renamed_from, 'counterparty' in t ? t.counterparty : null]) if (n) names.add(matchText(n));
+  for (const n of [t.name, t.renamed_from, 'counterparty' in t ? t.counterparty : null]) if (n) names.add(text(n));
   const on = t.account_ref ?? ('account_id' in t ? t.account_id : undefined);
-  return {
+  const subject: RuleSubject = {
     names: [...names],
     amount: t.amount,
     account: on ? account(on) : null,
-    institution: matchText(t.institution_name),
+    institution: text(t.institution_name),
     category: ix ? resolveCategory(ix, t).category.id : null,
     source: sourceKind(t.source),
-    keeps_category: isPaired(t) || (!!ix && !!ownCategory(ix, t)),
-    keeps_name: !renamable(t),
   };
+  if (preview) {
+    subject.keeps_category = isPaired(t) || (!!ix && !!ownCategory(ix, t));
+    subject.keeps_name = !renamable(t);
+  }
+  return subject;
 }
 
 /** Applies every layer to the rows, in place (see the header). */
 export function applyLayers(rows: Row[], inputs: LayerInputs): void {
   const rules = inputs.rules?.rules.length ? inputs.rules : null;
   const ix = inputs.ix ?? null;
+  // The same names and institutions come back row after row: each is put in
+  // the form conditions compare once for this call, and the memo goes with it.
+  const matched = new Map<string, string>();
+  const text = (s: string) => {
+    let v = matched.get(s);
+    if (v === undefined) matched.set(s, (v = matchText(s)));
+    return v;
+  };
   for (const t of rows) {
     const id = t.transaction_id;
     const own = inputs.records.get(id);
@@ -186,7 +206,7 @@ export function applyLayers(rows: Row[], inputs: LayerInputs): void {
     // The rules, read against the row as it is before any of them.
     let outcome = NOTHING;
     if (rules || inputs.subjects) {
-      const subject = subjectOf(t, ix, inputs.account);
+      const subject = subjectOf(t, ix, inputs.account, text, !!inputs.subjects);
       inputs.subjects?.set(id, subject);
       if (rules) outcome = evaluateRules(rules, subject, ix);
     }
