@@ -7,7 +7,7 @@ import { AppLoading } from '@/components/LoadingSkeletons';
 import { CONNECTIONS_PATH } from '@/lib/connection-state';
 import { TAGLINE } from '@/lib/tagline';
 import { Why } from '@/components/Why';
-import { Notice } from '@/components/TotalCaveats';
+import { Notice } from '@/components/Notice';
 import FieldError from '@/components/FieldError';
 
 /** How long the app loading may stand in for this page before the form comes

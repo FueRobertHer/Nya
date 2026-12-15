@@ -4,7 +4,7 @@
 // its red edge (app/globals.css) is never the only sign.
 
 import type { ReactNode } from 'react';
-import { ALERT } from './ConnectionStatus';
+import { ALERT } from './level-icons';
 
 export default function FieldError({ id, children }: { id: string; children: ReactNode }) {
   return (

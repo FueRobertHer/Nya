@@ -352,7 +352,6 @@ h1,
 .total-value,
 .summary-value,
 .stat-value,
-.plan-stat-value,
 .card-mode-amount,
 .txn-sheet-amount,
 .account-balance,
@@ -1789,19 +1788,6 @@ button.danger {
   color: var(--on-fill);
 }
 
-/* Secondary toggle under the "Connect an Account" button on the Accounts tab. */
-.manage-toggle {
-  width: auto;
-  margin-top: 10px;
-  padding: 7px 12px;
-  font-size: var(--fs-2);
-}
-
-.manage-toggle[aria-pressed="true"] {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-
 /* --- manually-tracked accounts --- */
 
 /* Marks a card as typed-in rather than Plaid-synced, so a stale manual balance
@@ -2795,14 +2781,6 @@ span.meter-fill {
 .done-tag {
   color: var(--up);
   font-weight: 600;
-}
-
-.recat-select {
-  margin: 8px 0 4px;
-  padding: 8px 10px;
-  font-size: var(--fs-2);
-  width: auto;
-  appearance: none;
 }
 
 /* A merchant's logo, or its first letter. A logo sits on a white tile in
@@ -4981,22 +4959,6 @@ button.plan-edit:disabled {
   margin: 10px 0 4px;
 }
 
-/* The success rate: a figure and what it counts, read as one sentence. For a
-   flexible rule a second one, how far spending fell, sits under it. */
-.plan-stats {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: 12px;
-}
-
-.plan-stat {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 4px 10px;
-}
-
 /* A new answer is being worked out: the last one stays, dimmed, so nothing
    below it moves. */
 /* While a new answer is worked out, the last one keeps its place (so nothing
@@ -5042,16 +5004,6 @@ button.plan-edit:disabled {
   font-size: var(--fs-2);
   padding: 40px 0;
   text-align: center;
-}
-
-.plan-stat-value {
-  font-size: 2rem;
-  font-weight: 700;
-}
-
-.plan-stat-label {
-  color: var(--text-2);
-  font-size: var(--fs-2);
 }
 
 .plan-definition {
@@ -8863,11 +8815,6 @@ button.review-keys-toggle {
 
 .plan-copy-saves {
   margin-top: 12px;
-}
-
-.plan-choice-row {
-  display: flex;
-  gap: 16px;
 }
 
 /* A plan to compare is named by its name, up to 40 characters: its
