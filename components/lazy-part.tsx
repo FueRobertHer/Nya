@@ -4,10 +4,12 @@
 // with Home: the Activity and Budgets tabs (components/ActivityTabLoader.tsx,
 // components/BudgetsTabLoader.tsx), Activity's shared expenses
 // (components/SharedExpensesLoader.tsx), Accounts > Investments
-// (components/InvestmentGrowthLoader.tsx), the sheets that open only on a
-// tap, an account's among them (components/LazySheets.tsx), and Settings'
-// cards (components/SettingsCardsLoader.tsx). Home's first load then carries
-// only what Home draws, so it is ready sooner on a phone.
+// (components/InvestmentGrowthLoader.tsx), what others share with me
+// (components/SharedWithMeLoader.tsx), the account window's Data & privacy
+// page (components/ClerkAccount.tsx), the sheets that open only on a tap, an
+// account's among them (components/LazySheets.tsx), and Settings' cards
+// (components/SettingsCardsLoader.tsx). Home's first load then carries only
+// what Home draws, so it is ready sooner on a phone.
 //
 // Not next/dynamic, for the reasons components/PlanTabLoader.tsx gives: a
 // failed import here is forgotten, so trying again fetches it again, and a
