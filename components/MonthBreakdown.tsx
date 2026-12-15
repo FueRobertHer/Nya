@@ -72,6 +72,7 @@ import { Notice } from './TotalCaveats';
 import SelectBar, { BoxCheck, BoxDash } from "./SelectBar";
 import { canSelect, rangeOf, selectAllName, selectedWords, selectRowName } from "./txn-select";
 import { useAmountsHidden } from "./hide-amounts";
+import { categoryOptions } from "./txn-rows";
 
 // What a row and its sheet say of a transaction (components/txn-words.ts),
 // re-exported for code that imported them from here.
@@ -193,19 +194,15 @@ export type Txn = {
   // approved, what changed since, and the merchant's default that filed it.
 } & ReviewMarks;
 
+// A row found by its id, and the categories offered without your own
+// (components/txn-rows.ts), re-exported for code that imported them from here.
+export { categoryOptions, findTxnRow } from "./txn-rows";
+
 /**
  * What an empty list says, from what narrows it: one filter on says what it
  * looked for; the search, or more than one, says nothing matches them; none,
  * that the month (or the cash flow's pick) has nothing.
  */
-/** A transaction's row on the list, by its id (`data-txn-row`): for focus
- *  to come back to once the list is drawn anew. None for an id a selector
- *  can't hold as it is. */
-export function findTxnRow(id: string): HTMLElement | null {
-  if (/["\\\n]/.test(id)) return null;
-  return document.querySelectorAll<HTMLElement>(`button[data-txn-row="${id}"]`)[0] ?? null;
-}
-
 export function emptyListWords(on: { query: boolean; tag: boolean; account?: boolean; category?: boolean; review: boolean; unsure?: boolean; receipt: ReceiptChoice; pick: boolean; unloaded?: boolean }): string {
   const count = [on.query, on.tag, !!on.account, !!on.category, on.review, !!on.unsure, on.receipt !== ""].filter(Boolean).length;
   if (count === 0) return on.pick ? "Nothing to list." : on.unloaded ? "No transactions loaded." : "No transactions this month.";
@@ -288,41 +285,11 @@ function monthLabel(ym: string): string {
 // that imported it from here.
 export { isTransfer } from "@/lib/spending";
 
-// Base category options for recategorization, merged with whatever
-// categories appear in the data (categoryOptions).
-const BASE_CATEGORIES = [
-  "food and drink",
-  "general merchandise",
-  "transportation",
-  "travel",
-  "rent and utilities",
-  "entertainment",
-  "personal care",
-  "medical",
-  "general services",
-  "income",
-  "transfer in",
-  "transfer out",
-  "loan payments",
-  "other",
-];
-
 /** A row's category as the list shows it: the name of the category it is
  *  filed under, or, on a row not filed (no categories loaded), its words. */
 export function categoryLabel(t: Pick<Txn, "category" | "category_name">): string | null {
   const name = t.category_name !== undefined ? t.category_name : t.category;
   return name ? displayName(name) : null;
-}
-
-/** The categories to choose from when the person's own couldn't be loaded:
- *  the base ones and every one in the data, sorted, as before categories had
- *  ids. Shared with the quick-add form (components/ManualTxnSheet.tsx). */
-export function categoryOptions(txns: Txn[] | null): string[] {
-  const set = new Set(BASE_CATEGORIES);
-  (txns ?? []).forEach((t) => {
-    if (t.category) set.add(t.category);
-  });
-  return [...set].sort();
 }
 
 export default function MonthBreakdown({

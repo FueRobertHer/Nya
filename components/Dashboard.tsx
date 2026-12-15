@@ -61,10 +61,14 @@ import { CollapsibleHeader } from './Collapsible';
 import { RedirectChoices } from './ConnectRedirect';
 import type { LinkKind } from '@/lib/item-products';
 import { noTransactionsView, quietItemIds, unallowedItemIds, NO_CONNECTIONS_WITHOUT, type NoTransactionsView } from '@/lib/no-transactions';
-import { unreadNotesOf } from '@/lib/fire/inputs';
+import { unreadNotesOf } from '@/lib/fire/unread-notes';
 import type { PathRange } from '@/lib/fire/path';
 import { historyPausedSince } from '@/lib/history-status';
-import MonthBreakdown, { findTxnRow, type Txn } from './MonthBreakdown';
+import type { Txn } from './MonthBreakdown';
+// The Activity tab's code loads when it first opens or once Home has its
+// figures (components/lazy-part.tsx); a row is found without it.
+import MonthBreakdown, { activityTabPart } from './ActivityTabLoader';
+import { findTxnRow } from './txn-rows';
 import DisconnectSheet from './DisconnectSheet';
 import ManualTxnSheet, { visibleManualAccounts } from './ManualTxnSheet';
 import type { ImportTarget } from './ImportSheet';
@@ -900,11 +904,16 @@ export default function Dashboard({
   }, [loadTransactions, budgetsStore, goalsStore, plannedItemsStore]);
 
   // Once Home has its figures, the code of what it doesn't draw, while the
-  // browser is idle: the Budgets tab, shared expenses, Settings' cards and
-  // the sheets.
+  // browser is idle: the Activity and Budgets tabs, shared expenses,
+  // Settings' cards and the sheets.
   useEffect(() => {
-    if (!loading && !txnsLoading) preloadParts([budgetsTabPart, sharedExpensesPart, settingsCardsPart, debtPayoffPart, importSheetPart, historyImportSheetPart, migrationSheetPart]);
+    if (!loading && !txnsLoading) preloadParts([activityTabPart, budgetsTabPart, sharedExpensesPart, settingsCardsPart, debtPayoffPart, importSheetPart, historyImportSheetPart, migrationSheetPart]);
   }, [loading, txnsLoading]);
+  // Opened on Activity (a reload of `/?tab=activity`): its code is asked for
+  // at once, alongside the dashboard's first load, not after it.
+  useEffect(() => {
+    if (tab === 'activity') activityTabPart.load().catch(() => {});
+  }, [tab]);
 
   // What a rule can name of the accounts, and a rule as a sentence, for the
   // Rules screen, the rule drawer and a transaction's detail: those that

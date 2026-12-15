@@ -23,6 +23,7 @@ import { historyShift, planGrowth } from './account-growth';
 import { baristaFiNumber, coastFiNumber, fiNumber, projectBalance, projectionShort, yearsToTarget } from './fi';
 import { vpwExpectedReturn, type RuleKind, type RuleSpec } from './rules';
 import { CASH_REAL_RETURN, MAX_YEARS, type Method, type Rebalance, type SimPlan } from './simulate';
+import { stopOf } from './stop';
 
 export type StartChoice = 'fi-number' | 'assets' | 'custom' | 'at-stop';
 
@@ -132,14 +133,9 @@ export const DEFAULT_PLAN: FirePlan = {
  *  them. */
 export type PlanCore = Omit<FirePlan, 'version' | 'income' | 'expenses'> & { stopAtFi?: boolean; fiNumber?: number | null; partnerAge?: number | null; accounts?: readonly AccountRate[]; historyMoved?: boolean };
 
-/** The age the plan stops working at: the one typed, or under "stop when I
- *  reach FI" the search's answer (lib/fire/steady.ts), null when there is
- *  none or it hasn't run. Every read of the stop outside the Household sheet and
- *  the readers goes through this or a view's stopAge
- *  (test/plan-stop-source.test.ts). */
-export function stopOf(plan: Pick<PlanCore, 'targetAge' | 'stopAtFi'>, found: number | null = null): number | null {
-  return plan.stopAtFi ? found : plan.targetAge;
-}
+// The age the plan stops working at (lib/fire/stop.ts), apart so the Plan's
+// bar, drawn while the dashboard loads, reads it without this module.
+export { stopOf };
 
 /** How the Plan's forms (components/PlanForms.tsx) hold a value as text: a
  *  number as it is, a share as a percent to four places. */

@@ -23,7 +23,7 @@ import type { Txn } from './MonthBreakdown';
 import type { ManualTxnTarget } from './ManualTxnSheet';
 import type { Incomplete } from '@/lib/month-coverage';
 import { noTransactionsView, type NoTransactionsView } from '@/lib/no-transactions';
-import { unreadNotesOf } from '@/lib/fire/inputs';
+import { unreadNotesOf } from '@/lib/fire/unread-notes';
 import { categoryById, choiceText, groupOf, indexTaxonomy, type Taxonomy } from '@/lib/categories';
 import type { Tag } from '@/lib/tags';
 import type { TagChange } from './TxnTagsNote';
