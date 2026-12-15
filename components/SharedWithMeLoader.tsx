@@ -7,23 +7,38 @@
 // hold it until their read answers: with its skeleton where this device's last
 // good read had something shared (shared-seen.ts), with nothing elsewhere. If the
 // code can't be loaded, or the cards stop while they run, that is said only
-// where this device's last good read had something shared (shared-seen.ts),
-// and the rest of the app works as before.
+// where this device's last good read had something shared, as the cards say
+// it when none of it could be shown: critical, "What is shared with you
+// couldn’t be shown just now." (SharedWithMeView), then why, with Try again.
+// The rest of the app works as before.
 
 import { useEffect, useState, type ComponentProps } from 'react';
 import { SharedWithMeSkeleton } from './LoadingSkeletons';
-import { PartBoundary, PartUnavailable, lazyPart, useLazyPart } from './lazy-part';
+import { PartBoundary, lazyPart, useLazyPart } from './lazy-part';
 import { rememberedShares } from './shared-seen';
+import { Notice } from './TotalCaveats';
 
 type SharedWithMeProps = ComponentProps<typeof import('./SharedWithMe').SharedWithMe>;
 
 export const sharedWithMePart = lazyPart(() => import('./SharedWithMe'));
 
+/** Where shares were remembered and none can be shown: the cards' own
+ *  critical words (SharedWithMeView), then why, in the words every part
+ *  uses (PartUnavailable), with how to try again. */
 function SharedUnavailable({ reason, onRetry }: { reason: 'load' | 'crash'; onRetry: () => void }) {
+  const why = reason === 'load' ? 'Shared with me needs a connection the first time it opens after an update.' : 'Shared with me ran into a problem and stopped.';
   return (
-    <section className="card">
-      <PartUnavailable what="Shared with me" after="The rest of the app works as before." reason={reason} onRetry={onRetry} />
-    </section>
+    <div className="incoming-spot stack">
+      <Notice level="critical" role="alert">{`What is shared with you couldn’t be shown just now. ${why}`}</Notice>
+      <div className="btn-row">
+        <button type="button" className="btn secondary" onClick={onRetry}>
+          Try again
+        </button>
+        <button type="button" className="btn secondary" onClick={() => window.location.reload()}>
+          Reload the page
+        </button>
+      </div>
+    </div>
   );
 }
 

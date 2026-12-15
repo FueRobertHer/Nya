@@ -60,6 +60,8 @@ function mount() {
 }
 const busy = (el: FakeElement) => el.findAll((e) => e.getAttribute('aria-busy') === 'true').length;
 const statuses = (el: FakeElement) => el.findAll((e) => e.getAttribute('role') === 'status').map((e) => e.textContent);
+/** The critical notices announced in a device's place (components/TotalCaveats.tsx Notice). */
+const critical = (el: FakeElement) => el.findAll((e) => e.getAttribute('class') === 'notice critical' && e.getAttribute('role') === 'alert');
 
 /** Waits, in real time, for the part's code to come from the disk. */
 async function arrival() {
@@ -106,7 +108,10 @@ describe('Shared with me while its code is on its way', () => {
         console.error = error;
       }
     })();
-    expect(v.seen.textContent).toBe('Shared with me ran into a problem and stopped. The rest of the app works as before.Try againReload the page');
+    // The cards' own words when none of what is shared can be shown, as
+    // critical as theirs (SharedWithMeView), then why.
+    expect(v.seen.textContent).toBe('Critical: What is shared with you couldn’t be shown just now. Shared with me ran into a problem and stopped.Try againReload the page');
+    expect(critical(v.seen)).toHaveLength(1);
     expect(v.none.textContent).toBe('');
     act(() => click(v.seen.findAll((e) => e.tagName === 'BUTTON' && e.textContent === 'Try again')[0]));
     expect(busy(v.seen)).toBe(1);
