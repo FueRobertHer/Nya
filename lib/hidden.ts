@@ -31,7 +31,7 @@
 
 import { redis, kc } from './storage';
 import type { Ctx } from './containers';
-import { encrypt, decrypt } from './crypto';
+import { encrypt, encryptFields, decrypt } from './crypto';
 import { signedContribution } from './balance';
 
 const HIDDEN_HASH = (ctx: Ctx) => kc(ctx, 'hidden:accounts');
@@ -181,7 +181,5 @@ export function applyHidden(institutions: MarkableInstitution[], hidden: HiddenM
  *  commit.ts), each with when it was hidden, checked there. */
 export async function restoreHiddenAccounts(ctx: Ctx, entries: readonly (readonly [string, HiddenAccount])[]): Promise<void> {
   if (entries.length === 0) return;
-  const fields: Record<string, string> = {};
-  for (const [id, entry] of entries) fields[id] = await encrypt(ctx, JSON.stringify(entry));
-  await redis().hset(HIDDEN_HASH(ctx), fields);
+  await redis().hset(HIDDEN_HASH(ctx), await encryptFields(ctx, entries, (entry) => JSON.stringify(entry)));
 }
