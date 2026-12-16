@@ -242,7 +242,17 @@ export class FakeRedis {
     this.failing.set(command, (this.failing.get(command) ?? 0) + times);
   }
 
+  /**
+   * Called before every command (each one in a pipeline, and a script), and
+   * may throw to refuse it: for a file that must refuse the calls of work a
+   * test left running once that test is over (test/demo-seed.test.ts). A
+   * refused command is neither counted in `ops` nor taken as an armed
+   * failure. reset() leaves it.
+   */
+  guard: ((command: FakeCommand) => void) | null = null;
+
   private gate(command: FakeCommand): void {
+    this.guard?.(command);
     this.ops++;
     const remaining = this.failing.get(command) ?? 0;
     if (remaining > 0) {
