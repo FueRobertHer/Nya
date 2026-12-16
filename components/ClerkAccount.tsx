@@ -26,11 +26,32 @@
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { UserButton, useClerk, useUser } from '@clerk/nextjs';
-import DeleteAccount from './DeleteAccount';
+import { DeleteAccountSkeleton } from './LoadingSkeletons';
+import { PartBoundary, PartUnavailable, lazyPart, useLazyPart } from './lazy-part';
 import { GEAR } from './HeaderIcon';
 import { nextIndex } from './Menu';
 import { DATA_PAGE, dataPageIcon } from './ProfileWindow';
 import { Notice } from './TotalCaveats';
+
+/** Deleting the account (components/DeleteAccount.tsx), on the account
+ *  window's Data & privacy page: its code, with the deletion receipt's, is
+ *  loaded when the page is first opened or once Home has its figures
+ *  (components/lazy-part.tsx), not with Home. */
+export const deleteAccountPart = lazyPart(() => import('./DeleteAccount'));
+
+function DeleteAccount(props: { beforeSignOut: () => void }) {
+  const { mod, failed, retry } = useLazyPart(deleteAccountPart);
+  if (mod) {
+    const Real = mod.default;
+    return (
+      <PartBoundary name="Delete account" fallback={(again) => <PartUnavailable what="This page" reason="crash" onRetry={again} />}>
+        <Real {...props} />
+      </PartBoundary>
+    );
+  }
+  if (failed) return <PartUnavailable what="This page" reason="load" onRetry={retry} />;
+  return <DeleteAccountSkeleton />;
+}
 
 /** Said under Nya's menu when the server couldn't say whether this is a demo
  *  account ('unsure'): a real account then has no Manage account, and this

@@ -58,6 +58,7 @@ import ActionRows from './ActionRows';
 import { Masked } from './HideAmounts';
 import { deleteFile, filesOn } from './attachment-client';
 import type { Txn } from './MonthBreakdown';
+import { visibleManualAccounts } from './manual-txn-accounts';
 import { categoryOptions } from './txn-rows';
 import { nameForRules } from './txn-words';
 import CategoryPicker from './CategoryPicker';
@@ -94,14 +95,9 @@ export type SheetInstitution = {
 
 type Account = SheetInstitution['accounts'][number] & { institution_name: string };
 
-/** The accounts a transaction can be typed on: each manual one that is not
- *  hidden (hidden ones aren't offered), never one SimpleFIN or Lunch Flow
- *  feeds. */
-export function visibleManualAccounts(institutions: readonly SheetInstitution[]): Account[] {
-  return institutions
-    .filter((i) => i.manual && !i.connector)
-    .flatMap((i) => i.accounts.filter((a) => !a.hidden).map((a) => ({ ...a, institution_name: i.institution_name })));
-}
+// The accounts a transaction can be typed on (components/manual-txn-accounts.ts),
+// re-exported for code that imported them from here.
+export { visibleManualAccounts };
 
 /** What the form needs to add a manual account first, when there is none to
  *  add to: the currency a new one starts in and those offered first, and the

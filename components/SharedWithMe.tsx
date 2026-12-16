@@ -26,7 +26,7 @@ import type { SharedViews } from '@/lib/share-kinds';
 import { CollapsibleHeader } from './Collapsible';
 import { SharedWithMeSkeleton } from './LoadingSkeletons';
 import { Masked } from './HideAmounts';
-import { cacheKeyFor } from './device-cache';
+import { deviceStorage, rememberShares, rememberedShares, type DeviceStorage } from './shared-seen';
 import { SharedViewsList } from './SharedViews';
 import { shortDate, endLabel, ended } from './SharingDates';
 import { Notice } from './TotalCaveats';
@@ -75,48 +75,9 @@ export function sharedProblem(status: number, body: { error?: unknown } | null, 
   return status === 0 ? 'Nya couldn’t be reached. Try again later.' : 'Try again later.';
 }
 
-type DeviceStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
-
-/** This device's storage, or null where there is none (the server). Even
- *  reaching it can throw, where site data is blocked. */
-function deviceStorage(): DeviceStorage | null {
-  try {
-    return typeof window === 'undefined' ? null : window.localStorage;
-  } catch {
-    return null;
-  }
-}
-
-/** Where this device remembers whether the last good read of what is shared
- *  with `viewer` had anything in it: beside the dashboard's snapshot for the
- *  same account (components/device-cache.ts), so signing out forgets it with
- *  the snapshot (components/ForgetDevice.tsx). */
-export const sharedSeenKey = (viewer: string) => `${cacheKeyFor(viewer)}:shared`;
-
-/** REMEMBERED ON THIS DEVICE, a viewer's own convenience and never relied
- *  on: whether the last good read had anything shared, so a read that fails
- *  before anything is on screen (offline, say) can say so to someone who
- *  has shares, and to nobody else. Quietly nothing where it can't be kept. */
-export function rememberShares(viewer: string | undefined, had: boolean, storage: DeviceStorage | null = deviceStorage()): void {
-  if (!viewer || !storage) return;
-  try {
-    if (had) storage.setItem(sharedSeenKey(viewer), '1');
-    else storage.removeItem(sharedSeenKey(viewer));
-  } catch {
-    // Not kept: a failed read then says nothing, as before anything was.
-  }
-}
-
-/** LENIENT: whether the last good read on this device had anything shared;
- *  false when it can't say. */
-export function rememberedShares(viewer: string | undefined, storage: DeviceStorage | null = deviceStorage()): boolean {
-  if (!viewer || !storage) return false;
-  try {
-    return storage.getItem(sharedSeenKey(viewer)) === '1';
-  } catch {
-    return false;
-  }
-}
+// What this device remembers of the last good read (components/shared-seen.ts),
+// re-exported for code that imported it from here.
+export { rememberShares, rememberedShares, sharedSeenKey } from './shared-seen';
 
 /** One read of what is shared with me (app/api/shared), as the cards take
  *  it: what came, or else why nothing did (sharedProblem) and whether the
