@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
 import { redis, kc } from './storage';
 import type { Ctx } from './containers';
 import { READ_ENTRIES, UPDATE_ENTRIES, UpdateConflictError } from './repo';
-import { encrypt, decrypt, sealedAway, DecryptFailedError, KeyNotForContainerError, MalformedCiphertextError, UnknownKeyError } from './crypto';
+import { encrypt, encryptFields, decrypt, sealedAway, DecryptFailedError, KeyNotForContainerError, MalformedCiphertextError, UnknownKeyError } from './crypto';
 import { contentKey, storedTransactionIds, type StoredTxn } from './transactions';
 import { resolveId, type Link } from './link-core';
 import { IMPORTED_TXN_PREFIX } from './history-import/store';
@@ -78,9 +78,8 @@ export async function setOverrides(ctx: Ctx, categories: ReadonlyMap<string, str
   const entries = [...categories];
   for (let i = 0; i < entries.length; i += 1000) {
     const chunk = entries.slice(i, i + 1000);
-    const fields: Record<string, string> = {};
-    for (const [id, category] of chunk) fields[id] = await encrypt(ctx, category);
-    if (chunk.length > 0) await redis().hset(OVERRIDES_HASH(ctx), fields);
+    // Each chunk sealed together, not one at a time: an import can set thousands.
+    if (chunk.length > 0) await redis().hset(OVERRIDES_HASH(ctx), await encryptFields(ctx, chunk, (category) => category));
   }
 }
 
@@ -439,16 +438,12 @@ export function carryCounts(
 /** Categories chosen for transactions, as a restore brings them back. */
 export async function restoreOverrides(ctx: Ctx, entries: readonly (readonly [string, string])[]): Promise<void> {
   if (entries.length === 0) return;
-  const fields: Record<string, string> = {};
-  for (const [id, category] of entries) fields[id] = await encrypt(ctx, category);
-  await redis().hset(OVERRIDES_HASH(ctx), fields);
+  await redis().hset(OVERRIDES_HASH(ctx), await encryptFields(ctx, entries, (category) => category));
 }
 
 /** Categories carried for earlier accounts, as a restore brings them back:
  *  each account's record whole. */
 export async function restoreCarried(ctx: Ctx, entries: readonly (readonly [string, CarriedRows])[]): Promise<void> {
   if (entries.length === 0) return;
-  const fields: Record<string, string> = {};
-  for (const [id, rows] of entries) fields[id] = await encrypt(ctx, JSON.stringify(rows));
-  await redis().hset(CARRY_HASH(ctx), fields);
+  await redis().hset(CARRY_HASH(ctx), await encryptFields(ctx, entries, (rows) => JSON.stringify(rows)));
 }

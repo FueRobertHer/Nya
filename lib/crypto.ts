@@ -1682,6 +1682,28 @@ export async function encrypt(ctx: Ctx, plaintext: string): Promise<string> {
   return encryptShared(plaintext);
 }
 
+/** How many values encryptFields has in flight at once at most. */
+const ENCRYPT_TOGETHER = 1000;
+
+/**
+ * Encrypts each entry's value (as `plaintext` gives it) for one hash write:
+ * the fields in the order given, a later entry's value for an id given twice.
+ * A thousand at a time, each thousand together rather than one after another
+ * (lib/history.ts restoreHistoryDays says why), and never more at once, so a
+ * restore batch of tens of thousands never has them all in flight. One that
+ * fails throws once its own thousand have begun: no later thousand is begun,
+ * and nothing is returned to write.
+ */
+export async function encryptFields<T>(ctx: Ctx, entries: readonly (readonly [string, T])[], plaintext: (value: T) => string): Promise<Record<string, string>> {
+  const fields: Record<string, string> = {};
+  for (let i = 0; i < entries.length; i += ENCRYPT_TOGETHER) {
+    const chunk = entries.slice(i, i + ENCRYPT_TOGETHER);
+    const sealed = await Promise.all(chunk.map(([, value]) => encrypt(ctx, plaintext(value))));
+    chunk.forEach(([id], j) => (fields[id] = sealed[j]));
+  }
+  return fields;
+}
+
 async function encryptShared(plaintext: string): Promise<string> {
   const now = Date.now();
   let v2: { id: string; key: CryptoKey } | null = null;

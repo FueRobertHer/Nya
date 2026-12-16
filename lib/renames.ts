@@ -12,7 +12,7 @@
 
 import { redis, kc } from './storage';
 import type { Ctx } from './containers';
-import { encrypt, decrypt } from './crypto';
+import { encrypt, encryptFields, decrypt } from './crypto';
 
 const RENAMES_HASH = (ctx: Ctx) => kc(ctx, 'txn-vendor-renames');
 
@@ -77,7 +77,5 @@ export async function clearRename(ctx: Ctx, vendor_key: string): Promise<void> {
 /** Merchant names as a restore brings them back (lib/user-restore/commit.ts). */
 export async function restoreRenames(ctx: Ctx, entries: readonly (readonly [string, string])[]): Promise<void> {
   if (entries.length === 0) return;
-  const fields: Record<string, string> = {};
-  for (const [key, name] of entries) fields[key] = await encrypt(ctx, name);
-  await redis().hset(RENAMES_HASH(ctx), fields);
+  await redis().hset(RENAMES_HASH(ctx), await encryptFields(ctx, entries, (name) => name));
 }
