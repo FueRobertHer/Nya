@@ -359,6 +359,52 @@ describe('a gap', () => {
     expect(body.unreadable_days).toEqual(['2026-10-02']);
     expect(body.latest.date).toBe('2026-10-01');
   });
+
+  test('months read together still answer oldest first: damaged days named in order, the days added in order', async () => {
+    await saved('2026-08-20');
+    await measured('2026-08-20', { brk: 9_000 });
+    await fake.hset(ctxKey('history:accounts'), { '2026-08-21': 'not-a-ciphertext' });
+    await measured('2026-09-30', { brk: 9_500 });
+    await fake.hset(ctxKey('history:accounts'), { '2026-09-02': 'not-a-ciphertext', '2026-10-03': 'not-a-ciphertext' });
+    await measured('2026-10-08', { brk: 10_000 });
+    const { status, body } = await quiet(() => ask({ accounts: [acct('brk')] }));
+    expect(status).toBe(200);
+    expect(body.unreadable_days).toEqual(['2026-08-21', '2026-09-02', '2026-10-03']);
+    expect(body.anchor.date).toBe('2026-08-20');
+    expect(body.months.map((m: any) => [m.date, m.total])).toEqual([
+      ['2026-08-20', 9_000],
+      ['2026-09-30', 9_500],
+      ['2026-10-08', 10_000],
+    ]);
+  });
+
+  test('every month’s balances are asked for at once, before the other reads, not a round trip a month after them', async () => {
+    await saved('2026-07-20');
+    await measured('2026-07-20', { brk: 9_000 });
+    await measured('2026-10-08', { brk: 10_000 });
+    const sent: string[] = [];
+    fake.guard = (command) => void sent.push(command);
+    try {
+      expect((await quiet(() => ask({ accounts: [acct('brk')] }))).status).toBe(200);
+    } finally {
+      fake.guard = null;
+    }
+    // July to October, the measured and partial maps of each: eight reads in
+    // a row, and the hidden accounts, the directory and the lifecycle after.
+    const first = sent.indexOf('hmget');
+    const last = sent.lastIndexOf('hmget');
+    expect(sent.slice(first, last + 1)).toEqual(Array(8).fill('hmget'));
+    expect(sent.slice(last + 1)).toContain('hgetall');
+  });
+
+  test('a month whose balances can’t be read fails the answer, as one read at a time did', async () => {
+    await saved('2026-08-20');
+    await measured('2026-08-20', { brk: 9_000 });
+    await measured('2026-10-08', { brk: 10_000 });
+    fake.failNext('hmget');
+    const { status } = await quiet(() => ask({ accounts: [acct('brk')] }));
+    expect(status).toBe(500);
+  });
 });
 
 describe('an account that ended', () => {
