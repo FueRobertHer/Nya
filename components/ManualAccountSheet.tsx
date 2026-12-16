@@ -22,7 +22,7 @@
 
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Sheet, SheetFooter, type SheetLevel } from './Sheet';
-import { HiddenSaid, type HiddenStep } from './AccountSheet';
+import { HiddenSaid, type HiddenStep } from './account-parts';
 import { Notice } from './TotalCaveats';
 import { CurrencyOptions, MovedBody, RelabelOffer } from './CurrencyChoiceSheet';
 import { CORRECTION_KEEPS, RELABEL_KEEPS, relabelledText } from './currency-text';

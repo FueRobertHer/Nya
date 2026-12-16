@@ -1,10 +1,13 @@
 'use client';
 
 // Parts of the dashboard whose code is loaded when they are first needed, not
-// with Home: the Budgets tab (components/BudgetsTabLoader.tsx), the sheets
-// Home never opens itself (components/LazySheets.tsx) and Settings' cards
-// (components/SettingsCardsLoader.tsx). Home's first load then carries only
-// what Home draws, so it is ready sooner on a phone.
+// with Home: the Activity and Budgets tabs (components/ActivityTabLoader.tsx,
+// components/BudgetsTabLoader.tsx), Activity's shared expenses
+// (components/SharedExpensesLoader.tsx), Accounts > Investments
+// (components/InvestmentGrowthLoader.tsx), the sheets that open only on a
+// tap, an account's among them (components/LazySheets.tsx), and Settings'
+// cards (components/SettingsCardsLoader.tsx). Home's first load then carries
+// only what Home draws, so it is ready sooner on a phone.
 //
 // Not next/dynamic, for the reasons components/PlanTabLoader.tsx gives: a
 // failed import here is forgotten, so trying again fetches it again, and a
@@ -14,9 +17,11 @@
 // Once Home has its figures, preloadParts fetches each part in turn, so a
 // sheet opens at once and, since the service worker keeps every file a kept
 // page can load (public/service-worker.js), the parts open offline too, as
-// they did when they came with Home. The Plan tab isn't among them: it
-// carries the projection engine, the largest code there is, and is fetched
-// when it opens.
+// they did when they came with Home. The Plan tab isn't among them: its own
+// code is fetched when it opens. The projection engine (lib/fire/plan), the
+// largest code there is, comes in the background before it, with
+// Investments, through the settings read it shares with the Plan
+// (components/plan-detailed-home.ts).
 
 import { Component, Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 

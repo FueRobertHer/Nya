@@ -37,7 +37,18 @@ import {
   WeeklySummaryCard,
   settingsCardsPart,
 } from './SettingsCardsLoader';
-import { DebtPayoff, HistoryImportSheet, ImportSheet, MigrationSheet, debtPayoffPart, historyImportSheetPart, importSheetPart, migrationSheetPart } from './LazySheets';
+import {
+  AccountSheet,
+  DebtPayoff,
+  HistoryImportSheet,
+  ImportSheet,
+  MigrationSheet,
+  accountSheetPart,
+  debtPayoffPart,
+  historyImportSheetPart,
+  importSheetPart,
+  migrationSheetPart,
+} from './LazySheets';
 import { onPartShown, preloadParts } from './lazy-part';
 import RestoreBanner from './RestoreBanner';
 import { downloadAccounts } from './DownloadOptions';
@@ -49,14 +60,16 @@ import { SettingsSkeleton, TabSkeleton } from './LoadingSkeletons';
 import { TABS, parseSettings, parseTab, settingsHref, tabHref, type Tab } from '@/lib/dashboard-tab';
 import ConnectButtons, { SwitchingLink } from './ConnectButtons';
 import AddAccountSheet from './AddAccountSheet';
-import AccountSheet, { focusAfterHide } from './AccountSheet';
+import { focusAfterHide } from './account-parts';
 import { forgetInvestmentActivity } from './InvestmentActivity';
 import MoneyInOutSheet from './MoneyInOutSheet';
 import type { MoneyInOutTarget } from './MoneyInOutFigures';
 import AccountsStatus from './AccountsStatus';
 import AccountsSummary from './AccountsSummary';
 import AccountsSegments, { accountsPanelId, accountsTabId, type AccountsSegment } from './AccountsSegments';
-import InvestmentGrowth from './InvestmentGrowth';
+// Investments' code loads when the view is first shown or once Home has its
+// figures (components/lazy-part.tsx).
+import InvestmentGrowth, { investmentGrowthPart } from './InvestmentGrowthLoader';
 import { CollapsibleHeader } from './Collapsible';
 import { RedirectChoices } from './ConnectRedirect';
 import type { LinkKind } from '@/lib/item-products';
@@ -904,10 +917,11 @@ export default function Dashboard({
   }, [loadTransactions, budgetsStore, goalsStore, plannedItemsStore]);
 
   // Once Home has its figures, the code of what it doesn't draw, while the
-  // browser is idle: the Activity and Budgets tabs, shared expenses,
-  // Settings' cards and the sheets.
+  // browser is idle, roughly in the order it is likely to be opened: the
+  // Activity and Budgets tabs, an account's sheet, shared expenses, Settings'
+  // cards, Investments and the other sheets.
   useEffect(() => {
-    if (!loading && !txnsLoading) preloadParts([activityTabPart, budgetsTabPart, sharedExpensesPart, settingsCardsPart, debtPayoffPart, importSheetPart, historyImportSheetPart, migrationSheetPart]);
+    if (!loading && !txnsLoading) preloadParts([activityTabPart, budgetsTabPart, accountSheetPart, sharedExpensesPart, settingsCardsPart, investmentGrowthPart, debtPayoffPart, importSheetPart, historyImportSheetPart, migrationSheetPart]);
   }, [loading, txnsLoading]);
   // Opened on Activity (a reload of `/?tab=activity`): its code is asked for
   // at once, alongside the dashboard's first load, not after it.
