@@ -214,8 +214,11 @@ async function replaceRange(
     // overwritten anyway; a date the new run no longer produces keeps its value.
   }
   if (points.length === 0) return;
+  // Sealed together, as restoreHistoryDays seals its days: one after another,
+  // a year of points is hundreds of round trips to the crypto thread.
+  const sealed = await Promise.all(points.map((p) => encode(p)));
   const fields: Record<string, string> = {};
-  for (const p of points) fields[p.date] = await encode(p);
+  points.forEach((p, i) => (fields[p.date] = sealed[i]));
   await redis().hset(key, fields);
 }
 
@@ -2012,20 +2015,28 @@ export async function replaceEstimatedBefore(
       for (let i = 0; i < gone.length; i += EXTENSION_BATCH) await redis().hdel(key, ...gone.slice(i, i + EXTENSION_BATCH));
     }
   }
+  // Each batch's values are sealed together (see replaceRange), and written
+  // as before: a batch at a time, nothing of one whose sealing failed.
   for (let i = 0; i < points.length; i += EXTENSION_BATCH) {
     const batch = points.slice(i, i + EXTENSION_BATCH);
+    const [walkedSealed, flatSealed] = await Promise.all([
+      Promise.all(batch.map((p) => encrypt(ctx, JSON.stringify(p.walked)))),
+      Promise.all(batch.map((p) => encrypt(ctx, JSON.stringify(p.held)))),
+    ]);
     const walked: Record<string, string> = {};
     const flat: Record<string, string> = {};
-    for (const p of batch) {
-      walked[p.date] = await encrypt(ctx, JSON.stringify(p.walked));
-      flat[p.date] = await encrypt(ctx, JSON.stringify(p.held));
-    }
+    batch.forEach((p, j) => {
+      walked[p.date] = walkedSealed[j];
+      flat[p.date] = flatSealed[j];
+    });
     await redis().hset(ACCOUNTS_EST_HASH(ctx), walked);
     await redis().hset(ACCOUNTS_EST_FLAT_BY_DATE(ctx), flat);
   }
   for (let i = 0; i < points.length; i += EXTENSION_BATCH) {
+    const batch = points.slice(i, i + EXTENSION_BATCH);
+    const sealed = await Promise.all(batch.map((p) => encrypt(ctx, String(p.total))));
     const totals: Record<string, string> = {};
-    for (const p of points.slice(i, i + EXTENSION_BATCH)) totals[p.date] = await encrypt(ctx, String(p.total));
+    batch.forEach((p, j) => (totals[p.date] = sealed[j]));
     await redis().hset(ESTIMATED_HASH(ctx), totals);
   }
 }

@@ -19,6 +19,7 @@ const {
   replaceEstimatedAccounts,
   replaceEstimatedExtension,
   replaceEstimatedFlat,
+  replaceEstimatedBefore,
   getHistory,
   getAccountHistory,
   getAccountHistories,
@@ -34,7 +35,7 @@ const {
   bridgeInteriorEstimates,
 } = await import('@/lib/history');
 
-const { encrypt } = await import('@/lib/crypto');
+const { encrypt, decrypt } = await import('@/lib/crypto');
 
 /** Writes a real per-account snapshot for a specific date. recordSnapshot only
  *  ever writes today, so backdating has to go through the hash directly. */
@@ -929,5 +930,90 @@ describe('bridgeInteriorEstimates', () => {
       e('2026-09-20', 200),
       r('2026-09-21', 300),
     ]);
+  });
+});
+
+// The estimated layers' writers seal a layer's values together, not one after
+// another (lib/history.ts replaceRange, replaceEstimatedBefore): what they
+// store, in what order, and what a seal that fails leaves behind are what
+// sealing them in turn gave.
+describe('the estimated layers, sealed together', () => {
+  const day = (i: number) => new Date(Date.UTC(2024, 0, 1 + i)).toISOString().slice(0, 10);
+  const decryptAll = async (key: string) =>
+    Object.fromEntries(await Promise.all(Object.entries((await fake.hgetall<Record<string, string>>(ctxKey(key))) ?? {}).map(async ([d, v]) => [d, JSON.parse(await decrypt(ctx, v))] as const)));
+  /** Runs `fn` with the n-th AES-GCM seal from now (1-based) failing. */
+  async function sealFails<T>(n: number, fn: () => Promise<T>): Promise<T> {
+    const subtle = crypto.subtle as unknown as { encrypt: (...a: unknown[]) => Promise<ArrayBuffer> };
+    const real = subtle.encrypt;
+    let calls = 0;
+    subtle.encrypt = (...a) => (++calls === n ? Promise.reject(new Error('sealing failed')) : real.apply(crypto.subtle, a));
+    try {
+      return await fn();
+    } finally {
+      subtle.encrypt = real;
+    }
+  }
+  /** How many seals `fn` waited on with none other in flight: each is a round
+   *  trip to the crypto thread, which a busy machine can take a scheduler tick
+   *  to come back from. */
+  async function sealRounds(fn: () => Promise<unknown>): Promise<number> {
+    const subtle = crypto.subtle as unknown as { encrypt: (...a: unknown[]) => Promise<ArrayBuffer> };
+    const real = subtle.encrypt;
+    let rounds = 0;
+    let inFlight = 0;
+    subtle.encrypt = (...a) => {
+      if (inFlight++ === 0) rounds++;
+      return real.apply(crypto.subtle, a).finally(() => inFlight--);
+    };
+    try {
+      await fn();
+      return rounds;
+    } finally {
+      subtle.encrypt = real;
+    }
+  }
+
+  test('a layer keeps the points’ order, each date its own value; a seal that fails writes none of the run', async () => {
+    const points = Array.from({ length: 300 }, (_, i) => ({ date: day(299 - i), balances: { a: i } }));
+    expect(await sealRounds(() => replaceEstimatedAccounts(ctx, points))).toBe(1);
+    expect(await fake.hkeys(ctxKey('history:accounts:est'))).toEqual(points.map((p) => p.date));
+    expect(await decryptAll('history:accounts:est')).toEqual(Object.fromEntries(points.map((p) => [p.date, p.balances])));
+
+    // From day 100 on, the run's: the older days are kept, the rest cleared, and nothing written.
+    const ops = fake.ops;
+    await expect(sealFails(150, () => replaceEstimatedAccounts(ctx, points.slice(0, 200)))).rejects.toThrow('sealing failed');
+    expect(fake.ops - ops).toBe(2); // HKEYS, HDEL: no HSET
+    expect(await fake.hkeys(ctxKey('history:accounts:est'))).toEqual(points.slice(200).map((p) => p.date));
+  });
+
+  test('drawn before the earliest point: a batch at a time, breakdowns before totals, a batch whose seal fails not written', async () => {
+    const points = Array.from({ length: 1100 }, (_, i) => ({ date: day(i), total: i, walked: { a: i }, held: { b: i * 2 } }));
+    const batch = (from: number, to: number) => points.slice(from, to).map((p) => p.date);
+    const layers = async () => ({
+      walked: await fake.hkeys(ctxKey('history:accounts:est')),
+      flat: await fake.hkeys(ctxKey('history:accounts:est:flatd')),
+      totals: await fake.hkeys(ctxKey('history:net-worth:est')),
+    });
+
+    // A seal of the second batch's breakdowns (a breakdown and a flat term for
+    // each of 500 dates a batch, then the totals) fails: the first is written.
+    await expect(sealFails(1000 + 300, () => replaceEstimatedBefore(ctx, { clear: null, points }))).rejects.toThrow('sealing failed');
+    expect(await layers()).toEqual({ walked: batch(0, 500), flat: batch(0, 500), totals: [] });
+
+    // One of the second batch's totals: every breakdown, the first batch's totals.
+    fake.reset();
+    await expect(sealFails(2200 + 600, () => replaceEstimatedBefore(ctx, { clear: null, points }))).rejects.toThrow('sealing failed');
+    expect(await layers()).toEqual({ walked: batch(0, 1100), flat: batch(0, 1100), totals: batch(0, 500) });
+
+    // None fails: every date, in order, with its own values.
+    fake.reset();
+    const ops = fake.ops;
+    // A round of seals a batch for the breakdowns, and one for the totals.
+    expect(await sealRounds(() => replaceEstimatedBefore(ctx, { clear: null, points }))).toBe(3 + 3);
+    expect(fake.ops - ops).toBe(1 + 3 * 2 + 3); // HKEYS of the real days, two HSETs a batch, then a totals HSET a batch
+    expect(await layers()).toEqual({ walked: batch(0, 1100), flat: batch(0, 1100), totals: batch(0, 1100) });
+    expect(await decryptAll('history:accounts:est')).toEqual(Object.fromEntries(points.map((p) => [p.date, p.walked])));
+    expect(await decryptAll('history:accounts:est:flatd')).toEqual(Object.fromEntries(points.map((p) => [p.date, p.held])));
+    expect(await decryptAll('history:net-worth:est')).toEqual(Object.fromEntries(points.map((p) => [p.date, p.total])));
   });
 });
