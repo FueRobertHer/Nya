@@ -693,6 +693,24 @@ describe('review follow-ups: routes', () => {
     expect(histories.nobody).toEqual([]);
   });
 
+  // Links that can't be read leave each account unjoined, its own history
+  // as it was before links, one id or several.
+  test('links that can’t be read leave the history unjoined, one id or several', async () => {
+    await rememberAccounts(ctx, [{ item_id: 'i', institution_name: 'Bank', error: null, accounts: [{ account_id: 'B', type: 'investment' }] } as any]);
+    await fake.hset(ctxKey('history:accounts'), {
+      '2026-06-01': await encrypt(TEST_CTX, JSON.stringify({ A: 1 })),
+      '2026-08-01': await encrypt(TEST_CTX, JSON.stringify({ B: 4 })),
+    });
+    await links.linkAccounts(ctx, 'A', 'B', { old_last: '2026-06-01' });
+    const { GET } = await import('@/app/api/account-history/route');
+    const one = async () => (await (await GET(new Request('http://x/api/account-history?id=B'))).json()).points;
+    const several = async () => (await (await GET(new Request('http://x/api/account-history?ids=B'))).json()).histories.B;
+    expect(await one()).toEqual([{ date: '2026-06-01', value: 1 }, { date: '2026-08-01', value: 4 }]);
+    await fake.hset(ctxKey('account-links'), { A: 'not-a-ciphertext' });
+    expect(await one()).toEqual([{ date: '2026-08-01', value: 4 }]);
+    expect(await several()).toEqual([{ date: '2026-08-01', value: 4 }]);
+  });
+
   test('several ids refuse an empty list, too many, and an overlong id', async () => {
     const { GET } = await import('@/app/api/account-history/route');
     const status = async (ids: string) => (await GET(new Request(`http://x/api/account-history?ids=${ids}`))).status;

@@ -56,6 +56,7 @@ import { StoredDataUnreadableError, StoreRefusedError } from './repo';
 import { loggable } from './log-safe';
 import { argsFromQuery, BadRequest, NotFound, type Operation } from './api-ops';
 import { restoreUnfinished } from './user-restore/restored';
+import { eager } from './eager';
 import { ApiFailure, bodyFromJson, idFromPath, OPERATION_SPECS, RESOURCE_SPECS, type Args, type ResourceSpec } from './api-spec';
 import { checkAccess, gate, writesNeeded, writesOn } from './api-run';
 import { flagOnForAnyone } from './flag-read';
@@ -142,6 +143,11 @@ export async function admit(req: Request, now: number = Date.now()): Promise<{ a
   }
   if (check.kind === 'unavailable') return apiError(503, 'unavailable', `${check.why} Try again later.`);
   const { auth } = check;
+  // Whether a restore is being written or undone here (below): a read that
+  // waits on nothing the count or the note of use writes, so begun beside
+  // the count rather than a round trip after them, and awaited only once the
+  // request is counted and its use noted.
+  const unfinished = eager(restoreUnfinished(auth.ctx));
   let allowance;
   try {
     allowance = await takeRequest(auth, now);
@@ -164,7 +170,7 @@ export async function admit(req: Request, now: number = Date.now()): Promise<{ a
   // restored.ts): a program can't be shown the app's banner, so it is told
   // to wait, never answered from part of the data.
   try {
-    if (await restoreUnfinished(auth.ctx)) {
+    if (await unfinished) {
       return apiError(503, 'unavailable', 'Your data is being brought back from a download, or that is being undone. Try again once it has finished.', limits);
     }
   } catch (err) {
