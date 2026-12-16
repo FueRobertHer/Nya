@@ -2052,8 +2052,14 @@ export async function restoreHistoryDays(ctx: Ctx, layer: string, days: readonly
   const key = RESTORE_LAYERS[layer];
   if (!key) throw new TypeError(`No history layer ${layer} to restore into.`);
   if (days.length === 0) return;
+  // Sealed together, not one after another: each encrypt is a round trip to
+  // the runtime's crypto thread, and a year of days in turn is hundreds of
+  // them, each waiting to be scheduled again on a busy machine (a demo seed
+  // writes two such years, lib/demo-seed/recorded.ts). The keys they need are
+  // loaded once however many ask at once (lib/crypto.ts).
+  const sealed = await Promise.all(days.map((d) => encrypt(ctx, typeof d.value === 'number' ? String(d.value) : JSON.stringify(d.value))));
   const fields: Record<string, string> = {};
-  for (const d of days) fields[d.date] = await encrypt(ctx, typeof d.value === 'number' ? String(d.value) : JSON.stringify(d.value));
+  days.forEach((d, i) => (fields[d.date] = sealed[i]));
   await redis().hset(key(ctx), fields);
 }
 
