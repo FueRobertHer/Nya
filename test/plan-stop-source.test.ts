@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
-// The stop is read through stopOf (lib/fire/plan.ts) or a view's stopAge, so
+// The stop is read through stopOf (lib/fire/stop.ts) or a view's stopAge, so
 // "stop when I reach FI" reaches every figure and word. A read of targetAge
 // itself is allowed only where it is the stored field: the readers and the
 // Household sheet that types it; and where it names the setting, never its
@@ -15,7 +15,8 @@ import { join, relative } from 'node:path';
 // string (PlanTab's repair labels).
 
 const ALLOWED: Record<string, { reads: number; why: string }> = {
-  'lib/fire/plan.ts': { reads: 4, why: 'version 1’s reader and stopOf' },
+  'lib/fire/plan.ts': { reads: 3, why: 'version 1’s reader' },
+  'lib/fire/stop.ts': { reads: 1, why: 'stopOf itself' },
   'lib/fire/plan-v2.ts': { reads: 4, why: 'version 2’s reader, which keeps a stop under stop at FI' },
   'components/PlanForms.tsx': { reads: 3, why: 'the Household sheet, where the stop age is typed, and the one kept under stop when I reach FI comes back while it is still ahead' },
   'components/plan-diff.ts': { reads: 1, why: 'the stop setting’s name; its value is said through stopOf' },

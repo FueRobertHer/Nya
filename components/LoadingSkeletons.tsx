@@ -20,7 +20,7 @@ import MonthFigures from './MonthFigures';
 import { CollapsibleHeader } from './Collapsible';
 import { BACK_ARROW, SETTINGS_TITLES } from './Settings';
 import type { SettingsView, Tab } from '@/lib/dashboard-tab';
-import { SPANS } from '@/lib/cash-flow';
+import { SPANS } from '@/lib/cash-flow-spans';
 
 // The animations kept in step: the placeholders' pulse, and Refresh turning.
 const IN_STEP = new Set(['skeleton-pulse', 'spin']);

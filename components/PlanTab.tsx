@@ -308,7 +308,7 @@ export type PlanTabProps = {
   txns: Txn[] | null;
   txnsLoading: boolean;
   /** /api/transactions' notes that say transactions couldn't all be read
-   *  (lib/fire/inputs.ts unreadNotesOf: "Chase: needs to be reconnected"), or
+   *  (lib/fire/unread-notes.ts unreadNotesOf: "Chase: needs to be reconnected"), or
    *  that the whole load failed; never one that says how a rule, a category,
    *  a split or a group applies. */
   txnNotes: string[];

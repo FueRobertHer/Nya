@@ -12,7 +12,8 @@
 
 import { useRef, type KeyboardEvent, type Ref } from 'react';
 import { chevron, LEFT, segmentKey } from './ActivityBar';
-import { stopOf, type PlanCore } from '@/lib/fire/plan';
+import type { PlanCore } from '@/lib/fire/plan';
+import { stopOf } from '@/lib/fire/stop';
 
 export type PlanSegment = 'path' | 'drawdown' | 'portfolio';
 
