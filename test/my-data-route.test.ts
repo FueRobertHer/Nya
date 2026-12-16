@@ -49,7 +49,8 @@ beforeEach(async () => {
   fake.reset();
   (await import('@/lib/sessions')).forgetEpochs();
   (await import('@/lib/auth-mode')).forgetEmails();
-  await registerTestContainer(fake);
+  // Nobody owns it yet: the tests with Clerk below have user_a claim it, as a first sign-in would.
+  await registerTestContainer(fake, 'active', { owner: false });
   clerk.signedIn = null;
   clerk.reverified = true;
 });

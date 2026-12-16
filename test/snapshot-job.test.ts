@@ -1,6 +1,7 @@
 import { describe, expect, test, mock, beforeEach, afterEach, beforeAll, afterAll, setSystemTime } from 'bun:test';
 import { FakeRedis, storageMock, unscopedDataKeys } from './fake-redis';
 import { startRedis, type RealRedis } from './real-redis';
+import { clerk } from './clerk-mock';
 
 process.env.PLAID_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64');
 
@@ -494,6 +495,12 @@ describe('the recorded outcomes', () => {
     expect(await readRuns({ container: A })).toEqual(want);
     expect(await readRuns({ container: A }, 1)).toEqual(want.slice(0, 1));
 
+    // Password mode, whose rule this is (lib/data-ctx.ts): with Clerk the
+    // route serves the signed-in account's own container, whatever
+    // CONTAINER_ID names.
+    delete process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
+    delete process.env.CLERK_SECRET_KEY;
+    clerk.signedIn = null;
     // The container sessions and the job use: here the single active one.
     const res = await runsRoute.GET();
     expect(await res.json()).toEqual({ runs: want });

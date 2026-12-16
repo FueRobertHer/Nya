@@ -1,6 +1,7 @@
 import { describe, expect, test, mock, beforeEach, afterEach } from 'bun:test';
 import { NextRequest } from 'next/server';
 import { FakeRedis, storageMock, testKey, unscopedDataKeys } from './fake-redis';
+import { clerk } from './clerk-mock';
 
 const fake = new FakeRedis({ deserialize: true });
 // Nothing may be written outside a container (#53).
@@ -18,6 +19,13 @@ const saved = { ...process.env };
 let container: ReturnType<typeof asContainerId>;
 
 beforeEach(async () => {
+  // This file tests the shared password's sign-in itself: its sessions
+  // (lib/auth.ts, lib/sessions.ts), login, logout and gate (proxy.ts). So
+  // Clerk's keys go and nobody is signed in with Clerk, whatever
+  // test/preload.ts set (its beforeEach runs first).
+  delete process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
+  delete process.env.CLERK_SECRET_KEY;
+  clerk.signedIn = null;
   fake.reset();
   forgetEpochs();
   process.env.SESSION_SECRET = 'test-session-secret';

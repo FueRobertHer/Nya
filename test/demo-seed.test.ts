@@ -1,8 +1,52 @@
-import { describe, expect, test, mock, beforeEach, afterEach } from 'bun:test';
+import { describe, expect, test as bunTest, mock, beforeEach, afterEach } from 'bun:test';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { clerk } from './clerk-mock';
 import { FakeRedis, storageMock, registerTestContainer, unscopedDataKeys, TEST_CTX } from './fake-redis';
 
 process.env.PLAID_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64');
+
+// A test Bun gives up on at its timeout isn't stopped: its body runs on into
+// the tests after it, and so does any work it forked (the other branches of a
+// Promise.all), against the same fake store and sandbox, which their
+// beforeEach has just emptied, and fails them too (an "unknown token" for an
+// Item made before the reset, banks the next test never added). So each test
+// runs its body under its own number, which every call made on its behalf
+// carries however the work forks (AsyncLocalStorage), and the number moves on
+// once the test is over (the first file-level afterEach, a describe's own
+// running before it) and again before anything is reset for the next one.
+// Every store command and sandbox call made under an earlier number is then
+// refused: work a test left running stops at its next call, whichever branch
+// makes it, and nothing waits for it, so only the test that timed out fails.
+// What it throws after that isn't reported again, as Bun has already failed
+// the test. Calls made under no number (hooks, other files) go through. Not
+// fenced: what the work left running does between calls (the sandbox's maps,
+// the environment, a module's cache), or, in a single-process run, its calls
+// once this file is over and a later file has mocked the store or the sandbox
+// with its own.
+const fence = new AsyncLocalStorage<number>();
+/** The number of the test running, or of the next to run. */
+let current = 0;
+/** Throws for a call made on behalf of a test that is over. */
+const refuseOver = () => {
+  const of = fence.getStore();
+  if (of !== undefined && of !== current) throw new Error('This test is over, and what it left running stops here.');
+};
+const test = (name: string, fn: () => void | Promise<unknown>, timeout?: number) =>
+  bunTest(
+    name,
+    () => {
+      const mine = current;
+      const body = fence.run(mine, fn);
+      if (!(body instanceof Promise)) return body;
+      return body.then(undefined, (err) => {
+        if (mine === current) throw err;
+      });
+    },
+    timeout
+  );
+afterEach(() => {
+  current++;
+});
 
 // Plaid's sandbox, in memory: each custom user becomes an Item whose accounts
 // and transactions are the ones its JSON describes, as the sandbox makes them.
@@ -51,8 +95,20 @@ const itemOf = (access_token: string) => {
   if (!item) throw new Error(`unknown token ${access_token}`);
   return item;
 };
+/** The sandbox's calls, each refused when made for a test that is over
+ *  (`test` above). */
+const fenced = <T extends Record<string, (req: any) => Promise<unknown>>>(client: T): T =>
+  Object.fromEntries(
+    Object.entries(client).map(([name, call]) => [
+      name,
+      async (req: any) => {
+        refuseOver();
+        return call(req);
+      },
+    ])
+  ) as T;
 mock.module('@/lib/plaid', () => ({
-  plaidClient: {
+  plaidClient: fenced({
     sandboxPublicTokenCreate: async (req: any) => {
       expect(req.options.override_username).toBe('user_custom');
       expect(req.options.transactions.days_requested).toBe(730);
@@ -107,10 +163,11 @@ mock.module('@/lib/plaid', () => ({
       removed.push(req.access_token);
       return { data: {} };
     },
-  },
+  }),
 }));
 
 const fake = new FakeRedis();
+fake.guard = refuseOver;
 afterEach(() => expect(unscopedDataKeys(fake)).toEqual([]));
 mock.module('@/lib/storage', () => storageMock(fake));
 
@@ -450,13 +507,17 @@ const env = (vars: Record<string, string | undefined>) => {
 };
 
 beforeEach(async () => {
+  // Moved on before anything is reset, whatever the afterEach hooks did.
+  current++;
   fake.reset();
   items.clear();
   removed.length = 0;
   signedOut.length = 0;
   made = 0;
   syncsBeforeReady = 0;
-  await registerTestContainer(fake);
+  // Nobody owns anything yet: these tests make the first sign-in's claim
+  // themselves (ownerContainer), and seed TEST_CTX as a demo account.
+  await registerTestContainer(fake, 'active', { owner: false });
   env({
     VERCEL_ENV: 'preview',
     NODE_ENV: undefined,
@@ -957,7 +1018,8 @@ describe('what a seed sets up', () => {
     const container = TEST_CTX.container;
     const raw = (await fake.hgetall(`test:c:${container}:history:accounts`)) as Record<string, string>;
     const days: Record<string, Record<string, number>> = {};
-    for (const [date, blob] of Object.entries(raw)) days[date] = JSON.parse(await decrypt(TEST_CTX, blob));
+    // Together, not one after another (lib/history.ts restoreHistoryDays says why).
+    await Promise.all(Object.entries(raw).map(async ([date, blob]) => (days[date] = JSON.parse(await decrypt(TEST_CTX, blob)))));
     const recorded = Object.keys(days).filter((d) => d < TODAY).sort();
     expect(recorded).toHaveLength(RECORDED_DAYS);
     expect(recorded[0]).toBe(addDays(TODAY, -RECORDED_DAYS));
@@ -1008,7 +1070,7 @@ describe('what a seed sets up', () => {
       for (const x of SCENARIOS) {
         fake.reset();
         items.clear();
-        await registerTestContainer(fake);
+        await registerTestContainer(fake, 'active', { owner: false });
         await seedDemoAccount(TEST_CTX, 'user_alex', x.build(day), day, quick);
         const raw = (await fake.hgetall(`test:c:${TEST_CTX.container}:history:accounts`)) as Record<string, string>;
         for (const month of holdingsDays(day)) {

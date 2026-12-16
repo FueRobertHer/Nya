@@ -1,5 +1,5 @@
 import { describe, expect, test, mock, beforeEach, afterEach, setSystemTime } from 'bun:test';
-import { clerk } from './clerk-mock';
+import './clerk-mock';
 import { FakeRedis, storageMock, TEST_CTX, ctxKey, registerTestContainer, unscopedDataKeys, testKey } from './fake-redis';
 
 process.env.PLAID_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64');
@@ -26,7 +26,6 @@ const env = { ...process.env };
 beforeEach(async () => {
   fake.reset();
   forgetEpochs();
-  clerk.signedIn = null;
   await registerTestContainer(fake);
 });
 afterEach(() => {

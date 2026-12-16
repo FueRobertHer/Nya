@@ -26,7 +26,6 @@ const env = { ...process.env };
 beforeEach(async () => {
   fake.reset();
   forgetEpochs();
-  clerk.signedIn = null;
   await registerTestContainer(fake);
 });
 afterEach(() => {

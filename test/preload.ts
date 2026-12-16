@@ -27,15 +27,34 @@
 // to fail a restore's batches part way). A helper registers how to set its
 // state back with `resetEachTest` (test/shared-reset.ts), and every one is
 // run here, before each test of every file.
+//
+// Every test runs signed in with Clerk, the app's sign-in (lib/auth-mode.ts),
+// unless it says otherwise: both of Clerk's keys are set and TEST_USER is
+// signed in (test/clerk-mock.ts, the one mock of Clerk, loaded here so every
+// file shares it), at load, before each test and after it. TEST_USER owns
+// TEST_CONTAINER once a file calls registerTestContainer (test/fake-redis.ts).
+// Nothing is forced: a test that wants someone else signed in, nobody, or the
+// keys gone sets that in its own beforeEach or in the test itself. The
+// publishable key is well formed (Clerk's own parsing reads the host out of
+// it, test/security-headers.test.ts), and no test reaches Clerk's API.
 
 import { afterEach, beforeEach } from 'bun:test';
 import { runSharedResets } from './shared-reset';
+import { clerk, TEST_USER } from './clerk-mock';
 import { flagCache } from '../lib/flag-cache';
 
 const RESET = ['MAX_TXN_BLOB_CHARS', 'LUNCHFLOW_ENABLED', 'ATTACHMENTS_QUOTA_MB', 'NYA_DEV_FLAGS'];
 
+/** A well-formed placeholder: "pk_test_", then the host and a "$" in base64. */
+export const TEST_PUBLISHABLE_KEY = 'pk_test_' + btoa('clerk.example.com$');
+export const TEST_SECRET_KEY = 'sk_test_placeholder';
+
 function reset() {
   for (const name of RESET) delete process.env[name];
+  process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY = TEST_PUBLISHABLE_KEY;
+  process.env.CLERK_SECRET_KEY = TEST_SECRET_KEY;
+  clerk.signedIn = TEST_USER;
+  clerk.reverified = true;
   // The feature switches read in this instance's memory (lib/flag-cache.ts,
   // which imports nothing): what one file's reads cached would otherwise
   // answer the next file's, whatever its own store holds.

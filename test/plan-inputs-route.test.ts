@@ -215,23 +215,26 @@ describe('the rows', () => {
     sent = [];
     const answer = await json(await ask(PLANS));
     expect(answer.body.plans).toEqual(expected);
-    // The plan's three reads (the facts, your plan's entry and how many plans
-    // there are), every row, the rows one HMGET, and which imports there are
-    // (one HKEYS), that the rows were built under them.
-    expect(sent.sort()).toEqual(['eval', 'get', 'hkeys', 'hlen', 'hmget']);
+    // Whose container it is (lib/owners.ts ownerContainer: the account's
+    // owners entry and its registry record in one script, read on every
+    // request), the plan's three reads (the facts, your plan's entry and how
+    // many plans there are), every row, the rows one HMGET, and which imports
+    // there are (one HKEYS), that the rows were built under them.
+    expect(sent.sort()).toEqual(['eval', 'evalRo', 'get', 'hkeys', 'hlen', 'hmget']);
   });
 
   test('with no workplace plan, the plan alone: its three reads, no HMGET', async () => {
-    await ask([]); // the deployment's container read once, then reused
+    await ask([]); // a request before the one measured, as a page that has loaded makes
     sent = [];
     expect((await json(await ask([]))).body.plans).toEqual([]);
-    // The facts, your plan's entry (a script) and how many plans there are,
-    // all begun at once: with none, the defaults, nothing more read.
-    expect(sent).toEqual(['get', 'eval', 'hlen']);
+    // Whose container it is (one script, on every request), then the facts,
+    // your plan's entry (a script) and how many plans there are, all begun
+    // at once: with none, the defaults, nothing more read.
+    expect(sent).toEqual(['evalRo', 'get', 'eval', 'hlen']);
     await saveFirst();
     sent = [];
     expect((await json(await ask([]))).body.plan).toEqual(TYPED);
-    expect(sent).toEqual(['get', 'eval', 'hlen']);
+    expect(sent).toEqual(['evalRo', 'get', 'eval', 'hlen']);
   });
 
   test('a row past the cache’s age, or cached before the Plan’s fields, is pending', async () => {

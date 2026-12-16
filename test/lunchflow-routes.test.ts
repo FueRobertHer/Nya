@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, mock, test } from 'bun:test';
-import './clerk-mock';
+import { TEST_USER } from './clerk-mock';
 import { FakeRedis, storageMock, TEST_CTX, ctxKey, registerTestContainer, unscopedDataKeys } from './fake-redis';
 import { FakeLunchFlow, daysAgo, lfAccount, lfTxn } from './lunchflow-fake';
 import { factsAbout } from './facts-about';
@@ -86,7 +86,9 @@ beforeEach(async () => {
   setTransportForTests(server.transport());
   setLunchFlowApiForTests(server.base());
   plaidCalls.length = 0;
-  token = (await createToken(ctx, 'Tests')).token;
+  // Made by the signed-in account, which owns the container: with Clerk, a
+  // token made without one serves nobody (lib/api-tokens.ts).
+  token = (await createToken(ctx, 'Tests', new Date(), TEST_USER)).token;
   server.accounts = [
     lfAccount({
       id: 1470,
