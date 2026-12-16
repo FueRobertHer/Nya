@@ -11,7 +11,7 @@ import { type useAccountLifecycle } from './AccountLifecycle';
 import { Masked } from './HideAmounts';
 import { Menu, type MenuItem } from './Menu';
 import { institutionNote } from './currency-text';
-import { HoldingsTable } from './AccountSheet';
+import { HoldingsTable } from './account-parts';
 import { ConnectionStatus, connectionSeverity, statusBadge, type ConnectionPlace } from './ConnectionStatus';
 import type { ConnectorAsk } from './Connectors';
 import { connectorLabel } from '@/lib/connectors/types';
