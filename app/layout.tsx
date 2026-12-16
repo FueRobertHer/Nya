@@ -4,7 +4,6 @@ import { cookies } from 'next/headers';
 import { ClerkProvider } from '@clerk/nextjs';
 import { Red_Hat_Display, Red_Hat_Text } from 'next/font/google';
 import './globals.css';
-import { clerkEnabled } from '@/lib/auth-mode';
 import { CLERK_APPEARANCE, THEME_COOKIE, colorScheme, statusBarStyle, themeChoice, themeColors } from '@/lib/theme';
 import { ServiceWorkerRegistration } from '@/components/ServiceWorkerRegistration';
 
@@ -57,12 +56,8 @@ export async function generateViewport(): Promise<Viewport> {
 }
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  // Clerk only when its keys are set (lib/auth-mode.ts): without them its
-  // provider would fail, and the app signs in with the shared password.
-  // Decided per request, never at build: a page prerendered without the keys
-  // would keep the password sign-in after Clerk was turned on. Rendering per
-  // request is also what lets every page carry its own nonce
-  // (lib/security-headers.ts).
+  // Rendered per request, never at build, which is what lets every page carry
+  // its own nonce (lib/security-headers.ts).
   await connection();
   const page = (
     <html lang="en" className={`${text.variable} ${display.variable}`} data-theme={(await chosenTheme()) ?? undefined}>
@@ -72,16 +67,16 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       </body>
     </html>
   );
+  // Always Clerk, whose provider needs both its keys (lib/auth-mode.ts): the
+  // build stops without them, and the proxy answers 503 while one is missing.
   // `dynamic`: Clerk renders its script tags on the server, with the nonce
   // proxy.ts made for this request, as the policy requires. That is Clerk's
   // documented way to work under a nonce-based policy.
-  return clerkEnabled() ? (
-    // Straight to sign-in after the account menu's Sign out, the only one with
-    // Clerk on, rather than through the home page's redirect.
+  return (
+    // Straight to sign-in after the account menu's Sign out, rather than
+    // through the home page's redirect.
     <ClerkProvider appearance={CLERK_APPEARANCE} afterSignOutUrl="/sign-in" dynamic>
       {page}
     </ClerkProvider>
-  ) : (
-    page
   );
 }

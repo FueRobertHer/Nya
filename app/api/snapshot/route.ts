@@ -42,8 +42,8 @@ export async function GET(req: Request) {
   }
 
   if (registry.length === 0) {
-    // Nobody can log in without one either (lib/sessions.ts), so this is a
-    // setup that was never finished, not a quiet day.
+    // Nobody's sign-in has a container to claim either (lib/owners.ts), so
+    // this is a setup that was never finished, not a quiet day.
     const error = 'No container exists yet, so nothing was snapshotted. Create one (see "Containers" in docs/operations.md).';
     console.error(`Snapshot: ${error}`);
     return NextResponse.json({ error }, { status: 500 });

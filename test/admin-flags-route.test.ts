@@ -142,7 +142,6 @@ describe('a fresh sign-in', () => {
   test('with the app password: off Vercel under next start too, the password again, every change', async () => {
     usePasswordMode();
     process.env.APP_PASSWORD = 'hunter2';
-    process.env.SESSION_SECRET = 'test-session-secret';
     delete process.env.VERCEL_ENV;
     (process.env as Record<string, string>).NODE_ENV = 'production';
     let res = await put(choose);

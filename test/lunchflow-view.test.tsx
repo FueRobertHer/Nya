@@ -67,10 +67,10 @@ describe('the option to connect', () => {
     expect(dashboard).toContain('const lunchFlow = flags.lunchflow;');
     expect(dashboard.match(/onConnectLunchFlow=\{connectLunchFlow\}/g)?.length).toBe(2);
     expect(dashboard).toContain('const connectLunchFlow = lunchFlow ? askLunchFlow : undefined;');
-    // Decided on the server, from the `lunchflow` feature switch, for both
-    // kinds of sign-in (lib/flag-read.ts clientFlags).
+    // Decided on the server, from the `lunchflow` feature switch, for the
+    // account signed in (lib/flag-read.ts clientFlags).
     const page = readFileSync(join(import.meta.dir, '..', 'app', 'page.tsx'), 'utf8');
-    expect(page.match(/<Dashboard [^>]*flags=\{/g)?.length).toBe(2);
+    expect(page.match(/<Dashboard [^>]*flags=\{/g)?.length).toBe(1);
     expect(page).toContain('clientFlags(flagWho(');
   });
 

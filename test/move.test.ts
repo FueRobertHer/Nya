@@ -86,7 +86,6 @@ describe('the first run', () => {
     await fake.hset(testKey('crypto:keys'), { k1: 'w' });
     await fake.hset(testKey('containers'), { [TEST_CONTAINER]: '{}' });
     await fake.set(testKey('invtxns-lock:item_1'), 'tok');
-    await fake.set(testKey('sessions:legacy-cutoff'), '1');
     await fake.set(testKey('something-new'), 'x');
     await fake.set(ctxKey('goals', { container: '11111111-2222-4333-8444-555555555555' }), 'other container');
     const report = await run();

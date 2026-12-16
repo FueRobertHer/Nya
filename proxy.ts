@@ -1,15 +1,13 @@
 import { NextRequest, NextResponse, type NextFetchEvent, type NextMiddleware } from 'next/server';
 import { clerkMiddleware } from '@clerk/nextjs/server';
-import { clerkEnabled, clerkUserAllowed } from '@/lib/auth-mode';
-import { verifySessionToken, SESSION_COOKIE_NAME } from '@/lib/auth';
-import { sessionCurrent } from '@/lib/sessions';
+import { clerkConfigProblem, clerkUserAllowed, reportClerkConfigProblem } from '@/lib/auth-mode';
 import { buildCsp, cspHeaderName, CSP_MODE_HEADER, newNonce } from '@/lib/security-headers';
 import { cspModeCached } from '@/lib/flag-read';
 import { isAdminSignIn } from '@/lib/admin-gate';
 
-// Everything is protected EXCEPT: the login API; the public pages (PUBLIC_PAGES
-// below); static PWA assets (they must be publicly fetchable for install/offline
-// to work); and routes that authenticate themselves:
+// Everything is protected EXCEPT: the public pages (PUBLIC_PAGES below); static
+// PWA assets (they must be publicly fetchable for install/offline to work); and
+// routes that authenticate themselves:
 //   - the cron endpoints (the snapshot and its catch-up, the nightly backup, the
 //     ECB rates' fetch, the unused-Item check, the receipts' clean-up), via
 //     CRON_SECRET;
@@ -43,25 +41,29 @@ import { isAdminSignIn } from '@/lib/admin-gate';
 // a page gets its Content-Security-Policy. The headers that are the same on
 // every response are set in next.config.js, so they reach the paths excluded
 // here too.
+//
+// A deployment missing a Clerk key answers every request it sees here with a
+// 503 (notSetUp, below), the public pages included.
 export const config = {
   matcher: [
-    '/((?!api/login$|api/demo/sign-in$|api/snapshot$|api/snapshot/catchup$|api/backup$|api/attachments/sweep$|api/fx/fetch$|api/ingest/balance$|api/v1/me$|api/v1/accounts$|api/v1/net-worth$|api/v1/balance-history$|api/v1/transactions$|api/v1/categories$|api/v1/tags$|api/v1/rules$|api/v1/budgets$|api/v1/spending$|api/v1/cash-flow$|api/v1/recurring$|api/v1/goals$|api/v1/shared-expenses$|api/v1/holdings$|api/v1/runway$|api/v1/year-over-year$|api/v1/transactions/(?:[A-Za-z0-9_:-]|%3[Aa])(?:[A-Za-z0-9_.:-]|%3[Aa])*$|api/v1/manual-accounts$|api/v1/manual-accounts/(?:[A-Za-z0-9_:-]|%3[Aa])(?:[A-Za-z0-9_.:-]|%3[Aa])*$|api/v1/manual-accounts/(?:[A-Za-z0-9_:-]|%3[Aa])(?:[A-Za-z0-9_.:-]|%3[Aa])*/balance$|api/v1/categories/(?:[A-Za-z0-9_:-]|%3[Aa])(?:[A-Za-z0-9_.:-]|%3[Aa])*$|api/v1/category-groups$|api/v1/category-groups/(?:[A-Za-z0-9_:-]|%3[Aa])(?:[A-Za-z0-9_.:-]|%3[Aa])*$|api/v1/tags/(?:[A-Za-z0-9_:-]|%3[Aa])(?:[A-Za-z0-9_.:-]|%3[Aa])*$|api/v1/changes$|api/v1/changes/(?:[A-Za-z0-9_:-]|%3[Aa])(?:[A-Za-z0-9_.:-]|%3[Aa])*/undo$|api/mcp$|api/plaid/webhook$|api/plaid/check-items$|api/ops/export$|api/ops/rotate-master$|api/ops/reencrypt$|api/ops/containers$|api/weekly-summary/unsubscribe$|api/ops/container-keys$|api/ops/sign-repair$|_next/static/|_next/image/|favicon.ico$|icon.svg$|apple-icon.png$|manifest.json$|icons/|service-worker.js$).*)',
+    '/((?!api/demo/sign-in$|api/snapshot$|api/snapshot/catchup$|api/backup$|api/attachments/sweep$|api/fx/fetch$|api/ingest/balance$|api/v1/me$|api/v1/accounts$|api/v1/net-worth$|api/v1/balance-history$|api/v1/transactions$|api/v1/categories$|api/v1/tags$|api/v1/rules$|api/v1/budgets$|api/v1/spending$|api/v1/cash-flow$|api/v1/recurring$|api/v1/goals$|api/v1/shared-expenses$|api/v1/holdings$|api/v1/runway$|api/v1/year-over-year$|api/v1/transactions/(?:[A-Za-z0-9_:-]|%3[Aa])(?:[A-Za-z0-9_.:-]|%3[Aa])*$|api/v1/manual-accounts$|api/v1/manual-accounts/(?:[A-Za-z0-9_:-]|%3[Aa])(?:[A-Za-z0-9_.:-]|%3[Aa])*$|api/v1/manual-accounts/(?:[A-Za-z0-9_:-]|%3[Aa])(?:[A-Za-z0-9_.:-]|%3[Aa])*/balance$|api/v1/categories/(?:[A-Za-z0-9_:-]|%3[Aa])(?:[A-Za-z0-9_.:-]|%3[Aa])*$|api/v1/category-groups$|api/v1/category-groups/(?:[A-Za-z0-9_:-]|%3[Aa])(?:[A-Za-z0-9_.:-]|%3[Aa])*$|api/v1/tags/(?:[A-Za-z0-9_:-]|%3[Aa])(?:[A-Za-z0-9_.:-]|%3[Aa])*$|api/v1/changes$|api/v1/changes/(?:[A-Za-z0-9_:-]|%3[Aa])(?:[A-Za-z0-9_.:-]|%3[Aa])*/undo$|api/mcp$|api/plaid/webhook$|api/plaid/check-items$|api/ops/export$|api/ops/rotate-master$|api/ops/reencrypt$|api/ops/containers$|api/weekly-summary/unsubscribe$|api/ops/container-keys$|api/ops/sign-repair$|_next/static/|_next/image/|favicon.ico$|icon.svg$|apple-icon.png$|manifest.json$|icons/|service-worker.js$).*)',
   ],
 };
 
-// Pages anyone may open, signed in or not: the password login, the pages that
-// say how Nya protects data and who can read it (app/security, app/privacy),
-// which people read before deciding to sign up, the developer page
-// (app/developers), which documents the API for whoever writes a program
-// against it, the page that opens a protected download in the browser
-// (app/open-download), which must work after the account it came from is
-// gone, and the page a weekly summary's link opens (app/unsubscribe), which
-// asks before it turns the summary off, signed out, by posting the link's
-// token to the route above. Exact paths.
+// Pages anyone may open, signed in or not, while sign-in is set up (without a
+// Clerk key, the 503 below comes first, and every page's layout needs the
+// keys): the pages that say how Nya protects data and who can read it
+// (app/security, app/privacy), which people read before deciding to sign up,
+// the developer page (app/developers), which documents the API for whoever
+// writes a program against it, the page that opens a protected download in
+// the browser (app/open-download), which must work after the account it came
+// from is gone, and the page a weekly summary's link opens (app/unsubscribe),
+// which asks before it turns the summary off, signed out, by posting the
+// link's token to the route above. Exact paths.
 // None of them reads stored data or has a server action of its own (Clerk's,
 // on every page, only clears a cache cookie); a page that does must never be
 // listed here.
-const PUBLIC_PAGES: ReadonlySet<string> = new Set(['/login', '/security', '/privacy', '/developers', '/open-download', '/unsubscribe']);
+const PUBLIC_PAGES: ReadonlySet<string> = new Set(['/security', '/privacy', '/developers', '/open-download', '/unsubscribe']);
 
 // Request headers a nonce could be read from (by Next.js, and by Clerk for its
 // script tags), and the one that tells the Security page which mode the page
@@ -80,11 +82,6 @@ function returnPath(req: NextRequest): string | null {
   const path = `${pathname}${search}`;
   return path === '/' ? null : path;
 }
-
-// The one place the password login sends someone back to, besides Home: the
-// Connection health card, from a notice email's link. Only a flag is passed,
-// never a path, so the login page can't be made to redirect anywhere else.
-const forConnections = (req: NextRequest) => req.nextUrl.pathname === '/' && req.nextUrl.searchParams.get('view') === 'connections';
 
 // Lets a request through. A page also gets its Content-Security-Policy
 // (lib/security-headers.ts), in the mode the `csp` feature switch sets
@@ -120,7 +117,7 @@ async function pass(req: NextRequest, to?: string): Promise<NextResponse> {
     mode,
     dev: process.env.NODE_ENV === 'development',
     plaidEnv: process.env.PLAID_ENV,
-    clerkPublishableKey: clerkEnabled() ? process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY : undefined,
+    clerkPublishableKey: process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY,
   });
   const header = cspHeaderName(mode);
   headers.set('x-nonce', nonce);
@@ -152,11 +149,13 @@ async function adminPage(req: NextRequest, userId: string | null): Promise<NextR
   return null;
 }
 
-// With Clerk keys set (lib/auth-mode.ts), sign-in is Clerk's: the request needs
-// a Clerk session whose user is on the allowlist. /sign-in and /not-allowed
-// stay reachable, so someone can sign in, or see why they were turned away, and
-// so do the public pages.
-// Built on first use, so a deployment without Clerk never sets it up.
+// Sign-in is Clerk's (lib/auth-mode.ts): the request needs a Clerk session
+// whose user is on the allowlist. /sign-in and /not-allowed stay reachable, so
+// someone can sign in, or see why they were turned away, and so do the public
+// pages.
+// Built on first use, after the keys are checked, so a deployment missing one
+// never starts Clerk's middleware, or the keyless mode it falls back to in
+// development.
 let clerkProxy: NextMiddleware | null = null;
 const makeClerkProxy = (): NextMiddleware => clerkMiddleware(async (auth, req) => {
   const path = req.nextUrl.pathname;
@@ -184,7 +183,36 @@ const makeClerkProxy = (): NextMiddleware => clerkMiddleware(async (auth, req) =
 // whoever asks, so a program never reads it as a token that doesn't work.
 const API_V1 = /^\/api\/v1(\/|$)/;
 
-// Next always passes the event; tests of the password path need not.
+// Without both of Clerk's keys (lib/auth-mode.ts clerkConfigProblem) nobody can
+// sign in, so nothing is let through and nobody is sent to sign in: every
+// request is answered 503, and the log says which key is missing, once per
+// instance. An API call gets JSON, in the shape of this proxy's 401 and 403.
+// Anything else gets this short page: no script, no style, nothing to fetch,
+// and a policy that allows none, since the app's own pages need the keys.
+// Neither names a variable.
+const NOT_SET_UP_PAGE =
+  '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">' +
+  '<meta name="viewport" content="width=device-width, initial-scale=1">' +
+  '<meta name="color-scheme" content="light dark">' +
+  '<title>Sign-in isn’t set up</title></head><body>' +
+  '<p>Nya can’t sign anyone in on this server just now, because its sign-in isn’t set up. If you run this copy of Nya, its log says what is missing.</p>' +
+  '</body></html>';
+
+function notSetUp(req: NextRequest): NextResponse {
+  if (req.nextUrl.pathname.startsWith('/api/')) {
+    return NextResponse.json({ error: 'Sign-in isn’t set up on this server.' }, { status: 503, headers: { 'Cache-Control': 'no-store' } });
+  }
+  return new NextResponse(NOT_SET_UP_PAGE, {
+    status: 503,
+    headers: {
+      'Content-Type': 'text/html; charset=utf-8',
+      'Cache-Control': 'no-store',
+      'Content-Security-Policy': "default-src 'none'",
+    },
+  });
+}
+
+// Next always passes the event; tests need not.
 export async function proxy(req: NextRequest, event?: NextFetchEvent) {
   if (API_V1.test(req.nextUrl.pathname)) {
     return NextResponse.json(
@@ -192,33 +220,11 @@ export async function proxy(req: NextRequest, event?: NextFetchEvent) {
       { status: 404, headers: { 'Cache-Control': 'no-store' } }
     );
   }
-  if (clerkEnabled()) {
-    const res = await (clerkProxy ??= makeClerkProxy())(req, event as NextFetchEvent);
-    return res ?? NextResponse.next();
+  const missing = clerkConfigProblem();
+  if (missing) {
+    reportClerkConfigProblem(missing);
+    return notSetUp(req);
   }
-  return passwordProxy(req);
-}
-
-// A session must be genuine, unexpired, issued under the current password
-// (lib/auth.ts) and not revoked (lib/sessions.ts). The last needs one Redis
-// read, reused for a few seconds per instance; this proxy runs on Node.
-async function passwordProxy(req: NextRequest) {
-  if (PUBLIC_PAGES.has(req.nextUrl.pathname)) return await pass(req);
-
-  const token = req.cookies.get(SESSION_COOKIE_NAME)?.value;
-  const session = await verifySessionToken(token);
-  const valid = session !== null && (await sessionCurrent(session));
-
-  if (!valid) {
-    if (req.nextUrl.pathname.startsWith('/api/')) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-    // The login page goes Home once signed in, or to the Connection health
-    // card when that is where this request was going: nothing else is passed.
-    const login = new URL('/login', req.url);
-    if (forConnections(req)) login.searchParams.set('view', 'connections');
-    return NextResponse.redirect(login);
-  }
-
-  return (await adminPage(req, null)) ?? (await pass(req));
+  const res = await (clerkProxy ??= makeClerkProxy())(req, event as NextFetchEvent);
+  return res ?? NextResponse.next();
 }

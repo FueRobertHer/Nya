@@ -118,7 +118,7 @@ describe('where it is read and written', () => {
     expect(page).toContain('const settings = parseSettings(params, { sharing: clerkEnabled(), account: !clerkEnabled(), admin: !clerkEnabled() });');
     expect(page).toContain('<AppLoading account="clerk" tab={tab} settings={settings} />');
     expect(page).toContain('const settings = parseSettings(params, { sharing: true, account: false, admin });');
-    expect(page.match(/initialTab=\{tab\} initialSettings=\{settings\}/g)?.length).toBe(2);
+    expect(page.match(/initialTab=\{tab\} initialSettings=\{settings\}/g)?.length).toBe(1);
     // Whether the ops routes are open goes to the admin alone.
     expect(page).toContain('adminOps={admin ? await adminOps() : null}');
   });

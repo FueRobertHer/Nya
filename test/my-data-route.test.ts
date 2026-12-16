@@ -14,7 +14,7 @@ const { encodeJsonBlob } = await import('@/lib/blob');
 const { saveManualAccount } = await import('@/lib/manual');
 const { setBudgets } = await import('@/lib/budgets');
 const { ownerContainer } = await import('@/lib/owners');
-const { DOWNLOADS_PER_WINDOW, LOGIN_MAX_FAILURES } = await import('@/lib/rate-limit');
+const { DOWNLOADS_PER_WINDOW, LOGIN_MAX_FAILURES, passwordAttemptsExhausted } = await import('@/lib/rate-limit');
 const route = await import('@/app/api/my-data/route');
 
 const IP = '203.0.113.7';
@@ -64,7 +64,7 @@ afterEach(() => {
 describe('with the shared password', () => {
   // For the tests of the shared password, in password mode (usePasswordMode,
   // test/clerk-mock.ts): its password. The rest run with Clerk, as TEST_USER.
-  const SHARED_PASSWORD = { APP_PASSWORD: 'hunter2', SESSION_SECRET: 'test-session-secret' };
+  const SHARED_PASSWORD = { APP_PASSWORD: 'hunter2' };
   beforeEach(async () => {
     await saveManualAccount(TEST_CTX, manual('manual_mine', 'Piggy bank') as any);
     await setBudgets(TEST_CTX, { Food: 400 });
@@ -99,21 +99,20 @@ describe('with the shared password', () => {
       expect(res.status).toBe(403);
       expect(await res.json()).toMatchObject({ wrong_password: true });
     }
-    // Counted with the login's wrong passwords, per IP.
+    // Counted with every other wrong password, per IP (lib/rate-limit.ts).
     expect(Number(await fake.get(testKey(`ratelimit:login:${IP}`)))).toBe(3);
     // Nothing was downloaded, so no download was counted.
     expect(await fake.get(ctxKey('download-count'))).toBeNull();
   });
 
-  test('after the login’s limit of wrong passwords, even the right one waits', async () => {
+  test('after the limit of wrong passwords, even the right one waits', async () => {
     usePasswordMode();
     Object.assign(process.env, SHARED_PASSWORD);
     for (let i = 0; i < LOGIN_MAX_FAILURES; i++) await post({ format: 'json', password: 'nope' });
     expect((await post({ format: 'json', password: 'hunter2' })).status).toBe(429);
-    // The login sees the same count: this route can't be used to guess faster.
-    const login = await import('@/app/api/login/route');
-    const res = await login.POST(new Request('http://x/api/login', { method: 'POST', headers: { 'x-forwarded-for': IP }, body: JSON.stringify({ password: 'hunter2' }) }));
-    expect(res.status).toBe(429);
+    // The count is the shared one, per IP, that every route asking for the
+    // password checks: this route can't be used to guess faster.
+    expect(await passwordAttemptsExhausted(new Request('http://x', { headers: { 'x-forwarded-for': IP } }))).toBe(true);
   });
 
   test('the right password clears the wrong ones', async () => {

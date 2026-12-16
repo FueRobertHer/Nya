@@ -1,6 +1,19 @@
-// Sent with every response: pages, API routes, static files, and the routes
-// proxy.ts never sees. A page's Content-Security-Policy is added per request by
-// proxy.ts (lib/security-headers.ts), since it carries a nonce.
+// Nya signs in only with Clerk (lib/auth-mode.ts), so `next build` stops here
+// when either of Clerk's keys is missing: a NEXT_PUBLIC_ value is written into
+// the build, so one built without the publishable key could never sign anyone
+// in, and a deploy that fails leaves the last good one serving. Only the build
+// checks: a server started without a key answers every request the proxy
+// sees with a 503 (proxy.ts). Next loads the .env files before it calls nextConfig, and `next
+// typegen` calls it as a build too.
+//
+// /login, the old password page, goes to /sign-in for good (a 308), so old
+// bookmarks and installed apps still arrive. Config redirects run before the
+// proxy, so this one needs no public page and works signed out.
+//
+// The headers below are sent with every response: pages, API routes, static
+// files, and the routes proxy.ts never sees. A page's Content-Security-Policy
+// is added per request by proxy.ts (lib/security-headers.ts), since it carries
+// a nonce.
 //
 // - X-Frame-Options: DENY forbids framing everywhere, whatever CSP_MODE says.
 //   No Content-Security-Policy is sent from here: two headers of that name
@@ -31,8 +44,15 @@ const securityHeaders = [
   { key: 'Cross-Origin-Opener-Policy', value: 'same-origin-allow-popups' },
 ];
 
+const { PHASE_PRODUCTION_BUILD } = require('next/constants');
+
+// The keys lib/auth-mode.ts clerkConfigProblem checks, named again here: this
+// file is plain CommonJS, loaded before anything is compiled, so it can't
+// import that one (test/clerk-proxy.test.ts holds the two lists together).
+const CLERK_KEYS = ['NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY', 'CLERK_SECRET_KEY'];
+
 /** @type {import('next').NextConfig} */
-const nextConfig = {
+const config = {
   experimental: {
     // Next's default TypeScript integration loads the legacy JS Compiler API
     // (lib/typescript.js), which the native TypeScript 7 package no longer
@@ -44,6 +64,25 @@ const nextConfig = {
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];
   },
+  async redirects() {
+    return [{ source: '/login', destination: '/sign-in', permanent: true }];
+  },
 };
+
+/**
+ * The config, for the phase Next loads it in (next/constants).
+ * @param {string} phase
+ * @returns {import('next').NextConfig}
+ */
+function nextConfig(phase) {
+  if (phase === PHASE_PRODUCTION_BUILD) {
+    const missing = CLERK_KEYS.filter((name) => !process.env[name]);
+    if (missing.length > 0) {
+      const names = missing.length === 1 ? `${missing[0]} is` : `${missing.join(' and ')} are`;
+      throw new Error(`Nya signs in only with Clerk, and ${names} not set, so it can't be built. Set both of Clerk's keys and build again (docs/authentication.md).`);
+    }
+  }
+  return config;
+}
 
 module.exports = nextConfig;

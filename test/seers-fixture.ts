@@ -91,7 +91,6 @@ export async function seedEveryKind(
     k('invtxns:item_broker'),
     await encodeJsonBlob(ctx, { schema_version: 1, txns: {}, securities: {}, accounts: {}, coverage: {}, synced_at: at, verified_at: at })
   );
-  await fake.set(k('sessions:epoch'), '1');
 
   // ---- Categories, budgets by month and the rest of the budgets.
   const budgets = ok('budgets', await route('budgets', 'GET'));

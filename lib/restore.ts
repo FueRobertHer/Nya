@@ -86,13 +86,12 @@ const HSET_CHUNK_CHARS = 512 * 1024;
 const MIN_RESTORED_TTL = 60;
 
 /** Never deleted by an overwrite: they belong to the running environment, not to
- *  the data being restored. Login rate-limit counters; a container's session
- *  epoch (lowering it would bring back revoked sessions); the snapshot cron's log
+ *  the data being restored. Login rate-limit counters; the snapshot cron's log
  *  and lock; the nightly jobs' run log (lib/backup.ts startRun), which says what
  *  ran here, the restore's own nights included; and the data move's record, lock
  *  and retirement (restoring over them would let a later move misjudge what it
  *  copied). Judged inside containers too. */
-const PRESERVED_PREFIXES = ['ratelimit:', 'sessions:', 'snapshot:', 'backups:runs', 'move:'];
+const PRESERVED_PREFIXES = ['ratelimit:', 'snapshot:', 'backups:runs', 'move:'];
 
 /** Preserved too: the refetched public data (lib/export.ts REFETCHED_PREFIXES,
  *  the ECB's exchange rates), which describes the world, not the data being
@@ -511,7 +510,8 @@ async function keysUnderPrefix(client: RestoreClient): Promise<string[]> {
 
 /**
  * Keys that make the target count as holding data. Rate-limit counters and
- * session epochs do not: they are not data, and a restore leaves them alone.
+ * the rest a restore preserves (isPreserved) do not: they are not data, and a
+ * restore leaves them alone.
  */
 export async function targetKeys(client: RestoreClient): Promise<string[]> {
   const prefix = envPrefix();

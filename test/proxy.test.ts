@@ -1,8 +1,7 @@
 import { describe, expect, test, beforeEach, afterEach, mock } from 'bun:test';
-import { readFileSync } from 'node:fs';
 import { NextRequest } from 'next/server';
 import { FakeRedis, storageMock } from './fake-redis';
-import { clerk, usePasswordMode } from './clerk-mock';
+import { clerk } from './clerk-mock';
 
 // The proxy reads the CSP mode through its copy of the feature switches
 // (lib/flag-read.ts) when CSP_MODE is unset: from this file's own store,
@@ -18,7 +17,7 @@ const gated = (path: string) => new RegExp(`^${config.matcher[0]}$`).test(path);
 
 describe('the session gate', () => {
   test('skips exactly the routes that authenticate themselves', () => {
-    for (const path of ['/api/snapshot', '/api/snapshot/catchup', '/api/backup', '/api/ingest/balance', '/api/v1/accounts', '/api/v1/transactions', '/api/plaid/webhook', '/api/plaid/check-items', '/api/ops/export', '/api/ops/rotate-master', '/api/ops/container-keys', '/api/ops/sign-repair', '/api/login', '/api/weekly-summary/unsubscribe']) {
+    for (const path of ['/api/snapshot', '/api/snapshot/catchup', '/api/backup', '/api/ingest/balance', '/api/v1/accounts', '/api/v1/transactions', '/api/plaid/webhook', '/api/plaid/check-items', '/api/ops/export', '/api/ops/rotate-master', '/api/ops/container-keys', '/api/ops/sign-repair', '/api/weekly-summary/unsubscribe']) {
       expect(gated(path)).toBe(false);
     }
   });
@@ -30,13 +29,14 @@ describe('the session gate', () => {
   });
 
   test('covers ordinary routes and pages', () => {
-    for (const path of ['/api/budgets', '/api/net-worth', '/', '/settings']) expect(gated(path)).toBe(true);
+    // The password login's route is gone, and so is its way past.
+    for (const path of ['/api/budgets', '/api/net-worth', '/', '/settings', '/api/login']) expect(gated(path)).toBe(true);
   });
 
   // They are let through inside (below), but still pass through the proxy:
   // that is what gives a page its Content-Security-Policy.
   test('covers the public pages too', () => {
-    for (const path of ['/login', '/security', '/privacy', '/developers', '/open-download', '/unsubscribe']) expect(gated(path)).toBe(true);
+    for (const path of ['/security', '/privacy', '/developers', '/open-download', '/unsubscribe']) expect(gated(path)).toBe(true);
   });
 });
 
@@ -129,8 +129,7 @@ describe('the matcher, as Next compiles it', () => {
 });
 
 // Signed out with Clerk, the app's sign-in: what a request without a session
-// gets. The shared password's own way back to the login is the one test in
-// password mode (usePasswordMode, test/clerk-mock.ts).
+// gets. Without Clerk's keys, see test/clerk-proxy.test.ts.
 describe('without a session', () => {
   const saved = { ...process.env };
   beforeEach(() => {
@@ -142,8 +141,8 @@ describe('without a session', () => {
   });
   const call = (path: string, init?: ConstructorParameters<typeof NextRequest>[1]) => proxy(new NextRequest(`https://nya.test${path}`, init));
 
-  test('the login, security, privacy, developer, protected-download and unsubscribe pages open, with their policy', async () => {
-    for (const path of ['/login', '/security', '/privacy', '/developers', '/open-download', '/unsubscribe']) {
+  test('the security, privacy, developer, protected-download and unsubscribe pages open, with their policy', async () => {
+    for (const path of ['/security', '/privacy', '/developers', '/open-download', '/unsubscribe']) {
       const res = await call(path);
       expect(res.status).toBe(200);
       expect(res.headers.get('location')).toBeNull();
@@ -177,29 +176,15 @@ describe('without a session', () => {
     for (const path of ['/api/attachments', '/api/attachments/sweep/x', '/api/attachments/sweeps', `/api/attachments/${id}/file`]) expect([path, gated(path)]).toEqual([path, true]);
   });
 
+  // /login among them: the old password page, which next.config.js sends on to
+  // /sign-in before the proxy runs, is no page the proxy opens.
   test('only those exact paths', async () => {
-    for (const path of ['/security/x', '/privacy2', '/securityx', '/login/x', '/developers/x', '/developer', '/open-download/x', '/open', '/unsubscribe/x', '/unsubscribes', '/']) {
+    for (const path of ['/security/x', '/privacy2', '/securityx', '/login', '/login/x', '/developers/x', '/developer', '/open-download/x', '/open', '/unsubscribe/x', '/unsubscribes', '/']) {
       // Sent to sign in, with the way back (proxy.ts returnPath), which Home doesn't need.
       const back = path === '/' ? '' : `?redirect_url=${encodeURIComponent(path)}`;
       expect((await call(path)).headers.get('location')).toBe(`https://nya.test/sign-in${back}`);
     }
     expect((await call('/api/security')).status).toBe(401);
-  });
-
-  // Review should-fix 1: a notice email's link (lib/connection-notices.ts),
-  // opened while logged out, still ends on the Connection health card.
-  test('the link from a notice email comes back to the Connection health card once logged in; nothing else is passed', async () => {
-    usePasswordMode();
-    expect((await call('/?view=connections')).headers.get('location')).toBe('https://nya.test/login?view=connections');
-    expect((await call('/?view=connections&utm_source=email')).headers.get('location')).toBe('https://nya.test/login?view=connections');
-    for (const path of ['/?view=other', '/?next=https://evil.example', '/settings?view=connections', '//evil.example/?view=connections']) {
-      expect([path, (await call(path)).headers.get('location')]).toEqual([path, 'https://nya.test/login']);
-    }
-    // The login page reads only that flag, and goes to the card or Home.
-    const page = readFileSync(new URL('../app/login/page.tsx', import.meta.url), 'utf8');
-    expect(page).toContain("get('view') === 'connections' ? CONNECTIONS_PATH : '/'");
-    expect(page).toContain('router.push(afterLogin());');
-    expect(page).not.toMatch(/router\.push\((?!afterLogin\(\))/);
   });
 
   test('the policy carries a nonce made here, passed on to the page', async () => {

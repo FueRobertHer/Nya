@@ -105,8 +105,4 @@ describe('the pages someone meets first', () => {
     expect(page).toContain('await loadedScenarios(demos)');
     expect(page).toContain('<DemoSignIn demos={demos} loaded={loaded} ');
   });
-
-  test('the password login says the same line', () => {
-    expect(source('app/login/page.tsx')).toContain('{TAGLINE} Enter your password to continue.');
-  });
 });

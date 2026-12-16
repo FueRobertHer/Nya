@@ -1,8 +1,11 @@
 // lib/auth-mode.ts
 //
-// Which sign-in the app uses. Clerk (managed accounts, the start of #44) when
-// both of its keys are set; otherwise the shared password (lib/auth.ts),
-// unchanged. Turning Clerk on or off is a change of environment, not of code.
+// Signing in is Clerk's (managed accounts, the start of #44), and both of its
+// keys are required. A deployment missing either signs no one in: `next build`
+// stops (next.config.js), the proxy answers every request it sees with a 503
+// (proxy.ts), and an API token is answered `unavailable` (lib/api-tokens.ts).
+// clerkConfigProblem says which key is missing. clerkEnabled, true when
+// neither is, stays for the password mode's last branches until they go.
 //
 // Who may sign in is the `sign-in` feature switch (lib/flags.ts). While
 // CLERK_ALLOWED_USER_IDS is set, only people on it get in, as always. It is
@@ -32,8 +35,42 @@ import { isDemoUser } from './demo';
 import { signInVariable } from './flags';
 import { signInFromStore } from './flag-read';
 
+/** A Clerk key the app can't run without. next.config.js names the same two. */
+export type ClerkKey = 'NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY' | 'CLERK_SECRET_KEY';
+
+/**
+ * The Clerk keys that are unset or empty (a key of only blanks counts as
+ * set), or null when both are set. Each is read by its own name, never as
+ * process.env[name]: Next writes a NEXT_PUBLIC_ value into the build only
+ * where it is read by name, so this check sees the publishable key the page
+ * policy and Clerk's own scripts were built with.
+ */
+export function clerkConfigProblem(): readonly ClerkKey[] | null {
+  const missing: ClerkKey[] = [];
+  if (!process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY) missing.push('NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY');
+  if (!process.env.CLERK_SECRET_KEY) missing.push('CLERK_SECRET_KEY');
+  return missing.length > 0 ? missing : null;
+}
+
 export function clerkEnabled(): boolean {
-  return !!process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY && !!process.env.CLERK_SECRET_KEY;
+  return clerkConfigProblem() === null;
+}
+
+// Each set of missing keys this instance has logged: a deployment missing one
+// is answered 503 on every request, and says why once, not on each.
+const reported = new Set<string>();
+
+/** Logs which Clerk keys are missing, once per instance for each set. */
+export function reportClerkConfigProblem(missing: readonly ClerkKey[]): void {
+  const names = missing.length === 1 ? `${missing[0]} is` : `${missing.slice(0, -1).join(', ')} and ${missing[missing.length - 1]} are`;
+  if (reported.has(names)) return;
+  reported.add(names);
+  console.error(`Sign-in isn't set up: ${names} not set, so every request is answered 503 until it is (docs/authentication.md).`);
+}
+
+/** For tests: the next report logs again. */
+export function forgetClerkConfigReport(): void {
+  reported.clear();
 }
 
 export const EMAILS_REUSE_MS = 60_000;

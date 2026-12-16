@@ -12,8 +12,9 @@
 // procedure.
 //
 // The Upstash credentials come from .env.local (`vercel env pull .env.local`),
-// which Bun loads on its own. The container is this deployment's, by the rule
-// sessions use: CONTAINER_ID, or the only active container.
+// which Bun loads on its own. The container is this deployment's, by
+// lib/deployment.ts's rule: CONTAINER_ID, or the primary container, or with no
+// primary, the only active one.
 //
 // Flags:
 //   --target <name>        required; must match REDIS_PREFIX

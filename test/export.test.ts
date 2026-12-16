@@ -37,8 +37,6 @@ describe('the archive', () => {
         'c:*:ratelimit:*',
         'invtxns-lock:*',
         'c:*:invtxns-lock:*',
-        'sessions:*',
-        'c:*:sessions:*',
         'snapshot:*',
         'c:*:snapshot:*',
         'move:*',

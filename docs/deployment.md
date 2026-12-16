@@ -41,8 +41,7 @@ Eight of these are a feature switch's variable (`OPS_ENABLED`, `PLAID_BROKERAGE_
 | `PLAID_ENV` | yes | `sandbox` to start; `production` for real banks. |
 | `PLAID_ENCRYPTION_KEY` | yes | Encrypts Plaid access tokens and any data written before data keys existed. See [operations.md](operations.md#encryption-keys). |
 | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | yes | Set by the Upstash integration. |
-| `APP_PASSWORD` | yes, without Clerk | The password you open the app with. |
-| `SESSION_SECRET` | yes, without Clerk | Signs session cookies. |
+| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` | yes | Sign-in, from Clerk's API keys page: the production instance's on Production, a development instance's on Preview and Development. Without either, `next build` stops with an error, and a running server answers 503. Mark the secret key Sensitive. See [authentication.md](authentication.md#signing-in-with-clerk). |
 | `CRON_SECRET` | yes | Authenticates the crons; Vercel sends it automatically. |
 | `MASTER_KEY` | recommended | Envelope encryption master key. Save it in a password manager first. |
 | `INGEST_SECRET` | optional | Authenticates scripted balance pushes to manual accounts. Unset keeps `/api/ingest/balance` closed. |
@@ -59,7 +58,7 @@ Eight of these are a feature switch's variable (`OPS_ENABLED`, `PLAID_BROKERAGE_
 | `LUNCHFLOW_ENABLED` | optional | The `lunchflow` feature switch's variable ([operations.md](operations.md#feature-switches)). `1` offers **Connect with Lunch Flow** beside **Connect with SimpleFIN**. Off by default, and turned on only once Lunch Flow has confirmed in writing that people may use their own key in this app; never roll back past this release after. Turning it off again stops new connections only. See [Bring your own sync](#bring-your-own-sync). |
 | `API_WRITES_ENABLED` | optional | The `api-writes` feature switch's variable ([operations.md](operations.md#feature-switches)). `1` lets a person make API tokens that update manual accounts' balances or make changes (manual accounts and their transactions, categories and tags) ([features.md](features.md#writing-through-a-token)). Off by default: every token reads only, as before. The developer, privacy and security pages describe writing as offered where it is turned on, whatever this says, since a switch can be on for some accounts and not others. Read when each request is served, but set in the deployment's environment, so a change takes a redeploy. Turned on only after the release that has it has run for a while; how to roll back is in [operations.md](operations.md#letting-api-tokens-write-and-rolling-back). |
 | `MAX_TXN_BLOB_CHARS` | optional | Ceiling on one institution's stored transactions (default 8,388,608 characters). See [architecture.md](architecture.md#storage-and-encryption). |
-| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`, `CLERK_ALLOWED_USER_IDS` | optional | Sign in with Clerk instead of the shared password. `CLERK_ALLOWED_USER_IDS` is the `sign-in` feature switch's variable ([operations.md](operations.md#feature-switches)). See [authentication.md](authentication.md). |
+| `CLERK_ALLOWED_USER_IDS` | optional | Who may sign in, by Clerk user id or email: the `sign-in` feature switch's variable ([operations.md](operations.md#feature-switches)). Needed for the first sign-in on a new environment. Keep your own id in it: it is the way back in ([authentication.md](authentication.md#getting-back-in)). |
 | `CSP_MODE` | optional | The `csp` feature switch's variable ([operations.md](operations.md#feature-switches)). How pages send their Content-Security-Policy: `report-only` (the default), `enforce` or `off`. See [Security headers](#security-headers-and-the-content-security-policy). |
 | `CONTAINER_ID` | optional | Which container this deployment serves. See [operations.md](operations.md#containers). |
 | `REDIS_PREFIX` | optional | Overrides the key namespace (defaults to the Vercel environment name, or `dev` locally). |
@@ -67,6 +66,8 @@ Eight of these are a feature switch's variable (`OPS_ENABLED`, `PLAID_BROKERAGE_
 | `RESEND_API_KEY`, `MAIL_FROM` | optional | Email notices about bank connections that need you, and about each download of someone's data, new API token, restore, undo or emptying of an account, and the weekly summary for those who turn it on, sent through Resend. Both set turns them on; without them nothing is sent and the log says so once. See [Email notices](#email-notices). |
 | `NOTIFY_EMAIL` | optional | With the shared password, where those notices go (one address, or a few separated by commas). Without it nothing is sent, and `/privacy` and `/security` name no email service. Ignored with Clerk, where each account's notices go to its own verified address. |
 | `APP_URL` | optional | The app's public `https` address, for the link in a notice email (`http://localhost:3000` works locally). Unset, the email says to open Nya without a link, and no weekly summary goes: each must carry its link to turn it off. |
+
+`APP_PASSWORD` and `SESSION_SECRET` are no longer used: Nya signs in only with Clerk. Delete them from the host once you won't roll back past this release.
 
 ## 4. Scheduled jobs
 
@@ -96,7 +97,7 @@ bun run dev
 
 Why `localhost` and not `127.0.0.1`: Next.js renames any loopback address in a proxy's `req.url` to `localhost`, while its router keeps the `-H` address as its own origin. Clerk's proxy turns every request it lets through into a rewrite to `req.url`, so under `-H 127.0.0.1` that rewrite named another origin, Next.js proxied it to `http://localhost:3000`, which reached `::1` where nothing listened, and every page waited 30 seconds and failed with a 500. With `-H localhost` the two origins match. Any other loopback address (`127.0.0.1`, `::1`) brings the failure back.
 
-Open <http://localhost:3000>; you are redirected to `/login` first. Logging in with the shared password needs a container to exist; see [operations.md](operations.md#containers) for creating one and setting `CONTAINER_ID` in `.env.local`.
+Open <http://localhost:3000>; you are sent to `/sign-in` first. The dev server needs a Clerk development instance's two keys (`vercel env pull` brings Development's), and the app needs a container to exist: see [operations.md](operations.md#containers) for creating one. The first time, "Not allowed yet" shows your user id for `CLERK_ALLOWED_USER_IDS`.
 
 Two checks worth running before you push:
 
@@ -106,7 +107,7 @@ bun run typecheck && bun run test
 
 The tests need no Plaid keys and no network: storage and the Plaid client are faked. A few tests exercise the Lua scripts against a real Redis; they are skipped locally when none is available and fail under CI rather than pass unseen (CI installs one).
 
-Next.js is pinned to a canary build (see `package.json`) and `next.config.js` enables `experimental.useTypeScriptCli`, so `next build` and `next dev` use the local native `tsc` (TypeScript 7). `proxy.ts` is the auth gate (Next's renamed middleware convention); `lib/auth.ts` uses the Web Crypto API so the same code runs in the proxy, Bun and Node.
+Next.js is pinned to a canary build (see `package.json`) and `next.config.js` enables `experimental.useTypeScriptCli`, so `next build` and `next dev` use the local native `tsc` (TypeScript 7). `proxy.ts` is the sign-in gate (Next's renamed middleware convention). `next.config.js` exports a function of the build phase and refuses a production build without both Clerk keys; `next typegen` loads it the same way. `next build` and `next typegen` read `.env.local` and `.env.production.local`, never `.env.development.local`, so a local build needs the two keys in `.env.local` (a development instance's test keys work). A local `.next` folder made before the password sign-in was removed still names its deleted pages, which breaks `bun run typecheck`: delete the folder and build again.
 
 ## 6. Deploy
 
@@ -255,15 +256,15 @@ A `?_vercel_share=` query parameter on the URL carries visitors through Deployme
 Preview is a public demo, so nothing about it is shared with production:
 
 - **Its own Upstash database**, connected to **Preview** only (Storage, Create Database, then pick the Preview scope). The integration attaches its connection variables to every environment by default, so this has to be set deliberately, otherwise preview reads production's data.
-- **Its own `APP_PASSWORD`, `SESSION_SECRET` and `PLAID_ENCRYPTION_KEY`**, added under Settings > Environment Variables with the **Preview** box ticked. The encryption key must match whatever encrypted the tokens in the database it reads (`lib/crypto.ts`), so a fresh database takes a fresh key. If you use a `MASTER_KEY`, give Preview its own or scope yours to Production only.
+- **Clerk keys from a development instance, never production's, and its own `PLAID_ENCRYPTION_KEY`**, added under Settings > Environment Variables with the **Preview** box ticked. The encryption key must match whatever encrypted the tokens in the database it reads (`lib/crypto.ts`), so a fresh database takes a fresh key. If you use a `MASTER_KEY`, give Preview its own or scope yours to Production only.
 - **`PLAID_ENV=sandbox`**, so linked accounts are Plaid's fake ones.
 - **Its own container**: create it as described in [operations.md](operations.md#containers), in the preview environment.
 
-Nothing here is inherited from production. A preview with no variables set builds fine and then fails at runtime.
+Nothing here is inherited from production. A preview without the Clerk keys doesn't build; one with them but nothing else builds, then fails at runtime.
 
 ### Demo access
 
-Visitors get in without credentials through the two demo accounts, **Alex** and **Sam**: one-click buttons on the Clerk sign-in page, on Plaid's sandbox, on every environment but Production. They are the only one-click sign-in; the shared-password login always asks for the password. See [authentication.md](authentication.md#demo-accounts).
+Visitors get in without credentials through the two demo accounts, **Alex** and **Sam**: one-click buttons on the Clerk sign-in page, on Plaid's sandbox, on every environment but Production. They are the only one-click sign-in. See [authentication.md](authentication.md#demo-accounts).
 
 To give one a year of realistic data (several banks, a card, investments, loans, budgets, goals and a Plan), sign in as it and use the Demo data card in Settings, which replaces whatever it holds with the scenario chosen; `scripts/seed-demo.ts` does the same from a terminal. Neither works on Production. See [authentication.md](authentication.md#resetting-the-demo-accounts).
 

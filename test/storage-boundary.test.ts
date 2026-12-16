@@ -36,7 +36,7 @@ const IMPLEMENTATION = ['lib/storage.ts', 'lib/repo.ts'];
  * this test fails until it does. Never add a file to it; build on lib/repo.ts.
  *
  * One entry moved without growing the list: the login's wrong-password limiter
- * left app/api/login/route.ts for lib/rate-limit.ts, unchanged (same key, same
+ * left the password login's route (since removed) for lib/rate-limit.ts, unchanged (same key, same
  * commands; it has since counted with its expiry in one script), so the data
  * download's password check shares it. It is
  * environment-wide (it counts by address before any container is known), which
@@ -68,7 +68,6 @@ const LEGACY = [
   'lib/rate-limit.ts',
   'lib/reencrypt.ts',
   'lib/renames.ts',
-  'lib/sessions.ts',
   'lib/sharing.ts',
   'lib/snapshot-job.ts',
   'lib/stored-json.ts',
@@ -125,7 +124,6 @@ const FROZEN_PREFIXES = [
   'invtxns:',
   'move:',
   'ratelimit:',
-  'sessions:',
   'snapshot:',
   'txns-blocked:',
   'txns-unsaved:',
@@ -141,7 +139,7 @@ const FROZEN_PREFIXES = [
  * new name, so each name is frozen with its files. A store declared through
  * the seam builds its key in lib/repo.ts from its declared name, so it never
  * adds one. Like LEGACY, this only shrinks. "ratelimit:login:x" moved with
- * the login's limiter from app/api/login/route.ts to lib/rate-limit.ts (see
+ * the login's limiter from the password login's route to lib/rate-limit.ts (see
  * LEGACY): a move, not a new name. The one name added since,
  * "ratelimit:api:x", was approved with the API's review: a limit per address
  * on tokens that don't work, counted before any container is known, which the
@@ -218,8 +216,6 @@ const FROZEN_KEY_NAMES = [
   'ratelimit:api:x in lib/rate-limit.ts',
   'ratelimit:demo:x in app/api/demo/sign-in/route.ts',
   'ratelimit:login:x in lib/rate-limit.ts',
-  'sessions:epoch in lib/sessions.ts',
-  'sessions:legacy-cutoff in lib/sessions.ts',
   'snapshot:item-usage in lib/item-usage.ts',
   'snapshot:lock in lib/snapshot-job.ts',
   'snapshot:runs in lib/snapshot-job.ts',

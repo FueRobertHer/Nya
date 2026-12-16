@@ -1,7 +1,6 @@
 import { redirect } from 'next/navigation';
 import { auth } from '@clerk/nextjs/server';
 import { SignOutButton } from '@clerk/nextjs';
-import { clerkEnabled } from '@/lib/auth-mode';
 import { Brand } from '@/components/Brand';
 
 // A signed-in Clerk account that isn't on CLERK_ALLOWED_USER_IDS. Its own id
@@ -9,7 +8,6 @@ import { Brand } from '@/components/Brand';
 // as the sign-in page is, from the top: the name, then one card as wide as
 // the sign-in form, its words at the body size.
 export default async function NotAllowedPage() {
-  if (!clerkEnabled()) redirect('/login');
   const { userId } = await auth();
   if (!userId) redirect('/sign-in');
   return (
