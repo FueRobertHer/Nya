@@ -114,12 +114,15 @@ describe('API tokens that don’t work, counted by address (lib/api-http.ts)', (
     fake.failNext('expire');
     await countTokenFailure(req);
     expect([await fake.get(key), fake.ttls.get(key)]).toEqual([1, API_AUTH_WINDOW_SECONDS]);
-    // Later counts keep the window's end.
+    // Later checks and counts keep the window's end.
     fake.ttls.set(key, 120);
+    expect(await tokenFailuresExhausted(req)).toBe(false);
     await countTokenFailure(req);
     expect([await fake.get(key), fake.ttls.get(key)]).toEqual([2, 120]);
     // Under a second left (TTL answers 0): that window is still running.
     fake.ttls.set(key, 0);
+    expect(await tokenFailuresExhausted(req)).toBe(false);
+    expect(fake.ttls.get(key)).toBe(0);
     await countTokenFailure(req);
     expect(fake.ttls.get(key)).toBe(0);
   });
@@ -156,7 +159,7 @@ describe('API tokens that don’t work, counted by address (lib/api-http.ts)', (
 // (COUNT_IN_WINDOW, READ_IN_WINDOW in lib/rate-limit.ts), and demo sign-ins
 // with the first, so their edge cases are checked on the API's key.
 const hasRedis = Bun.which('redis-server') !== null;
-describe.skipIf(!hasRedis && !process.env.CI)('counting by address, on a real Redis', () => {
+describe.skipIf(!hasRedis && !process.env.CI)('tokens and links that don’t work, counted by address on a real Redis', () => {
   let real: RealRedis | null = null;
   let upstash: ReturnType<typeof upstashOn>;
   const send = (command: string, args: string[]) => real!.client.send(command, args);
@@ -204,6 +207,7 @@ describe.skipIf(!hasRedis && !process.env.CI)('counting by address, on a real Re
     // A window part way through keeps its end.
     await send('EXPIRE', [key, '100']);
     for (let i = 1; i < API_AUTH_MAX_FAILURES; i++) await countTokenFailure(req);
+    expect(upstash.sent).toEqual(Array(API_AUTH_MAX_FAILURES).fill('eval'));
     expect(await send('GET', [key])).toBe(String(API_AUTH_MAX_FAILURES));
     expect(Number(await send('TTL', [key]))).toBeLessThanOrEqual(100);
     expect(await tokenFailuresExhausted(req)).toBe(true);

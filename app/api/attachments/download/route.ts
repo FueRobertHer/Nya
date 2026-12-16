@@ -37,8 +37,8 @@ import { makePlan, planDigest, planToken, readPlanToken, servePlan, setToken, se
 //                     token (X-Nya-Set), and the other volumes of the plan
 //                     that present it count nothing more (D7), each answer
 //                     renewing it for an hour. The fresh sign-in is asked for
-//                     every volume: with Clerk, a long set may ask again after
-//                     ten minutes.
+//                     every volume, so a long set may ask again after ten
+//                     minutes.
 
 // A volume of about 50 MB over a slow connection.
 export const maxDuration = 300;

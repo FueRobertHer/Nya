@@ -89,10 +89,10 @@ const MIN_RESTORED_TTL = 60;
 /** Never deleted by an overwrite: they belong to the running environment, not to
  *  the data being restored. The rate-limit counters by address (demo sign-ins,
  *  and API tokens and weekly-summary links that don't work); the daily
- *  snapshot's records; the nightly jobs' run log (lib/backup.ts startRun),
- *  which says what ran here, the restore's own nights included; and the data
- *  move's record, lock and retirement (restoring over them would let a later
- *  move misjudge what it copied). Judged inside containers too. */
+ *  snapshot's records and lock; the nightly jobs' run log (lib/backup.ts
+ *  startRun), which says what ran here, the restore's own nights included; and
+ *  the data move's record, lock and retirement (restoring over them would let a
+ *  later move misjudge what it copied). Judged inside containers too. */
 const PRESERVED_PREFIXES = ['ratelimit:', 'snapshot:', 'backups:runs', 'move:'];
 
 /** Preserved too: the refetched public data (lib/export.ts REFETCHED_PREFIXES,

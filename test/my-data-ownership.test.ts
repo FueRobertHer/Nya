@@ -649,8 +649,8 @@ describe('only the person’s own data', () => {
 
 describe('an email each time', () => {
   /** Mail set up, and Resend's API answered here: each message as it was
-   *  sent. Whom to write to is each test's own: the owner's verified address
-   *  with Clerk (ownerEmailed). */
+   *  sent. Whom to write to is each test's own (ownerEmailed: the owner's
+   *  verified address). */
   function mailOn(answer: () => Response | Promise<Response> = () => Response.json({ id: 'email_1' })) {
     process.env.RESEND_API_KEY = 're_test';
     process.env.MAIL_FROM = 'Nya <alerts@example.com>';
