@@ -1545,8 +1545,11 @@ export async function forgetAccountBalances(
   const legacyFirst = await redis().get<string>(ACCOUNTS_EST_FLAT_LEGACY(ctx));
   // Every map decrypted before any is rewritten: one that can't be read for
   // now stops it here, with nothing changed, rather than half way through.
-  for (const [, entries] of all) for (const [, blob] of entries) await decryptOnce(blob);
-  if (legacyFirst) await decryptOnce(legacyFirst);
+  // Together, not a day at a time (restoreHistoryDays says why), and each
+  // distinct value once, as decryptOnce's cache would have it.
+  const blobs = new Set(all.flatMap(([, entries]) => entries.map(([, blob]) => blob)));
+  if (legacyFirst) blobs.add(legacyFirst);
+  await Promise.all([...blobs].map((blob) => decryptOnce(blob)));
   for (const [key, entries] of all) {
     for (let i = 0; i < entries.length; i += FORGET_BATCH) {
       await Promise.all(entries.slice(i, i + FORGET_BATCH).map(([date, blob]) => scrub(key, date, blob)));

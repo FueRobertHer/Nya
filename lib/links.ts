@@ -31,7 +31,7 @@
 
 import { redis, kc, getItems } from './storage';
 import type { Ctx } from './containers';
-import { encrypt, decrypt } from './crypto';
+import { encrypt, encryptFields, decrypt } from './crypto';
 import { isManualId } from './manual';
 import { measuredAccountHistoryKeys, forgetAccountBalances, foldHiddenAccount, dropFoldProgress } from './history';
 import { forgetAccountHoldings, forgetRecentHoldings } from './holdings-history';
@@ -1196,17 +1196,13 @@ export function hiddenForClient(hidden: HiddenMap, links: Map<string, Link>): Hi
  *  it (its days its own, never restarted), checked by the restore. */
 export async function restoreDirectoryEntries(ctx: Ctx, entries: readonly (readonly [string, DirectoryEntry])[]): Promise<void> {
   if (entries.length === 0) return;
-  const fields: Record<string, string> = {};
-  for (const [id, entry] of entries) fields[id] = await encrypt(ctx, JSON.stringify(entry));
-  await redis().hset(directoryKey(ctx), fields);
+  await redis().hset(directoryKey(ctx), await encryptFields(ctx, entries, (entry) => JSON.stringify(entry)));
 }
 
 /** Links as a restore brings them back, each with its own time and evidence. */
 export async function restoreLinks(ctx: Ctx, links: readonly (readonly [string, Link])[]): Promise<void> {
   if (links.length === 0) return;
-  const fields: Record<string, string> = {};
-  for (const [old, link] of links) fields[old] = await encrypt(ctx, JSON.stringify(link));
-  await redis().hset(linksKey(ctx), fields);
+  await redis().hset(linksKey(ctx), await encryptFields(ctx, links, (link) => JSON.stringify(link)));
 }
 
 /** Declined offers as a restore brings them back ("<old>><new>", or
