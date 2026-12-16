@@ -27,7 +27,7 @@ mock.module('@/lib/plaid', () => ({
 
 const { encrypt } = await import('@/lib/crypto');
 const { saveItem } = await import('@/lib/storage');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const netWorthRoute = await import('@/app/api/net-worth/route');
 const lifecycleRoute = await import('@/app/api/account-lifecycle/route');
 const { snapshotData } = await import('@/lib/snapshot-job');
@@ -112,7 +112,7 @@ async function importedRow(account_id: string, date: string) {
 beforeEach(async () => {
   setSystemTime();
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   await registerTestContainer(fake);
   await saveItem(ctx, { item_id: 'item_ally', institution_name: 'Ally', encrypted_access_token: await encrypt(TEST_CTX, 'tok') });
 });

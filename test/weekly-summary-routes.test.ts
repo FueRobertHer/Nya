@@ -27,7 +27,7 @@ const { linkToken, linkExpiry, parseLinkToken, LINK_DAYS, OFF_MESSAGE, REFUSED_M
 const { sendNow } = await import('@/lib/weekly-summary/send-now');
 const { sendWeeklySummaries } = await import('@/lib/weekly-summary/job');
 const { noticeRecipients } = await import('@/lib/notice-recipients');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { forgetMailOffLogged } = await import('@/lib/mail');
 const { API_AUTH_MAX_FAILURES } = await import('@/lib/rate-limit');
 const { config, proxy } = await import('@/proxy');
@@ -46,7 +46,7 @@ const saved = { ...process.env };
 const quiet = { log: console.log, error: console.error, warn: console.warn };
 beforeEach(async () => {
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   forgetMailOffLogged();
   process.env.RESEND_API_KEY = 're_test_key';
   process.env.MAIL_FROM = 'Nya <alerts@example.com>';

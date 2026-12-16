@@ -19,7 +19,7 @@ mock.module('@/lib/storage', () => storageMock(fake));
 afterEach(() => expect(unscopedDataKeys(fake)).toEqual([]));
 
 const { ctx, daysAgo, seedPerson } = await import('./api-fixture');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { markEnded, recordAssumedClosures } = await import('@/lib/lifecycle');
 const { addUserNote } = await import('@/lib/timeline-notes');
 const { linkAccounts } = await import('@/lib/links');
@@ -34,7 +34,7 @@ const WALLET = { type: 'depository', label: { name: 'Wallet', institution: 'Cash
 
 beforeEach(async () => {
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   await registerTestContainer(fake);
   await seedPerson(fake);
 });

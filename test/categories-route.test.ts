@@ -17,7 +17,7 @@ const fake = new FakeRedis({ deserialize: true });
 afterEach(() => expect(unscopedDataKeys(fake)).toEqual([]));
 mock.module('@/lib/storage', () => storageMock(fake));
 
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { setOverride } = await import('@/lib/overrides');
 const { setBudgets, getBudgets } = await import('@/lib/budgets');
 const { saveManualAccount } = await import('@/lib/manual');
@@ -36,7 +36,7 @@ const KEY = ctxKey('categories');
 
 beforeEach(async () => {
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   await registerTestContainer(fake);
 });
 
@@ -206,7 +206,7 @@ describe('the route', () => {
 
   test('a container being restored answers 503', async () => {
     await registerTestContainer(fake, 'restoring');
-    forgetEpochs();
+    forgetDeployment();
     expect((await get()).status).toBe(503);
     expect((await act({ action: 'add-group', name: 'Kids', kind: 'expense' })).status).toBe(503);
   });

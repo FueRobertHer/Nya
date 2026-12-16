@@ -33,7 +33,7 @@ mock.module('@/lib/storage', () => storageMock(fake));
 const { encrypt } = await import('@/lib/crypto');
 const { encodeJsonBlob } = await import('@/lib/blob');
 const { saveItem } = await import('@/lib/storage');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { rememberAccounts } = await import('@/lib/last-known');
 const { txnAnnotationStore } = await import('@/lib/txn-annotations');
 const { assembleBankRows, finishActivity } = await import('@/lib/activity');
@@ -185,7 +185,7 @@ let work = '';
 
 beforeEach(async () => {
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   await registerTestContainer(fake);
   await saveItem(ctx, { item_id: 'item_chase', institution_name: 'Chase', encrypted_access_token: await encrypt(TEST_CTX, 'access-sandbox-chase') });
   await rememberAccounts(ctx, [

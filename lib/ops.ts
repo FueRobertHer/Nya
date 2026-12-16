@@ -18,14 +18,14 @@
 //   Every other method answers 404 explicitly: left undefined, Next answers
 //   GET and HEAD with 405 and OPTIONS with 204 plus an Allow header, which
 //   reveals the route exists even while it is switched off.
-// - CONSTANT-TIME COMPARISON (lib/auth.ts), since these are reachable by anyone
+// - CONSTANT-TIME COMPARISON (lib/secrets-match.ts), since these are reachable by anyone
 //   on the internet.
 //
 // Each route is also excluded from the session gate in proxy.ts, with a `$`
 // anchor, like the other self-authenticating routes.
 
 import { NextResponse } from 'next/server';
-import { secretsMatch } from './auth';
+import { secretsMatch } from './secrets-match';
 import { opsOnCached, opsOnFresh } from './flag-read';
 
 export function notFound(): Response {

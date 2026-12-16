@@ -25,7 +25,7 @@ const objectsMod = await import('@/lib/attachment-objects');
 const sweep = await import('@/lib/attachment-sweep');
 const backup = await import('@/lib/backup');
 const { encodeJsonBlob } = await import('@/lib/blob');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { sweepContainerExcept } = await import('@/lib/account-deletion');
 const { disconnectItem } = await import('@/lib/disconnect-item');
 const { linkAccounts } = await import('@/lib/links');
@@ -83,7 +83,7 @@ beforeEach(async () => {
   store.reset();
   c.forgetActiveKey();
   c.forgetContainerKey();
-  forgetEpochs();
+  forgetDeployment();
   objectsMod.setAttachmentObjectsForTests(store);
   process.env.MASTER_KEY = MASTER;
   process.env.ATTACHMENTS_QUOTA_MB = '100';

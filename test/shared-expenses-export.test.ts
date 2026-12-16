@@ -30,7 +30,7 @@ mock.module('@/lib/storage', () => storageMock(fake));
 afterEach(() => expect(unscopedDataKeys(fake)).toEqual([]));
 
 const { ctx, seedPerson } = await import('./api-fixture');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { ensureTaxonomy } = await import('@/lib/category-store');
 const { collectUserData, buildUserExport, exportFile, TRANSACTION_COLUMNS } = await import('@/lib/user-export');
 const { ofxFile } = await import('@/lib/ofx-export');
@@ -43,7 +43,7 @@ let cat: (name: string) => string;
 const saved = { ...process.env };
 beforeEach(async () => {
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   delete process.env.CONTAINER_ID;
   await registerTestContainer(fake);
   await seedPerson(fake);

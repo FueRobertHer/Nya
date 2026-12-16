@@ -75,7 +75,7 @@ const spentIn = (month: string, leave: string[] = []) => tidy(countedRows().filt
  *  market) and housing (the rent, recategorized); travel's euros are left out. */
 const budgetSpent = (month: string) => spentIn(month, ['t_fee', 't_card', 't_flix0', 't_flix1', 't_flix2']);
 const { readGoals } = await import('@/lib/api-goals');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { ownerContainer } = await import('@/lib/owners');
 const { markEnded } = await import('@/lib/lifecycle');
 const { allocationSettingsStore } = await import('@/lib/allocation-settings');
@@ -169,7 +169,7 @@ const saved = { ...process.env };
 beforeEach(async () => {
   setSystemTime(NOW);
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   await registerTestContainer(fake);
   process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY = 'pk_test_x';
   process.env.CLERK_SECRET_KEY = 'sk_test_x';

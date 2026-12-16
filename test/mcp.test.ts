@@ -32,7 +32,7 @@ const { createToken, REQUESTS_PER_MINUTE } = await import('@/lib/api-tokens');
 const { TOOLS, PROTOCOL_VERSIONS, LATEST_PROTOCOL, SERVER_INFO, RPC } = await import('@/lib/mcp');
 const { operation } = await import('@/lib/api-ops');
 const { encodeJsonBlob } = await import('@/lib/blob');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { config } = await import('@/proxy');
 const route = await import('@/app/api/mcp/route');
 
@@ -42,7 +42,7 @@ let CHASE_TXNS: Awaited<ReturnType<typeof seedPerson>>['chaseTxns'] = [];
 const saved = { ...process.env };
 beforeEach(async () => {
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   delete process.env.CONTAINER_ID;
   await registerTestContainer(fake);
   ({ chaseTxns: CHASE_TXNS } = await seedPerson(fake));

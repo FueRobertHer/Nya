@@ -24,7 +24,7 @@ const fake = new FakeRedis({ deserialize: true });
 afterEach(() => expect(unscopedDataKeys(fake)).toEqual([]));
 mock.module('@/lib/storage', () => storageMock(fake));
 
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { markEnded } = await import('@/lib/lifecycle');
 const { restoredAnswersStore } = await import('@/lib/user-restore/store');
 const { coverageStart, handoverCut, unanswered } = await import('@/lib/user-restore/answers');
@@ -74,7 +74,7 @@ const OLD_WITH_FILE = await downloadText(EXPORTED);
 
 beforeEach(async () => {
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   await registerTestContainer(fake);
   await restoreAll(OLD);
 });
@@ -389,7 +389,7 @@ describe('fails closed', () => {
 describe('handed over, with rows imported into it from files in the old copy', () => {
   beforeEach(async () => {
     fake.reset();
-    forgetEpochs();
+    forgetDeployment();
     await registerTestContainer(fake);
     await restoreAll(OLD_WITH_FILE);
   });

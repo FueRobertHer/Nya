@@ -55,7 +55,7 @@ const { ctx, seedPerson, seedOther } = await import('./api-fixture');
 const { createToken } = await import('@/lib/api-tokens');
 const { OPERATIONS } = await import('@/lib/api-ops');
 const { TOOLS } = await import('@/lib/mcp');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { ownerContainer } = await import('@/lib/owners');
 const { recordDirectory } = await import('@/lib/links');
 const { EXACT, PREFIXES } = await import('@/lib/key-families');
@@ -148,7 +148,7 @@ beforeEach(async () => {
   fake.reset();
   server.reset();
   setTransportForTests(server.transport());
-  forgetEpochs();
+  forgetDeployment();
   await registerTestContainer(fake);
   process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY = 'pk_test_x';
   process.env.CLERK_SECRET_KEY = 'sk_test_x';

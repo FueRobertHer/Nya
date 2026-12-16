@@ -58,7 +58,7 @@ const fake = new FakeRedis({ deserialize: true });
 afterEach(() => expect(unscopedDataKeys(fake)).toEqual([]));
 mock.module('@/lib/storage', () => storageMock(fake));
 
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { setOverride } = await import('@/lib/overrides');
 const { ensureTaxonomy, readTaxonomy } = await import('@/lib/category-store');
 const route = await import('@/app/api/categories/templates/route');
@@ -556,7 +556,7 @@ describe('undo', () => {
 
 beforeEach(async () => {
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   await registerTestContainer(fake);
 });
 
@@ -741,7 +741,7 @@ describe('the route', () => {
 
   test('a container being restored answers 503', async () => {
     await registerTestContainer(fake, 'restoring');
-    forgetEpochs();
+    forgetDeployment();
     expect((await act({ action: 'preview', template: 'simple' })).status).toBe(503);
   });
 

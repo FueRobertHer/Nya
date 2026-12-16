@@ -4,7 +4,7 @@
 // account on the deployment (lib/item-usage.ts flags them per container).
 //
 // WHO IS THE ADMIN: whoever the deployment's own container belongs to
-// (lib/sessions.ts deploymentContainer): normally the primary container, so the
+// (lib/deployment.ts deploymentContainer): normally the primary container, so the
 // account that signed in first with Clerk, or the password holder without it;
 // CONTAINER_ID, if set, names a different one. Never a demo account
 // (lib/demo.ts, Preview and local development only): while one owns that

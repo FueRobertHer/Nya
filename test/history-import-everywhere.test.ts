@@ -41,7 +41,7 @@ mock.module('@/lib/storage', () => storageMock(fake));
 const { encrypt } = await import('@/lib/crypto');
 const { encodeJsonBlob } = await import('@/lib/blob');
 const { saveItem, getItems } = await import('@/lib/storage');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { setExcluded, changeAnnotation, txnAnnotationStore } = await import('@/lib/txn-annotations');
 const { getOverrides } = await import('@/lib/overrides');
 const { setBudgets } = await import('@/lib/budgets');
@@ -193,7 +193,7 @@ const csvRows = (doc: Awaited<ReturnType<typeof download>>) => {
 
 beforeEach(async () => {
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   plaid.later = [];
   await registerTestContainer(fake);
   await seed();

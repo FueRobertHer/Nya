@@ -20,7 +20,7 @@ afterEach(() => expect(unscopedDataKeys(fake)).toEqual([]));
 const { ctx, OTHER, daysAgo, seedPerson, seedOther } = await import('./api-fixture');
 const { createToken } = await import('@/lib/api-tokens');
 const { apiTokenStore } = await import('@/lib/api-token-store');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { decryptJsonText } = await import('@/lib/blob');
 const spec = await import('@/lib/api-spec');
 const limits = await import('@/lib/api-limits');
@@ -48,7 +48,7 @@ const saved = { ...process.env };
 beforeEach(async () => {
   setSystemTime(new Date(NOW));
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   delete process.env.CONTAINER_ID;
   process.env.API_WRITES_ENABLED = '1';
   await registerTestContainer(fake);
@@ -144,7 +144,7 @@ async function both(viaApp: () => Promise<unknown>, viaApi: () => Promise<unknow
     const ids = pinIds();
     try {
       fake.reset();
-      forgetEpochs();
+      forgetDeployment();
       await registerTestContainer(fake);
       await seedPerson(fake);
       ({ token: writer, info: { id: writerId } } = await createToken(ctx, 'Importer', new Date(NOW), TEST_USER, 'write'));

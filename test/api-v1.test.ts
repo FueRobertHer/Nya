@@ -32,7 +32,7 @@ const { ctx, OTHER, DAY, daysAgo, seedPerson, seedOther, connectWithoutTransacti
 const { createToken, revokeToken, REQUESTS_PER_MINUTE } = await import('@/lib/api-tokens');
 const { OPERATIONS } = await import('@/lib/api-ops');
 const { RESOURCE_SPECS } = await import('@/lib/api-spec');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { config } = await import('@/proxy');
 
 const routes: Record<string, any> = {};
@@ -47,7 +47,7 @@ let SYNCED_AT = '';
 const saved = { ...process.env };
 beforeEach(async () => {
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   delete process.env.CONTAINER_ID;
   await registerTestContainer(fake);
   ({ syncedAt: SYNCED_AT } = await seedPerson(fake));
@@ -101,7 +101,7 @@ describe('getting in', () => {
     usePasswordMode();
     await seedOther(fake);
     process.env.CONTAINER_ID = OTHER.container; // their deployment, with the shared password
-    forgetEpochs();
+    forgetDeployment();
     otherToken = (await createToken(OTHER, 'Theirs')).token;
     const theirs = await call('transactions', '', { authorization: `Bearer ${otherToken}` });
     expect(theirs.res.status).toBe(200);
@@ -743,7 +743,7 @@ describe('with a data key per container', () => {
   let keyOf: Record<string, string> = {};
   beforeEach(async () => {
     fake.reset();
-    forgetEpochs();
+    forgetDeployment();
     process.env.MASTER_KEY = Buffer.alloc(32, 93).toString('base64');
     forgetActiveKey();
     await registerTestContainer(fake);

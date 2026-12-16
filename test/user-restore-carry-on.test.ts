@@ -28,7 +28,7 @@ const { syncConnection } = await import('@/lib/connectors/sync');
 const { connectionsStore, connectorAccountsStore, endedAccountsStore, isConnectorAccount, newConnectionId } = await import('@/lib/connectors/store');
 const { waitingRestored, evidenceOf, carryEvidence, undoCarryOn, carryOnView } = await import('@/lib/connectors/continue');
 const { manualTxnStore } = await import('@/lib/manual-txns');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { downloadText, restoreAll, activity, rowsOf } = await import('./restore-run');
 
 const ctx = TEST_CTX;
@@ -64,7 +64,7 @@ async function oldCopy(): Promise<{ text: string; restored: string }> {
 let OLD: { text: string; restored: string };
 beforeEach(async () => {
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   server.reset();
   setTransportForTests(server.transport());
   await registerTestContainer(fake);
@@ -332,7 +332,7 @@ describe('carried on', () => {
     const rows = (await manualTxnStore.get(ctx, OLD.restored))!.rows;
     const text = await downloadText(new Date());
     fake.reset();
-    forgetEpochs();
+    forgetDeployment();
     await registerTestContainer(fake);
     await restoreAll(text);
     expect(await connectorAccountsStore.get(ctx, OLD.restored)).toEqual(entry);

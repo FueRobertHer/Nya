@@ -21,7 +21,7 @@ mock.module('@/lib/storage', () => storageMock(fake));
 const { observeHoldings, recordHoldings, readHoldingsHistory } = await import('@/lib/holdings-history');
 const { allocationSettingsStore } = await import('@/lib/allocation-settings');
 const { setAccountHidden } = await import('@/lib/hidden');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { encrypt } = await import('@/lib/crypto');
 const { saveItem } = await import('@/lib/storage');
 const { rememberAccounts } = await import('@/lib/last-known');
@@ -29,7 +29,7 @@ const route = await import('@/app/api/allocation-history/route');
 
 beforeEach(async () => {
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   await registerTestContainer(fake);
 });
 

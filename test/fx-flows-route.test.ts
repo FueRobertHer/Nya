@@ -25,7 +25,7 @@ const fake = new FakeRedis({ deserialize: true });
 afterEach(() => expect(unscopedDataKeys(fake)).toEqual([]));
 mock.module('@/lib/storage', () => storageMock(fake));
 
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { saveManualAccount } = await import('@/lib/manual');
 const { addManualTxn, newManualTxn } = await import('@/lib/manual-txns');
 const { currencySettingsStore, NO_SETTINGS } = await import('@/lib/fx/settings');
@@ -39,7 +39,7 @@ const load = async () => (await (await route.GET(new Request('http://localhost/a
 
 beforeEach(async () => {
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   await registerTestContainer(fake);
   await fake.hset(testKey('fx:ecb'), ecbHash());
   await saveManualAccount(ctx, { account_id: 'manual_cash', name: 'Wallet', institution_name: 'Cash', type: 'depository', subtype: null, balance: 100, updated_at: '2026-09-01T00:00:00.000Z' });

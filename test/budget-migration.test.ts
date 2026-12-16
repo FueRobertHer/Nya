@@ -75,7 +75,7 @@ afterEach(() => expect(unscopedDataKeys(fake)).toEqual([]));
 mock.module('@/lib/storage', () => storageMock(fake));
 
 const { encrypt } = await import('@/lib/crypto');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { getBudgets, setBudgets } = await import('@/lib/budgets');
 const { getOverrides, setOverride } = await import('@/lib/overrides');
 const { budgetSetStore, loadBudgets, saveBudgets, moveMergedBudgets } = await import('@/lib/budget-store');
@@ -96,7 +96,7 @@ const LEGACY_KEY = ctxKey('budgets');
 
 beforeEach(async () => {
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   plaidRows = [];
   await registerTestContainer(fake);
 });
@@ -424,7 +424,7 @@ describe('the budgets route', () => {
     // The set itself damaged: the same.
     fake.reset();
     await registerTestContainer(fake);
-    forgetEpochs();
+    forgetDeployment();
     await fake.set(SET_KEY, 'damaged-set-bytes-not-ciphertext');
     expect((await get()).status).toBe(409);
     expect((await put({ budget_set: { categories: {}, groups: {} } })).status).toBe(409);
@@ -460,7 +460,7 @@ describe('the budgets route', () => {
 
   test('a container being restored answers 503', async () => {
     await registerTestContainer(fake, 'restoring');
-    forgetEpochs();
+    forgetDeployment();
     expect((await get()).status).toBe(503);
     expect((await put({ budget_set: { categories: {}, groups: {} } })).status).toBe(503);
   });

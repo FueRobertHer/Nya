@@ -35,7 +35,7 @@ const { setTransportForTests } = await import('@/lib/connectors/http');
 const { connect, trackAccounts, confirmSigns, disconnect } = await import('@/lib/connectors/manage');
 const { connectorAccountsStore } = await import('@/lib/connectors/store');
 const { createToken } = await import('@/lib/api-tokens');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { collectUserData, buildUserExport, exportFile, TRANSACTION_COLUMNS } = await import('@/lib/user-export');
 const mcp = await import('@/app/api/mcp/route');
 const recategorizeRoute = await import('@/app/api/recategorize/route');
@@ -61,7 +61,7 @@ const saved = { ...process.env };
 beforeEach(async () => {
   fake.reset();
   server.reset();
-  forgetEpochs();
+  forgetDeployment();
   delete process.env.CONTAINER_ID;
   await registerTestContainer(fake);
   setTransportForTests(server.transport());

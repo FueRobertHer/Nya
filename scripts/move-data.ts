@@ -31,7 +31,7 @@
 //                          container holds now (see docs/operations.md)
 
 import { rawRedis } from '@/lib/storage';
-import { deploymentContainer } from '@/lib/sessions';
+import { deploymentContainer } from '@/lib/deployment';
 import { MoveRefused, checkMoveTarget, moveData, retireMove, resolveConflict, type MoveClient } from '@/lib/move';
 
 export type MoveArgs = {

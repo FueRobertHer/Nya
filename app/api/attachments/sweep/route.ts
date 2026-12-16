@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { secretsMatch } from '@/lib/auth';
+import { secretsMatch } from '@/lib/secrets-match';
 import { recordSweepFailed, runNightlySweep, SWEEP_BUDGET_MS } from '@/lib/attachment-sweep';
 import { runAsCron } from '@/lib/nightly-run-limit';
 

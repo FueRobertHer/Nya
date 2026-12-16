@@ -39,7 +39,7 @@ mock.module('@/lib/storage', () => storageMock(fake));
 const { encrypt } = await import('@/lib/crypto');
 const { encodeJsonBlob } = await import('@/lib/blob');
 const { saveItem } = await import('@/lib/storage');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { rememberAccounts } = await import('@/lib/last-known');
 const { assembleBankRows, finishActivity } = await import('@/lib/activity');
 const { splitStore } = await import('@/lib/splits');
@@ -219,7 +219,7 @@ const catId = (name: string) => categories.categories.find((c: any) => c.name ==
 
 beforeEach(async () => {
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   await registerTestContainer(fake);
   await saveItem(ctx, { item_id: 'item_chase', institution_name: 'Chase', encrypted_access_token: await encrypt(ctx, 'access-sandbox-chase') });
   await rememberAccounts(ctx, [

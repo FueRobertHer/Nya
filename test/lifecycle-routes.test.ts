@@ -15,7 +15,7 @@ mock.module('@/lib/storage', () => storageMock(fake));
 
 const { encrypt } = await import('@/lib/crypto');
 const { saveItem } = await import('@/lib/storage');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { rememberAccounts } = await import('@/lib/last-known');
 const { saveManualAccount } = await import('@/lib/manual');
 const { setAccountHidden } = await import('@/lib/hidden');
@@ -48,7 +48,7 @@ async function connect(item_id: string, institution_name: string, accounts: { ac
 
 beforeEach(async () => {
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   await registerTestContainer(fake);
 });
 
@@ -243,7 +243,7 @@ describe('account lifecycle: errors by the seam’s rules', () => {
 
   test('no container is a 503', async () => {
     fake.reset();
-    forgetEpochs();
+    forgetDeployment();
     expect((await lifecycle({ account_id: 'a', state: 'closed', on: '2026-03-12' })).status).toBe(503);
     expect((await call(notesRoute, 'GET')).status).toBe(503);
   });

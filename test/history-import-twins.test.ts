@@ -54,7 +54,7 @@ mock.module('@/lib/storage', () => storageMock(fake));
 const { encrypt } = await import('@/lib/crypto');
 const { encodeJsonBlob } = await import('@/lib/blob');
 const { saveItem } = await import('@/lib/storage');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { assembleBankRows, finishActivity } = await import('@/lib/activity');
 const { readSpending } = await import('@/lib/api-read');
 const { carriedTwinsStore, importedTwinsStore, importedTxnStore } = await import('@/lib/history-import/store');
@@ -146,7 +146,7 @@ async function connect(item: string, institution: string, accounts: string[]) {
 
 beforeEach(async () => {
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   plaid.added = [];
   plaid.modified = [];
   plaid.removed = [];

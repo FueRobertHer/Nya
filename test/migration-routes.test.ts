@@ -43,7 +43,7 @@ mock.module('@/lib/storage', () => storageMock(fake));
 const { encrypt } = await import('@/lib/crypto');
 const { encodeJsonBlob } = await import('@/lib/blob');
 const { saveItem } = await import('@/lib/storage');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { assembleBankRows, finishActivity } = await import('@/lib/activity');
 const { spendingByCategory } = await import('@/lib/totals');
 const { getManualAccounts, saveManualAccount } = await import('@/lib/manual');
@@ -206,7 +206,7 @@ async function quietly<T>(fn: () => Promise<T>): Promise<T> {
 
 beforeEach(async () => {
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   plaid.added = [];
   plaid.modified = [];
   plaid.removed = [];

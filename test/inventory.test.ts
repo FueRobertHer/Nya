@@ -40,7 +40,7 @@ const { RETENTION_ROWS, registryGaps, containerEntry, outsideEntry, families, ke
 const { readInventory, windowWords } = await import('@/lib/inventory-read');
 const { ownerContainer } = await import('@/lib/owners');
 const { createInvite, acceptInvite } = await import('@/lib/sharing');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const route = await import('@/app/api/data-inventory/route');
 const { default: PrivacyPage } = await import('@/app/privacy/page');
 
@@ -54,7 +54,7 @@ const errors = console.error;
 beforeEach(async () => {
   fake.reset();
   sent.length = 0;
-  forgetEpochs();
+  forgetDeployment();
   console.error = () => {};
   await registerTestContainer(fake);
 });
@@ -401,14 +401,14 @@ describe('the route', () => {
     // Its own count is listed with the rest, by its window.
     fake.reset();
     await registerTestContainer(fake);
-    forgetEpochs();
+    forgetDeployment();
     const inv = await (await get()).json();
     expect(row(inv, 'inventory-reads')).toMatchObject({ count: 1, kept_detail: 'Each count lasts an hour from the first.' });
   });
 
   test('a container that is not available is a 503, as everywhere', async () => {
     await registerTestContainer(fake, 'restoring');
-    forgetEpochs();
+    forgetDeployment();
     expect((await get()).status).toBe(503);
   });
 

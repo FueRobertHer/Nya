@@ -39,7 +39,7 @@ mock.module('@/lib/storage', () => storageMock(fake));
 const { encrypt } = await import('@/lib/crypto');
 const { encodeJsonBlob } = await import('@/lib/blob');
 const { saveItem } = await import('@/lib/storage');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { assembleBankRows, finishActivity } = await import('@/lib/activity');
 const { queryTransactions } = await import('@/lib/api-read');
 const { importedTwinsStore, importedTxnStore } = await import('@/lib/history-import/store');
@@ -103,7 +103,7 @@ const STATEMENT = `<?xml version="1.0"?><?OFX OFXHEADER="200" VERSION="220"?><OF
 
 beforeEach(async () => {
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   plaid.added = [];
   plaid.modified = [];
   plaid.removed = [];

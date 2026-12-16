@@ -18,7 +18,7 @@ afterEach(() => expect(unscopedDataKeys(fake)).toEqual([]));
 
 const { ctx, daysAgo, seedPerson } = await import('./api-fixture');
 const { createToken } = await import('@/lib/api-tokens');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { TOOLS, WRITE_TOOLS, INSTRUCTIONS, WRITE_INSTRUCTIONS } = await import('@/lib/mcp');
 const { ASK_FIRST } = await import('@/lib/api-spec');
 const { readTagSet } = await import('@/lib/tags-store');
@@ -43,7 +43,7 @@ const saved = { ...process.env };
 beforeEach(async () => {
   setSystemTime(new Date(NOW));
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   delete process.env.CONTAINER_ID;
   process.env.API_WRITES_ENABLED = '1';
   await registerTestContainer(fake);

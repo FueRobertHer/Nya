@@ -23,7 +23,7 @@ import {
   type ContainerId,
   type ContainerRecord,
 } from './containers';
-import { deploymentContainer } from './sessions';
+import { deploymentContainer } from './deployment';
 import { birthKey } from './crypto';
 import { birthKeyLua } from './container-key-lua';
 

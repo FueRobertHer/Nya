@@ -29,7 +29,7 @@ mock.module('@/lib/plaid', () => ({
 
 const { encrypt, decrypt } = await import('@/lib/crypto');
 const { saveItem } = await import('@/lib/storage');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { currencySettingsStore, NO_SETTINGS } = await import('@/lib/fx/settings');
 const { clearNetWorthCache } = await import('@/lib/cache');
 const route = await import('@/app/api/net-worth/route');
@@ -79,7 +79,7 @@ const storedTotal = async (day: string) => Number(await decrypt(TEST_CTX, (await
 beforeEach(async () => {
   setSystemTime(new Date('2026-09-14T17:00:00Z'));
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   await registerTestContainer(fake);
   await saveItem(TEST_CTX, { item_id: 'item_bank', institution_name: 'Bank', encrypted_access_token: await encrypt(TEST_CTX, 'tok') });
   plaid.accounts = [USD, EUR, BTC];

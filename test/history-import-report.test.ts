@@ -27,7 +27,7 @@ mock.module('@/lib/storage', () => storageMock(fake));
 const { encrypt } = await import('@/lib/crypto');
 const { encodeJsonBlob } = await import('@/lib/blob');
 const { saveItem } = await import('@/lib/storage');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { readReport } = await import('@/lib/report/read');
 const { buildReport } = await import('@/lib/report/build');
 const { resolvePeriod } = await import('@/lib/report/period');
@@ -89,7 +89,7 @@ const BANK = [bankTxn('b_first', 'acc_chk', 120, 10, 'FIRST ROW'), bankTxn('c_fi
 
 beforeEach(async () => {
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   await registerTestContainer(fake);
   await saveItem(ctx, { item_id: 'item_chase', institution_name: 'Chase', encrypted_access_token: await encrypt(TEST_CTX, 'access-sandbox-chase') });
   await fake.hset(ctxKey('accounts:meta'), {

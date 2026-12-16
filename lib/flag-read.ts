@@ -138,7 +138,7 @@ export async function cachedFlags(now: number = Date.now()): Promise<{ flags: St
 }
 
 async function readOwners(): Promise<string[]> {
-  const [{ deploymentContainer }, { ownersByContainer }] = await Promise.all([import('./sessions'), import('./owners')]);
+  const [{ deploymentContainer }, { ownersByContainer }] = await Promise.all([import('./deployment'), import('./owners')]);
   // The mapping, begun beside the registry rather than once it is in (one
   // round trip, not two), and used only when there is a container.
   const owners = ownersByContainer();

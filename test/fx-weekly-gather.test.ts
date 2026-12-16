@@ -25,7 +25,7 @@ mock.module('@/lib/storage', () => storageMock(fake));
 afterEach(() => expect(unscopedDataKeys(fake)).toEqual([]));
 
 const { gatherWeekly } = await import('@/lib/weekly-summary/gather');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { saveManualAccount } = await import('@/lib/manual');
 const { addManualTxn, newManualTxn } = await import('@/lib/manual-txns');
 const { currencySettingsStore, NO_SETTINGS } = await import('@/lib/fx/settings');
@@ -36,7 +36,7 @@ const NOW = Date.parse('2026-10-12T13:00:00Z');
 beforeEach(async () => {
   setSystemTime(new Date(NOW));
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   await registerTestContainer(fake);
   await fake.hset(testKey('fx:ecb'), ecbHash());
   const account = { institution_name: 'Wallets', type: 'depository' as const, subtype: null, balance: 100, updated_at: '2026-10-11T00:00:00.000Z' };

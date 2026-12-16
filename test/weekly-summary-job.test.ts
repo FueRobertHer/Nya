@@ -37,7 +37,7 @@ const { weeklySettingStore, weeklyStateStore } = await import('@/lib/weekly-summ
 const { figuresIn } = await import('@/lib/weekly-summary/compose');
 const { parseLinkToken } = await import('@/lib/weekly-summary/unsubscribe');
 const { encrypt } = await import('@/lib/crypto');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { forgetMailOffLogged } = await import('@/lib/mail');
 const { runSnapshots } = await import('@/lib/snapshot-job');
 type Facts = import('@/lib/weekly-summary/content').WeeklyFacts;
@@ -111,7 +111,7 @@ const quiet = { log: console.log, error: console.error, warn: console.warn };
 let logs: string[] = [];
 beforeEach(async () => {
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   forgetMailOffLogged();
   delivered = [];
   byKey = new Map();

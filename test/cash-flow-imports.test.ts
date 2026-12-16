@@ -33,7 +33,7 @@ mock.module('@/lib/storage', () => storageMock(fake));
 const { encrypt } = await import('@/lib/crypto');
 const { encodeJsonBlob } = await import('@/lib/blob');
 const { saveItem } = await import('@/lib/storage');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { setExcluded } = await import('@/lib/txn-annotations');
 const { setRename } = await import('@/lib/renames');
 const { assembleBankRows, finishActivity } = await import('@/lib/activity');
@@ -165,7 +165,7 @@ const monthPeriod = (m: string) => ({ key: 'this-month' as const, months: [m], f
 
 beforeEach(async () => {
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   plaidTouched.length = 0;
   await registerTestContainer(fake);
   await seed();

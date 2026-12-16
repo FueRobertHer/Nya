@@ -6,7 +6,7 @@ import { rememberAccounts } from '@/lib/last-known';
 import { recordDirectory } from '@/lib/links';
 import { computeNetWorth, recordFetch } from '@/lib/networth';
 import { clearCaches } from '@/lib/cache';
-import { secretsMatch } from '@/lib/auth';
+import { secretsMatch } from '@/lib/secrets-match';
 import { loggable } from '@/lib/log-safe';
 
 // Machine-writable balance updates for manual accounts, so anything that can make
@@ -20,7 +20,7 @@ import { loggable } from '@/lib/log-safe';
 // Like /api/snapshot this route is excluded from the session gate in proxy.ts and
 // authenticates itself. Unlike that route it is reachable by anyone on the
 // internet rather than called by Vercel's cron, so the token comparison is
-// constant-time (lib/auth.ts).
+// constant-time (lib/secrets-match.ts).
 //
 // Example:
 //   curl -X POST https://<host>/api/ingest/balance \

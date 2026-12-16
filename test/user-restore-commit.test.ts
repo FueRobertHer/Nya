@@ -28,7 +28,7 @@ const { manualTxnStore } = await import('@/lib/manual-txns');
 const { groupStore } = await import('@/lib/groups');
 const { saveManualAccount } = await import('@/lib/manual');
 const { recordHoldings, observeHoldings, readHoldingsSpan, readHoldingsRange } = await import('@/lib/holdings-history');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const imports = await import('@/app/api/import/route');
 const historyImport = await import('@/app/api/history-import/route');
 const { EXPORTED, downloadText, restoreAll } = await import('./restore-run');
@@ -39,7 +39,7 @@ const RESTORE_ID = restoreRecord().id;
 
 beforeEach(async () => {
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   await registerTestContainer(fake);
 });
 
@@ -94,7 +94,7 @@ describe('the finish', () => {
     const text = await downloadText(EXPORTED);
 
     fake.reset();
-    forgetEpochs();
+    forgetDeployment();
     await registerTestContainer(fake);
     await restoreAll(text);
     expect(await importSummaryStore.getAll(ctx)).toEqual(old.summaries);

@@ -26,7 +26,7 @@ afterEach(() => expect(unscopedDataKeys(fake)).toEqual([]));
 
 const tokens = await import('@/lib/api-tokens');
 const { apiTokenStore, apiRequestCount } = await import('@/lib/api-token-store');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { forgetEmails } = await import('@/lib/auth-mode');
 const { encrypt } = await import('@/lib/crypto');
 // Another person's account, for a token made in OTHER's container.
@@ -73,7 +73,7 @@ const saved = { ...process.env };
 beforeEach(async () => {
   fake.reset();
   sent.length = 0;
-  forgetEpochs();
+  forgetDeployment();
   forgetEmails();
   delete process.env.CONTAINER_ID;
   await registerTestContainer(fake);
@@ -193,16 +193,16 @@ describe('checking a token', () => {
     const { token } = await createToken(ctx, 'Raycast', new Date(), TEST_USER);
     for (const status of ['restoring', 'archived'] as const) {
       await registerTestContainer(fake, status);
-      forgetEpochs();
+      forgetDeployment();
       expect([status, (await checkToken(bearer(token), NOW)).kind]).toEqual([status, 'unavailable']);
       expect(await authenticate(bearer(token), NOW)).toBeNull();
     }
     expect(await checkToken(bearer(token), NOW)).toEqual({ kind: 'unavailable', why: 'Your data can’t be reached just now.' });
     await registerTestContainer(fake, 'restoring');
-    forgetEpochs();
+    forgetDeployment();
     expect(await checkToken(bearer(token), NOW)).toEqual({ kind: 'unavailable', why: 'Your data is being restored.' });
     await registerTestContainer(fake, 'active');
-    forgetEpochs();
+    forgetDeployment();
     expect(await authenticate(bearer(token), NOW)).not.toBeNull();
   });
 
@@ -210,7 +210,7 @@ describe('checking a token', () => {
     usePasswordMode();
     const { token } = await createToken(ctx, 'Raycast');
     process.env.CONTAINER_ID = 'not-a-container';
-    forgetEpochs();
+    forgetDeployment();
     expect(await checkToken(bearer(token), NOW)).toEqual({ kind: 'unavailable', why: 'This copy of Nya has no data it can serve just now.' });
   });
 
@@ -219,7 +219,7 @@ describe('checking a token', () => {
     // Another active container, with a token of its own: not this deployment's.
     await register(OTHER.container, 'active');
     process.env.CONTAINER_ID = TEST_CONTAINER;
-    forgetEpochs();
+    forgetDeployment();
     const theirs = await createToken(OTHER, 'Elsewhere');
     expect(await authenticate(bearer(theirs.token), NOW)).toBeNull();
     const mine = await createToken(ctx, 'Here');
@@ -510,7 +510,7 @@ describe('the API’s door (lib/api-http.ts admit)', () => {
   test('a good token whose data is being restored is a 503 to try again, never a 401', async () => {
     const { token } = await createToken(ctx, 'Good', new Date(), TEST_USER);
     await registerTestContainer(fake, 'restoring');
-    forgetEpochs();
+    forgetDeployment();
     const res = await ask(bearer(token));
     expect(res.status).toBe(503);
     expect(await res.json()).toEqual({ error: { code: 'unavailable', message: 'Your data is being restored. Try again later.' } });

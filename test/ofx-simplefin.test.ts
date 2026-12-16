@@ -39,7 +39,7 @@ const { connectionsStore, connectorAccountsStore } = await import('@/lib/connect
 const { manualTxnStore } = await import('@/lib/manual-txns');
 const { saveManualAccount } = await import('@/lib/manual');
 const { setExcluded } = await import('@/lib/txn-annotations');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { computeNetWorth, recordFetch } = await import('@/lib/networth');
 const { collectUserData, buildUserExport } = await import('@/lib/user-export');
 const { ofxFile } = await import('@/lib/ofx-export');
@@ -66,7 +66,7 @@ const saved = { ...process.env };
 beforeEach(async () => {
   fake.reset();
   server.reset();
-  forgetEpochs();
+  forgetDeployment();
   delete process.env.CONTAINER_ID;
   await registerTestContainer(fake);
   setTransportForTests(server.transport());

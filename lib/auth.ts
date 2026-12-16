@@ -25,6 +25,7 @@
 // Uses Web Crypto so this works the same in the proxy, Bun and Node.
 
 import { isContainerId, type ContainerId } from './containers';
+import { secretsMatch, toHex } from './secrets-match';
 
 export const SESSION_COOKIE_NAME = 'nwt_session';
 export const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 30; // 30 days
@@ -45,12 +46,6 @@ function getSecret(): string {
   return secret;
 }
 
-function toHex(buf: ArrayBuffer): string {
-  return Array.from(new Uint8Array(buf))
-    .map((b) => b.toString(16).padStart(2, '0'))
-    .join('');
-}
-
 async function hmac(message: string): Promise<string> {
   const key = await crypto.subtle.importKey(
     'raw',
@@ -61,11 +56,6 @@ async function hmac(message: string): Promise<string> {
   );
   const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(message));
   return toHex(sig);
-}
-
-async function sha256Hex(input: string): Promise<string> {
-  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(input));
-  return toHex(buf);
 }
 
 function toBase64Url(s: string): string {
@@ -151,21 +141,6 @@ export async function verifySessionToken(
   if (!pw || typeof claims.pw !== 'string' || !(await secretsMatch(claims.pw, pw))) return null;
 
   return { container: claims.container, epoch: claims.epoch as number, issuedAt: claims.iat, legacy: false };
-}
-
-/**
- * Constant-time string equality. Hashes both sides first so the comparison runs
- * over fixed-length hex regardless of input, so neither the length nor the
- * content of the real secret leaks through timing. For shared secrets and
- * signatures; not a password hash.
- */
-export async function secretsMatch(candidate: string, expected: string): Promise<boolean> {
-  const [a, b] = await Promise.all([sha256Hex(candidate), sha256Hex(expected)]);
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) {
-    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  }
-  return diff === 0;
 }
 
 /** Compares against APP_PASSWORD via fixed-length hash comparison, so timing doesn't leak the real password's length. */

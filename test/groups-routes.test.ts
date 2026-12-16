@@ -105,7 +105,7 @@ beforeEach(async () => {
     plaidRow('t_old', { amount: 15, date: daysAgo(400), name: 'OLD', merchant_name: 'Old' })
   );
   next = { added: [], modified: [], removed: [] };
-  (await import('@/lib/sessions')).forgetEpochs();
+  (await import('@/lib/deployment')).forgetDeployment();
   await registerTestContainer(fake);
   await fake.hset(ctxKey('plaid:items'), { item_a: JSON.stringify({ item_id: 'item_a', institution_name: 'Chase', encrypted_access_token: await encrypt(ctx, 'token-a') }) });
   await rememberAccounts(ctx, [

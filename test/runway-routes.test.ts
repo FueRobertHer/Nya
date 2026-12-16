@@ -51,7 +51,7 @@ const { setExcluded } = await import('@/lib/txn-annotations');
 const { syncsStore } = await import('@/lib/connection-records');
 const { plannedStore } = await import('@/lib/planned-store');
 const { createToken } = await import('@/lib/api-tokens');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { projectRunway, DEFAULT_WHAT_IF } = await import('@/lib/report/runway');
 const { readReport } = await import('@/lib/report/read');
 const { resolvePeriod } = await import('@/lib/report/period');
@@ -82,7 +82,7 @@ let token = '';
 beforeEach(async () => {
   setSystemTime(new Date(NOW));
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   delete process.env.CONTAINER_ID;
   await registerTestContainer(fake);
   // Made by the signed-in account, which owns the container: with Clerk, a
@@ -558,7 +558,7 @@ describe('the runway from stored data', () => {
     const yoy = await quiet(() => get(yoyRoute, '/api/reports/year-over-year', `tz=${NY}`));
     expect(JSON.stringify(yoy.body)).not.toMatch(/OTHER-SECRET|OtherBank/);
     fake.reset();
-    forgetEpochs();
+    forgetDeployment();
     expect((await quiet(() => get(runwayRoute, '/api/reports/runway', `tz=${NY}`))).res.status).toBe(503);
     expect((await quiet(() => get(yoyRoute, '/api/reports/year-over-year', `tz=${NY}`))).res.status).toBe(503);
   });
@@ -867,7 +867,7 @@ describe('saved scenarios, on the storage seam', () => {
 
   test('the seam’s errors: 503 with no container', async () => {
     fake.reset();
-    forgetEpochs();
+    forgetDeployment();
     expect((await quiet(() => get(scenariosRoute, '/api/runway-scenarios'))).res.status).toBe(503);
     expect((await quiet(() => send('POST', { scenario: scenario() }))).res.status).toBe(503);
     expect((await quiet(() => send('DELETE', { id: 'a' }))).res.status).toBe(503);

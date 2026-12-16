@@ -35,7 +35,7 @@ const { ctx, OTHER, txn } = await import('./api-fixture');
 const { encrypt } = await import('@/lib/crypto');
 const { encodeJsonBlob } = await import('@/lib/blob');
 const { saveItem } = await import('@/lib/storage');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { setBudgets, getBudgets } = await import('@/lib/budgets');
 const { budgetSetStore, saveBudgets, loadBudgets } = await import('@/lib/budget-store');
 const { isBudgetSet } = await import('@/lib/budget-set');
@@ -81,7 +81,7 @@ const on = (n: number, day = 10) => `${M(n)}-${String(day).padStart(2, '0')}`;
 
 beforeEach(async () => {
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   delete process.env.CONTAINER_ID;
   await registerTestContainer(fake);
   plaidTouched.length = 0;

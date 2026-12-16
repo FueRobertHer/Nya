@@ -41,7 +41,7 @@ const recordBalances = async (balances: Record<string, number>, day = daysAgo(1)
 
 beforeEach(async () => {
   fake.reset();
-  (await import('@/lib/sessions')).forgetEpochs();
+  (await import('@/lib/deployment')).forgetDeployment();
   await registerTestContainer(fake);
   await saveItem(ctx, { item_id: 'item_bank', institution_name: 'Chase', encrypted_access_token: await encrypt(TEST_CTX, 'access-sandbox-bank') });
   await fake.hset(ctxKey('accounts:meta'), {
@@ -505,7 +505,7 @@ describe('a store that can’t be read', () => {
 
   test('a container being restored is a 503', async () => {
     await registerTestContainer(fake, 'restoring');
-    (await import('@/lib/sessions')).forgetEpochs();
+    (await import('@/lib/deployment')).forgetDeployment();
     expect((await quietly(get)).status).toBe(503);
     expect((await quietly(() => put([G(1)]))).status).toBe(503);
   });
@@ -574,7 +574,7 @@ describe('removing the plans that are damaged, on the person’s word', () => {
     await put([{ ...G(1), plan: { allocation: 1000 } }]);
     await fake.hset(ctxKey('goal-plans'), { [ID(1)]: DAMAGED });
     await registerTestContainer(fake, 'restoring');
-    (await import('@/lib/sessions')).forgetEpochs();
+    (await import('@/lib/deployment')).forgetDeployment();
     expect((await quietly(() => repair({ action: 'repair', confirm: true }))).status).toBe(503);
     expect(await fake.hget<string>(ctxKey('goal-plans'), ID(1))).toBe(DAMAGED);
   });

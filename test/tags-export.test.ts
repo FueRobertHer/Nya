@@ -66,7 +66,7 @@ let work = '';
 let trip = '';
 beforeEach(async () => {
   fake.reset();
-  (await import('@/lib/sessions')).forgetEpochs();
+  (await import('@/lib/deployment')).forgetDeployment();
   await registerTestContainer(fake);
   await fake.hset(ctxKey('plaid:items'), { item_a: JSON.stringify({ item_id: 'item_a', institution_name: 'Chase', encrypted_access_token: await encrypt(TEST_CTX, 't') }) });
   const txns = { t_hotel: stored('t_hotel'), t_taxi: stored('t_taxi', { amount: 30 }), t_carried: stored('t_carried', { amount: 99, date: '2026-09-01' }) };

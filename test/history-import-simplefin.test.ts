@@ -30,7 +30,7 @@ afterEach(() => expect(unscopedDataKeys(fake)).toEqual([]));
 const { setTransportForTests } = await import('@/lib/connectors/http');
 const { connect, trackAccounts } = await import('@/lib/connectors/manage');
 const { connectorAccountsStore } = await import('@/lib/connectors/store');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { saveManualAccount, newManualId } = await import('@/lib/manual');
 const { importedTxnStore, historyImportSummaryStore } = await import('@/lib/history-import/store');
 const routes = await import('@/app/api/history-import/route');
@@ -51,7 +51,7 @@ afterAll(() => {
 beforeEach(async () => {
   fake.reset();
   server.reset();
-  forgetEpochs();
+  forgetDeployment();
   await registerTestContainer(fake);
   setTransportForTests(server.transport());
 });
