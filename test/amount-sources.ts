@@ -1495,7 +1495,28 @@ function componentOf(f: ModuleFacts, name: string, model: Model): { target: Modu
   const target = b && model.byFile.get(b.file);
   if (!b || !target) return null;
   const component = b.name === 'default' ? defaultExportOf(target.text) : b.name;
-  return component && target.ranges.has(component) ? { target, component } : null;
+  return component && target.ranges.has(component) ? forwardedTo({ target, component }, model) : null;
+}
+
+/** The component a stand-in hands its props to, whose code loads later
+ *  (components/lazy-part.tsx): one whose props are typed as another's
+ *  (`type P = ComponentProps<typeof import('./X').default>`, `(props: P)`)
+ *  draws that one with them, so what it is given reaches that one. Else the
+ *  component itself. */
+function forwardedTo(to: { target: ModuleFacts; component: string }, model: Model): { target: ModuleFacts; component: string } {
+  for (let hops = 0; hops < 3; hops++) {
+    const params = to.target.params.get(to.component);
+    const typed = params && /^\s*\w+\s*:\s*(\w+)\s*$/.exec(to.target.text.slice(params[0], params[1]))?.[1];
+    const alias = typed && new RegExp(`\\btype\\s+${typed}\\s*=\\s*ComponentProps<\\s*typeof\\s+import\\(\\s*['"](\\.{1,2}/[^'"]+)['"]\\s*\\)\\.(\\w+)\\s*>`).exec(to.target.text);
+    if (!alias) return to;
+    const base = join(dirname(to.target.file), alias[1]);
+    const file = [`${base}.tsx`, `${base}.ts`].find((p) => model.byFile.has(p));
+    const target = file && model.byFile.get(file);
+    const component = target && (alias[2] === 'default' ? defaultExportOf(target.text) : alias[2]);
+    if (!target || !component || !target.ranges.has(component)) return to;
+    to = { target, component };
+  }
+  return to;
 }
 
 const add = (map: Map<string, Set<string>>, key: string, value: string): boolean => {

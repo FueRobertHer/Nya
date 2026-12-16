@@ -168,7 +168,7 @@ export type FiHeadline = {
 const years = (n: number) => `${n} year${n === 1 ? '' : 's'}`;
 
 /** Today's age and the stop the figures are at (FiView's stopAge, from
- *  lib/fire/plan.ts stopOf), whether the stop is "when I reach FI", and whether
+ *  lib/fire/stop.ts stopOf), whether the stop is "when I reach FI", and whether
  *  FI is the earliest stop that lasts (D9, a plan's `lastsIn`). */
 export type StopAges = { age: number | null; stopAge: number | null; stopAtFi?: boolean; lasting?: boolean };
 

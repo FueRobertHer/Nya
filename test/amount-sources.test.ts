@@ -306,6 +306,35 @@ describe('an amount drawn as text outside <Masked>', () => {
     expect(found.children).toEqual({ Renamed: [9], Through: [9], RenamedFormat: [9] });
   });
 
+  test('a prop handed to a stand-in whose code loads later, drawn by the component it stands in for', () => {
+    // A stand-in (components/lazy-part.tsx) draws the real component only
+    // once its code arrives, with the props it was given, typed as that
+    // component's: what it is given is drawn there. One exported as the
+    // default for a default export, as components/ActivityTabLoader.tsx is,
+    // and one by name for a named one.
+    const standIn = (name: string, props: string, target: string, exported: string) => ({
+      file: [
+        "import type { ComponentProps } from 'react';",
+        `type ${props} = ComponentProps<typeof import('./${target}').${exported}>;`,
+        `export ${exported === 'default' ? 'default ' : ''}function ${name}(props: ${props}) {`,
+        '  const { mod } = useLazyPart(part);',
+        `  if (mod) { const Real = mod.${exported}; return <Real {...props} />; }`,
+        '  return null;',
+        '}',
+        '',
+      ].join('\n'),
+    });
+    const found = scan({
+      ToDefault: ['return <Later format={fmt} />;', ["import Later from './Later';"]],
+      Later: standIn('Later', 'LaterProps', 'Drawn', 'default'),
+      Drawn: { file: ['export default function Drawn({ format }: { format: (n: number) => string }) {', '  return <i>{format(1)}</i>;', '}', ''].join('\n') },
+      ToNamed: ["return <Sheet describe={(v: number) => formatMoney(v, 'USD')} />;", ["import { Sheet } from './Sheets';"]],
+      Sheets: standIn('Sheet', 'SheetProps', 'Told', 'Told'),
+      Told: { file: ['export function Told({ describe }: { describe: (n: number) => string }) {', '  const sentence = describe(2);', '  return <p>{sentence}</p>;', '}', ''].join('\n') },
+    });
+    expect(found.children).toEqual({ Drawn: [2], Told: [3] });
+  });
+
   test('a field’s own figures, drawn as text, in <Masked> or not', () => {
     const found = scan({
       Bare: 'return <span>{fieldAmount(n)}</span>;',

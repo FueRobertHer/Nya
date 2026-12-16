@@ -35,7 +35,7 @@ import type { FirePlanV2 } from './plan-v2';
 export type Anchor =
   /** The owner's age: yours, or the partner's for a partner's item. */
   | { at: 'age'; age: number }
-  /** The plan's stop (lib/fire/plan.ts stopOf). */
+  /** The plan's stop (lib/fire/stop.ts stopOf). */
   | { at: 'stop' }
   /** Another item's start or end. */
   | { at: 'item'; id: string; edge: 'start' | 'end' }

@@ -61,10 +61,14 @@ import { CollapsibleHeader } from './Collapsible';
 import { RedirectChoices } from './ConnectRedirect';
 import type { LinkKind } from '@/lib/item-products';
 import { noTransactionsView, quietItemIds, unallowedItemIds, NO_CONNECTIONS_WITHOUT, type NoTransactionsView } from '@/lib/no-transactions';
-import { unreadNotesOf } from '@/lib/fire/inputs';
+import { unreadNotesOf } from '@/lib/fire/unread-notes';
 import type { PathRange } from '@/lib/fire/path';
 import { historyPausedSince } from '@/lib/history-status';
-import MonthBreakdown, { findTxnRow, type Txn } from './MonthBreakdown';
+import type { Txn } from './MonthBreakdown';
+// The Activity tab's code loads when it first opens or once Home has its
+// figures (components/lazy-part.tsx); a row is found without it.
+import MonthBreakdown, { activityTabPart } from './ActivityTabLoader';
+import { findTxnRow } from './txn-rows';
 import DisconnectSheet from './DisconnectSheet';
 import ManualTxnSheet, { visibleManualAccounts } from './ManualTxnSheet';
 import type { ImportTarget } from './ImportSheet';
@@ -417,7 +421,7 @@ export default function Dashboard({
     setSharedFacts(f && f.gone && Array.isArray(f.twice) ? f : null);
   }, []);
   // Of those, the ones that say transactions couldn't all be read, which the
-  // Plan weighs its figures by (lib/fire/inputs.ts unreadNotesOf): never one
+  // Plan weighs its figures by (lib/fire/unread-notes.ts unreadNotesOf): never one
   // that says how a rule, a category, a split or a group applies.
   const [txnUnread, setTxnUnread] = useState<string[]>([]);
   // Institutions whose transactions this load lacks, for Activity's month notes.
@@ -900,11 +904,16 @@ export default function Dashboard({
   }, [loadTransactions, budgetsStore, goalsStore, plannedItemsStore]);
 
   // Once Home has its figures, the code of what it doesn't draw, while the
-  // browser is idle: the Budgets tab, shared expenses, Settings' cards and
-  // the sheets.
+  // browser is idle: the Activity and Budgets tabs, shared expenses,
+  // Settings' cards and the sheets.
   useEffect(() => {
-    if (!loading && !txnsLoading) preloadParts([budgetsTabPart, sharedExpensesPart, settingsCardsPart, debtPayoffPart, importSheetPart, historyImportSheetPart, migrationSheetPart]);
+    if (!loading && !txnsLoading) preloadParts([activityTabPart, budgetsTabPart, sharedExpensesPart, settingsCardsPart, debtPayoffPart, importSheetPart, historyImportSheetPart, migrationSheetPart]);
   }, [loading, txnsLoading]);
+  // Opened on Activity (a reload of `/?tab=activity`): its code is asked for
+  // at once, alongside the dashboard's first load, not after it.
+  useEffect(() => {
+    if (tab === 'activity') activityTabPart.load().catch(() => {});
+  }, [tab]);
 
   // What a rule can name of the accounts, and a rule as a sentence, for the
   // Rules screen, the rule drawer and a transaction's detail: those that
@@ -2268,6 +2277,12 @@ export default function Dashboard({
 
   const [openTxnReq, setOpenTxnReq] = useState<{ id: string; at: number } | null>(null);
   const clearOpenTxnReq = useCallback(() => setOpenTxnReq(null), []);
+  // Activity opens it once it has the transaction, and Activity is drawn only
+  // on its tab: dropped when the person leaves first (the tab's code can
+  // still be on its way), so it can't open by itself on a later visit.
+  useEffect(() => {
+    if (tab !== 'activity') setOpenTxnReq(null);
+  }, [tab]);
   // An account sheet's Transactions: Activity's list, filtered to it.
   const [accountTxnsReq, setAccountTxnsReq] = useState<{ key: string; at: number } | null>(null);
   const seeAccountTransactions = useCallback((key: string) => {
