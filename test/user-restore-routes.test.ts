@@ -2,7 +2,7 @@ import { describe, expect, test, mock, beforeEach, afterEach } from 'bun:test';
 import { factsAbout } from './facts-about';
 import { FakeRedis, storageMock, TEST_CTX, ctxKey, testKey, registerTestContainer, unscopedDataKeys } from './fake-redis';
 import { seedOld, TXNS } from './restore-fixture';
-import { clerk, usePasswordMode } from './clerk-mock';
+import { clerk } from './clerk-mock';
 
 // Bringing a download back through the routes (app/api/user-restore and its
 // batch route), as the page does it (lib/user-restore/file.ts collect and
@@ -74,30 +74,6 @@ const moved = (book: any, account_id: string) => ({
 
 const differing = (a: Record<string, unknown>, b: Record<string, unknown>) =>
   [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k])).sort();
-
-/** What `fn` asks, with the shared password instead of Clerk: password mode
- *  (usePasswordMode, test/clerk-mock.ts) and its password, hunter2, while it
- *  runs, then Clerk and its account back for the rest of the test. Only the
- *  shared password asks for the password again (lib/fresh-sign-in.ts); with
- *  Clerk, which every other request here runs with, a fresh sign-in is
- *  Clerk's own reverification (`clerk.reverified`). The password as a fresh
- *  sign-in goes in PR 5 of password mode's removal, and these asks with it. */
-async function withPassword<T>(fn: () => Promise<T>): Promise<T> {
-  const names = ['NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY', 'CLERK_SECRET_KEY', 'APP_PASSWORD'] as const;
-  const saved = names.map((name) => process.env[name]);
-  const signedIn = clerk.signedIn;
-  usePasswordMode();
-  process.env.APP_PASSWORD = 'hunter2';
-  try {
-    return await fn();
-  } finally {
-    names.forEach((name, i) => {
-      if (saved[i] === undefined) delete process.env[name];
-      else process.env[name] = saved[i];
-    });
-    clerk.signedIn = signedIn;
-  }
-}
 
 /** What `fn` asks, with a Clerk sign-in that isn't fresh, then a fresh one again. */
 async function stale<T>(fn: () => Promise<T>): Promise<T> {
@@ -248,10 +224,10 @@ describe('the routes', () => {
       { account_id: 'acc_chk', institution_name: 'Chase', name: 'Checking', mask: '1111', last: '2026-01-04' },
       { account_id: 'acc_card', institution_name: 'Chase', name: 'Sapphire', mask: '2222', last: '2026-01-03' },
     ]);
-    expect((await call('POST', '/api/user-restore', { action: 'empty', confirm: 'empty my account', password: 'hunter2' })).status).toBe(403);
+    expect((await call('POST', '/api/user-restore', { action: 'empty', confirm: 'empty my account' })).status).toBe(403);
     expect((await call('POST', `/api/user-restore/batch?restore_id=${record.id}&finish=1`)).status).toBe(403);
     expect((await call('POST', '/api/user-restore/batch?check=1&exported=2026-10-06', '{"part":"store:tags","records":[]}')).status).toBe(403);
-    expect((await call('DELETE', '/api/user-restore', { restore_id: record.id, confirm: true, password: 'hunter2' })).status).toBe(200);
+    expect((await call('DELETE', '/api/user-restore', { restore_id: record.id, confirm: true })).status).toBe(200);
     expect((await call('GET', '/api/user-restore')).body.record).toBeNull();
   });
 
@@ -341,7 +317,7 @@ describe('the routes', () => {
     // The card forgets only a damaged entry nothing else can show.
     const forget = (account_id: string, more: Record<string, unknown> = { confirm: true }) => call('POST', '/api/user-restore/forget', { account_id, ...more });
     expect((await forget('acc_lost', {})).status).toBe(400);
-    expect((await forget('acc_lost', { confirm: true, password: 'hunter2' })).status).toBe(400);
+    expect((await forget('acc_lost', { confirm: true, extra: 1 })).status).toBe(400);
     expect((await forget('acc_card')).status).toBe(409);
     expect((await forget('acc_old')).status).toBe(409);
     expect((await fake.hget(ctxKey('restored-accounts'), 'acc_old')) as unknown).toBe('not a value Nya wrote');
@@ -533,7 +509,7 @@ describe('the routes', () => {
     expect(scan.body.scan).toMatchObject({ empty: false, found: ['manual accounts'], unseen: false });
     expect(scan.body.scan.message).toContain('This account already has manual accounts.');
     const { source, p, plan } = await planned(OLD.text);
-    const start = await call('POST', '/api/user-restore', startBody(p, plan, source, newUserRestoreId(), 'hunter2'));
+    const start = await call('POST', '/api/user-restore', startBody(p, plan, source, newUserRestoreId()));
     expect(start.status).toBe(409);
     expect(start.body.error).toContain('manual accounts');
     expect(await userRestoreStore.get(ctx)).toBeNull();
@@ -578,8 +554,8 @@ describe('the routes', () => {
 
   test('two starts at once: one claims the record; the same start sent again answers it', async () => {
     const { source, p, plan } = await planned(OLD.text);
-    const one = startBody(p, plan, source, newUserRestoreId(), 'hunter2');
-    const two = startBody(p, plan, source, newUserRestoreId(), 'hunter2');
+    const one = startBody(p, plan, source, newUserRestoreId());
+    const two = startBody(p, plan, source, newUserRestoreId());
     const answers = await Promise.all([call('POST', '/api/user-restore', one), call('POST', '/api/user-restore', two)]);
     expect(answers.map((a) => a.status).sort()).toEqual([200, 409]);
     expect(answers.find((a) => a.status === 409)!.body.error).toContain('A restore is already under way here');
@@ -588,10 +564,11 @@ describe('the routes', () => {
     expect(again).toEqual({ status: 200, body: { record: winner } });
   });
 
-  test('a wrong password, a plan whose digest isn’t its batches, a field it doesn’t take: refused, nothing claimed', async () => {
+  test('a plan whose digest isn’t its batches, a field it doesn’t take: refused, nothing claimed', async () => {
     const { source, p, plan } = await planned(OLD.text);
-    const body = startBody(p, plan, source, newUserRestoreId(), 'hunter2');
-    expect((await withPassword(() => call('POST', '/api/user-restore', { ...body, password: 'nope' }))).body).toMatchObject({ wrong_password: true });
+    const body = startBody(p, plan, source, newUserRestoreId());
+    // A password is such a field: the fresh sign-in is Clerk's, never part of the body.
+    expect(await call('POST', '/api/user-restore', { ...body, password: 'x' })).toEqual({ status: 400, body: { error: 'This start has a field Nya doesn’t take.' } });
     expect((await call('POST', '/api/user-restore', { ...body, plan: { ...plan, digest: '0'.repeat(64) } })).status).toBe(400);
     expect((await call('POST', '/api/user-restore', { ...body, later: 1 })).status).toBe(400);
     const late = await call('POST', '/api/user-restore', { ...body, history: { first: '2025-12-29', last: '2026-10-07' } });
@@ -604,14 +581,14 @@ describe('the routes', () => {
   test('starts, undos and emptyings are counted together', async () => {
     for (let i = 0; i < STARTS_PER_DAY; i++) await startsCount.take(ctx);
     const { source, p, plan } = await planned(OLD.text);
-    const start = await call('POST', '/api/user-restore', startBody(p, plan, source, newUserRestoreId(), 'hunter2'));
+    const start = await call('POST', '/api/user-restore', startBody(p, plan, source, newUserRestoreId()));
     expect(start.status).toBe(429);
     expect(await userRestoreStore.get(ctx)).toBeNull();
   });
 
   test('batches go in order; one sent again is answered as written; a finish waits for every batch', async () => {
     const { source, c, p, plan } = await planned(OLD.text);
-    const record = await startRestore(fetcher, startBody(p, plan, source, newUserRestoreId(), 'hunter2'));
+    const record = await startRestore(fetcher, startBody(p, plan, source, newUserRestoreId()));
     const bodies: string[] = [];
     const { buildBatches } = await import('@/lib/user-restore/file');
     await buildBatches(source, c, async (b) => void bodies.push(b.body));
@@ -632,7 +609,7 @@ describe('the routes', () => {
 
   test('a batch cut short, or changed since the plan, or larger than taken, is refused with nothing written', async () => {
     const { source, c, p, plan } = await planned(OLD.text);
-    const record = await startRestore(fetcher, startBody(p, plan, source, newUserRestoreId(), 'hunter2'));
+    const record = await startRestore(fetcher, startBody(p, plan, source, newUserRestoreId()));
     const { buildBatches } = await import('@/lib/user-restore/file');
     const bodies: string[] = [];
     await buildBatches(source, c, async (b) => void bodies.push(b.body));
@@ -648,7 +625,7 @@ describe('the routes', () => {
 
   test('a bank connected in another tab while it runs stops the next batch', async () => {
     const { source, c, p, plan } = await planned(OLD.text);
-    const record = await startRestore(fetcher, startBody(p, plan, source, newUserRestoreId(), 'hunter2'));
+    const record = await startRestore(fetcher, startBody(p, plan, source, newUserRestoreId()));
     sent.failAfter = 1;
     await expect(sendBatches(source, c, record, { fetcher, plan })).rejects.toThrow(RestoreStopped);
     await saveItem(ctx, { item_id: 'item_new', institution_name: 'Chase', encrypted_access_token: await encrypt(ctx, 'access-sandbox-b') } as never);
@@ -661,7 +638,7 @@ describe('the routes', () => {
 
   test('the server checks every batch itself: a record changed to one the store refuses is refused', async () => {
     const { source, p, plan } = await planned(OLD.text);
-    await startRestore(fetcher, startBody(p, plan, source, newUserRestoreId(), 'hunter2'));
+    await startRestore(fetcher, startBody(p, plan, source, newUserRestoreId()));
     const bad = await call('POST', '/api/user-restore/batch?check=1&exported=2026-10-06', '{"part":"store:tags","records":[{"value":{"version":1,"tags":[{"id":"t","name":"x","color":"blue","created_at":"2026-01-01T00:00:00.000Z","later":1}]}}]}');
     expect(bad.status).toBe(400);
     expect(bad.body.problem).toContain('later');
@@ -684,7 +661,7 @@ describe('who may', () => {
       expect((await call('GET', '/api/user-restore')).body).toMatchObject({ enabled: true, demo: true });
       const { source, p, plan } = await planned(OLD.text);
       for (const [method, body] of [
-        ['POST', startBody(p, plan, source, newUserRestoreId(), null)],
+        ['POST', startBody(p, plan, source, newUserRestoreId())],
         ['POST', { action: 'empty', confirm: 'empty my account' }],
         ['DELETE', { restore_id: newUserRestoreId(), confirm: true }],
       ] as const) {
@@ -707,10 +684,12 @@ describe('who may', () => {
       clerk.signedIn = 'user_me';
       clerk.reverified = false;
       const { source, p, plan } = await planned(OLD.text);
-      const body = startBody(p, plan, source, newUserRestoreId(), null);
+      const body = startBody(p, plan, source, newUserRestoreId());
       const stale = await call('POST', '/api/user-restore', body);
       expect(stale.status).toBe(403);
       expect(stale.body.clerk_error).toMatchObject({ type: 'forbidden', reason: 'reverification-error' });
+      expect(await userRestoreStore.get(ctx)).toBeNull();
+      expect((await startsCount.read(ctx)).count).toBe(0);
       clerk.reverified = true;
       expect((await call('POST', '/api/user-restore', body)).status).toBe(200);
     } finally {
@@ -756,7 +735,7 @@ describe('who may', () => {
 describe('interrupted', () => {
   test('stopped part way: unfinished, totals held, nothing sent out; resumed with the same file, only what is left is sent; another file is refused', async () => {
     const { source, c, p, plan } = await planned(OLD.text);
-    const record = await startRestore(fetcher, startBody(p, plan, source, newUserRestoreId(), 'hunter2'));
+    const record = await startRestore(fetcher, startBody(p, plan, source, newUserRestoreId()));
     sent.failAfter = 5;
     const stopped = await sendBatches(source, c, record, { fetcher, plan }).catch((err) => err);
     expect(stopped).toBeInstanceOf(RestoreStopped);
@@ -795,29 +774,29 @@ describe('undo and emptying', () => {
   test('undo empties the account again, keeping the machinery; refused while a bank is connected, and past its days', async () => {
     const record = await restoreAll(OLD.text);
     await saveItem(ctx, { item_id: 'item_new', institution_name: 'Chase', encrypted_access_token: await encrypt(ctx, 'access-sandbox-b') } as never);
-    const refused = await call('DELETE', '/api/user-restore', { restore_id: record.id, confirm: true, password: 'hunter2' });
+    const refused = await call('DELETE', '/api/user-restore', { restore_id: record.id, confirm: true });
     expect(refused.status).toBe(409);
     expect(refused.body.error).toContain('Disconnect Chase first');
     await fake.hdel(ctxKey('plaid:items'), 'item_new');
     // A connection to Lunch Flow with its API key, named.
     const { secretsStore } = await import('@/lib/connectors/store');
     await secretsStore.set(ctx, 'conn_lf', { connector: 'lunchflow', secret: 'lf-key' });
-    const connector = await call('DELETE', '/api/user-restore', { restore_id: record.id, confirm: true, password: 'hunter2' });
+    const connector = await call('DELETE', '/api/user-restore', { restore_id: record.id, confirm: true });
     expect(connector.status).toBe(409);
     expect(connector.body.error).toBe('Disconnect your connection to Lunch Flow first (on its card on the Accounts tab), then try again: emptying the account would leave it working at Lunch Flow.');
     await secretsStore.remove(ctx, 'conn_lf');
 
     const full = await userRestoreStore.get(ctx);
     await userRestoreStore.set(ctx, { ...full!, undo_until: new Date(Date.now() - 1000).toISOString() });
-    expect((await call('DELETE', '/api/user-restore', { restore_id: record.id, confirm: true, password: 'hunter2' })).body.error).toContain('can no longer be undone');
+    expect((await call('DELETE', '/api/user-restore', { restore_id: record.id, confirm: true })).body.error).toContain('can no longer be undone');
     await userRestoreStore.set(ctx, full!);
 
-    // Only after a fresh sign-in: with Clerk, and with the shared password.
+    // Only after a fresh sign-in.
     const notFresh = await stale(() => call('DELETE', '/api/user-restore', { restore_id: record.id, confirm: true }));
     expect(notFresh.status).toBe(403);
     expect(notFresh.body.clerk_error).toMatchObject({ type: 'forbidden', reason: 'reverification-error' });
-    expect((await withPassword(() => call('DELETE', '/api/user-restore', { restore_id: record.id, confirm: true, password: 'nope' }))).status).toBe(403);
-    const undone = await call('DELETE', '/api/user-restore', { restore_id: record.id, confirm: true, password: 'hunter2' });
+    expect((await userRestoreStore.get(ctx))!.status).toBe('finished');
+    const undone = await call('DELETE', '/api/user-restore', { restore_id: record.id, confirm: true });
     expect(undone).toEqual({ status: 200, body: { undone: true } });
     const scan = await scanAccount(ctx);
     expect(scan).toMatchObject({ empty: true, record: false, found: [] });
@@ -829,7 +808,7 @@ describe('undo and emptying', () => {
 
   test('an undo stopped part way stays undoing, refusing batches and holding totals, and running it again finishes it', async () => {
     const { source, c, p, plan } = await planned(OLD.text);
-    const record = await startRestore(fetcher, startBody(p, plan, source, newUserRestoreId(), 'hunter2'));
+    const record = await startRestore(fetcher, startBody(p, plan, source, newUserRestoreId()));
     sent.failAfter = 3;
     await sendBatches(source, c, record, { fetcher, plan }).catch(() => null);
     const { undoRestore } = await import('@/lib/user-restore/undo');
@@ -855,11 +834,11 @@ describe('undo and emptying', () => {
 
   test('emptying: the typed words, after a fresh sign-in, refused while a restore is unfinished; everything but the machinery goes', async () => {
     const { source, c, p, plan } = await planned(OLD.text);
-    const record = await startRestore(fetcher, startBody(p, plan, source, newUserRestoreId(), 'hunter2'));
+    const record = await startRestore(fetcher, startBody(p, plan, source, newUserRestoreId()));
     sent.failAfter = 3;
     await sendBatches(source, c, record, { fetcher, plan }).catch(() => null);
-    expect((await call('POST', '/api/user-restore', { action: 'empty', confirm: 'empty it', password: 'hunter2' })).status).toBe(400);
-    const unfinished = await call('POST', '/api/user-restore', { action: 'empty', confirm: 'empty my account', password: 'hunter2' });
+    expect((await call('POST', '/api/user-restore', { action: 'empty', confirm: 'empty it' })).status).toBe(400);
+    const unfinished = await call('POST', '/api/user-restore', { action: 'empty', confirm: 'empty my account' });
     expect(unfinished.status).toBe(409);
     expect(unfinished.body.error).toContain('undo it instead');
 
@@ -868,12 +847,12 @@ describe('undo and emptying', () => {
     await registerTestContainer(fake);
     await seedOld(fake, ctx);
     await fake.hdel(ctxKey('plaid:items'), 'item_chase');
-    // Only after a fresh sign-in: with Clerk, and with the shared password.
+    // Only after a fresh sign-in.
     const notFresh = await stale(() => call('POST', '/api/user-restore', { action: 'empty', confirm: 'empty my account' }));
     expect(notFresh.status).toBe(403);
     expect(notFresh.body.clerk_error).toMatchObject({ type: 'forbidden', reason: 'reverification-error' });
-    expect((await withPassword(() => call('POST', '/api/user-restore', { action: 'empty', confirm: 'empty my account', password: 'nope' }))).status).toBe(403);
-    expect(await call('POST', '/api/user-restore', { action: 'empty', confirm: 'empty my account', password: 'hunter2' })).toEqual({ status: 200, body: { emptied: true } });
+    expect((await scanAccount(ctx)).empty).toBe(false);
+    expect(await call('POST', '/api/user-restore', { action: 'empty', confirm: 'empty my account' })).toEqual({ status: 200, body: { emptied: true } });
     expect(await scanAccount(ctx)).toMatchObject({ empty: true, found: [], settings: [] });
   });
 });
@@ -883,7 +862,7 @@ describe('what emptying takes', () => {
     for (const name of ['fire-plan', 'fire-plan-currency']) await fake.set(ctxKey(name), 'left-by-an-older-version');
     await fake.hset(ctxKey('plan-scenarios'), { sc1: 'left-by-an-older-version' });
     expect(await scanAccount(ctx)).toMatchObject({ empty: false, unseen: true });
-    expect(await call('POST', '/api/user-restore', { action: 'empty', confirm: 'empty my account', password: 'hunter2' })).toEqual({ status: 200, body: { emptied: true } });
+    expect(await call('POST', '/api/user-restore', { action: 'empty', confirm: 'empty my account' })).toEqual({ status: 200, body: { emptied: true } });
     expect([await fake.type(ctxKey('fire-plan')), await fake.type(ctxKey('fire-plan-currency')), await fake.type(ctxKey('plan-scenarios'))]).toEqual(['none', 'none', 'none']);
     expect(await scanAccount(ctx)).toMatchObject({ empty: true, unseen: false });
   });
@@ -910,7 +889,7 @@ describe('what emptying takes', () => {
     await fake.hset(ctxKey('snapshot:runs'), { '2026-01-10': 'x' });
     const inContainer = () => [...Object.keys(snapshot(ctxKey('')))].map((k) => k.slice(ctxKey('').length));
     expect(inContainer()).toEqual(expect.arrayContaining(['holdings:history:index', 'imported-history-walk', 'snapshot:taken']));
-    expect(await call('POST', '/api/user-restore', { action: 'empty', confirm: 'empty my account', password: 'hunter2' })).toEqual({ status: 200, body: { emptied: true } });
+    expect(await call('POST', '/api/user-restore', { action: 'empty', confirm: 'empty my account' })).toEqual({ status: 200, body: { emptied: true } });
     expect(inContainer().filter((k) => k.startsWith('holdings:') || k === 'imported-history-walk' || k === 'snapshot:taken')).toEqual([]);
     // Machinery that is independent of the data stays: the counters, the
     // snapshot's own log.
@@ -977,7 +956,7 @@ describe('the home currency and the currencies of manual accounts', () => {
     expect(rates()).toBe(ratesBefore);
 
     // Undone, the account is empty again, and the rates are as they were.
-    const undone = await call('DELETE', '/api/user-restore', { restore_id: record.id, confirm: true, password: 'hunter2' });
+    const undone = await call('DELETE', '/api/user-restore', { restore_id: record.id, confirm: true });
     expect(undone.status).toBe(200);
     expect(await currencySettingsStore.get(ctx)).toBeNull();
     expect(rates()).toBe(ratesBefore);

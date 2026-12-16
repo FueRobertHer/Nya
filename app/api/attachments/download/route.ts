@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { dataCtx } from '@/lib/data-ctx';
 import type { Ctx } from '@/lib/containers';
 import { downloadAllowed, takeDownload, DOWNLOADS_PER_WINDOW } from '@/lib/rate-limit';
-import { freshSignIn, PASSWORD_MAX } from '@/lib/fresh-sign-in';
+import { freshSignIn } from '@/lib/fresh-sign-in';
 import { passphraseProblem } from '@/lib/download-options';
 import { protectFileAsync } from '@/lib/protected-download';
 import { sendAccessNotice } from '@/lib/download-notice';
@@ -25,7 +25,7 @@ import { makePlan, planDigest, planToken, readPlanToken, servePlan, setToken, se
 //                     is left out (a file whose objects aren't all there),
 //                     and `plan`, the signed plan the page sends back with
 //                     every volume, for PLAN_MS. Counts nothing.
-// POST { volume, plan, set?, passphrase?, password? }
+// POST { volume, plan, set?, passphrase? }
 //                     one volume (from 1) of that plan, exactly its files
 //                     (servePlan), never a plan worked out again (review
 //                     blocking 1): a file deleted since is named in its
@@ -83,16 +83,15 @@ export async function GET() {
   }
 }
 
-type Body = { volume: number; plan: string; set: string | null; passphrase: string | null; password: string | null };
+type Body = { volume: number; plan: string; set: string | null; passphrase: string | null };
 
 function parseBody(raw: unknown): Body | string {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return 'Send { volume, plan }.';
   const b = raw as Record<string, unknown>;
-  if (Object.keys(b).some((k) => !['volume', 'plan', 'set', 'passphrase', 'password'].includes(k))) return 'Unknown field.';
+  if (Object.keys(b).some((k) => !['volume', 'plan', 'set', 'passphrase'].includes(k))) return 'Unknown field.';
   if (!Number.isInteger(b.volume) || (b.volume as number) < 1 || (b.volume as number) > 10_000) return 'volume must be a whole number from 1.';
   if (typeof b.plan !== 'string' || b.plan.length > MAX_PLAN_CHARS) return 'plan must be the one the download was made ready with.';
   if (b.set !== undefined && b.set !== null && (typeof b.set !== 'string' || b.set.length > 200)) return 'set must be text.';
-  if (b.password !== undefined && b.password !== null && (typeof b.password !== 'string' || b.password.length > PASSWORD_MAX)) return 'password must be text.';
   if (b.passphrase !== undefined && b.passphrase !== null) {
     const problem = passphraseProblem(b.passphrase);
     if (problem) return problem;
@@ -102,7 +101,6 @@ function parseBody(raw: unknown): Body | string {
     plan: b.plan,
     set: typeof b.set === 'string' ? b.set : null,
     passphrase: typeof b.passphrase === 'string' ? b.passphrase : null,
-    password: typeof b.password === 'string' ? b.password : null,
   };
 }
 
@@ -164,9 +162,8 @@ export async function POST(req: Request) {
     const refused = await allowed();
     if (refused) return refused;
   }
-  // Who asks, for the set token: the Clerk account, or none with the shared
-  // password (only ever one person there).
-  const signedIn = await freshSignIn(req, body.password);
+  // Who asks, for the set token: the signed-in Clerk account.
+  const signedIn = await freshSignIn();
   if (signedIn instanceof NextResponse) return signedIn;
   const facts = { container: ctx.container, user: signedIn.userId, digest: planDigest(body.plan), volumes: plan.volumes.length };
   const inSet = setTokenHolds(body.set, facts, now.getTime());

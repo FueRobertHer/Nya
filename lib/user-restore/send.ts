@@ -89,7 +89,7 @@ export async function makePlan(source: FileSource, c: Collected, opts: { fetcher
 }
 
 /** The start's body (app/api/user-restore POST "start"). */
-export function startBody(p: Preview, plan: Plan, source: FileSource, restoreId: string, password: string | null): Record<string, unknown> {
+export function startBody(p: Preview, plan: Plan, source: FileSource, restoreId: string): Record<string, unknown> {
   const c = p.collected;
   return {
     action: 'start',
@@ -101,7 +101,6 @@ export function startBody(p: Preview, plan: Plan, source: FileSource, restoreId:
     without: Object.fromEntries(p.without.map((w) => [w.part, w.count])),
     history: p.history,
     earlier: p.earlier,
-    ...(password ? { password } : {}),
   };
 }
 

@@ -77,7 +77,7 @@ describe('keys inside a container', () => {
   });
 
   test('a container cache or lock is left out of exports like any other', () => {
-    for (const key of ['cache:net-worth', 'ratelimit:login:x', 'invtxns-lock:item']) {
+    for (const key of ['cache:net-worth', 'ratelimit:api:x', 'invtxns-lock:item']) {
       expect(isExcluded(key)).toBe(true);
       expect(isExcluded(`c:${id}:${key}`)).toBe(true);
     }
@@ -86,7 +86,7 @@ describe('keys inside a container', () => {
   });
 
   test('the environment-wide stores are named', () => {
-    for (const key of ['crypto:keys', 'containers', 'ratelimit:login:x']) expect(isEnvWide(key)).toBe(true);
+    for (const key of ['crypto:keys', 'containers', 'ratelimit:api:x']) expect(isEnvWide(key)).toBe(true);
     for (const key of ['goals', 'containers:x', 'cache:net-worth', 'crypto']) expect(isEnvWide(key)).toBe(false);
   });
 });

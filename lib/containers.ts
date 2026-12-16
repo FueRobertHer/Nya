@@ -69,10 +69,11 @@ export function splitScoped(key: string): { container: ContainerId | null; key: 
 
 /** Stores that belong to the whole environment (see kEnv in lib/storage.ts),
  *  so never appear inside a container. "ratelimit:" is the rate limits that
- *  count by address, before anyone is known: the login's (lib/rate-limit.ts)
- *  and the demo sign-in's (app/api/demo/sign-in). A limit on something a person
- *  does once signed in (downloading their data) is a counter store on the
- *  storage seam, inside their container, never under this prefix
+ *  count by address, before anyone is known: demo sign-ins
+ *  (app/api/demo/sign-in), and API tokens and weekly-summary links that don't
+ *  work (lib/rate-limit.ts). A limit on something a person does once signed
+ *  in (downloading their data) is a counter store on the storage seam, inside
+ *  their container, never under this prefix
  *  (test/rate-limit-keys.test.ts checks every rate-limit key the code builds).
  *  "fx:" is public data the seam keeps once for everyone (lib/repo.ts
  *  definePublicMapStore): the ECB's exchange rates (lib/fx/ecb-store.ts).

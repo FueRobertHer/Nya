@@ -1,19 +1,9 @@
 // lib/rate-limit.ts
 //
 // Counters that turn a request away once it has been made too often. Each is
-// a fixed window that starts with its first count and expires with it. Three
+// a fixed window that starts with its first count and expires with it. Two
 // of them:
 //
-//   - WRONG PASSWORDS, per IP, environment-wide: the password asked for again
-//     before a download of my data (app/api/my-data, lib/fresh-sign-in.ts),
-//     so the download can't be used to guess the password. It was the
-//     password login's counter, which the download shared, and keeps the
-//     login's key now the login is gone. The login ran before anyone, or any
-//     container, was known, so the counter can't live in one, and the storage
-//     seam (lib/repo.ts) keeps containers only: it is a Redis counter of its
-//     own, counted with its expiry in one step (COUNT_IN_WINDOW). Fails open
-//     if Redis is unreachable, as the login always did: being able to sign in
-//     beats a rate limit.
 //   - API TOKENS THAT DON'T WORK, per IP, environment-wide (lib/api-http.ts):
 //     a request to the read-only API or the MCP server whose token is in the
 //     right form but doesn't check out costs two reads, so an address that
@@ -21,17 +11,17 @@
 //     well above anything a misconfigured client or a shared address sends)
 //     is turned away for the rest of the window at the cost of one read each,
 //     the count's. Every request with a token in the right form, good ones
-//     too, reads the count first: one read more. Like the wrong passwords, it
-//     runs before any container is known, so it is the same kind of
-//     environment-wide counter (ratelimit:api:<ip>), counted and read with
-//     its expiry in one step as the wrong passwords are (COUNT_IN_WINDOW,
-//     READ_IN_WINDOW), and never backed up. A token
-//     not even in the right form costs nothing and isn't counted. Fails open,
-//     as the login's does: a limit that can't be read is no reason to refuse
-//     a good token. The links that turn a weekly summary off
-//     (app/api/weekly-summary/unsubscribe) are counted here too: a token of
-//     the same kind, checked before any session or container is known, by
-//     the same rules. An address flooding either is turned away from both.
+//     too, reads the count first: one read more. It runs before any container
+//     is known, so the count can't live in one, and the storage seam
+//     (lib/repo.ts) keeps containers only: it is a Redis counter of its own,
+//     environment-wide (ratelimit:api:<ip>), counted and read with its expiry
+//     in one step (COUNT_IN_WINDOW, READ_IN_WINDOW), and never backed up. A
+//     token not even in the right form costs nothing and isn't counted. Fails
+//     open: a limit that can't be read is no reason to refuse a good token.
+//     The links that turn a weekly summary off are counted here too
+//     (app/api/weekly-summary/unsubscribe): a token of the same kind, checked
+//     before any session or container is known, by the same rules. An address
+//     flooding either is turned away from both.
 //
 // BY ADDRESS, from X-Forwarded-For's first entry. On Vercel the platform sets
 // that header, so the first entry is the client's address. Anywhere else, run
@@ -80,49 +70,6 @@ local n = redis.call('GET', KEYS[1])
 if not n then return 0 end
 if redis.call('TTL', KEYS[1]) == -1 then redis.call('EXPIRE', KEYS[1], ARGV[1]) end
 return n`;
-
-// ---- Wrong passwords ----
-
-export const LOGIN_MAX_FAILURES = 10;
-export const LOGIN_WINDOW_SECONDS = 15 * 60;
-
-function loginKey(req: Request): string {
-  // Vercel sets x-forwarded-for; first hop is the client.
-  const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
-  // Environment-wide: it runs before anyone, or any container, is known.
-  return kEnv(`ratelimit:login:${ip}`);
-}
-
-/** Whether this IP has used up its wrong passwords for now. False when the
- *  counter can't be read (fails open, see the header). */
-export async function passwordAttemptsExhausted(req: Request): Promise<boolean> {
-  try {
-    const failures = await redis().eval(READ_IN_WINDOW, [loginKey(req)], [String(LOGIN_WINDOW_SECONDS)]);
-    return Number(failures) >= LOGIN_MAX_FAILURES;
-  } catch {
-    // Redis unavailable: skip the limiter rather than lock the user out.
-    return false;
-  }
-}
-
-/** Counts one wrong password, with its window's end. Best effort. */
-export async function countWrongPassword(req: Request): Promise<void> {
-  try {
-    await redis().eval(COUNT_IN_WINDOW, [loginKey(req)], [String(LOGIN_WINDOW_SECONDS)]);
-  } catch {
-    // Best-effort counter.
-  }
-}
-
-/** A clean slate after the right password. Best effort: the counter expires
- *  on its own. */
-export async function clearWrongPasswords(req: Request): Promise<void> {
-  try {
-    await redis().del(loginKey(req));
-  } catch {
-    // Counter just expires on its own.
-  }
-}
 
 // ---- API tokens that don't work ----
 

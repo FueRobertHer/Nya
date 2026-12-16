@@ -1,5 +1,5 @@
 import { describe, expect, test, mock, beforeEach, afterEach } from 'bun:test';
-import { clerk, usePasswordMode, TEST_USER } from './clerk-mock';
+import { clerk, TEST_USER } from './clerk-mock';
 import { FakeRedis, storageMock, ctxKey, testKey, TEST_CTX, registerTestContainer, unscopedDataKeys } from './fake-redis';
 import { mockForFile } from './scoped-mock';
 import type { RecipientDeps } from '@/lib/notice-recipients';
@@ -57,7 +57,7 @@ const { manualTxnStore } = await import('@/lib/manual-txns');
 const { setExcluded, carriedAnnotationStore } = await import('@/lib/txn-annotations');
 const { ofxAccountId } = await import('@/lib/ofx-export');
 const { ownerContainer } = await import('@/lib/owners');
-const { DOWNLOADS_PER_WINDOW, LOGIN_MAX_FAILURES } = await import('@/lib/rate-limit');
+const { DOWNLOADS_PER_WINDOW } = await import('@/lib/rate-limit');
 const { decryptWithPassphrase, parseHeader } = await import('@/lib/age/age');
 const { nativeScrypt } = await import('@/lib/protected-download');
 const { backgroundSettled } = await import('@/lib/background');
@@ -74,10 +74,6 @@ type ManualTxn = import('@/lib/manual-txns').ManualTxn;
 
 const ctx = TEST_CTX;
 const IP = '203.0.113.9';
-const PASSWORD = 'hunter2';
-/** For the tests of the shared password, in password mode (usePasswordMode,
- *  test/clerk-mock.ts): its password. The rest run with Clerk, as TEST_USER. */
-const SHARED_PASSWORD = { APP_PASSWORD: PASSWORD };
 const PASSPHRASE = 'piano orbit lantern harvest';
 
 const post = (body: unknown) =>
@@ -561,7 +557,6 @@ describe('a passphrase', () => {
       if (typeof passphrase === 'string' && passphrase.trim()) expect(error).not.toContain(passphrase);
     }
     expect(await fake.get(ctxKey('download-count'))).toBeNull();
-    expect(await fake.get(testKey(`ratelimit:login:${IP}`))).toBeNull();
     // Characters as a person counts them: eleven letters and an emoji are twelve.
     expect(passphraseProblem('elevenchars🙂')).toBeNull();
     expect(passphraseProblem('elevenchars')).toBe('Use a passphrase of at least 12 characters.');
@@ -590,18 +585,6 @@ describe('every field is checked', () => {
 });
 
 describe('the fresh sign-in and the hourly limit', () => {
-  test('with the shared password: the password again, for OFX and a protected file too', async () => {
-    usePasswordMode();
-    Object.assign(process.env, SHARED_PASSWORD);
-    for (const body of [{ format: 'ofx', account_id: 'acc_chk' }, { format: 'json', passphrase: PASSPHRASE }]) {
-      const res = await post({ ...body, password: 'nope' });
-      expect(res.status).toBe(403);
-      expect(await res.json()).toMatchObject({ wrong_password: true });
-    }
-    expect(await fake.get(ctxKey('download-count'))).toBeNull();
-    expect(Number(await fake.get(testKey(`ratelimit:login:${IP}`)))).toBe(2);
-  }, 30_000);
-
   test(`${DOWNLOADS_PER_WINDOW} an hour, whatever the format, protected or not, then a 429`, async () => {
     const bodies = [
       { format: 'ofx', account_id: 'acc_chk' },
@@ -616,13 +599,6 @@ describe('the fresh sign-in and the hourly limit', () => {
     expect(res.status).toBe(429);
     expect(res.headers.get('retry-after')).toBe('3600');
   }, 30_000);
-
-  test('wrong passwords past the limit wait, even with the right one', async () => {
-    usePasswordMode();
-    Object.assign(process.env, SHARED_PASSWORD);
-    for (let i = 0; i < LOGIN_MAX_FAILURES; i++) await post({ format: 'ofx', account_id: 'acc_chk', password: 'nope' });
-    expect((await post({ format: 'ofx', account_id: 'acc_chk', password: PASSWORD })).status).toBe(429);
-  });
 
   test('with Clerk: a sign-in that isn’t recent gets the reverification hint, for OFX and a protected file, and counts nothing', async () => {
     process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY = 'pk_test_x';
@@ -674,7 +650,7 @@ describe('only the person’s own data', () => {
 describe('an email each time', () => {
   /** Mail set up, and Resend's API answered here: each message as it was
    *  sent. Whom to write to is each test's own: the owner's verified address
-   *  with Clerk (ownerEmailed), NOTIFY_EMAIL with the shared password. */
+   *  with Clerk (ownerEmailed). */
   function mailOn(answer: () => Response | Promise<Response> = () => Response.json({ id: 'email_1' })) {
     process.env.RESEND_API_KEY = 're_test';
     process.env.MAIL_FROM = 'Nya <alerts@example.com>';
@@ -690,18 +666,16 @@ describe('an email each time', () => {
   }
 
   test('to the owner: when, which format, whether it is protected, and what to do if it wasn’t them', async () => {
-    usePasswordMode();
-    Object.assign(process.env, SHARED_PASSWORD);
     const sent = mailOn();
-    process.env.NOTIFY_EMAIL = 'owner@example.com';
-    const res = await download({ format: 'json', password: PASSWORD, passphrase: PASSPHRASE });
+    ownerEmailed();
+    const res = await download({ format: 'json', passphrase: PASSPHRASE });
     expect(res.status).toBe(200);
     expect(sent).toHaveLength(1);
     const [mail] = sent;
     expect(mail.to).toEqual(['owner@example.com']);
     expect(mail.subject).toBe('Your Nya data was downloaded');
     expect(mail.text).toMatch(/^Your Nya data was downloaded on \w+day, \w+ \d{1,2}, \d{4}, at \d{2}:\d{2} UTC: everything, as one JSON file, protected with a passphrase\.\n\n/);
-    expect(mail.text).toContain("If it wasn't you, someone else has signed in as you: use Sign out everywhere in Nya (Settings > Account) to end every session");
+    expect(mail.text).toContain("If it wasn't you, someone else has signed in as you: open your account window in Nya (your picture or initial at the top right, then Manage account), sign out every device you don't recognize, and change your password.");
     expect(mail.text).toContain('Open Nya: https://nya.example/');
     expect(mail.text).toContain('Its emails never include balances, amounts or account numbers.');
     expect(res.said).toEqual(['Data download: json, protected', 'Download notice: emailed.']);
@@ -773,15 +747,16 @@ describe('an email each time', () => {
   });
 
   test('a slow email service: the download doesn’t wait for it', async () => {
-    usePasswordMode();
-    Object.assign(process.env, SHARED_PASSWORD);
     let release!: () => void;
-    let asked = false;
+    // Settled when the email service is called: after the recipient is looked
+    // up, which takes awaits of its own.
+    let wasAsked!: () => void;
+    const asked = new Promise<void>((resolve) => (wasAsked = resolve));
     process.env.RESEND_API_KEY = 're_test';
     process.env.MAIL_FROM = 'alerts@example.com';
-    process.env.NOTIFY_EMAIL = 'owner@example.com';
+    ownerEmailed();
     globalThis.fetch = ((_url: string, init: RequestInit) => {
-      asked = true;
+      wasAsked();
       return new Promise<Response>((resolve, reject) => {
         release = () => resolve(Response.json({ id: 'late' }));
         init.signal?.addEventListener('abort', () => reject(init.signal!.reason));
@@ -790,12 +765,13 @@ describe('an email each time', () => {
     const saved = [console.log, console.error, console.warn];
     console.log = console.error = console.warn = () => {};
     try {
-      const res = await post({ format: 'json', password: PASSWORD });
+      const res = await post({ format: 'json' });
       const bytes = new Uint8Array(await res.arrayBuffer());
       expect(res.status).toBe(200);
       expect(bytes.length).toBe(Number(res.headers.get('x-nya-export-bytes')));
-      // The whole file arrived while the email was still waiting on Resend.
-      expect(asked).toBe(true);
+      // The whole file arrived without waiting on Resend, which answers only
+      // once released below; the email was asked for all the same.
+      await asked;
       release();
       await backgroundSettled();
     } finally {
@@ -865,6 +841,8 @@ describe('the email, on its own', () => {
     expect(mail.subject).toBe('An API token was made for your Nya data');
     expect(mail.text).toStartWith('An API token that can read your Nya data was made on Saturday, October 10, 2026, at 14:32 UTC.\n\n');
     expect(mail.text).toContain('revoke it now: in Nya, open Settings, Your data and privacy, and revoke it under API tokens. A token keeps working after every session ends');
+    // With the shared password (clerk: false), securing it is Sign out everywhere.
+    expect(mail.text).toContain('Someone else has also signed in as you: use Sign out everywhere in Nya (Settings > Account) to end every session');
     expect(mail.text).toContain('Open Nya: https://nya.example/');
   });
 

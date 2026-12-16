@@ -69,7 +69,7 @@ const inv: Inventory = {
     },
   ],
   unknown: { keys: 2, chars: 5 },
-  elsewhere: [row({ id: 'ratelimit:', name: 'Failed sign-ins', where: 'environment', status: 'not-counted', count: null, chars: null, encryption: { kind: 'plain' } })],
+  elsewhere: [row({ id: 'ratelimit:', name: 'Demo sign-ins, and tokens or links that didn’t work, counted by the IP address they came from', where: 'environment', status: 'not-counted', count: null, chars: null, encryption: { kind: 'plain' } })],
 };
 
 describe('Your data, in words', () => {
@@ -125,7 +125,7 @@ describe('Your data, in words', () => {
     expect(page).toContain('Your holdings on each recorded day 0 days, 0 bytes');
     expect(page).toContain('As the Privacy page says under “Your data”.');
     expect(page).toContain('2 keys, 5 bytes, that none of the kinds above is');
-    expect(page).toContain('Failed sign-ins Not counted here');
+    expect(page).toContain('Demo sign-ins, and tokens or links that didn’t work, counted by the IP address they came from Not counted here');
     expect(page).not.toContain('Couldn’t be read just now, so none of it is counted');
   });
 

@@ -118,7 +118,7 @@ export async function planned(text: string | Source) {
 /** The whole restore, as the page does it: the finished record. */
 export async function restoreAll(text: string | Source) {
   const { source, c, p, plan } = await planned(text);
-  const record = await startRestore(fetcher, startBody(p, plan, source, newUserRestoreId(), 'hunter2'));
+  const record = await startRestore(fetcher, startBody(p, plan, source, newUserRestoreId()));
   await sendBatches(source, c, record, { fetcher, plan });
   return finishRestore(fetcher, record.id);
 }

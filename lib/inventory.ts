@@ -30,7 +30,8 @@
 // record, which sign-in is theirs, their sharing connections, unused invite
 // links, their data key, the feature switches (which can name their account,
 // or their sign-in on the list of who may sign in) and their record of
-// changes; and what is about nobody by name (failed sign-ins by address, the
+// changes; and what is about nobody by name (the counts by address of demo
+// sign-ins and of API tokens and weekly-summary links that don't work, the
 // backups' last outcome, the ECB's public rates).
 //
 // Nothing here reads storage. Words only, in the docs' plain voice.
