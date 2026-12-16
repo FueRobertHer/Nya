@@ -222,7 +222,7 @@ beforeEach(async () => {
     else if (v && typeof v === 'object') for (const k of Object.keys(v)) delete (v as Record<string, unknown>)[k];
   }
   plaid.refuseConsentField = false;
-  (await import('@/lib/sessions')).forgetEpochs();
+  (await import('@/lib/deployment')).forgetDeployment();
   await registerTestContainer(fake);
 });
 
@@ -587,7 +587,7 @@ describe('transactions from an Item without Transactions', () => {
     ]) {
       fake.reset();
       plaid.syncCalls.length = 0;
-      (await import('@/lib/sessions')).forgetEpochs();
+      (await import('@/lib/deployment')).forgetDeployment();
       await registerTestContainer(fake);
       await addItem('item_ret', 'Plan', [k401(), checking('acct_cash')], { billed: false, txns: code });
       const res = await transactions();

@@ -74,7 +74,7 @@ const invstore = await import('@/lib/invstore');
 const firePlan = await import('@/app/api/fire-plan/route');
 const activity = await import('@/app/api/investment-activity/route');
 const route = await import('@/app/api/plan-inputs/route');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 
 const CACHE = ctxKey('cache:inv-activity:v4');
 const PLANS = ['i1:k1', 'i1:k2', 'i2:k3'];
@@ -98,7 +98,7 @@ fake.set = ((key: string, ...rest: unknown[]) => {
 
 beforeEach(async () => {
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   await registerTestContainer(fake);
   plaid.down = false;
   plaid.calls = [];
@@ -188,7 +188,7 @@ describe('the plan', () => {
     const facts = await json(await quiet(() => ask(PLANS)));
     expect([facts.status, facts.body.unreadable]).toEqual([500, undefined]);
     fake.reset();
-    forgetEpochs();
+    forgetDeployment();
     expect((await quiet(() => ask(PLANS))).status).toBe(503);
   });
 });

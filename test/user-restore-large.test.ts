@@ -20,7 +20,7 @@ const { newUserRestoreId, restoredId, BATCH_BYTES, BOOK_ROWS } = await import('@
 const { restoredTxnStore, restoredAccountsStore } = await import('@/lib/user-restore/store');
 const { manualTxnStore } = await import('@/lib/manual-txns');
 const { utf8Bytes } = await import('@/lib/user-restore/plan');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { encrypt } = await import('@/lib/crypto');
 const { encodeJsonBlob } = await import('@/lib/blob');
 const restoreRoute = await import('@/app/api/user-restore/route');
@@ -94,7 +94,7 @@ describe('a large file', () => {
     };
 
     fake.reset();
-    forgetEpochs();
+    forgetDeployment();
     await registerTestContainer(fake);
     const c = await collect(source);
     const p = previewOf(c);

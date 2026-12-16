@@ -37,7 +37,7 @@ mock.module('@/lib/plaid', () => ({
 
 const { encrypt, decrypt } = await import('@/lib/crypto');
 const { saveItem } = await import('@/lib/storage');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { currencySettingsStore, NO_SETTINGS } = await import('@/lib/fx/settings');
 const { saveManualAccount } = await import('@/lib/manual');
 const netWorthRoute = await import('@/app/api/net-worth/route');
@@ -74,7 +74,7 @@ const saved = { ...process.env };
 beforeEach(async () => {
   setSystemTime(new Date(NOW));
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   process.env.OPS_ENABLED = '1';
   process.env.OPS_SECRET = 's3cret';
   await registerTestContainer(fake);

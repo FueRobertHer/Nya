@@ -101,7 +101,7 @@ let typed = '';
 beforeEach(async () => {
   fake.reset();
   for (const k of Object.keys(plaidLater)) delete plaidLater[k];
-  (await import('@/lib/sessions')).forgetEpochs();
+  (await import('@/lib/deployment')).forgetDeployment();
   await registerTestContainer(fake);
   const token = 'token-item_a';
   plaidAccounts[token] = [account('acct_a')];
@@ -281,7 +281,7 @@ describe('the rules route', () => {
       fake.eval = real;
     }
     fake.reset();
-    (await import('@/lib/sessions')).forgetEpochs();
+    (await import('@/lib/deployment')).forgetDeployment();
     expect((await quietly(() => route('rules', 'GET'))).status).toBe(503);
   });
 

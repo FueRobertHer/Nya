@@ -24,7 +24,7 @@ const fake = new FakeRedis({ deserialize: true });
 afterEach(() => expect(unscopedDataKeys(fake)).toEqual([]));
 mock.module('@/lib/storage', () => storageMock(fake));
 
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { linkAccounts, unlinkAccount } = await import('@/lib/links');
 const { taxonomyStore } = await import('@/lib/category-store');
 const { rulesStore } = await import('@/lib/rules-store');
@@ -52,7 +52,7 @@ const OLD = await downloadText(EXPORTED);
 
 beforeEach(async () => {
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   await registerTestContainer(fake);
   await restoreAll(OLD);
   await connectAgain(fake);
@@ -280,7 +280,7 @@ describe('the record of what a review read', () => {
     expect(inFile.value.matched_restored).toEqual(['acc_chk']);
     // Into a new, empty account.
     fake.reset();
-    forgetEpochs();
+    forgetDeployment();
     await registerTestContainer(fake);
     const record = await restoreAll(text);
     expect(record.status).toBe('finished');

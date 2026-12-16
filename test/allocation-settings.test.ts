@@ -18,14 +18,14 @@ const { allocationSettingsStore } = await import('@/lib/allocation-settings');
 const { declaredStore } = await import('@/lib/stores');
 const { classify } = await import('@/lib/reencrypt');
 const route = await import('@/app/api/allocation-settings/route');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 
 const KEY = ctxKey('allocation-settings');
 const env = { ...process.env };
 
 beforeEach(async () => {
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   await registerTestContainer(fake);
 });
 afterEach(() => {
@@ -177,7 +177,7 @@ describe('the route', () => {
 
   test('with no container to reach, a 503 with the reason, and nothing read or written', async () => {
     fake.reset();
-    forgetEpochs();
+    forgetDeployment();
     const loaded = await quiet(() => get());
     expect(loaded.status).toBe(503);
     expect((await quiet(() => put({ settings: saved }))).status).toBe(503);

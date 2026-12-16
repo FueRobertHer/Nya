@@ -93,9 +93,9 @@ const ids = (rows: { investment_transaction_id: string }[]) => rows.map((r) => r
 // The investment-activity route caches in the request's container
 // (lib/cache.ts); without one every cache assertion would pass vacuously.
 beforeEach(async () => {
-  const { forgetEpochs } = await import('@/lib/sessions');
+  const { forgetDeployment } = await import('@/lib/deployment');
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   await registerTestContainer(fake);
   process.env.CONTAINER_ID = TEST_CONTAINER;
 });

@@ -115,7 +115,7 @@ const quietly = async <T>(fn: () => Promise<T>): Promise<T> => {
 beforeEach(async () => {
   fake.reset();
   for (const k of Object.keys(plaidRemoved)) delete plaidRemoved[k];
-  (await import('@/lib/sessions')).forgetEpochs();
+  (await import('@/lib/deployment')).forgetDeployment();
   await registerTestContainer(fake);
 });
 
@@ -248,7 +248,7 @@ describe('the tags route', () => {
       fake.eval = real;
     }
     fake.reset();
-    (await import('@/lib/sessions')).forgetEpochs();
+    (await import('@/lib/deployment')).forgetDeployment();
     expect((await quietly(() => route('tags', 'GET'))).status).toBe(503);
   });
 

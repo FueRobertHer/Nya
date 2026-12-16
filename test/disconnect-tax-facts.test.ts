@@ -39,7 +39,7 @@ const DAMAGED = 'damaged-bytes-not-ciphertext-at-all';
 beforeEach(async () => {
   fake.reset();
   removed.length = 0;
-  (await import('@/lib/sessions')).forgetEpochs();
+  (await import('@/lib/deployment')).forgetDeployment();
   await registerTestContainer(fake);
   await saveItem(ctx, { item_id: 'gone', institution_name: 'Bank gone', encrypted_access_token: await encrypt(ctx, 'tok_gone') });
   await saveItem(ctx, { item_id: 'kept', institution_name: 'Bank kept', encrypted_access_token: await encrypt(ctx, 'tok_kept') });

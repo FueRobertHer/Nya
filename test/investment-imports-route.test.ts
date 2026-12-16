@@ -68,7 +68,7 @@ mock.module('@/lib/plaid', () => ({
 
 const { encrypt } = await import('@/lib/crypto');
 const { saveItem } = await import('@/lib/storage');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { rememberAccounts } = await import('@/lib/last-known');
 const { linkAccounts, recordDirectory, forgetEarlierAccount } = await import('@/lib/links');
 const { investmentImportsStore, importsFingerprint } = await import('@/lib/investment-imports-store');
@@ -147,7 +147,7 @@ const quiet = async <T,>(f: () => Promise<T>): Promise<T> => {
 
 beforeEach(async () => {
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   await registerTestContainer(fake);
   await connect();
 });

@@ -17,7 +17,7 @@ const fake = new FakeRedis({ deserialize: true });
 afterEach(() => expect(unscopedDataKeys(fake)).toEqual([]));
 mock.module('@/lib/storage', () => storageMock(fake));
 
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { DEFAULT_PLAN } = await import('@/lib/fire/plan');
 const { savedPlanStore } = await import('@/lib/saved-plan');
 const { runwayScenariosStore } = await import('@/lib/report/runway-scenario-store');
@@ -35,7 +35,7 @@ const AT = '2026-10-01T10:00:00.000Z';
 
 beforeEach(async () => {
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   await registerTestContainer(fake);
   await seedOld(fake, OTHER);
 });

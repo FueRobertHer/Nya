@@ -44,7 +44,7 @@ const { ctx, txn } = await import('./api-fixture');
 const { encrypt } = await import('@/lib/crypto');
 const { encodeJsonBlob } = await import('@/lib/blob');
 const { saveItem } = await import('@/lib/storage');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { syncsStore } = await import('@/lib/connection-records');
 const { rememberAccounts } = await import('@/lib/last-known');
 const { markEnded } = await import('@/lib/lifecycle');
@@ -78,7 +78,7 @@ const at = new Date().toISOString();
 
 beforeEach(async () => {
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   delete process.env.CONTAINER_ID;
   await registerTestContainer(fake);
   plaidTouched.length = 0;

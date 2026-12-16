@@ -42,7 +42,7 @@ afterEach(() => expect(unscopedDataKeys(fake)).toEqual([]));
 
 const { setTransportForTests } = await import('@/lib/connectors/http');
 const { setLunchFlowApiForTests } = await import('@/lib/connectors/lunchflow');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { connectionsStore, connectorAccountsStore } = await import('@/lib/connectors/store');
 const { connect, trackAccounts } = await import('@/lib/connectors/manage');
 const { markEnded } = await import('@/lib/lifecycle');
@@ -81,7 +81,7 @@ let token = '';
 beforeEach(async () => {
   fake.reset();
   server.reset();
-  forgetEpochs();
+  forgetDeployment();
   await registerTestContainer(fake);
   setTransportForTests(server.transport());
   setLunchFlowApiForTests(server.base());
@@ -313,7 +313,7 @@ describe('the routes, by the storage seam’s rules', () => {
   test('no container: 503 from every route', async () => {
     const id = await connectAndTrack();
     await registerTestContainer(fake, 'restoring');
-    forgetEpochs();
+    forgetDeployment();
     expect((await connectors.GET()).status).toBe(503);
     expect((await call(connectRoute.POST, 'POST', { connector: 'lunchflow', token: server.key })).status).toBe(503);
     expect((await call(accountsRoute.PUT, 'PUT', { connection_id: id })).status).toBe(503);

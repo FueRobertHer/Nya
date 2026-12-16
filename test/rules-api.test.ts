@@ -30,7 +30,7 @@ afterEach(() => expect(unscopedDataKeys(fake)).toEqual([]));
 
 const { ctx, seedPerson } = await import('./api-fixture');
 const { createToken } = await import('@/lib/api-tokens');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { ensureTaxonomy } = await import('@/lib/category-store');
 const { indexTaxonomy } = await import('@/lib/categories');
 const { addRule, newRuleId, enableRule, sortedRules } = await import('@/lib/rules');
@@ -47,7 +47,7 @@ afterAll(() => setSystemTime());
 let token = '';
 beforeEach(async () => {
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   delete process.env.CONTAINER_ID;
   await registerTestContainer(fake);
   await seedPerson(fake);

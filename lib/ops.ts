@@ -25,7 +25,7 @@
 // anchor, like the other self-authenticating routes.
 
 import { NextResponse } from 'next/server';
-import { secretsMatch } from './auth';
+import { secretsMatch } from './secrets-match';
 import { opsOnCached, opsOnFresh } from './flag-read';
 
 export function notFound(): Response {

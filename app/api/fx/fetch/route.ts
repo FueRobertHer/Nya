@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { secretsMatch } from '@/lib/auth';
+import { secretsMatch } from '@/lib/secrets-match';
 import { fetchEcbRates } from '@/lib/fx/ecb-fetch';
 
 // The nightly fetch of the ECB's euro reference rates (lib/fx/ecb-fetch.ts),

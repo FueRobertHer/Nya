@@ -66,13 +66,13 @@ const { POST } = await import('@/app/api/backfill/route');
 const { encrypt } = await import('@/lib/crypto');
 const { saveItem } = await import('@/lib/storage');
 const { isBackfillDone } = await import('@/lib/history');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 
 const errors: unknown[][] = [];
 const origError = console.error;
 beforeEach(async () => {
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   plaid.balancesFail = null;
   errors.length = 0;
   console.error = (...args: unknown[]) => void errors.push(args);

@@ -40,7 +40,7 @@ mock.module('@/lib/storage', () => storageMock(fake));
 const { encrypt } = await import('@/lib/crypto');
 const { encodeJsonBlob } = await import('@/lib/blob');
 const { saveItem, removeItem } = await import('@/lib/storage');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { linkAccounts, unlinkAccount, forgetEarlierAccount, recordDirectory } = await import('@/lib/links');
 const { setExcluded, txnAnnotationStore } = await import('@/lib/txn-annotations');
 const { getOverrides } = await import('@/lib/overrides');
@@ -191,7 +191,7 @@ async function quietly<T>(fn: () => Promise<T>): Promise<T> {
 
 beforeEach(async () => {
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   plaid.later = [];
   plaid.removed = [];
   plaid.status = 'HISTORICAL_UPDATE_COMPLETE';
@@ -714,7 +714,7 @@ describe('what the route takes and how it answers', () => {
     expect(failed.status).toBe(500);
     expect(JSON.stringify(failed.body)).not.toContain('LANDLORD');
     fake.reset();
-    forgetEpochs();
+    forgetDeployment();
     const none = await quietly(() => preview('acc_chk', STATEMENT));
     expect(none.status).toBe(503);
   });

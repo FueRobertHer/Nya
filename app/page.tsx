@@ -81,7 +81,7 @@ async function SignedInHome({ tab, params }: { tab: Tab; params: { [key: string]
   // What deciding the admin and the switches read (the registry, the stored
   // switches), begun beside the account's container, which they wait for: each
   // is kept a while in this instance, so they find it read when they ask.
-  const kept = Promise.allSettled([import('@/lib/sessions').then((m) => m.deploymentContainer()), cachedFlags()]);
+  const kept = Promise.allSettled([import('@/lib/deployment').then((m) => m.deploymentContainer()), cachedFlags()]);
   if (userId) {
     try {
       const [{ dataCtx }, { isAdmin }] = await Promise.all([import('@/lib/data-ctx'), import('@/lib/admin-items')]);

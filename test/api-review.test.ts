@@ -47,7 +47,7 @@ const { ctx, daysAgo, seedPerson } = await import('./api-fixture');
 const { createToken } = await import('@/lib/api-tokens');
 const { OPERATIONS } = await import('@/lib/api-ops');
 const { TOOLS, RPC } = await import('@/lib/mcp');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { encrypt } = await import('@/lib/crypto');
 const { saveItem } = await import('@/lib/storage');
 const { saveManualAccount } = await import('@/lib/manual');
@@ -63,7 +63,7 @@ let token = '';
 const saved = { ...process.env };
 beforeEach(async () => {
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   delete process.env.CONTAINER_ID;
   delete process.env.APP_URL;
   await registerTestContainer(fake);

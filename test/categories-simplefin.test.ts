@@ -38,7 +38,7 @@ const { setTransportForTests } = await import('@/lib/connectors/http');
 const { connect, trackAccounts } = await import('@/lib/connectors/manage');
 const { connectorAccountsStore } = await import('@/lib/connectors/store');
 const { manualTxnStore } = await import('@/lib/manual-txns');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { countsInTotals, isTransfer } = await import('@/lib/spending');
 const { detectRecurring } = await import('@/lib/recurring');
 const { forecastEvents } = await import('@/lib/forecast');
@@ -75,7 +75,7 @@ afterAll(() => {
 beforeEach(async () => {
   fake.reset();
   server.reset();
-  forgetEpochs();
+  forgetDeployment();
   await registerTestContainer(fake);
   setTransportForTests(server.transport());
 });

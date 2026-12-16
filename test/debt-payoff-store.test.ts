@@ -9,7 +9,7 @@ mock.module('@/lib/storage', () => storageMock(fake));
 afterEach(() => expect(unscopedDataKeys(fake)).toEqual([]));
 
 const { ctx } = await import('./api-fixture');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { declaredStore } = await import('@/lib/stores');
 const { SEAM } = await import('@/lib/user-restore/parts');
 const { STORE_CLASSES } = await import('@/lib/user-restore/classes');
@@ -22,7 +22,7 @@ const route = await import('@/app/api/debt-payoff/route');
 const env = { ...process.env };
 beforeEach(async () => {
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   delete process.env.CONTAINER_ID;
   await registerTestContainer(fake);
 });

@@ -30,7 +30,7 @@ afterEach(() => expect(unscopedDataKeys(fake)).toEqual([]));
 
 const { ctx, OTHER, seedPerson, seedOther } = await import('./api-fixture');
 const { createToken } = await import('@/lib/api-tokens');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { renameTag } = await import('@/lib/tags');
 const { ensureTag, changeTagSet } = await import('@/lib/tags-store');
 const { changeAnnotation } = await import('@/lib/txn-annotations');
@@ -41,7 +41,7 @@ let work = '';
 let trip = '';
 beforeEach(async () => {
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   delete process.env.CONTAINER_ID;
   await registerTestContainer(fake);
   await seedPerson(fake);

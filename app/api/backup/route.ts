@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { secretsMatch } from '@/lib/auth';
+import { secretsMatch } from '@/lib/secrets-match';
 import { recordOutcome, runNightlyBackup } from '@/lib/backup';
 import { runAsCron } from '@/lib/nightly-run-limit';
 

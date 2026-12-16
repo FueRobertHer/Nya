@@ -77,7 +77,7 @@ const { exportLines } = await import('@/lib/export');
 const { verifyArchive, restoreArchive } = await import('@/lib/restore');
 const { recordDirectory, forgetEarlierAccount, linkAccounts } = await import('@/lib/links');
 const { setAccountHidden } = await import('@/lib/hidden');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const historyRoute = await import('@/app/api/holdings-history/route');
 const linksRoute = await import('@/app/api/account-links/route');
 const netWorthRoute = await import('@/app/api/net-worth/route');
@@ -1049,7 +1049,7 @@ describe('forgetting through the account-links route', () => {
   // An IRA and a checking account, at institutions since disconnected.
   async function setup() {
     fake.reset();
-    forgetEpochs();
+    forgetDeployment();
     await registerTestContainer(fake);
     await recordDirectory(ctx, [
       { item_id: 'item_gone', institution_name: 'Broker', error: null, accounts: [{ account_id: 'acct_gone', type: 'investment', subtype: 'ira' }] },
@@ -1353,7 +1353,7 @@ describe('/api/holdings-history', () => {
   };
   const today = () => new Date().toISOString().slice(0, 10);
   beforeEach(async () => {
-    forgetEpochs();
+    forgetDeployment();
     await registerTestContainer(fake);
   });
   const recordToday = (ids: string[]) => recordHoldings(ctx, [broker(ids, ids.map((id) => hold(id, 'vti')), [sec('vti')])]);
@@ -1530,7 +1530,7 @@ describe('/api/holdings-history', () => {
 
   test('no container to read from is a 503', async () => {
     fake.reset();
-    forgetEpochs();
+    forgetDeployment();
     expect((await get()).status).toBe(503);
     expect((await post({ action: 'repair', confirm: true })).status).toBe(503);
   });
@@ -1538,7 +1538,7 @@ describe('/api/holdings-history', () => {
 
 describe('a live load of the dashboard', () => {
   test('records the positions it fetched, and never sends the raw holdings answer', async () => {
-    forgetEpochs();
+    forgetDeployment();
     await registerTestContainer(fake);
     await saveItem(ctx, { item_id: 'item_b', institution_name: 'Broker', encrypted_access_token: await encrypt(TEST_CTX, 'tok') });
     plaid.accounts = [{ account_id: 'acct_ira', name: 'IRA', type: 'investment', subtype: 'ira', balances: { current: 1000, iso_currency_code: 'USD' } }];

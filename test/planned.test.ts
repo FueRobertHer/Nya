@@ -34,7 +34,7 @@ const {
 
 beforeEach(async () => {
   fake.reset();
-  (await import('@/lib/sessions')).forgetEpochs();
+  (await import('@/lib/deployment')).forgetDeployment();
   await registerTestContainer(fake);
 });
 

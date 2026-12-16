@@ -28,7 +28,7 @@ mock.module('@/lib/storage', () => storageMock(fake));
 const { encrypt } = await import('@/lib/crypto');
 const { encodeJsonBlob } = await import('@/lib/blob');
 const { saveItem } = await import('@/lib/storage');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { syncsStore } = await import('@/lib/connection-records');
 const { setAccountHidden } = await import('@/lib/hidden');
 const { markEnded } = await import('@/lib/lifecycle');
@@ -92,7 +92,7 @@ const BANK = [
 
 beforeEach(async () => {
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   await registerTestContainer(fake);
   await saveItem(ctx, { item_id: 'item_chase', institution_name: 'Chase', encrypted_access_token: await encrypt(TEST_CTX, 'access-sandbox-chase') });
   await fake.hset(ctxKey('accounts:meta'), {

@@ -19,7 +19,7 @@ afterEach(() => expect(unscopedDataKeys(fake)).toEqual([]));
 mock.module('@/lib/storage', () => storageMock(fake));
 
 const { decrypt } = await import('@/lib/crypto');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { getManualAccount, setManualBalance, changeManualAccount } = await import('@/lib/manual');
 const { markBackfillDone, isBackfillDone } = await import('@/lib/history');
 const { saveAccountEdit, setAccountBalance, createManualAccount, AccountEditRefused, OWED_FLIP } = await import('@/lib/manual-account-writes');
@@ -50,7 +50,7 @@ function atNextScript(name: string, meanwhile: () => Promise<unknown>) {
 
 beforeEach(async () => {
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   await registerTestContainer(fake);
   delete (fake as any).eval;
 });

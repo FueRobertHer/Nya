@@ -31,7 +31,7 @@ const { encrypt } = await import('@/lib/crypto');
 const { saveItem, getItems } = await import('@/lib/storage');
 const { readAdminStorage, MAX_PAGE } = await import('@/lib/admin-storage');
 const { maxBlobChars } = await import('@/lib/blob');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const route = await import('@/app/api/admin/storage/route');
 const unused = await import('@/app/api/admin/unused/route');
 const { default: AdminStoragePage, generateMetadata } = await import('@/app/admin-view/storage/page');
@@ -50,7 +50,7 @@ const errors = console.error;
 beforeEach(async () => {
   fake.reset();
   sent.length = 0;
-  forgetEpochs();
+  forgetDeployment();
   console.error = () => {};
   // Demo accounts (lib/demo.ts) off unless a test turns them on, whatever
   // .env files bun loaded.
@@ -333,10 +333,10 @@ describe('the route', () => {
     expect(await isAdminSignIn(null)).toBe(false); // with Clerk on, someone must be signed in
     // With the shared password, the one person is the admin, while there is a container.
     usePasswordMode();
-    forgetEpochs();
+    forgetDeployment();
     expect(await isAdminSignIn(null)).toBe(true);
     fake.reset();
-    forgetEpochs();
+    forgetDeployment();
     expect(await isAdminSignIn(null)).toBe(false);
   });
 

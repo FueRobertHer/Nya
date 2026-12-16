@@ -94,7 +94,7 @@ let mAfter = '';
 
 beforeEach(async () => {
   fake.reset();
-  (await import('@/lib/sessions')).forgetEpochs();
+  (await import('@/lib/deployment')).forgetDeployment();
   await registerTestContainer(fake);
   plaidTxns.length = 0;
   plaidTxns.push(row('t_before', 10, 'AMZN MKTP US*2K4', 12), row('t_after', 3, 'AMZN MKTP US*9Q1', 20), row('t_coffee', 8, 'BLUE BOTTLE', 5));

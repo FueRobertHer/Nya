@@ -8,11 +8,10 @@
 // exports leave it out and a restore never replaces it (lib/export.ts,
 // lib/restore.ts), since restoring an old value would bring revoked sessions back.
 //
-// A session is only good for THIS deployment's container: the one CONTAINER_ID
-// names, or with it unset, the single active container. A token naming any other
-// container (after a restore replaced the registry, or CONTAINER_ID changed) is
-// refused, as is every session while the deployment's container can't be worked
-// out (misconfigured, restoring, more than one). Tokens from before sessions
+// A session is only good for THIS deployment's container (lib/deployment.ts).
+// A token naming any other container (after a restore replaced the registry, or
+// CONTAINER_ID changed) is refused, as is every session while the deployment's
+// container can't be worked out (misconfigured, restoring, more than one). Tokens from before sessions
 // named a container are checked against this deployment's container too, so
 // "sign out everywhere" ends them. Signing out everywhere also sets an
 // environment-wide cutoff: a token issued before it is refused whatever the
@@ -29,15 +28,8 @@
 // closed.
 
 import { redis, kc, kEnv } from './storage';
-import {
-  CONTAINER_ENV,
-  ContainerError,
-  isContainerId,
-  listContainers,
-  type ContainerId,
-  type ContainerRecord,
-  type Ctx,
-} from './containers';
+import { ContainerError, type ContainerId, type Ctx } from './containers';
+import { deploymentContainer, forgetDeployment } from './deployment';
 import type { Session } from './auth';
 
 export const CHECK_REUSE_MS = 5 * 1000;
@@ -60,22 +52,16 @@ export class EpochDamagedError extends Error {
   }
 }
 
-/** Which container sessions in this deployment belong to. */
-export type Deployment =
-  | { kind: 'container'; container: ContainerId }
-  | { kind: 'none' } // no container anywhere and no CONTAINER_ID: a fresh setup
-  | { kind: 'unusable'; reason: string }; // misconfigured, restoring, several
-
 const _epochs = new Map<string, { epoch: number; at: number }>();
-let _deployment: { env: string; value: Deployment; at: number } | null = null;
 let _cutoff: { value: number; at: number } | null = null;
 let _failedAt: number | null = null;
 let _loggedFailure = false;
 
-/** For tests. */
+/** For tests: what this module keeps, and the deployment it reads
+ *  (lib/deployment.ts). */
 export function forgetEpochs(): void {
   _epochs.clear();
-  _deployment = null;
+  forgetDeployment();
   _cutoff = null;
   _failedAt = null;
   _loggedFailure = false;
@@ -130,41 +116,6 @@ async function legacyCutoff(now: number): Promise<number> {
   if (!Number.isFinite(cutoff) || cutoff < 0) throw new EpochDamagedError();
   _cutoff = { value: cutoff, at: now };
   return cutoff;
-}
-
-/** Which container this deployment's sessions belong to (see the header). */
-export async function deploymentContainer(now: number = Date.now()): Promise<Deployment> {
-  const env = process.env[CONTAINER_ENV] ?? '';
-  if (_deployment && _deployment.env === env && recent(_deployment.at, now)) return _deployment.value;
-  const value = pickDeployment(await listContainers(), env);
-  _deployment = { env, value, at: now };
-  return value;
-}
-
-/** The rule deploymentContainer applies, over a registry already read. Also
- *  what the snapshot job uses to find the container today's data belongs to. */
-export function pickDeployment(all: (ContainerRecord & { id: ContainerId })[], env: string): Deployment {
-  const active = all.filter((c) => c.status === 'active');
-  if (env) {
-    const named = all.find((c) => c.id === env);
-    if (!isContainerId(env)) return { kind: 'unusable', reason: `${CONTAINER_ENV} is not a container id.` };
-    if (!named) return { kind: 'unusable', reason: `${CONTAINER_ENV} names a container that is not in the registry.` };
-    if (named.status !== 'active') return { kind: 'unusable', reason: `${CONTAINER_ENV} names a container that is ${named.status}.` };
-    return { kind: 'container', container: named.id };
-  }
-  // With several containers (one per account, lib/owners.ts), the primary
-  // one: the first ever created, marked at creation and never moved, so this
-  // is a rule, not a guess. It must be active; another active container is
-  // someone else's data and never stands in for it.
-  const primaries = all.filter((c) => c.primary);
-  if (primaries.length > 1) return { kind: 'unusable', reason: 'More than one container is marked primary.' };
-  if (primaries.length === 1) {
-    const p = primaries[0];
-    return p.status === 'active' ? { kind: 'container', container: p.id } : { kind: 'unusable', reason: `The primary container is ${p.status}.` };
-  }
-  if (active.length === 1) return { kind: 'container', container: active[0].id };
-  if (all.length === 0) return { kind: 'none' };
-  return { kind: 'unusable', reason: active.length === 0 ? 'No container is active.' : 'More than one container is active.' };
 }
 
 /**

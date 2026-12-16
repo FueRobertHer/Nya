@@ -14,7 +14,7 @@
 // of what that module brings (the Plaid client).
 // test/admin-storage.test.ts holds the two gates to the same answers.
 
-import { deploymentContainer } from './sessions';
+import { deploymentContainer } from './deployment';
 import { ownedContainer, ownersOf } from './owners';
 import { clerkEnabled } from './auth-mode';
 import { demoUsers } from './demo';

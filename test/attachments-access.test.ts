@@ -31,7 +31,7 @@ afterEach(() => expect(unscopedDataKeys(fake)).toEqual([]));
 const c = await import('@/lib/crypto');
 const objectsMod = await import('@/lib/attachment-objects');
 const { PART_BYTES } = await import('@/lib/attachment-crypto');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { saveManualAccount } = await import('@/lib/manual');
 const { addManualTxn, newManualTxn } = await import('@/lib/manual-txns');
 const { markAttached } = await import('@/lib/activity');
@@ -87,7 +87,7 @@ beforeEach(async () => {
   store.reset();
   c.forgetActiveKey();
   c.forgetContainerKey();
-  forgetEpochs();
+  forgetDeployment();
   objectsMod.setAttachmentObjectsForTests(store);
   process.env.MASTER_KEY = MASTER;
   process.env.ATTACHMENTS_QUOTA_MB = '1';

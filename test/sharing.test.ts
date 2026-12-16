@@ -184,7 +184,7 @@ async function quietly<R>(fn: () => Promise<R>): Promise<{ result: R; logged: un
 const saved = { ...process.env };
 beforeEach(async () => {
   fake.reset();
-  (await import('@/lib/sessions')).forgetEpochs();
+  (await import('@/lib/deployment')).forgetDeployment();
   await registerTestContainer(fake);
   process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY = 'pk_test_x';
   process.env.CLERK_SECRET_KEY = 'sk_test_x';
@@ -2129,7 +2129,7 @@ describe('with a data key per container', () => {
   beforeEach(async () => {
     const c = await cryptoLib();
     fake.reset();
-    (await import('@/lib/sessions')).forgetEpochs();
+    (await import('@/lib/deployment')).forgetDeployment();
     process.env.MASTER_KEY = Buffer.alloc(32, 95).toString('base64');
     c.forgetActiveKey();
     await registerTestContainer(fake);

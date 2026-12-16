@@ -22,7 +22,7 @@ const stores = await import('@/lib/attachment-stores');
 const objectsMod = await import('@/lib/attachment-objects');
 const { PART_BYTES, PART_FORMAT } = await import('@/lib/attachment-crypto');
 const { encodeJsonBlob } = await import('@/lib/blob');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { contentKey } = await import('@/lib/transactions');
 const route = await import('@/app/api/attachments/route');
 const one = await import('@/app/api/attachments/[id]/route');
@@ -115,7 +115,7 @@ beforeEach(async () => {
   store.reset();
   c.forgetActiveKey();
   c.forgetContainerKey();
-  forgetEpochs();
+  forgetDeployment();
   objectsMod.setAttachmentObjectsForTests(store);
   process.env.MASTER_KEY = MASTER;
   process.env.ATTACHMENTS_QUOTA_MB = '1';

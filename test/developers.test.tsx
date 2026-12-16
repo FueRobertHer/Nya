@@ -39,7 +39,7 @@ const { readTaxonomy, ensureTaxonomy } = await import('@/lib/category-store');
 const { REQUESTS_PER_MINUTE, MAX_TOKENS, MAX_PAGE_SIZE, MCP_MAX_PAGE_SIZE, API_AUTH_MAX_FAILURES, API_AUTH_WINDOW_SECONDS } = await import('@/lib/api-limits');
 const { ctx, seedPerson } = await import('./api-fixture');
 const { createToken } = await import('@/lib/api-tokens');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 
 const text = (html: string) =>
   html
@@ -204,7 +204,7 @@ describe('the reference, held to the API’s real answers', () => {
   beforeEach(async () => {
     setSystemTime(HELD_DAY);
     fake.reset();
-    forgetEpochs();
+    forgetDeployment();
     delete process.env.CONTAINER_ID;
     await registerTestContainer(fake);
     await seedPerson(fake);

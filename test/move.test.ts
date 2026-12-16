@@ -10,7 +10,7 @@ mock.module('@/lib/storage', () => storageMock(fake));
 
 const { moveData, retireMove, digest, MoveRefused, isMoved, MOVED_KEYS, MOVED_PREFIXES, NOT_MOVED_PREFIXES, checkMoveTarget, MOVE_SET, MOVE_SWAP, MOVE_DELETE, MOVE_PROBE, MOVE_RESOLVE, resolveConflict } = await import('@/lib/move');
 const script = await import('../scripts/move-data');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 
 const ctx = TEST_CTX;
 const client = fake as any;
@@ -25,7 +25,7 @@ const ANCHOR = testKey('plaid:items');
 const saved = { ...process.env };
 beforeEach(async () => {
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   await fake.hset(ANCHOR, { anchor: '{}' });
 });
 const others = <T extends { key: string }>(entries: T[]) => entries.filter((e) => e.key !== 'plaid:items');
@@ -568,7 +568,7 @@ describe('settling a conflict by hand', () => {
 
   test('the command settles one key and goes alone', async () => {
     await registerTestContainer(fake);
-    forgetEpochs();
+    forgetDeployment();
     await fake.set(testKey('goals'), 'g1');
     await run();
     await fake.set(testKey('goals'), 'g2');
@@ -629,7 +629,7 @@ describe('the command', () => {
     await expect(script.main(['--target', 'test', '--run', '--allow-empty'], client)).rejects.toThrow('No container exists yet');
 
     await registerTestContainer(fake);
-    forgetEpochs();
+    forgetDeployment();
     const log = console.log;
     const lines: string[] = [];
     console.log = (...a: unknown[]) => lines.push(a.join(' '));

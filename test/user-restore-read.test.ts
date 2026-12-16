@@ -25,7 +25,7 @@ mock.module('@/lib/storage', () => storageMock(fake));
 const { restoredId } = await import('@/lib/user-restore/ids');
 const { restoredTxnStore, restoredAccountsStore, userRestoreStore } = await import('@/lib/user-restore/store');
 const { holdsTotals, restoreUnfinished } = await import('@/lib/user-restore/restored');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { linkAccounts, forgetEarlierAccount } = await import('@/lib/links');
 const { getOverrides } = await import('@/lib/overrides');
 const { txnAnnotationStore } = await import('@/lib/txn-annotations');
@@ -49,7 +49,7 @@ const OLD = await downloadText(EXPORTED);
 
 beforeEach(async () => {
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   await registerTestContainer(fake);
   await restoreAll(OLD);
 });

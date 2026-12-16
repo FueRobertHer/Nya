@@ -27,7 +27,7 @@ const { userRestoreStore, restoredTxnStore, restoredAccountsStore, startsCount, 
 const { scanAccount } = await import('@/lib/user-restore/empty');
 const { planFactsStore } = await import('@/lib/plan-copies');
 const { restoreUnfinished } = await import('@/lib/user-restore/restored');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { encrypt } = await import('@/lib/crypto');
 const { saveItem } = await import('@/lib/storage');
 const { saveManualAccount } = await import('@/lib/manual');
@@ -60,7 +60,7 @@ const OLD = { text: await downloadText(EXPORTED), activity: rowsOf(await activit
 
 beforeEach(async () => {
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   await registerTestContainer(fake);
   process.env.RESTORE_ENABLED = '1';
 });
@@ -176,7 +176,7 @@ describe('a round trip', () => {
     const first = await restoreAll(OLD.text);
     const second = await downloadText(new Date());
     fake.reset();
-    forgetEpochs();
+    forgetDeployment();
     await registerTestContainer(fake);
     const again = await restoreAll(second);
     expect(again.earlier).toEqual([{ exported_at: EXPORTED.toISOString(), restored_at: first.started_at }]);
@@ -539,7 +539,7 @@ describe('the routes', () => {
     expect(await userRestoreStore.get(ctx)).toBeNull();
 
     fake.reset();
-    forgetEpochs();
+    forgetDeployment();
     await registerTestContainer(fake);
     await reportSettingsStore.set(ctx, { v: 1, marked: ['travel'] });
     expect((await call('GET', '/api/user-restore?scan=1')).body.scan).toMatchObject({ empty: true, settings: ['report-settings'] });
@@ -570,7 +570,7 @@ describe('the routes', () => {
 
     // A set that holds a budget is budgets.
     fake.reset();
-    forgetEpochs();
+    forgetDeployment();
     await registerTestContainer(fake);
     await budgetSetStore.set(ctx, { ...restored!, mirror_before: null });
     expect((await call('GET', '/api/user-restore?scan=1')).body.scan).toMatchObject({ empty: false, found: ['budgets'] });
@@ -864,7 +864,7 @@ describe('undo and emptying', () => {
     expect(unfinished.body.error).toContain('undo it instead');
 
     fake.reset();
-    forgetEpochs();
+    forgetDeployment();
     await registerTestContainer(fake);
     await seedOld(fake, ctx);
     await fake.hdel(ctxKey('plaid:items'), 'item_chase');

@@ -30,7 +30,7 @@ afterEach(() => expect(unscopedDataKeys(fake)).toEqual([]));
 
 const { ctx, daysAgo, seedPerson } = await import('./api-fixture');
 const { createToken } = await import('@/lib/api-tokens');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { ensureTaxonomy } = await import('@/lib/category-store');
 const { splitStore } = await import('@/lib/splits');
 const { groupStore } = await import('@/lib/groups');
@@ -52,7 +52,7 @@ let cat: (name: string) => string;
 const saved = { ...process.env };
 beforeEach(async () => {
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   delete process.env.CONTAINER_ID;
   await registerTestContainer(fake);
   await seedPerson(fake);

@@ -98,7 +98,7 @@ beforeEach(async () => {
   removeError = null;
   deleteUserFails = false;
   duringDeleteUser = async () => {};
-  (await import('@/lib/sessions')).forgetEpochs();
+  (await import('@/lib/deployment')).forgetDeployment();
   await registerTestContainer(fake);
   process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY = 'pk_test_x';
   process.env.CLERK_SECRET_KEY = 'sk_test_x';

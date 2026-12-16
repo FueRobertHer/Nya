@@ -68,7 +68,7 @@ const blob = (rows: ReturnType<typeof row>[]) =>
 beforeEach(async () => {
   fake.reset();
   plaidTouched.length = 0;
-  (await import('@/lib/sessions')).forgetEpochs();
+  (await import('@/lib/deployment')).forgetDeployment();
   await registerTestContainer(fake);
   await saveItem(ctx, { item_id: 'item_chase', institution_name: 'Chase', encrypted_access_token: await encrypt(TEST_CTX, 'access-sandbox-chase') });
   await saveItem(ctx, { item_id: 'item_broker', institution_name: 'Broker', encrypted_access_token: await encrypt(TEST_CTX, 'access-sandbox-broker'), transactions_billed: false });

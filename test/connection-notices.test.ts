@@ -40,7 +40,7 @@ const { checkConnections, prepareNotices, sendNotices, decideNotice, composeNoti
 );
 const { forgetMailOffLogged } = await import('@/lib/mail');
 const { runSnapshots, readRegistry, readRun, snapshotData, snapshotDate } = await import('@/lib/snapshot-job');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 type Inst = import('@/lib/networth').InstitutionResult;
 
 const DAY = 86_400_000;
@@ -104,7 +104,7 @@ beforeEach(async () => {
   resendStatus = 200;
   episodes = 0;
   forgetMailOffLogged();
-  forgetEpochs();
+  forgetDeployment();
   for (const k of Object.keys(plaidAnswers)) delete plaidAnswers[k];
   process.env.RESEND_API_KEY = 're_test_key';
   process.env.MAIL_FROM = 'Nya <alerts@example.com>';
@@ -475,7 +475,7 @@ describe('end to end, through the daily snapshot and its catch-up', () => {
   }
   const daily = async (t: number) => {
     setSystemTime(new Date(t));
-    forgetEpochs();
+    forgetDeployment();
     return runSnapshots(await readRegistry(), { scheduledFor: snapshotDate(t), mail: { recipientDeps } });
   };
 
@@ -500,7 +500,7 @@ describe('end to end, through the daily snapshot and its catch-up', () => {
       };
       const at = async (t: number) => {
         setSystemTime(new Date(t));
-        forgetEpochs();
+        forgetDeployment();
         return runSnapshots(await readRegistry(), { scheduledFor: snapshotDate(day(1)), work, mail: { recipientDeps } });
       };
       expect((await at(day(1))).results[0]).toMatchObject({ status: 'recorded', holdings_failed: 1 });
@@ -804,7 +804,7 @@ describe("Nya's side, and a fault many containers share", () => {
     };
     const daily = async (t: number) => {
       setSystemTime(new Date(t));
-      forgetEpochs();
+      forgetDeployment();
       return runSnapshots(await readRegistry(), { scheduledFor: snapshotDate(t), mail: { fetch: resend, recipients: async (c) => [mailbox(c)], sleep: async () => {} } });
     };
     answer(() => ({ data: { item: { institution_id: 'ins_3' }, accounts: [{ account_id: 'acct_1', name: 'Checking', type: 'depository', subtype: 'checking', mask: '4821', balances: { current: 100 } }] } }));
@@ -882,7 +882,7 @@ describe('the time the emails may take', () => {
       throw { response: { data: { error_code: 'ITEM_LOGIN_REQUIRED' } } };
     };
     setSystemTime(new Date(day(1)));
-    forgetEpochs();
+    forgetDeployment();
     // The request began 290 s ago: past MAIL_DEADLINE_MS.
     await runSnapshots(await readRegistry(), { scheduledFor: snapshotDate(day(1)), startedAt: day(1) - 290_000, budgetMs: 300_000, mail: { fetch: resend, recipientDeps } });
     expect(sent).toHaveLength(0);

@@ -28,7 +28,7 @@ const zip = await import('@/lib/attachment-zip');
 const { listZip, readEntry } = await import('@/lib/zip');
 const { PART_BYTES } = await import('@/lib/attachment-crypto');
 const { encodeJsonBlob } = await import('@/lib/blob');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { collectUserData, buildUserExport } = await import('@/lib/user-export');
 const { composeAccessNotice } = await import('@/lib/download-notice');
 const { decryptWithPassphrase } = await import('@/lib/age/age');
@@ -91,7 +91,7 @@ beforeEach(async () => {
   store.reset();
   c.forgetActiveKey();
   c.forgetContainerKey();
-  forgetEpochs();
+  forgetDeployment();
   objectsMod.setAttachmentObjectsForTests(store);
   process.env.MASTER_KEY = MASTER;
   process.env.ATTACHMENTS_QUOTA_MB = '200';

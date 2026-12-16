@@ -6,7 +6,7 @@ import { rememberAccounts } from '@/lib/last-known';
 import { recordDirectory } from '@/lib/links';
 import { computeNetWorth, recordFetch } from '@/lib/networth';
 import { clearCaches } from '@/lib/cache';
-import { secretsMatch } from '@/lib/auth';
+import { secretsMatch } from '@/lib/secrets-match';
 import { loggable } from '@/lib/log-safe';
 
 // Machine-writable balance updates for manual accounts, so anything that can make

@@ -26,7 +26,7 @@ afterEach(() => expect(unscopedDataKeys(fake)).toEqual([]));
 mock.module('@/lib/storage', () => storageMock(fake));
 
 const { encrypt } = await import('@/lib/crypto');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { saveManualAccount, getManualAccount } = await import('@/lib/manual');
 const { manualTxnStore, addManualTxn, newManualTxn, editManualTxn } = await import('@/lib/manual-txns');
 const { txnAnnotationStore, setExcluded } = await import('@/lib/txn-annotations');
@@ -133,7 +133,7 @@ function atNextScript(name: string, meanwhile: () => Promise<unknown>) {
 
 beforeEach(async () => {
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   await registerTestContainer(fake);
   delete (fake as any).eval;
   delete process.env.MAX_TXN_BLOB_CHARS;
@@ -485,7 +485,7 @@ describe('limits and refusals', () => {
     expect((await preview(CHECKING.account_id, fixture('checking-ofx102.ofx'))).status).toBe(200);
     fake.reset();
     await registerTestContainer(fake);
-    forgetEpochs();
+    forgetDeployment();
     await saveManualAccount(ctx, CHECKING);
     fake.failNext('eval');
     const { result } = await quietly(() => list(CHECKING.account_id));
@@ -523,7 +523,7 @@ describe('limits and refusals', () => {
     expect((await undo({ account_id: CHECKING.account_id, import_id: 'import:0b6f5a52-3c1d-4e2f-8a9b-1c2d3e4f5a6b', confirm: true })).status).toBe(429);
     fake.reset();
     await registerTestContainer(fake);
-    forgetEpochs();
+    forgetDeployment();
     await saveManualAccount(ctx, CHECKING);
     fake.failNext('eval');
     const { result } = await quietly(() => preview(CHECKING.account_id, fixture('checking-ofx102.ofx')));

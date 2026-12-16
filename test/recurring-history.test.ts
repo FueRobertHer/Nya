@@ -34,7 +34,7 @@ afterEach(() => expect(unscopedDataKeys(fake)).toEqual([]));
 mock.module('@/lib/storage', () => storageMock(fake));
 
 const { encrypt } = await import('@/lib/crypto');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { saveManualAccount } = await import('@/lib/manual');
 const { setAccountHidden } = await import('@/lib/hidden');
 const { setOverride } = await import('@/lib/overrides');
@@ -69,7 +69,7 @@ const ids = (rows: { transaction_id: string }[]) => rows.map((t) => t.transactio
 
 beforeEach(async () => {
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   await registerTestContainer(fake);
   await fake.hset(ctxKey('plaid:items'), { item_a: JSON.stringify({ item_id: 'item_a', institution_name: 'Big Bank', encrypted_access_token: await encrypt(TEST_CTX, 'access-token') }) });
   plaidRows = [

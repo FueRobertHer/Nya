@@ -102,7 +102,7 @@ beforeEach(async () => {
     // Last month: a $200 dinner, shared half.
     plaidRow('t_last', { amount: 200, date: LAST_DAY, name: 'OSTERIA', merchant_name: 'Osteria' })
   );
-  (await import('@/lib/sessions')).forgetEpochs();
+  (await import('@/lib/deployment')).forgetDeployment();
   await registerTestContainer(fake);
   await fake.hset(ctxKey('plaid:items'), { item_a: JSON.stringify({ item_id: 'item_a', institution_name: 'Chase', encrypted_access_token: await encrypt(ctx, 'token-a') }) });
   await rememberAccounts(ctx, [{ item_id: 'item_a', institution_name: 'Chase', institution_id: null, error: null, accounts: [{ ...account('acct_card', 'credit'), balance: 100 }, { ...account('acct_check', 'depository'), balance: 900 }] } as any]);

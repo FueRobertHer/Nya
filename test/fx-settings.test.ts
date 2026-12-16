@@ -16,7 +16,7 @@ const { classify } = await import('@/lib/reencrypt');
 const { readFx } = await import('@/lib/fx/read');
 const home = await import('@/app/api/currency/route');
 const rates = await import('@/app/api/currency/rates/route');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 
 const KEY = ctxKey('currency-settings');
 const OTHER = { container: '3f0b8c1e-6d2a-4b5c-9e7f-0a1b2c3d4e5f' } as typeof TEST_CTX;
@@ -25,7 +25,7 @@ const env = { ...process.env };
 
 beforeEach(async () => {
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   await registerTestContainer(fake);
 });
 afterEach(() => {
@@ -219,7 +219,7 @@ describe('the home currency route', () => {
 
   test('no container: 503', async () => {
     fake.reset();
-    forgetEpochs();
+    forgetDeployment();
     const r = await quiet(() => putHome({ home: 'EUR' }));
     expect(r.status).toBe(503);
   });

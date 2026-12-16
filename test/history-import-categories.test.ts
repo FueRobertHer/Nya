@@ -29,7 +29,7 @@ mock.module('@/lib/storage', () => storageMock(fake));
 const { encrypt } = await import('@/lib/crypto');
 const { encodeJsonBlob } = await import('@/lib/blob');
 const { saveItem } = await import('@/lib/storage');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { getOverrides } = await import('@/lib/overrides');
 const { readTaxonomy } = await import('@/lib/category-store');
 const { planFlow } = await import('@/lib/fire/inputs');
@@ -101,7 +101,7 @@ const BANK = [bankTxn('b_first', 120, 10, { name: 'FIRST ROW' }), bankTxn('b_gro
 
 beforeEach(async () => {
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   plaid.later = [];
   await registerTestContainer(fake);
   await saveItem(ctx, { item_id: 'item_chase', institution_name: 'Chase', encrypted_access_token: await encrypt(TEST_CTX, 'access-sandbox-chase') });

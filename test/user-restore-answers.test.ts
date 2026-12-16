@@ -30,7 +30,7 @@ const fake = new FakeRedis({ deserialize: true });
 afterEach(() => expect(unscopedDataKeys(fake)).toEqual([]));
 mock.module('@/lib/storage', () => storageMock(fake));
 
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { lifecycleStore, markEnded } = await import('@/lib/lifecycle');
 const { linkAccounts } = await import('@/lib/links');
 const { restoredAnswersStore, userRestoreStore } = await import('@/lib/user-restore/store');
@@ -55,7 +55,7 @@ const OLD = await downloadText(EXPORTED);
 
 beforeEach(async () => {
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   await registerTestContainer(fake);
   await restoreAll(OLD);
 });
@@ -256,13 +256,13 @@ describe('a file that says an account ended', () => {
    *  then this account emptied again, to bring it back. */
   async function endedThere() {
     fake.reset();
-    forgetEpochs();
+    forgetDeployment();
     await registerTestContainer(fake);
     await seedOld(fake, ctx);
     await markEnded(ctx, 'acc_chk', { state: 'closed', on: '2026-01-03' }, { type: 'depository', label: { name: 'Checking', institution: 'Chase', mask: '1111' }, item_id: 'item_chase', currency: 'USD' });
     const text = await downloadText(EXPORTED);
     fake.reset();
-    forgetEpochs();
+    forgetDeployment();
     await registerTestContainer(fake);
     return text;
   }
@@ -293,7 +293,7 @@ describe('a download of a copy that answered, brought back again', () => {
     const text = await downloadText(new Date());
     expect(JSON.parse(text)['restored-answers']).toHaveLength(1);
     fake.reset();
-    forgetEpochs();
+    forgetDeployment();
     await registerTestContainer(fake);
     await restoreAll(text);
     expect(await restoredAnswersStore.get(ctx, 'acc_chk')).toEqual(was);

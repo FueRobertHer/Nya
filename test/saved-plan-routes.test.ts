@@ -21,7 +21,7 @@ afterAll(() => setSystemTime());
 
 const { ctx } = await import('./api-fixture');
 const { encrypt } = await import('@/lib/crypto');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { savedPlanStore } = await import('@/lib/saved-plan');
 const { DEFAULT_PLAN } = await import('@/lib/fire/plan');
 const { declaredStore } = await import('@/lib/stores');
@@ -34,7 +34,7 @@ const env = { ...process.env };
 beforeEach(async () => {
   setSystemTime(new Date(NOW));
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   delete process.env.CONTAINER_ID;
   await registerTestContainer(fake);
 });

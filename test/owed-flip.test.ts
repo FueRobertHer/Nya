@@ -52,7 +52,7 @@ mock.module('@/lib/plaid', () => ({
 
 const { encrypt, decrypt } = await import('@/lib/crypto');
 const { saveItem } = await import('@/lib/storage');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { currencySettingsStore, NO_SETTINGS } = await import('@/lib/fx/settings');
 const { saveManualAccount, getManualAccount } = await import('@/lib/manual');
 const netWorthRoute = await import('@/app/api/net-worth/route');
@@ -78,7 +78,7 @@ async function home() {
 beforeEach(async () => {
   setSystemTime(new Date(NOW));
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   await registerTestContainer(fake);
   await saveItem(ctx, { item_id: 'item_bank', institution_name: 'Bank', encrypted_access_token: await encrypt(ctx, 'tok') });
   await fake.hset(testKey('fx:ecb'), ecbHash());

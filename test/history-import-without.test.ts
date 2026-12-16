@@ -32,7 +32,7 @@ afterEach(() => expect(unscopedDataKeys(fake)).toEqual([]));
 mock.module('@/lib/storage', () => storageMock(fake));
 
 const { connectWithoutTransactions } = await import('./api-fixture');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { setAccountHidden } = await import('@/lib/hidden');
 const { noTransactionsView, coveredOutOf, missingMonthNotes } = await import('@/lib/no-transactions');
 const { cashFlow, cashFlowNotes, inPeriod } = await import('@/lib/cash-flow');
@@ -69,7 +69,7 @@ const quietly = async <T>(fn: () => Promise<T>): Promise<T> => {
 
 beforeEach(async () => {
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   await registerTestContainer(fake);
   await connectWithoutTransactions(fake, {
     item_id: 'item_cu',

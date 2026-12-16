@@ -93,7 +93,7 @@ beforeEach(async () => {
     plaidRow('t_refund', { account_id: 'acct_card', amount: -20, date: daysAgo(4), name: 'TARGET', merchant_name: 'Target', personal_finance_category: { primary: 'GENERAL_MERCHANDISE', detailed: 'GENERAL_MERCHANDISE_SUPERSTORES' } }),
     plaidRow('t_pending', { amount: 40, pending: true, date: daysAgo(1), name: 'SHELL' })
   );
-  (await import('@/lib/sessions')).forgetEpochs();
+  (await import('@/lib/deployment')).forgetDeployment();
   await registerTestContainer(fake);
   await fake.hset(ctxKey('plaid:items'), { item_a: JSON.stringify({ item_id: 'item_a', institution_name: 'Chase', encrypted_access_token: await encrypt(ctx, 'token-a') }) });
   await rememberAccounts(ctx, [{ item_id: 'item_a', institution_name: 'Chase', institution_id: null, error: null, accounts: [{ ...account('acct_card', 'credit'), balance: 100 }, { ...account('acct_check', 'depository'), balance: 900 }] } as any]);
@@ -421,7 +421,7 @@ describe('the write paths, each through its route', () => {
     expect(await raw('shared-expenses/people', 'POST', JSON.stringify({ name: 'x'.repeat(40_000) }))).toBe(413);
     expect(await raw('shared-expenses/shares', 'PUT', '{not json')).toBe(400);
     fake.reset();
-    (await import('@/lib/sessions')).forgetEpochs();
+    (await import('@/lib/deployment')).forgetDeployment();
     for (const [path, method, body] of [
       ['shared-expenses', 'GET', undefined],
       ['shared-expenses/people', 'POST', { name: 'Alex' }],

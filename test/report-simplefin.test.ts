@@ -40,7 +40,7 @@ afterEach(() => expect(unscopedDataKeys(fake)).toEqual([]));
 const { setTransportForTests } = await import('@/lib/connectors/http');
 const { connect, trackAccounts, disconnect, releaseAccounts } = await import('@/lib/connectors/manage');
 const { connectionsStore, connectorAccountsStore, endedAccountsStore } = await import('@/lib/connectors/store');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { readReport } = await import('@/lib/report/read');
 const { resolvePeriod } = await import('@/lib/report/period');
 const { gapSentences, statusLines } = await import('@/lib/report/words');
@@ -75,7 +75,7 @@ afterAll(() => {
 beforeEach(async () => {
   fake.reset();
   server.reset();
-  forgetEpochs();
+  forgetDeployment();
   await registerTestContainer(fake);
   setTransportForTests(server.transport());
 });

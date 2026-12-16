@@ -1023,8 +1023,8 @@ export const TEST_CONTAINER = '0b6f5a52-3c1d-4e2f-8a9b-1c2d3e4f5a6b';
 export const TEST_CTX = { container: TEST_CONTAINER } as { container: any };
 
 /** Registers TEST_CONTAINER as the one active container, so a route's
- *  dataCtx() resolves to it. Pair with forgetEpochs() (lib/sessions.ts), which
- *  drops the few seconds the deployment's container is reused for.
+ *  dataCtx() resolves to it. Pair with forgetDeployment() (lib/deployment.ts),
+ *  which drops the few seconds the deployment's container is reused for.
  *
  *  It also makes TEST_USER, whom test/preload.ts signs in before each test,
  *  TEST_CONTAINER's owner (lib/owners.ts), so the signed-in user's requests

@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { secretsMatch } from '@/lib/auth';
+import { secretsMatch } from '@/lib/secrets-match';
 import { listContainers } from '@/lib/containers';
 import { checkItemUsage, unusedDays, type UsageReport } from '@/lib/item-usage';
 

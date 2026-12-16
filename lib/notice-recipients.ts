@@ -11,7 +11,7 @@
 //   act on it (lib/sharing.ts treats such an account the same way).
 //
 //   With the shared password: NOTIFY_EMAIL, and only for the deployment's own
-//   container (lib/sessions.ts deploymentContainer), the one the password
+//   container (lib/deployment.ts deploymentContainer), the one the password
 //   opens. Any other container in the registry is somebody else's data. With
 //   Clerk on, NOTIFY_EMAIL is ignored, so one address can never receive every
 //   account's notices.
@@ -22,7 +22,7 @@ import type { Ctx } from './containers';
 import { clerkEnabled, clerkUserAllowed } from './auth-mode';
 import { isDemoUser } from './demo';
 import { ownersOf } from './owners';
-import { deploymentContainer } from './sessions';
+import { deploymentContainer } from './deployment';
 import { isEmailAddress, mailConfigured } from './mail';
 
 /** At most this many addresses: a container has one owner, unless its mapping

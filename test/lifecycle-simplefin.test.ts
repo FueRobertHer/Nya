@@ -48,7 +48,7 @@ const { resolvePeriod } = await import('@/lib/report/period');
 const { collectUserData, buildUserExport } = await import('@/lib/user-export');
 const { ofxFile } = await import('@/lib/ofx-export');
 const { encrypt } = await import('@/lib/crypto');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const lifecycleRoute = await import('@/app/api/account-lifecycle/route');
 const netWorthRoute = await import('@/app/api/net-worth/route');
 
@@ -71,7 +71,7 @@ afterAll(() => {
 beforeEach(async () => {
   fake.reset();
   server.reset();
-  forgetEpochs();
+  forgetDeployment();
   await registerTestContainer(fake);
   setTransportForTests(server.transport());
   plaidCalls.length = 0;

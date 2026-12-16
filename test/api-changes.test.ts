@@ -18,7 +18,7 @@ afterEach(() => expect(unscopedDataKeys(fake)).toEqual([]));
 
 const { ctx, daysAgo, seedPerson } = await import('./api-fixture');
 const { createToken, revokeToken } = await import('@/lib/api-tokens');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { decrypt } = await import('@/lib/crypto');
 const { getManualAccount, saveManualAccount } = await import('@/lib/manual');
 const { readTagSet } = await import('@/lib/tags-store');
@@ -51,7 +51,7 @@ const saved = { ...process.env };
 beforeEach(async () => {
   setSystemTime(new Date(NOW));
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   delete process.env.CONTAINER_ID;
   process.env.API_WRITES_ENABLED = '1';
   await registerTestContainer(fake);
@@ -646,7 +646,7 @@ describe('undo of an account a token made, taken out only as the token left it',
     ];
     for (const [what, touch, words] of cases) {
       fake.reset();
-      forgetEpochs();
+      forgetDeployment();
       await registerTestContainer(fake);
       await seedPerson(fake);
       await ensureTaxonomy(ctx);
