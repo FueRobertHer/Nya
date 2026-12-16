@@ -7,6 +7,8 @@ import { itemFromExpense, type Anchor, type PlanItem } from '@/lib/fire/items';
 import { DEFAULT_PLAN_V2, type FirePlanV2 } from '@/lib/fire/plan-v2';
 import { fiHeadline } from '@/components/plan-text';
 import { OFF } from './plan-gen';
+import * as steady from '@/lib/fire/steady';
+import { mockForFile } from './scoped-mock';
 
 // Where each item falls on the steady path (lib/fire/steady.ts), through the
 // figures that build the path it reads (lib/fire/plan-figures.ts): fixed
@@ -188,19 +190,36 @@ describe('stop when I reach FI', () => {
   });
 });
 
-test('the longest search, 25 items with balance anchors and a milestone nothing is timed on, under 50 ms', () => {
+// What a search builds, counted: the same on any machine, however busy. A
+// bound in milliseconds failed whenever the machine was loaded, and timing it
+// against a fixed workload in the same process still failed when a core was
+// shared. So the count is the guard: a search that tries more paths fails it,
+// a slower path doesn't. Every figure is the real one: the search is only
+// watched, and only in this file (mockForFile puts the real module back after
+// it).
+const built = { paths: 0, walks: 0 };
+const resolveItems = steady.resolveItems;
+await mockForFile('@/lib/fire/steady', () => ({
+  ...steady,
+  resolveItems: (plan: Parameters<typeof resolveItems>[0], world: Parameters<typeof resolveItems>[1]) =>
+    resolveItems(plan, {
+      path: (...a) => (built.paths++, world.path(...a)),
+      fiAge: (...a) => (built.walks++, world.fiAge(...a)),
+    }),
+}));
+
+describe('the longest search, 25 items with balance anchors and a milestone nothing is timed on', () => {
   const items: PlanItem[] = Array.from({ length: 25 }, (_, i) =>
     i === 24 ? { ...spend('m', when({ at: 'balance', amount: 5_000_000 }), 0), kind: 'milestone', yearly: null } : i % 3 === 0 ? spend(`s${i}`, when({ at: 'balance', amount: 600_000 + i * 50_000 }), 500) : i % 3 === 1 ? cost(`c${i}`, when({ at: 'fi' }, i % 5), 1_000) : cost(`a${i}`, when({ at: 'stop' }, -(i % 4)), 1_000)
   );
   // A stop no walk reaches: every candidate to 95 is tried.
   const slow = { stopAtFi: true, targetAge: null, items, savings: 1_000, assets: 10_000 };
-  figures(slow);
-  let best = Infinity;
-  for (let i = 0; i < 3; i++) {
-    const t = performance.now();
-    figures(slow);
-    best = Math.min(best, performance.now() - t);
-  }
-  expect(figures(slow).resolution.stop).toBeNull();
-  expect(best).toBeLessThan(50);
+
+  test('one walk an age, and a path', () => {
+    built.paths = built.walks = 0;
+    expect(figures(slow).resolution.stop).toBeNull();
+    // Every age from today's to 95 tried (56), each with one walk to FI and one
+    // path (no balance is reached, so no pass fires one), and the answer's two.
+    expect(built).toEqual({ paths: 56 + 2, walks: 56 });
+  });
 });
