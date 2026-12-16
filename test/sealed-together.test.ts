@@ -62,6 +62,20 @@ async function rounds(fn: () => Promise<unknown>): Promise<number> {
   return seen.rounds;
 }
 
+/** The hashes `fn` wrote: its HSETs, counted. Only writes, so a key the
+ *  crypto module reads once a minute, and an earlier test may already have
+ *  read, never moves the count. */
+async function hashWrites(fn: () => Promise<unknown>): Promise<number> {
+  let writes = 0;
+  fake.guard = (command) => void (command === 'hset' && writes++);
+  try {
+    await fn();
+  } finally {
+    fake.guard = null;
+  }
+  return writes;
+}
+
 /** A hash as stored, its fields in order, each value opened. */
 async function opened(key: string): Promise<[string, string][]> {
   const stored = (await fake.hgetall<Record<string, string>>(ctxKey(key))) ?? {};
@@ -107,9 +121,7 @@ describe('a restore’s writers', () => {
 
   test('seal more than a thousand a thousand at a time, then write them all at once, in the order given', async () => {
     const many = overrides(2500);
-    const ops = fake.ops;
-    expect(await rounds(() => restoreOverrides(ctx, many))).toBe(3);
-    expect(fake.ops - ops).toBe(1);
+    expect(await hashWrites(async () => expect(await rounds(() => restoreOverrides(ctx, many))).toBe(3))).toBe(1);
     expect(await opened('txn-category-overrides')).toEqual(many.map(([id, c]) => [id, c]));
   });
 
@@ -125,9 +137,7 @@ describe('a restore’s writers', () => {
 describe('categories an import sets', () => {
   test('go a thousand to a write, each thousand sealed in one round', async () => {
     const categories = new Map(Array.from({ length: 2500 }, (_, i) => [`imp-${i}`, `Category ${i % 7}`] as const));
-    const ops = fake.ops;
-    expect(await rounds(() => setOverrides(ctx, categories))).toBe(3);
-    expect(fake.ops - ops).toBe(3);
+    expect(await hashWrites(async () => expect(await rounds(() => setOverrides(ctx, categories))).toBe(3))).toBe(3);
     expect(await opened('txn-category-overrides')).toEqual([...categories]);
   });
 
