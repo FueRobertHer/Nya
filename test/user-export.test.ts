@@ -1852,12 +1852,21 @@ describe('every store the app declares exportable on the seam', () => {
   ] as const) {
     test(`each one ${mode}: named, kept as it is, and the rest is downloaded`, async () => {
       const wrong: string[] = [];
+      // What beforeEach seeded, put back exactly for each store's turn rather
+      // than sealed again: the same values each time, and sealing them is a
+      // round trip to the crypto thread each: dozens for every store, thousands in all.
+      const seeded = {
+        strings: [...fake.strings],
+        hashes: [...fake.hashes].map(([key, fields]) => [key, Object.fromEntries(fields)] as const),
+        ttls: [...fake.ttls],
+      };
       for (const store of exportable()) {
         fake.reset();
         (await import('@/lib/sessions')).forgetEpochs();
         await registerTestContainer(fake);
-        await seedPerson();
-        await seedOther();
+        for (const [key, value] of seeded.strings) await fake.set(key, value);
+        for (const [key, fields] of seeded.hashes) await fake.hset(key, fields);
+        for (const [key, seconds] of seeded.ttls) fake.ttls.set(key, seconds);
         const key = ctxKey(store.name);
         const bad = problem === 'unreadable' ? DAMAGED : await enc({ v: 999, later: 'shape' });
         if (store.kind === 'value') await fake.set(key, bad);
