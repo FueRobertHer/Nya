@@ -8,6 +8,7 @@ export { default as ApiTokens } from './ApiTokens';
 export { default as CategoriesCard } from './CategoriesCard';
 export { default as CurrencyCard } from './CurrencyCard';
 export { default as DemoDataCard } from './DemoDataCard';
+export { default as DownloadMyData } from './DownloadMyData';
 export { default as ReceiptsCard } from './ReceiptsCard';
 export { default as RestoreCard } from './RestoreCard';
 export { default as ReviewSettingsCard } from './ReviewSettingsCard';

@@ -62,6 +62,7 @@ export const ApiTokens = settingsCard('ApiTokens');
 export const CategoriesCard = settingsCard('CategoriesCard');
 export const CurrencyCard = settingsCard('CurrencyCard');
 export const DemoDataCard = settingsCard('DemoDataCard', { rare: true });
+export const DownloadMyData = settingsCard('DownloadMyData');
 export const ReceiptsCard = settingsCard('ReceiptsCard');
 export const RestoreCard = settingsCard('RestoreCard', { quiet: true });
 export const ReviewSettingsCard = settingsCard('ReviewSettingsCard');

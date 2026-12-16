@@ -2,8 +2,9 @@
 
 // Sheets whose code is loaded when they are first opened, or once Home has its
 // figures (components/lazy-part.tsx), not with Home: the payoff planner, the
-// switch from another app, an account's sheet, and the file and history imports with their
-// parsers. Each is mounted the first time it is opened and stays mounted, so
+// switch from another app, an account's sheet, the file and history imports with their parsers,
+// the quick-add form, deposits and withdrawals, disconnecting, and the chart
+// notes. Each is mounted the first time it is opened and stays mounted, so
 // what was typed into it lasts until a reload, as when it came with Home.
 //
 // The code is usually there before the sheet is asked for. When it isn't, the
@@ -15,6 +16,7 @@
 import { useEffect, useState, type ComponentProps, type ReactNode } from 'react';
 import { withMask } from '@/lib/account-names';
 import { RowsSkeleton } from './LoadingSkeletons';
+import { visibleManualAccounts } from './manual-txn-accounts';
 import { Sheet } from './Sheet';
 import { PartBoundary, PartUnavailable, lazyPart, useLazyPart, type LazyPart } from './lazy-part';
 
@@ -23,6 +25,10 @@ export const migrationSheetPart = lazyPart(() => import('./MigrationSheet'));
 export const importSheetPart = lazyPart(() => import('./ImportSheet'));
 export const historyImportSheetPart = lazyPart(() => import('./HistoryImportSheet'));
 export const accountSheetPart = lazyPart(() => import('./AccountSheet'));
+export const manualTxnSheetPart = lazyPart(() => import('./ManualTxnSheet'));
+export const moneyInOutSheetPart = lazyPart(() => import('./MoneyInOutSheet'));
+export const disconnectSheetPart = lazyPart(() => import('./DisconnectSheet'));
+export const timelineNotesSheetPart = lazyPart(() => import('./TimelineNotes'));
 
 /** How long a sheet waits for its code before opening without it. */
 export const SLOW_MS = 300;
@@ -102,6 +108,46 @@ export function HistoryImportSheet(props: HistoryImportSheetProps) {
   return (
     <LazySheet part={historyImportSheetPart} open={!!props.target} title={`Import ${props.target?.name ?? 'the account'}’s history`} onClose={props.onClose}>
       {(m) => <m.default {...props} />}
+    </LazySheet>
+  );
+}
+
+type ManualTxnSheetProps = ComponentProps<typeof import('./ManualTxnSheet').default>;
+export function ManualTxnSheet(props: ManualTxnSheetProps) {
+  // Titled as the form opens: asked to add from Activity with no manual
+  // account to add to, it asks for one first (components/ManualTxnSheet.tsx).
+  const t = props.target;
+  const title = t?.mode === 'edit' ? 'Edit transaction' : t?.mode === 'add' && t.account_id === null && visibleManualAccounts(props.institutions).length === 0 ? 'Add a manual account' : 'Add a transaction';
+  return (
+    <LazySheet part={manualTxnSheetPart} open={!!props.target} title={title} onClose={props.onClose}>
+      {(m) => <m.default {...props} />}
+    </LazySheet>
+  );
+}
+
+type MoneyInOutSheetProps = ComponentProps<typeof import('./MoneyInOutSheet').default>;
+export function MoneyInOutSheet(props: MoneyInOutSheetProps) {
+  return (
+    <LazySheet part={moneyInOutSheetPart} open={!!props.target} title="Deposits and withdrawals" onClose={props.onClose}>
+      {(m) => <m.default {...props} />}
+    </LazySheet>
+  );
+}
+
+type DisconnectSheetProps = ComponentProps<typeof import('./DisconnectSheet').default>;
+export function DisconnectSheet(props: DisconnectSheetProps) {
+  return (
+    <LazySheet part={disconnectSheetPart} open={props.open} title={props.target ? `Disconnect ${props.target.institution_name}?` : 'Disconnect'} onClose={props.onClose}>
+      {(m) => <m.default {...props} />}
+    </LazySheet>
+  );
+}
+
+type TimelineNotesSheetProps = ComponentProps<typeof import('./TimelineNotes').TimelineNotesSheet>;
+export function TimelineNotesSheet(props: TimelineNotesSheetProps) {
+  return (
+    <LazySheet part={timelineNotesSheetPart} open={props.open} title="Chart notes" onClose={props.onClose}>
+      {(m) => <m.TimelineNotesSheet {...props} />}
     </LazySheet>
   );
 }
