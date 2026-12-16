@@ -142,6 +142,27 @@ describe('allocation over time', () => {
     expect(body.days[2].classes).toEqual({ 'us-stocks': 620, bonds: 380, unclassified: 100 });
   });
 
+  test('the holdings index is read once, and the months still one at a time', async () => {
+    await record('2026-08-14T13:00:00Z', ['a'], [hold('a', 'vti', 590)]);
+    await threeDays();
+    const reads: string[] = [];
+    const evalOf = fake.eval.bind(fake);
+    fake.eval = async (script: string, keys: string[], args: string[]) => {
+      for (const key of keys) if (/:holdings:history(:index)?$/.test(key)) reads.push(key.endsWith(':index') ? 'index' : 'months');
+      return evalOf(script, keys, args);
+    };
+    try {
+      const { status, body } = await ask({ from: '2026-08-01', to: '2026-10-09', currency: 'USD', accounts: AB });
+      expect(status).toBe(200);
+      expect(body.days.map((d: any) => d.date)).toEqual(['2026-08-14', '2026-09-30', '2026-10-01', '2026-10-03']);
+    } finally {
+      fake.eval = evalOf;
+    }
+    // One read of the index for the span and every month, then each month's
+    // positions read on their own (August, September, October).
+    expect(reads).toEqual(['index', 'months', 'months', 'months']);
+  });
+
   test('a day missing an account recorded before and after it names that account, with when it was recorded', async () => {
     await threeDays();
     const { body } = await ask({ from: '2026-09-01', to: '2026-10-09', currency: 'USD', accounts: AB });
