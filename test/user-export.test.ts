@@ -1,6 +1,7 @@
 import { describe, expect, test, mock, beforeEach, afterEach, beforeAll, afterAll, setSystemTime } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { TEST_USER } from './clerk-mock';
 import { FakeRedis, storageMock, testKey, ctxKey, TEST_CTX, registerTestContainer, unscopedDataKeys } from './fake-redis';
 import { parseCsv } from './csv-parse';
 import { HELD_DAY } from './held-day';
@@ -586,8 +587,8 @@ describe('everything stored, decrypted, and nothing else', () => {
     const { createToken, parseToken } = await import('@/lib/api-tokens');
     const { apiTokenStore } = await import('@/lib/api-token-store');
     expect((await download()).api_tokens).toEqual([]);
-    const first = await createToken(ctx, 'Raycast', new Date('2026-09-01T10:00:00.000Z'));
-    const second = await createToken(ctx, 'Claude', new Date('2026-09-02T10:00:00.000Z'));
+    const first = await createToken(ctx, 'Raycast', new Date('2026-09-01T10:00:00.000Z'), TEST_USER);
+    const second = await createToken(ctx, 'Claude', new Date('2026-09-02T10:00:00.000Z'), TEST_USER);
     await apiTokenStore.update(ctx, second.info.id, (t) => t && { ...t, last_used_at: '2026-10-01T08:00:00.000Z' });
     const doc = await download();
     expect(doc.api_tokens).toEqual([

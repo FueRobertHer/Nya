@@ -38,7 +38,7 @@ beforeEach(async () => {
     CLERK_SECRET_KEY: 'sk_test_x',
     DEMO_USER_IDS: 'user_alex:Alex, user_sam:Sam',
   });
-  await ownerContainer('user_owner'); // the first sign-in takes the primary container
+  await ownerContainer('user_owner'); // owns the primary container already (registerTestContainer)
   await ownerContainer('user_alex');
   await ownerContainer('user_sam');
 });

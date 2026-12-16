@@ -1,6 +1,6 @@
 import { describe, expect, test, mock, beforeEach, afterEach } from 'bun:test';
 import { createHash } from 'node:crypto';
-import { clerk } from './clerk-mock';
+import { clerk, TEST_USER, usePasswordMode } from './clerk-mock';
 import { FakeRedis, storageMock, testKey, ctxKey, TEST_CTX, TEST_CONTAINER, registerTestContainer, unscopedDataKeys } from './fake-redis';
 
 // Personal API tokens (lib/api-tokens.ts): made, kept as a hash, checked,
@@ -29,6 +29,8 @@ const { apiTokenStore, apiRequestCount } = await import('@/lib/api-token-store')
 const { forgetEpochs } = await import('@/lib/sessions');
 const { forgetEmails } = await import('@/lib/auth-mode');
 const { encrypt } = await import('@/lib/crypto');
+// Another person's account, for a token made in OTHER's container.
+const { OTHER_USER } = await import('./api-fixture');
 const route = await import('@/app/api/api-tokens/route');
 const me = await import('@/app/api/v1/me/route');
 const { API_AUTH_MAX_FAILURES, API_AUTH_WINDOW_SECONDS } = await import('@/lib/rate-limit');
@@ -73,25 +75,18 @@ beforeEach(async () => {
   sent.length = 0;
   forgetEpochs();
   forgetEmails();
-  // The shared password: this deployment's container is the one registered.
-  delete process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
-  delete process.env.CLERK_SECRET_KEY;
   delete process.env.CONTAINER_ID;
-  process.env.APP_PASSWORD = 'hunter2';
-  process.env.SESSION_SECRET = 'test-session-secret';
   await registerTestContainer(fake);
-  clerk.signedIn = null;
   clerk.reverified = true;
 });
 afterEach(() => {
   process.env = { ...saved };
-  clerk.signedIn = null;
   clerk.reverified = true;
 });
 
 describe('a token', () => {
   test('is "nya_", its id, its secret and its container, and only its hash is stored', async () => {
-    const { token, info } = await createToken(ctx, 'Raycast', new Date(NOW));
+    const { token, info } = await createToken(ctx, 'Raycast', new Date(NOW), TEST_USER);
     expect(token).toHaveLength(TOKEN_LENGTH);
     expect(token).toMatch(/^nya_[0-9a-f]{16}_[A-Za-z0-9_-]{43}_[0-9a-f-]{36}$/);
     const parts = parseToken(token)!;
@@ -100,7 +95,7 @@ describe('a token', () => {
     expect(info).toEqual({ id: parts.id, label: 'Raycast', hint: `nya_${parts.id.slice(0, 8)}`, created_at: new Date(NOW).toISOString(), last_used_at: null, access: 'read' });
     expect(token.startsWith(info.hint)).toBe(true);
     // Stored under its id, in its container: the hash of the secret, never the secret.
-    expect(await apiTokenStore.get(ctx, info.id)).toEqual({ v: 1, label: 'Raycast', hash: sha256(parts.secret), user_id: null, created_at: info.created_at, last_used_at: null });
+    expect(await apiTokenStore.get(ctx, info.id)).toEqual({ v: 1, label: 'Raycast', hash: sha256(parts.secret), user_id: TEST_USER, created_at: info.created_at, last_used_at: null });
     const raw = JSON.stringify([...fake.hashes.entries()].map(([k, h]) => [k, [...h]]));
     expect(raw).not.toContain(parts.secret);
     expect(raw).not.toContain(sha256(parts.secret)); // encrypted, as every seam value
@@ -108,8 +103,8 @@ describe('a token', () => {
   });
 
   test('two are never alike', async () => {
-    const a = await createToken(ctx, 'One');
-    const b = await createToken(ctx, 'Two');
+    const a = await createToken(ctx, 'One', new Date(), TEST_USER);
+    const b = await createToken(ctx, 'Two', new Date(), TEST_USER);
     expect(a.token).not.toBe(b.token);
     expect(a.info.id).not.toBe(b.info.id);
     expect(parseToken(a.token)!.secret).not.toBe(parseToken(b.token)!.secret);
@@ -155,13 +150,13 @@ describe('a token', () => {
 
 describe('checking a token', () => {
   test('a good one reads its own container, and nothing is written but its bookkeeping', async () => {
-    const { token, info } = await createToken(ctx, 'Raycast');
+    const { token, info } = await createToken(ctx, 'Raycast', new Date(), TEST_USER);
     const auth = await authenticate(bearer(token), NOW);
     expect(auth).toMatchObject({ ctx: { container: MINE }, id: info.id, token: { label: 'Raycast', last_used_at: null } });
   });
 
   test('something not in a token’s form is refused before anything is read', async () => {
-    const { token } = await createToken(ctx, 'Raycast');
+    const { token } = await createToken(ctx, 'Raycast', new Date(), TEST_USER);
     for (const header of [null, '', `Basic ${token}`, 'Bearer nya_nope', `Bearer ${token}x`, `Bearer ${token.toUpperCase()}`]) {
       sent.length = 0;
       expect([header, await checkToken(header, NOW)]).toEqual([header, { kind: 'malformed' }]);
@@ -170,9 +165,9 @@ describe('checking a token', () => {
   });
 
   test('every way a token in the right form fails is the same refusal, after the same work', async () => {
-    const { token, info } = await createToken(ctx, 'Raycast');
+    const { token, info } = await createToken(ctx, 'Raycast', new Date(), TEST_USER);
     const parts = parseToken(token)!;
-    const revoked = await createToken(ctx, 'Gone');
+    const revoked = await createToken(ctx, 'Gone', new Date(), TEST_USER);
     await revokeToken(ctx, revoked.info.id);
     await register(OTHER.container, 'archived');
     const failures: [string, string][] = [
@@ -195,7 +190,7 @@ describe('checking a token', () => {
   });
 
   test('a good token whose data is being restored or archived is told to try again later, never refused', async () => {
-    const { token } = await createToken(ctx, 'Raycast');
+    const { token } = await createToken(ctx, 'Raycast', new Date(), TEST_USER);
     for (const status of ['restoring', 'archived'] as const) {
       await registerTestContainer(fake, status);
       forgetEpochs();
@@ -212,6 +207,7 @@ describe('checking a token', () => {
   });
 
   test('with the shared password and no usable container, a good token is told to try again later', async () => {
+    usePasswordMode();
     const { token } = await createToken(ctx, 'Raycast');
     process.env.CONTAINER_ID = 'not-a-container';
     forgetEpochs();
@@ -219,6 +215,7 @@ describe('checking a token', () => {
   });
 
   test('with the shared password, only a token for this deployment’s container works', async () => {
+    usePasswordMode();
     // Another active container, with a token of its own: not this deployment's.
     await register(OTHER.container, 'active');
     process.env.CONTAINER_ID = TEST_CONTAINER;
@@ -230,7 +227,7 @@ describe('checking a token', () => {
   });
 
   test('a token whose record is damaged or from another version is refused, and nothing is changed', async () => {
-    const { token, info } = await createToken(ctx, 'Raycast');
+    const { token, info } = await createToken(ctx, 'Raycast', new Date(), TEST_USER);
     const quiet = console.error;
     console.error = () => {};
     try {
@@ -246,7 +243,7 @@ describe('checking a token', () => {
   });
 
   test('storage failing is an error, never a refusal or a pass', async () => {
-    const { token } = await createToken(ctx, 'Raycast');
+    const { token } = await createToken(ctx, 'Raycast', new Date(), TEST_USER);
     fake.failNext('eval');
     await expect(authenticate(bearer(token), NOW)).rejects.toThrow('armed failure');
     fake.failNext('hget');
@@ -335,27 +332,27 @@ describe('checking a token', () => {
 
 describe('limits', () => {
   test(`at most ${MAX_TOKENS} tokens; revoking one makes room`, async () => {
-    for (let i = 0; i < MAX_TOKENS; i++) await createToken(ctx, `Token ${i}`);
-    await expect(createToken(ctx, 'One more')).rejects.toBeInstanceOf(TokenLimitError);
+    for (let i = 0; i < MAX_TOKENS; i++) await createToken(ctx, `Token ${i}`, new Date(), TEST_USER);
+    await expect(createToken(ctx, 'One more', new Date(), TEST_USER)).rejects.toBeInstanceOf(TokenLimitError);
     expect(await apiTokenStore.count(ctx)).toBe(MAX_TOKENS);
     const { tokens: list } = await listTokens(ctx);
     await revokeToken(ctx, list[0].id);
-    await createToken(ctx, 'One more');
+    await createToken(ctx, 'One more', new Date(), TEST_USER);
     expect(await apiTokenStore.count(ctx)).toBe(MAX_TOKENS);
     // Another person's tokens are theirs to count.
-    await createToken(OTHER, 'Elsewhere');
+    await createToken(OTHER, 'Elsewhere', new Date(), OTHER_USER);
   });
 
   test('two made at once at the limit cannot both pass it', async () => {
-    for (let i = 0; i < MAX_TOKENS - 1; i++) await createToken(ctx, `Token ${i}`);
-    const results = await Promise.allSettled([createToken(ctx, 'A'), createToken(ctx, 'B')]);
+    for (let i = 0; i < MAX_TOKENS - 1; i++) await createToken(ctx, `Token ${i}`, new Date(), TEST_USER);
+    const results = await Promise.allSettled([createToken(ctx, 'A', new Date(), TEST_USER), createToken(ctx, 'B', new Date(), TEST_USER)]);
     expect(await apiTokenStore.count(ctx)).toBeLessThanOrEqual(MAX_TOKENS);
     expect(results.filter((r) => r.status === 'fulfilled').length).toBe((await apiTokenStore.count(ctx)) - (MAX_TOKENS - 1));
   });
 
   test(`${REQUESTS_PER_MINUTE} requests a minute per token, then refused until the window ends`, async () => {
-    const a = (await authenticate(bearer((await createToken(ctx, 'A')).token), NOW))!;
-    const b = (await authenticate(bearer((await createToken(ctx, 'B')).token), NOW))!;
+    const a = (await authenticate(bearer((await createToken(ctx, 'A', new Date(), TEST_USER)).token), NOW))!;
+    const b = (await authenticate(bearer((await createToken(ctx, 'B', new Date(), TEST_USER)).token), NOW))!;
     for (let i = 1; i <= REQUESTS_PER_MINUTE; i++) {
       expect(await takeRequest(a, NOW + i)).toEqual({ ok: true, limit: REQUESTS_PER_MINUTE, remaining: REQUESTS_PER_MINUTE - i, resetSeconds: RATE_WINDOW_SECONDS });
     }
@@ -367,7 +364,7 @@ describe('limits', () => {
   });
 
   test('a count that can’t be read is said, and cleared so the next request starts again', async () => {
-    const auth = (await authenticate(bearer((await createToken(ctx, 'A')).token), NOW))!;
+    const auth = (await authenticate(bearer((await createToken(ctx, 'A', new Date(), TEST_USER)).token), NOW))!;
     await fake.hset(ctxKey('api-requests'), { [auth.id]: 'garbage' });
     const quiet = console.error;
     console.error = () => {};
@@ -382,7 +379,7 @@ describe('limits', () => {
 
 describe('when a token was last used', () => {
   test('written at most once a minute, the later time kept', async () => {
-    const { token, info } = await createToken(ctx, 'A');
+    const { token, info } = await createToken(ctx, 'A', new Date(), TEST_USER);
     let auth = (await authenticate(bearer(token), NOW))!;
     await noteUse(auth, NOW);
     expect((await apiTokenStore.get(ctx, info.id))!.last_used_at).toBe(new Date(NOW).toISOString());
@@ -398,7 +395,7 @@ describe('when a token was last used', () => {
   });
 
   test('requests that start together write it once, without colliding or complaining', async () => {
-    const { token, info } = await createToken(ctx, 'A');
+    const { token, info } = await createToken(ctx, 'A', new Date(), TEST_USER);
     const auth = (await authenticate(bearer(token), NOW))!;
     const logged: unknown[] = [];
     const quiet = console.error;
@@ -414,7 +411,7 @@ describe('when a token was last used', () => {
   });
 
   test('never brings back a token revoked meanwhile, and never throws', async () => {
-    const { token, info } = await createToken(ctx, 'A');
+    const { token, info } = await createToken(ctx, 'A', new Date(), TEST_USER);
     const auth = (await authenticate(bearer(token), NOW))!;
     await revokeToken(ctx, info.id);
     await noteUse(auth, NOW);
@@ -422,7 +419,7 @@ describe('when a token was last used', () => {
     const quiet = console.error;
     console.error = () => {};
     try {
-      const other = (await authenticate(bearer((await createToken(ctx, 'B')).token), NOW))!;
+      const other = (await authenticate(bearer((await createToken(ctx, 'B', new Date(), TEST_USER)).token), NOW))!;
       fake.failNext('eval');
       await noteUse(other, NOW);
     } finally {
@@ -433,8 +430,8 @@ describe('when a token was last used', () => {
 
 describe('listing and revoking', () => {
   test('the list is newest first, with hints and never hashes', async () => {
-    await createToken(ctx, 'Old', new Date(NOW - 86_400_000));
-    await createToken(ctx, 'New', new Date(NOW));
+    await createToken(ctx, 'Old', new Date(NOW - 86_400_000), TEST_USER);
+    await createToken(ctx, 'New', new Date(NOW), TEST_USER);
     const { tokens: list, unreadable, unrecognised } = await listTokens(ctx);
     expect(list.map((t) => t.label)).toEqual(['New', 'Old']);
     expect(JSON.stringify(list)).not.toMatch(/[0-9a-f]{64}/);
@@ -442,7 +439,7 @@ describe('listing and revoking', () => {
   });
 
   test('revoking takes effect on the next request, with its count', async () => {
-    const { token, info } = await createToken(ctx, 'A');
+    const { token, info } = await createToken(ctx, 'A', new Date(), TEST_USER);
     const auth = (await authenticate(bearer(token), NOW))!;
     await takeRequest(auth, NOW);
     expect(fake.hashes.get(ctxKey('api-requests'))?.has(info.id)).toBe(true);
@@ -452,14 +449,14 @@ describe('listing and revoking', () => {
     expect(await revokeToken(ctx, info.id)).toBe(false);
     expect(await revokeToken(ctx, 'not-an-id')).toBe(false);
     // Revoked in one container, never another's.
-    const theirs = await createToken(OTHER, 'Theirs');
+    const theirs = await createToken(OTHER, 'Theirs', new Date(), OTHER_USER);
     expect(await revokeToken(ctx, theirs.info.id)).toBe(false);
     expect(await apiTokenStore.has(OTHER, theirs.info.id)).toBe(true);
   });
 
   test('a damaged record is listed and removed only once confirmed; one from another version never', async () => {
-    const damaged = await createToken(ctx, 'Damaged');
-    const later = await createToken(ctx, 'Later');
+    const damaged = await createToken(ctx, 'Damaged', new Date(), TEST_USER);
+    const later = await createToken(ctx, 'Later', new Date(), TEST_USER);
     await fake.hset(ctxKey('api-tokens'), { [damaged.info.id]: 'not-ciphertext-but-long-enough-to-be-tried' });
     await fake.hset(ctxKey('api-tokens'), { [later.info.id]: await encrypt(TEST_CTX, JSON.stringify({ v: 2 })) });
     const listed = await listTokens(ctx);
@@ -485,7 +482,7 @@ describe('the API’s door (lib/api-http.ts admit)', () => {
   });
 
   test(`an address that sends ${API_AUTH_MAX_FAILURES} tokens that don’t work is turned away before any token is read`, async () => {
-    const { token, info } = await createToken(ctx, 'Good');
+    const { token, info } = await createToken(ctx, 'Good', new Date(), TEST_USER);
     const wrong = bearer(formatToken(info.id, 'B'.repeat(43), TEST_CONTAINER as any));
     for (let i = 0; i < API_AUTH_MAX_FAILURES; i++) expect((await ask(wrong)).status).toBe(401);
     sent.length = 0;
@@ -502,8 +499,8 @@ describe('the API’s door (lib/api-http.ts admit)', () => {
   });
 
   test('a forgotten script polling with a revoked token never locks out a good one from the same address', async () => {
-    const old = await createToken(ctx, 'Old');
-    const { token } = await createToken(ctx, 'New');
+    const old = await createToken(ctx, 'Old', new Date(), TEST_USER);
+    const { token } = await createToken(ctx, 'New', new Date(), TEST_USER);
     await revokeToken(ctx, old.info.id);
     // Every three seconds for ten minutes: 200 failures.
     for (let i = 0; i < 200; i++) expect((await ask(bearer(old.token))).status).toBe(401);
@@ -511,7 +508,7 @@ describe('the API’s door (lib/api-http.ts admit)', () => {
   });
 
   test('a good token whose data is being restored is a 503 to try again, never a 401', async () => {
-    const { token } = await createToken(ctx, 'Good');
+    const { token } = await createToken(ctx, 'Good', new Date(), TEST_USER);
     await registerTestContainer(fake, 'restoring');
     forgetEpochs();
     const res = await ask(bearer(token));
@@ -533,6 +530,8 @@ describe('the card’s route', () => {
     ) as Promise<Response>;
 
   test('makes a token after the password again, shows it once, and lists it without it', async () => {
+    usePasswordMode();
+    process.env.APP_PASSWORD = 'hunter2';
     let res = await call('POST', { label: 'Raycast' });
     expect(res.status).toBe(403);
     expect((await res.json()).wrong_password).toBe(true);
@@ -594,17 +593,20 @@ describe('the card’s route', () => {
   });
 
   test('refuses a bad name or a token past the limit before asking to sign in', async () => {
+    // A sign-in too old to make a token, so an answer that came after asking
+    // for a fresh one would be Clerk's 403 instead.
+    clerk.reverified = false;
     for (const body of [null, [], { label: '' }, { label: 'x'.repeat(61) }, { label: 3 }, { label: 'ok', password: 5 }]) {
       expect([body, (await call('POST', body)).status]).toEqual([body, 400]);
     }
-    for (let i = 0; i < MAX_TOKENS; i++) await createToken(ctx, `T${i}`);
-    const res = await call('POST', { label: 'One more' }); // no password: the limit answers first
+    for (let i = 0; i < MAX_TOKENS; i++) await createToken(ctx, `T${i}`, new Date(), TEST_USER);
+    const res = await call('POST', { label: 'One more' }); // no fresh sign-in: the limit answers first
     expect(res.status).toBe(409);
     expect((await res.json()).error).toContain(`at most ${MAX_TOKENS}`);
   });
 
   test('revokes by id, and says when there is no such token', async () => {
-    const { token, info } = await createToken(ctx, 'A');
+    const { token, info } = await createToken(ctx, 'A', new Date(), TEST_USER);
     expect((await call('DELETE', { id: info.id })).status).toBe(200);
     expect(await authenticate(bearer(token), NOW)).toBeNull();
     expect((await call('DELETE', { id: info.id })).status).toBe(404);
@@ -614,7 +616,7 @@ describe('the card’s route', () => {
   });
 
   test('a damaged record is a 409 naming it, removed only with unreadable: true', async () => {
-    const { info } = await createToken(ctx, 'A');
+    const { info } = await createToken(ctx, 'A', new Date(), TEST_USER);
     await fake.hset(ctxKey('api-tokens'), { [info.id]: 'not-ciphertext-but-long-enough-to-be-tried' });
     const quiet = console.error;
     console.error = () => {};
@@ -641,9 +643,9 @@ describe('what a token may do', () => {
     ) as Promise<Response>;
 
   test('is chosen when it is made, stored only when it is more than reading, and never changed by using it', async () => {
-    const read = await createToken(ctx, 'Raycast', new Date(NOW));
-    const write = await createToken(ctx, 'Claude', new Date(NOW), null, 'write');
-    const balances = await createToken(ctx, 'Home Assistant', new Date(NOW), null, 'balances');
+    const read = await createToken(ctx, 'Raycast', new Date(NOW), TEST_USER);
+    const write = await createToken(ctx, 'Claude', new Date(NOW), TEST_USER, 'write');
+    const balances = await createToken(ctx, 'Home Assistant', new Date(NOW), TEST_USER, 'balances');
     expect([read.info.access, write.info.access, balances.info.access]).toEqual(['read', 'write', 'balances']);
     // A read token's record is exactly what the release before writes and reads.
     expect(Object.keys((await apiTokenStore.get(ctx, read.info.id))!).sort()).toEqual(['created_at', 'hash', 'label', 'last_used_at', 'user_id', 'v']);
@@ -661,7 +663,7 @@ describe('what a token may do', () => {
   });
 
   test('a value this release doesn’t know makes the record unrecognised: it never authenticates', async () => {
-    const made = await createToken(ctx, 'Script', new Date(NOW), null, 'write');
+    const made = await createToken(ctx, 'Script', new Date(NOW), TEST_USER, 'write');
     const raw = { ...(await apiTokenStore.get(ctx, made.info.id))!, access: 'everything' };
     await fake.hset(ctxKey('api-tokens'), { [made.info.id]: await encrypt(ctx, JSON.stringify(raw)) });
     expect(await authenticate(bearer(made.token), NOW)).toBeNull();
@@ -670,15 +672,15 @@ describe('what a token may do', () => {
 
   test('the card makes one that reads unless asked, and one that does more only while this copy lets tokens write', async () => {
     delete process.env.API_WRITES_ENABLED;
-    let res = await call('POST', { label: 'Script', access: 'write', password: 'hunter2' });
+    let res = await call('POST', { label: 'Script', access: 'write' });
     expect(res.status).toBe(403);
     expect(await apiTokenStore.count(ctx)).toBe(0);
-    res = await call('POST', { label: 'Script', access: 'admin', password: 'hunter2' });
+    res = await call('POST', { label: 'Script', access: 'admin' });
     expect(res.status).toBe(400);
-    res = await call('POST', { label: 'Script', password: 'hunter2' });
+    res = await call('POST', { label: 'Script' });
     expect((await res.json()).info.access).toBe('read');
     process.env.API_WRITES_ENABLED = '1';
-    res = await call('POST', { label: 'Balances', access: 'balances', password: 'hunter2' });
+    res = await call('POST', { label: 'Balances', access: 'balances' });
     expect(res.status).toBe(200);
     expect((await res.json()).info.access).toBe('balances');
     const listed = await (await route.GET()).json();
@@ -687,7 +689,7 @@ describe('what a token may do', () => {
   });
 
   test('revoking one deletes its write counts with it', async () => {
-    const made = await createToken(ctx, 'Claude', new Date(NOW), null, 'write');
+    const made = await createToken(ctx, 'Claude', new Date(NOW), TEST_USER, 'write');
     const { apiWriteCount, apiWriteDays } = await import('@/lib/api-token-store');
     await apiWriteCount.take(ctx, made.info.id, NOW);
     await apiWriteDays.take(ctx, made.info.id, NOW);

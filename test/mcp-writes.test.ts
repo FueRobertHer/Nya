@@ -1,5 +1,5 @@
 import { describe, expect, test, mock, beforeEach, afterEach, setSystemTime } from 'bun:test';
-import './clerk-mock';
+import { TEST_USER } from './clerk-mock';
 import { FakeRedis, storageMock, registerTestContainer, unscopedDataKeys } from './fake-redis';
 
 // The MCP server's write tools (lib/mcp.ts WRITE_TOOLS): listed by what the
@@ -44,18 +44,18 @@ beforeEach(async () => {
   setSystemTime(new Date(NOW));
   fake.reset();
   forgetEpochs();
-  delete process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
-  delete process.env.CLERK_SECRET_KEY;
   delete process.env.CONTAINER_ID;
   process.env.API_WRITES_ENABLED = '1';
   await registerTestContainer(fake);
   await seedPerson(fake);
   await ensureTaxonomy(ctx);
-  const w = await createToken(ctx, 'Claude', new Date(NOW), null, 'write');
+  // Made by the signed-in account, which owns the container: with Clerk, a
+  // token made without one serves nobody (lib/api-tokens.ts).
+  const w = await createToken(ctx, 'Claude', new Date(NOW), TEST_USER, 'write');
   [writer, writerId] = [w.token, w.info.id];
-  const r = await createToken(ctx, 'Reader', new Date(NOW));
+  const r = await createToken(ctx, 'Reader', new Date(NOW), TEST_USER);
   [reader, readerId] = [r.token, r.info.id];
-  balancer = (await createToken(ctx, 'Home Assistant', new Date(NOW), null, 'balances')).token;
+  balancer = (await createToken(ctx, 'Home Assistant', new Date(NOW), TEST_USER, 'balances')).token;
 });
 afterEach(() => {
   process.env = { ...saved };

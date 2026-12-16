@@ -2,6 +2,7 @@ import { describe, expect, test, beforeEach, afterEach, mock } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { NextRequest } from 'next/server';
 import { FakeRedis, storageMock } from './fake-redis';
+import { clerk, usePasswordMode } from './clerk-mock';
 
 // The proxy reads the CSP mode through its copy of the feature switches
 // (lib/flag-read.ts) when CSP_MODE is unset: from this file's own store,
@@ -127,12 +128,13 @@ describe('the matcher, as Next compiles it', () => {
   });
 });
 
-// The shared password (no Clerk keys): what a request without a session gets.
+// Signed out with Clerk, the app's sign-in: what a request without a session
+// gets. The shared password's own way back to the login is the one test in
+// password mode (usePasswordMode, test/clerk-mock.ts).
 describe('without a session', () => {
   const saved = { ...process.env };
   beforeEach(() => {
-    delete process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
-    delete process.env.CLERK_SECRET_KEY;
+    clerk.signedIn = null;
     delete process.env.CSP_MODE;
   });
   afterEach(() => {
@@ -177,7 +179,9 @@ describe('without a session', () => {
 
   test('only those exact paths', async () => {
     for (const path of ['/security/x', '/privacy2', '/securityx', '/login/x', '/developers/x', '/developer', '/open-download/x', '/open', '/unsubscribe/x', '/unsubscribes', '/']) {
-      expect((await call(path)).headers.get('location')).toBe('https://nya.test/login');
+      // Sent to sign in, with the way back (proxy.ts returnPath), which Home doesn't need.
+      const back = path === '/' ? '' : `?redirect_url=${encodeURIComponent(path)}`;
+      expect((await call(path)).headers.get('location')).toBe(`https://nya.test/sign-in${back}`);
     }
     expect((await call('/api/security')).status).toBe(401);
   });
@@ -185,6 +189,7 @@ describe('without a session', () => {
   // Review should-fix 1: a notice email's link (lib/connection-notices.ts),
   // opened while logged out, still ends on the Connection health card.
   test('the link from a notice email comes back to the Connection health card once logged in; nothing else is passed', async () => {
+    usePasswordMode();
     expect((await call('/?view=connections')).headers.get('location')).toBe('https://nya.test/login?view=connections');
     expect((await call('/?view=connections&utm_source=email')).headers.get('location')).toBe('https://nya.test/login?view=connections');
     for (const path of ['/?view=other', '/?next=https://evil.example', '/settings?view=connections', '//evil.example/?view=connections']) {

@@ -1,5 +1,5 @@
 import { describe, expect, test, mock, beforeEach, afterEach } from 'bun:test';
-import { clerk } from './clerk-mock';
+import './clerk-mock';
 import { FakeRedis, storageMock, ctxKey, registerTestContainer, unscopedDataKeys } from './fake-redis';
 
 process.env.PLAID_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64');
@@ -23,9 +23,6 @@ const env = { ...process.env };
 beforeEach(async () => {
   fake.reset();
   forgetEpochs();
-  clerk.signedIn = null;
-  delete process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
-  delete process.env.CLERK_SECRET_KEY;
   delete process.env.CONTAINER_ID;
   await registerTestContainer(fake);
 });

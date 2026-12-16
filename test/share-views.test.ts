@@ -190,7 +190,8 @@ beforeEach(async () => {
     },
     { item_id: 'item_broker', institution_name: 'Broker', institution_id: 'ins_9', error: null, accounts: [seen('acc_ira', 'IRA', 'investment', 'ira', '4444')] },
   ] as any);
-  // The owner claims the data seeded; someone else's container is there
+  // The owner owns the data seeded already (registerTestContainer makes
+  // user_owner, TEST_USER, its owner); someone else's container is there
   // too; the partner and a third person get their own.
   expect(await ownerContainer('user_owner')).toBe(ctx.container);
   await seedOther(fake);

@@ -1,5 +1,6 @@
 import { describe, expect, test, mock, beforeEach, afterEach, setSystemTime } from 'bun:test';
 import { FakeRedis, storageMock, ctxKey, testKey, TEST_CTX, TEST_CONTAINER, registerTestContainer, unscopedDataKeys } from './fake-redis';
+import { usePasswordMode } from './clerk-mock';
 
 // The weekly summaries the daily job sends (lib/weekly-summary/job.ts): one
 // per container per week on its day, never twice (a catch-up run, a retry, an
@@ -122,8 +123,6 @@ beforeEach(async () => {
   process.env.RESEND_API_KEY = 're_test_key';
   process.env.MAIL_FROM = 'Nya <alerts@example.com>';
   process.env.APP_URL = 'https://nya.example.com/';
-  delete process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
-  delete process.env.CLERK_SECRET_KEY;
   delete process.env.CONTAINER_ID;
   delete process.env.NOTIFY_EMAIL;
   for (const k of ['log', 'error', 'warn'] as const) console[k] = (...a: unknown[]) => void logs.push(a.map(String).join(' '));
@@ -477,6 +476,7 @@ describe('time', () => {
 
 describe('who gets it', () => {
   test('with the shared password, NOTIFY_EMAIL, for the deployment’s own container only', async () => {
+    usePasswordMode();
     process.env.NOTIFY_EMAIL = 'owner@example.com';
     await turnOn();
     await turnOn(OTHER);
@@ -487,8 +487,6 @@ describe('who gets it', () => {
   });
 
   test('with Clerk, the verified owners of the container, never someone it is shared with', async () => {
-    process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY = 'pk_test_x';
-    process.env.CLERK_SECRET_KEY = 'sk_test_x';
     // Alice owns this container; Bob owns another, and may see what Alice shares.
     fake.hashes.delete(testKey('owners')); // these owners alone, not registerTestContainer's
     await fake.hset(testKey('owners'), { user_alice: TEST_CONTAINER, user_bob: OTHER.container });

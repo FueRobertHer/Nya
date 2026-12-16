@@ -1,5 +1,5 @@
 import { describe, expect, test, mock, beforeEach, afterEach } from 'bun:test';
-import { clerk } from './clerk-mock';
+import { clerk, usePasswordMode, TEST_USER } from './clerk-mock';
 import { FakeRedis, storageMock, testKey, ctxKey, TEST_CTX, registerTestContainer, unscopedDataKeys } from './fake-redis';
 import { parseCsv } from './csv-parse';
 
@@ -49,9 +49,10 @@ beforeEach(async () => {
   fake.reset();
   (await import('@/lib/sessions')).forgetEpochs();
   (await import('@/lib/auth-mode')).forgetEmails();
-  // Nobody owns it yet: the tests with Clerk below have user_a claim it, as a first sign-in would.
-  await registerTestContainer(fake, 'active', { owner: false });
-  clerk.signedIn = null;
+  // TEST_USER, signed in, owns it (registerTestContainer). The tests with
+  // Clerk below take that away first, so user_a claims it, as a first
+  // sign-in would.
+  await registerTestContainer(fake);
   clerk.reverified = true;
 });
 afterEach(() => {
@@ -61,16 +62,17 @@ afterEach(() => {
 });
 
 describe('with the shared password', () => {
+  // For the tests of the shared password, in password mode (usePasswordMode,
+  // test/clerk-mock.ts): its password. The rest run with Clerk, as TEST_USER.
+  const SHARED_PASSWORD = { APP_PASSWORD: 'hunter2', SESSION_SECRET: 'test-session-secret' };
   beforeEach(async () => {
-    delete process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
-    delete process.env.CLERK_SECRET_KEY;
-    process.env.APP_PASSWORD = 'hunter2';
-    process.env.SESSION_SECRET = 'test-session-secret';
     await saveManualAccount(TEST_CTX, manual('manual_mine', 'Piggy bank') as any);
     await setBudgets(TEST_CTX, { Food: 400 });
   });
 
   test('the password again, then the whole file, as an attachment nobody keeps a copy of', async () => {
+    usePasswordMode();
+    Object.assign(process.env, SHARED_PASSWORD);
     const { result: res, said } = await quietly(() => post({ format: 'json', password: 'hunter2' }));
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toBe('application/json; charset=utf-8');
@@ -90,6 +92,8 @@ describe('with the shared password', () => {
   });
 
   test('a wrong or missing password is refused with a 403, never the 401 that means signed out', async () => {
+    usePasswordMode();
+    Object.assign(process.env, SHARED_PASSWORD);
     for (const body of [{ format: 'json', password: 'nope' }, { format: 'json' }, { format: 'json', password: '' }]) {
       const res = await post(body);
       expect(res.status).toBe(403);
@@ -102,6 +106,8 @@ describe('with the shared password', () => {
   });
 
   test('after the login’s limit of wrong passwords, even the right one waits', async () => {
+    usePasswordMode();
+    Object.assign(process.env, SHARED_PASSWORD);
     for (let i = 0; i < LOGIN_MAX_FAILURES; i++) await post({ format: 'json', password: 'nope' });
     expect((await post({ format: 'json', password: 'hunter2' })).status).toBe(429);
     // The login sees the same count: this route can't be used to guess faster.
@@ -111,6 +117,8 @@ describe('with the shared password', () => {
   });
 
   test('the right password clears the wrong ones', async () => {
+    usePasswordMode();
+    Object.assign(process.env, SHARED_PASSWORD);
     await post({ format: 'json', password: 'nope' });
     expect((await quietly(() => post({ format: 'json', password: 'hunter2' }))).result.status).toBe(200);
     expect(await fake.get(testKey(`ratelimit:login:${IP}`))).toBeNull();
@@ -118,17 +126,19 @@ describe('with the shared password', () => {
 
   test(`${DOWNLOADS_PER_WINDOW} downloads an hour, then a 429 that says when`, async () => {
     for (let i = 0; i < DOWNLOADS_PER_WINDOW; i++) {
-      const { result } = await quietly(() => post({ format: 'balances-csv', password: 'hunter2' }));
+      const { result } = await quietly(() => post({ format: 'balances-csv' }));
       expect(result.status).toBe(200);
       await result.text();
     }
-    const res = await post({ format: 'json', password: 'hunter2' });
+    const res = await post({ format: 'json' });
     expect(res.status).toBe(429);
     expect(res.headers.get('retry-after')).toBe('3600');
     expect((await res.json()).error).toBe(`You can download your data ${DOWNLOADS_PER_WINDOW} times an hour. Try again in 60 minutes.`);
   });
 
   test('turned away for the limit before the password is even checked', async () => {
+    usePasswordMode();
+    Object.assign(process.env, SHARED_PASSWORD);
     await fake.set(ctxKey('download-count'), String(DOWNLOADS_PER_WINDOW));
     expect((await post({ format: 'json', password: 'nope' })).status).toBe(429);
     expect(await fake.get(testKey(`ratelimit:login:${IP}`))).toBeNull();
@@ -136,7 +146,7 @@ describe('with the shared password', () => {
 
   test('a limit that can’t be read stops the download', async () => {
     fake.failNext('eval');
-    const res = await post({ format: 'json', password: 'hunter2' });
+    const res = await post({ format: 'json' });
     expect(res.status).toBe(503);
   });
 
@@ -145,7 +155,7 @@ describe('with the shared password', () => {
       item_a: JSON.stringify({ item_id: 'item_a', institution_name: 'Secret Credit Union', institution_id: null, encrypted_access_token: await encrypt(TEST_CTX, 't') }),
     });
     await fake.set(ctxKey('txns:item_a'), 'garbage-ciphertext');
-    const { result: res, said } = await quietly(() => post({ format: 'json', password: 'hunter2' }));
+    const { result: res, said } = await quietly(() => post({ format: 'json' }));
     expect(res.status).toBe(500);
     expect(res.headers.get('content-disposition')).toBeNull();
     expect((await res.json()).error).toStartWith('Your transactions from Secret Credit Union could not be read, so nothing was downloaded');
@@ -155,7 +165,7 @@ describe('with the shared password', () => {
   test('something stored that can’t be read: the file anyway, with headers that say it is incomplete, and a log naming the parts, never an id', async () => {
     await fake.hset(ctxKey('manual:accounts'), { manual_broken: 'garbage-ciphertext' });
     await fake.hset(ctxKey('connection-notices'), { item_secret: 'not-ciphertext-but-long-enough-to-be-tried' });
-    const { result: res, said } = await quietly(() => post({ format: 'json', password: 'hunter2' }));
+    const { result: res, said } = await quietly(() => post({ format: 'json' }));
     expect(res.status).toBe(200);
     expect(res.headers.get('content-disposition')).toMatch(/^attachment; filename="nya-data-/);
     // Plainly: which parts of the file are missing something, and in words.
@@ -177,7 +187,7 @@ describe('with the shared password', () => {
     // The log names the parts by key, for whoever runs Nya: never an id.
     expect(said).toEqual(['Data download: json, incomplete: manual_accounts, connection-notices']);
     // The balances CSV is made from the manual accounts' names, not from the notices.
-    const csv = (await quietly(() => post({ format: 'balances-csv', password: 'hunter2' }))).result;
+    const csv = (await quietly(() => post({ format: 'balances-csv' }))).result;
     expect(csv.status).toBe(200);
     expect(csv.headers.get('x-nya-export-incomplete')).toBe('manual_accounts');
     const csvNotes = JSON.parse(decodeURIComponent(csv.headers.get('x-nya-export-notes')!));
@@ -189,7 +199,7 @@ describe('with the shared password', () => {
   });
 
   test('a whole file says nothing of being incomplete', async () => {
-    const { result: res } = await quietly(() => post({ format: 'json', password: 'hunter2' }));
+    const { result: res } = await quietly(() => post({ format: 'json' }));
     expect(res.headers.get('x-nya-export-incomplete')).toBeNull();
     expect(res.headers.get('x-nya-export-notes')).toBeNull();
     expect(JSON.parse(await res.text()).problems).toEqual([]);
@@ -202,7 +212,7 @@ describe('with the shared password', () => {
       return real(key);
     };
     try {
-      const { result: res, said } = await quietly(() => post({ format: 'json', password: 'hunter2' }));
+      const { result: res, said } = await quietly(() => post({ format: 'json' }));
       expect(res.status).toBe(500);
       expect(res.headers.get('content-disposition')).toBeNull();
       expect(res.headers.get('x-nya-export-bytes')).toBeNull();
@@ -223,7 +233,7 @@ describe('with the shared password', () => {
       ctxKey('txns:item_a'),
       await encodeJsonBlob(TEST_CTX, { schema_version: 2, cursor: '', accounts: {}, txns: { t1: { transaction_id: 't1', account_id: 'a1', date: '2026-01-02', amount: 5, name: 'X', pending: false, counterparties: { name: 'SECRET-PAYEE' }, account_name: 'Checking', institution_name: 'Chase' } } })
     );
-    const { result: res, said } = await quietly(() => post({ format: 'transactions-csv', password: 'hunter2' }));
+    const { result: res, said } = await quietly(() => post({ format: 'transactions-csv' }));
     expect(res.status).toBe(500);
     expect(res.headers.get('content-disposition')).toBeNull();
     expect(res.headers.get('x-nya-export-bytes')).toBeNull();
@@ -241,7 +251,7 @@ describe('with the shared password', () => {
       await encodeJsonBlob(TEST_CTX, { schema_version: 2, cursor: '', accounts: {}, txns: { t1: { transaction_id: 't1', account_id: 'a1', date: '2026-01-02', amount: 5, name: 'X', pending: false, counterparties: [], account_name: 'Checking', institution_name: 'Chase' } } })
     );
     await fake.set(ctxKey('txns-unsaved:item_a'), '2026-10-01T00:00:00.000Z');
-    const { result: res } = await quietly(() => post({ format: 'transactions-csv', password: 'hunter2' }));
+    const { result: res } = await quietly(() => post({ format: 'transactions-csv' }));
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toBe('text/csv; charset=utf-8');
     expect(res.headers.get('content-disposition')).toMatch(/filename="nya-transactions-\d{4}-\d{2}-\d{2}\.csv"/);
@@ -269,6 +279,7 @@ describe('with Clerk', () => {
     process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY = 'pk_test_x';
     process.env.CLERK_SECRET_KEY = 'sk_test_x';
     process.env.CLERK_ALLOWED_USER_IDS = 'user_a,user_b';
+    await fake.hdel(testKey('owners'), TEST_USER);
     await ownerContainer('user_a'); // claims the test container
     other = { container: await ownerContainer('user_b') };
     await saveManualAccount(TEST_CTX, manual('manual_a', 'Alex savings') as any);
@@ -304,6 +315,7 @@ describe('with Clerk', () => {
   });
 
   test('signed out, nothing is read', async () => {
+    clerk.signedIn = null;
     // The proxy answers 401 before this route runs; reaching it signed out
     // anyway, the container can't be resolved, as on every route.
     const { result: res } = await quietly(() => post({ format: 'json' }));

@@ -2,7 +2,7 @@ import { describe, expect, test, mock, beforeEach, afterEach } from 'bun:test';
 import { factsAbout } from './facts-about';
 import { FakeRedis, storageMock, TEST_CTX, ctxKey, testKey, registerTestContainer, unscopedDataKeys } from './fake-redis';
 import { seedOld, TXNS } from './restore-fixture';
-import { clerk } from './clerk-mock';
+import { clerk, usePasswordMode } from './clerk-mock';
 
 // Bringing a download back through the routes (app/api/user-restore and its
 // batch route), as the page does it (lib/user-restore/file.ts collect and
@@ -14,7 +14,6 @@ import { clerk } from './clerk-mock';
 // undo, emptying, and what stays in the container.
 
 process.env.PLAID_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64');
-process.env.APP_PASSWORD = 'hunter2';
 process.env.RESTORE_UNDO_PAUSE_MS = '0';
 
 const fake = new FakeRedis({ deserialize: true });
@@ -76,23 +75,25 @@ const moved = (book: any, account_id: string) => ({
 const differing = (a: Record<string, unknown>, b: Record<string, unknown>) =>
   [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k])).sort();
 
-/** What `fn` asks, with the shared password instead of Clerk: Clerk's keys
- *  taken away and nobody signed in with it while it runs, then put back. Only
- *  the shared password asks for the password again (lib/fresh-sign-in.ts);
- *  with Clerk, which every test here runs with, a fresh sign-in is Clerk's
- *  own reverification (`clerk.reverified`). */
+/** What `fn` asks, with the shared password instead of Clerk: password mode
+ *  (usePasswordMode, test/clerk-mock.ts) and its password, hunter2, while it
+ *  runs, then Clerk and its account back for the rest of the test. Only the
+ *  shared password asks for the password again (lib/fresh-sign-in.ts); with
+ *  Clerk, which every other request here runs with, a fresh sign-in is
+ *  Clerk's own reverification (`clerk.reverified`). The password as a fresh
+ *  sign-in goes in PR 5 of password mode's removal, and these asks with it. */
 async function withPassword<T>(fn: () => Promise<T>): Promise<T> {
-  const names = ['NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY', 'CLERK_SECRET_KEY'] as const;
-  const keys = names.map((name) => process.env[name]);
+  const names = ['NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY', 'CLERK_SECRET_KEY', 'APP_PASSWORD'] as const;
+  const saved = names.map((name) => process.env[name]);
   const signedIn = clerk.signedIn;
-  for (const name of names) delete process.env[name];
-  clerk.signedIn = null;
+  usePasswordMode();
+  process.env.APP_PASSWORD = 'hunter2';
   try {
     return await fn();
   } finally {
     names.forEach((name, i) => {
-      if (keys[i] === undefined) delete process.env[name];
-      else process.env[name] = keys[i];
+      if (saved[i] === undefined) delete process.env[name];
+      else process.env[name] = saved[i];
     });
     clerk.signedIn = signedIn;
   }
@@ -674,8 +675,6 @@ describe('who may', () => {
   test('a demo account is refused, and told why before being asked to confirm it’s them', async () => {
     const saved = { ...process.env };
     try {
-      process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY = 'pk_test_placeholder';
-      process.env.CLERK_SECRET_KEY = 'sk_test_placeholder';
       process.env.CLERK_ALLOWED_USER_IDS = '';
       process.env.VERCEL_ENV = 'preview';
       process.env.DEMO_USER_IDS = 'user_demo:Alex';
@@ -696,7 +695,6 @@ describe('who may', () => {
       expect(await userRestoreStore.get(ctx)).toBeNull();
     } finally {
       process.env = saved;
-      clerk.signedIn = null;
       clerk.reverified = true;
     }
   });
@@ -704,8 +702,6 @@ describe('who may', () => {
   test('with Clerk, a sign-in that isn’t fresh is asked to confirm it’s them first', async () => {
     const saved = { ...process.env };
     try {
-      process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY = 'pk_test_placeholder';
-      process.env.CLERK_SECRET_KEY = 'sk_test_placeholder';
       process.env.CLERK_ALLOWED_USER_IDS = 'user_me';
       await fake.hset(testKey('owners'), { user_me: TEST_CTX.container });
       clerk.signedIn = 'user_me';
@@ -719,7 +715,6 @@ describe('who may', () => {
       expect((await call('POST', '/api/user-restore', body)).status).toBe(200);
     } finally {
       process.env = saved;
-      clerk.signedIn = null;
       clerk.reverified = true;
     }
   });
@@ -727,8 +722,6 @@ describe('who may', () => {
   test('the scan says whom the account shares with already, and what: they would see what comes back', async () => {
     const saved = { ...process.env };
     try {
-      process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY = 'pk_test_placeholder';
-      process.env.CLERK_SECRET_KEY = 'sk_test_placeholder';
       process.env.CLERK_ALLOWED_USER_IDS = 'user_me,user_pat';
       await fake.hset(testKey('owners'), { user_me: TEST_CTX.container, user_pat: OTHER.container });
       await fake.hset(testKey('containers'), { [OTHER.container]: JSON.stringify({ status: 'active', primary: false, created_at: '2026-01-01T00:00:00.000Z' }) });
@@ -743,7 +736,6 @@ describe('who may', () => {
       expect(scan.body.scan).toMatchObject({ empty: true });
     } finally {
       process.env = saved;
-      clerk.signedIn = null;
     }
   });
 

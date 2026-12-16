@@ -1,5 +1,5 @@
 import { describe, expect, test, mock, beforeEach, afterEach, beforeAll } from 'bun:test';
-import './clerk-mock';
+import { TEST_USER, usePasswordMode } from './clerk-mock';
 import { FakeRedis, storageMock, ctxKey, TEST_CONTAINER, registerTestContainer, unscopedDataKeys } from './fake-redis';
 
 // The read-only API (app/api/v1, lib/api-read.ts): every endpoint's answer,
@@ -48,12 +48,12 @@ const saved = { ...process.env };
 beforeEach(async () => {
   fake.reset();
   forgetEpochs();
-  delete process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
-  delete process.env.CLERK_SECRET_KEY;
   delete process.env.CONTAINER_ID;
   await registerTestContainer(fake);
   ({ syncedAt: SYNCED_AT } = await seedPerson(fake));
-  token = (await createToken(ctx, 'Tests')).token;
+  // Made by the signed-in account, which owns the container: with Clerk, a
+  // token made without one serves nobody (lib/api-tokens.ts).
+  token = (await createToken(ctx, 'Tests', new Date(), TEST_USER)).token;
   plaidTouched.length = 0;
 });
 afterEach(() => {
@@ -89,13 +89,16 @@ describe('getting in', () => {
   });
 
   test('a revoked token is refused at once', async () => {
-    const made = await createToken(ctx, 'Brief');
+    const made = await createToken(ctx, 'Brief', new Date(), TEST_USER);
     expect((await call('me', '', { authorization: `Bearer ${made.token}` })).res.status).toBe(200);
     await revokeToken(ctx, made.info.id);
     expect((await call('me', '', { authorization: `Bearer ${made.token}` })).res.status).toBe(401);
   });
 
   test('another person’s token reads only their own container', async () => {
+    // The shared password's rule that a token serves only this deployment's
+    // container (lib/api-tokens.ts), which its last line checks.
+    usePasswordMode();
     await seedOther(fake);
     process.env.CONTAINER_ID = OTHER.container; // their deployment, with the shared password
     forgetEpochs();
@@ -121,7 +124,7 @@ describe('getting in', () => {
     expect(body.error.code).toBe('rate_limited');
     expect(Number(res.headers.get('retry-after'))).toBeGreaterThan(0);
     // Another token has its own count.
-    const fresh = (await createToken(ctx, 'Other script')).token;
+    const fresh = (await createToken(ctx, 'Other script', new Date(), TEST_USER)).token;
     expect((await call('me', '', { authorization: `Bearer ${fresh}` })).res.status).toBe(200);
   });
 
@@ -160,7 +163,13 @@ describe('getting in', () => {
   });
 
   test('a failure says nothing of its internals', async () => {
-    fake.failNext('hgetall', 3);
+    // The registry entry the token check reads first (getContainer, one
+    // hget), so the storage error is thrown out of the check and the answer
+    // is made from it (lib/api-http.ts admit). Not hgetall: signed in through
+    // Clerk, the first hgetall reads are the flags and the owners, whose
+    // cached reads (lib/flag-read.ts) swallow a failure, and the 503 then
+    // comes from a fixed sentence that holds no error at all.
+    fake.failNext('hget');
     const { res, body } = await quietly(() => call('accounts'));
     expect([500, 503]).toContain(res.status);
     expect(Object.keys(body)).toEqual(['error']);
@@ -505,7 +514,7 @@ describe('connections that bring in no transactions (lib/item-products.ts)', () 
   test('when no connection brings any in, and nothing was entered by hand, it says so instead of a zero', async () => {
     fake.reset();
     await registerTestContainer(fake);
-    token = (await createToken(ctx, 'Tests')).token;
+    token = (await createToken(ctx, 'Tests', new Date(), TEST_USER)).token;
     await connectWithoutTransactions(fake, INVESTMENTS);
     const { body } = await call('spending');
     expect(body.money_out).toBe(0);
@@ -742,7 +751,7 @@ describe('with a data key per container', () => {
     keyOf = { [ctx.container]: await giveKey(ctx.container), [OTHER.container]: await giveKey(OTHER.container) };
     await seedPerson(fake);
     await seedOther(fake);
-    token = (await createToken(ctx, 'Tests')).token;
+    token = (await createToken(ctx, 'Tests', new Date(), TEST_USER)).token;
   });
   // The map entries are kept for a minute: never into the next test.
   afterEach(() => forgetActiveKey());

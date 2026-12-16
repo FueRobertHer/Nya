@@ -37,6 +37,10 @@ import { vendorKey } from '@/lib/transactions';
 
 export const ctx = TEST_CTX;
 export const OTHER = { container: '9c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f' } as typeof TEST_CTX;
+/** OTHER's person: a second Clerk account, for a test of someone else's
+ *  token or request. Not a demo account (lib/demo.ts), which a token is
+ *  never served for. ownOther makes it OTHER's owner. */
+export const OTHER_USER = 'user_other';
 export const DAY = 86_400_000;
 /** The UTC day `n` days before `now` (the clock, unless given), so the
  *  transactions stay inside the window the app reads (the last 365 days)
@@ -218,6 +222,18 @@ export async function connectWithoutTransactions(
       await encodeJsonBlob(TEST_CTX, { schema_version: 2, cursor: '', accounts: {}, txns: {}, refused: { at: opts.refused.at ?? new Date().toISOString(), code: opts.refused.code, accounts: cash } })
     );
   }
+}
+
+/** Makes OTHER_USER the owner of OTHER's container (lib/owners.ts), as
+ *  registerTestContainer makes TEST_USER TEST_CONTAINER's, and lets it sign
+ *  in: OTHER isn't the deployment's container, so only the stored sign-in
+ *  list lets its owner in (lib/auth-mode.ts clerkUserAccess). So a token
+ *  OTHER_USER made, or OTHER_USER signed in, reaches OTHER's data. The list
+ *  is read into each instance's copy of the flags, which is forgotten here. */
+export async function ownOther(fake: FakeRedis): Promise<void> {
+  await fake.hset(testKey('owners'), { [OTHER_USER]: OTHER.container });
+  await fake.hset(testKey('flags:values'), { 'sign-in': JSON.stringify({ ids: [OTHER_USER], emails: [], updatedAt: new Date().toISOString() }) });
+  (await import('@/lib/flag-cache')).flagCache.forget();
 }
 
 /** Someone else's container: none of it may ever show for the first one's token. */

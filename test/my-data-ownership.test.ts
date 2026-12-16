@@ -1,6 +1,8 @@
 import { describe, expect, test, mock, beforeEach, afterEach } from 'bun:test';
-import { clerk } from './clerk-mock';
+import { clerk, usePasswordMode, TEST_USER } from './clerk-mock';
 import { FakeRedis, storageMock, ctxKey, testKey, TEST_CTX, registerTestContainer, unscopedDataKeys } from './fake-redis';
+import { mockForFile } from './scoped-mock';
+import type { RecipientDeps } from '@/lib/notice-recipients';
 
 // The rest of the download's promise (app/api/my-data): one account's OFX
 // statement (lib/ofx-export.ts), a passphrase that protects any format
@@ -30,6 +32,24 @@ mock.module('@/lib/protected-download', () => ({
   protectFile: (...[file, bytes, passphrase, opts]: Parameters<typeof protectFile>) => protectFile(file, bytes, passphrase, { workFactor, ...opts }),
 }));
 
+// With Clerk, the email goes to the verified address of the account that owns
+// the data, which only Clerk's API knows (lib/notice-recipients.ts). The tests
+// that read the email give TEST_USER's (ownerEmailed below) through
+// noticeRecipients' own primaryEmail dependency, so who owns the container and
+// who may sign in are still read as in production. Unset, Clerk is asked. Off
+// again after each test, and the real module back after the file
+// (test/scoped-mock.ts).
+let primaryEmail: RecipientDeps['primaryEmail'];
+afterEach(() => void (primaryEmail = undefined));
+const recipients = { ...(await import('@/lib/notice-recipients')) };
+await mockForFile('@/lib/notice-recipients', () => ({
+  ...recipients,
+  noticeRecipients: (...[c, deps]: Parameters<typeof recipients.noticeRecipients>) => recipients.noticeRecipients(c, { primaryEmail, ...deps }),
+}));
+/** TEST_USER's verified address, as Clerk would give it: owner@example.com.
+ *  Nobody else has one. */
+const ownerEmailed = () => void (primaryEmail = async (id) => (id === TEST_USER ? 'owner@example.com' : null));
+
 const { encrypt } = await import('@/lib/crypto');
 const { encodeJsonBlob } = await import('@/lib/blob');
 const { saveManualAccount } = await import('@/lib/manual');
@@ -55,6 +75,9 @@ type ManualTxn = import('@/lib/manual-txns').ManualTxn;
 const ctx = TEST_CTX;
 const IP = '203.0.113.9';
 const PASSWORD = 'hunter2';
+/** For the tests of the shared password, in password mode (usePasswordMode,
+ *  test/clerk-mock.ts): its password. The rest run with Clerk, as TEST_USER. */
+const SHARED_PASSWORD = { APP_PASSWORD: PASSWORD, SESSION_SECRET: 'test-session-secret' };
 const PASSPHRASE = 'piano orbit lantern harvest';
 
 const post = (body: unknown) =>
@@ -85,7 +108,7 @@ async function quietly<T>(fn: () => Promise<T>): Promise<{ result: T; said: stri
 /** A download, read to its end: status, headers and bytes, and the log. */
 async function download(body: Record<string, unknown>) {
   const { result: res, said } = await quietly(async () => {
-    const r = await post({ password: PASSWORD, ...body });
+    const r = await post(body);
     return { status: r.status, headers: r.headers, bytes: new Uint8Array(await r.arrayBuffer()) };
   });
   return { ...res, said };
@@ -218,15 +241,12 @@ beforeEach(async () => {
   (await import('@/lib/sessions')).forgetEpochs();
   (await import('@/lib/auth-mode')).forgetEmails();
   forgetMailOffLogged();
-  // Nobody owns it yet: the tests with Clerk below have user_a claim it, as a first sign-in would.
-  await registerTestContainer(fake, 'active', { owner: false });
-  clerk.signedIn = null;
+  // TEST_USER, signed in, owns it (registerTestContainer). The tests with
+  // user_a below take that away first, so user_a claims it, as a first
+  // sign-in would.
+  await registerTestContainer(fake);
   clerk.reverified = true;
-  delete process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
-  delete process.env.CLERK_SECRET_KEY;
   for (const k of ['RESEND_API_KEY', 'MAIL_FROM', 'NOTIFY_EMAIL', 'APP_URL']) delete process.env[k];
-  process.env.APP_PASSWORD = PASSWORD;
-  process.env.SESSION_SECRET = 'test-session-secret';
   await seed();
 });
 afterEach(async () => {
@@ -508,7 +528,7 @@ describe('a passphrase', () => {
   test('is never stored, logged, or sent back', async () => {
     process.env.RESEND_API_KEY = 're_test';
     process.env.MAIL_FROM = 'Nya <alerts@example.com>';
-    process.env.NOTIFY_EMAIL = 'owner@example.com';
+    ownerEmailed();
     const sent: string[] = [];
     globalThis.fetch = (async (_url: string, init: RequestInit) => {
       sent.push(String(init.body));
@@ -531,8 +551,10 @@ describe('a passphrase', () => {
 
   test('of at least the minimum length, checked before the limit or the sign-in, never repeated in the answer', async () => {
     expect(PASSPHRASE_MIN).toBe(12);
+    // A sign-in that isn't fresh: were it checked first, the answer would be a 403.
+    clerk.reverified = false;
     for (const passphrase of ['too short!!', ' '.repeat(20), 42, '', 'x'.repeat(1025)]) {
-      const res = await post({ format: 'json', password: PASSWORD, passphrase });
+      const res = await post({ format: 'json', passphrase });
       expect(res.status).toBe(400);
       const { error } = await res.json();
       expect(error).toMatch(/passphrase/i);
@@ -560,7 +582,7 @@ describe('every field is checked', () => {
       { format: 'qfx', account_id: 'acc_chk' },
       { format: 'json', passphrase: 'short' },
     ]) {
-      const res = await post({ password: PASSWORD, ...body });
+      const res = await post(body);
       expect([JSON.stringify(body), res.status]).toEqual([JSON.stringify(body), 400]);
     }
     expect(await fake.get(ctxKey('download-count'))).toBeNull();
@@ -569,6 +591,8 @@ describe('every field is checked', () => {
 
 describe('the fresh sign-in and the hourly limit', () => {
   test('with the shared password: the password again, for OFX and a protected file too', async () => {
+    usePasswordMode();
+    Object.assign(process.env, SHARED_PASSWORD);
     for (const body of [{ format: 'ofx', account_id: 'acc_chk' }, { format: 'json', passphrase: PASSPHRASE }]) {
       const res = await post({ ...body, password: 'nope' });
       expect(res.status).toBe(403);
@@ -588,12 +612,14 @@ describe('the fresh sign-in and the hourly limit', () => {
     ];
     for (const body of bodies) await download(body);
     expect(Number(await fake.get(ctxKey('download-count')))).toBe(DOWNLOADS_PER_WINDOW);
-    const res = await post({ format: 'ofx', account_id: 'acc_chk', password: PASSWORD });
+    const res = await post({ format: 'ofx', account_id: 'acc_chk' });
     expect(res.status).toBe(429);
     expect(res.headers.get('retry-after')).toBe('3600');
   }, 30_000);
 
   test('wrong passwords past the login’s limit wait, even with the right one', async () => {
+    usePasswordMode();
+    Object.assign(process.env, SHARED_PASSWORD);
     for (let i = 0; i < LOGIN_MAX_FAILURES; i++) await post({ format: 'ofx', account_id: 'acc_chk', password: 'nope' });
     expect((await post({ format: 'ofx', account_id: 'acc_chk', password: PASSWORD })).status).toBe(429);
   });
@@ -602,6 +628,7 @@ describe('the fresh sign-in and the hourly limit', () => {
     process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY = 'pk_test_x';
     process.env.CLERK_SECRET_KEY = 'sk_test_x';
     process.env.CLERK_ALLOWED_USER_IDS = 'user_a';
+    await fake.hdel(testKey('owners'), TEST_USER);
     await ownerContainer('user_a');
     clerk.signedIn = 'user_a';
     clerk.reverified = false;
@@ -622,6 +649,7 @@ describe('only the person’s own data', () => {
     process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY = 'pk_test_x';
     process.env.CLERK_SECRET_KEY = 'sk_test_x';
     process.env.CLERK_ALLOWED_USER_IDS = 'user_a,user_b';
+    await fake.hdel(testKey('owners'), TEST_USER);
     await ownerContainer('user_a'); // claims the test container, seeded above
     const other = { container: await ownerContainer('user_b') };
     await saveManualAccount(other as any, { ...MANUAL_CASH, account_id: 'manual_bea', name: 'Bea cash' } as any);
@@ -644,12 +672,12 @@ describe('only the person’s own data', () => {
 });
 
 describe('an email each time', () => {
-  /** Mail set up, the shared password's NOTIFY_EMAIL to write to, and
-   *  Resend's API answered here: each message as it was sent. */
+  /** Mail set up, and Resend's API answered here: each message as it was
+   *  sent. Whom to write to is each test's own: the owner's verified address
+   *  with Clerk (ownerEmailed), NOTIFY_EMAIL with the shared password. */
   function mailOn(answer: () => Response | Promise<Response> = () => Response.json({ id: 'email_1' })) {
     process.env.RESEND_API_KEY = 're_test';
     process.env.MAIL_FROM = 'Nya <alerts@example.com>';
-    process.env.NOTIFY_EMAIL = 'owner@example.com';
     process.env.APP_URL = 'https://nya.example';
     const sent: { to: string[]; subject: string; text: string; key: string | null }[] = [];
     globalThis.fetch = (async (url: string, init: RequestInit) => {
@@ -662,8 +690,11 @@ describe('an email each time', () => {
   }
 
   test('to the owner: when, which format, whether it is protected, and what to do if it wasn’t them', async () => {
+    usePasswordMode();
+    Object.assign(process.env, SHARED_PASSWORD);
     const sent = mailOn();
-    const res = await download({ format: 'json', passphrase: PASSPHRASE });
+    process.env.NOTIFY_EMAIL = 'owner@example.com';
+    const res = await download({ format: 'json', password: PASSWORD, passphrase: PASSPHRASE });
     expect(res.status).toBe(200);
     expect(sent).toHaveLength(1);
     const [mail] = sent;
@@ -678,6 +709,7 @@ describe('an email each time', () => {
 
   test('an idempotency key per download', async () => {
     const sent = mailOn();
+    ownerEmailed();
     await download({ format: 'balances-csv' });
     await download({ format: 'balances-csv' });
     expect(sent.map((m) => m.text.split(':')[2]?.trim().split('.')[0])).toEqual(['your balance history, as a CSV file', 'your balance history, as a CSV file']);
@@ -687,6 +719,7 @@ describe('an email each time', () => {
 
   test('never an amount, an account number, a name or anything from the file, whatever the format', async () => {
     const sent = mailOn();
+    ownerEmailed();
     for (const body of [
       { format: 'json' },
       { format: 'transactions-csv' },
@@ -727,6 +760,7 @@ describe('an email each time', () => {
 
   test('mail failing: the whole file all the same, and a log line with the status alone', async () => {
     const sent = mailOn(() => new Response('{"name":"internal_server_error","message":"owner@example.com"}', { status: 500 }));
+    ownerEmailed();
     const plain = await download({ format: 'json' });
     expect(plain.status).toBe(200);
     expect(plain.headers.get('x-nya-export-bytes')).toBe(String(plain.bytes.length));
@@ -739,6 +773,8 @@ describe('an email each time', () => {
   });
 
   test('a slow email service: the download doesn’t wait for it', async () => {
+    usePasswordMode();
+    Object.assign(process.env, SHARED_PASSWORD);
     let release!: () => void;
     let asked = false;
     process.env.RESEND_API_KEY = 're_test';
@@ -769,12 +805,13 @@ describe('an email each time', () => {
 
   test('making an API token sends one too: when, and how to revoke it, never the token or its name', async () => {
     const sent = mailOn();
+    ownerEmailed();
     const { result, said } = await quietly(async () => {
       const r = await tokens.POST(
         new Request('http://x/api/api-tokens', {
           method: 'POST',
           headers: { 'content-type': 'application/json', 'x-forwarded-for': IP },
-          body: JSON.stringify({ label: 'Home Assistant 4321', password: PASSWORD }),
+          body: JSON.stringify({ label: 'Home Assistant 4321' }),
         })
       );
       return { status: r.status, body: await r.json() };
@@ -797,6 +834,7 @@ describe('an email each time', () => {
     process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY = 'pk_test_x';
     process.env.CLERK_SECRET_KEY = 'sk_test_x';
     process.env.CLERK_ALLOWED_USER_IDS = 'user_a';
+    await fake.hdel(testKey('owners'), TEST_USER);
     await ownerContainer('user_a');
     clerk.signedIn = 'user_a';
     const { result, said } = await quietly(async () => {
@@ -853,6 +891,7 @@ describe('the email, on its own', () => {
     process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY = 'pk_test_x';
     process.env.CLERK_SECRET_KEY = 'sk_test_x';
     process.env.CLERK_ALLOWED_USER_IDS = 'user_a,user_b';
+    await fake.hdel(testKey('owners'), TEST_USER);
     await ownerContainer('user_a');
     const other = { container: await ownerContainer('user_b') };
     const emails: Record<string, string> = { user_a: 'a@example.com', user_b: 'b@example.com' };

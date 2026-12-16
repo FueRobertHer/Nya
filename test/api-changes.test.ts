@@ -1,5 +1,5 @@
 import { describe, expect, test, mock, beforeEach, afterEach, setSystemTime, spyOn } from 'bun:test';
-import './clerk-mock';
+import { TEST_USER } from './clerk-mock';
 import { FakeRedis, storageMock, ctxKey, registerTestContainer, unscopedDataKeys } from './fake-redis';
 import { factsAbout } from './facts-about';
 
@@ -52,19 +52,19 @@ beforeEach(async () => {
   setSystemTime(new Date(NOW));
   fake.reset();
   forgetEpochs();
-  delete process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
-  delete process.env.CLERK_SECRET_KEY;
   delete process.env.CONTAINER_ID;
   process.env.API_WRITES_ENABLED = '1';
   await registerTestContainer(fake);
   await seedPerson(fake);
   await ensureTaxonomy(ctx);
-  const made = await createToken(ctx, 'Importer', new Date(NOW), null, 'write');
+  // Made by the signed-in account, which owns the container: with Clerk, a
+  // token made without one serves nobody (lib/api-tokens.ts).
+  const made = await createToken(ctx, 'Importer', new Date(NOW), TEST_USER, 'write');
   writer = made.token;
   writerId = made.info.id;
-  other = (await createToken(ctx, 'Sorter', new Date(NOW), null, 'write')).token;
-  reader = (await createToken(ctx, 'Dashboard', new Date(NOW))).token;
-  balancer = (await createToken(ctx, 'Home Assistant', new Date(NOW), null, 'balances')).token;
+  other = (await createToken(ctx, 'Sorter', new Date(NOW), TEST_USER, 'write')).token;
+  reader = (await createToken(ctx, 'Dashboard', new Date(NOW), TEST_USER)).token;
+  balancer = (await createToken(ctx, 'Home Assistant', new Date(NOW), TEST_USER, 'balances')).token;
 });
 afterEach(() => {
   process.env = { ...saved };
@@ -650,7 +650,7 @@ describe('undo of an account a token made, taken out only as the token left it',
       await registerTestContainer(fake);
       await seedPerson(fake);
       await ensureTaxonomy(ctx);
-      writer = (await createToken(ctx, 'Importer', new Date(NOW), null, 'write')).token;
+      writer = (await createToken(ctx, 'Importer', new Date(NOW), TEST_USER, 'write')).token;
       const a = await made();
       await touch(a.id);
       expect([what, (await quietly(() => undo(a.change))).body.error?.message?.includes(words)]).toEqual([what, true]);

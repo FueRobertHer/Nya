@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, mock, test } from 'bun:test';
-import './clerk-mock';
+import { TEST_USER } from './clerk-mock';
 import { FakeRedis, storageMock, TEST_CTX, ctxKey, registerTestContainer, unscopedDataKeys } from './fake-redis';
 import { FakeSimplefin, fakeAccount, type FakeTxn } from './simplefin-fake';
 import { parseCsv } from './csv-parse';
@@ -62,12 +62,12 @@ beforeEach(async () => {
   fake.reset();
   server.reset();
   forgetEpochs();
-  delete process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
-  delete process.env.CLERK_SECRET_KEY;
   delete process.env.CONTAINER_ID;
   await registerTestContainer(fake);
   setTransportForTests(server.transport());
-  token = (await createToken(ctx, 'Tests')).token;
+  // Made by the signed-in account, which owns the container: with Clerk, a
+  // token made without one serves nobody (lib/api-tokens.ts).
+  token = (await createToken(ctx, 'Tests', new Date(), TEST_USER)).token;
 });
 afterEach(() => {
   process.env = { ...saved };
@@ -211,7 +211,7 @@ describe('the download’s transactions.csv', () => {
       { remote_id: 'CHK', type: 'depository' },
       { remote_id: 'CARD', type: 'credit' },
     ]);
-    const doc = buildUserExport(await collectUserData({ ctx, userId: null }), new Date());
+    const doc = buildUserExport(await collectUserData({ ctx, userId: TEST_USER }), new Date());
     const [header, ...rows] = parseCsv([...exportFile(doc, 'transactions-csv').pieces()].join(''));
     expect(header).toEqual([...TRANSACTION_COLUMNS]);
     const col = (r: string[], name: (typeof TRANSACTION_COLUMNS)[number]) => r[TRANSACTION_COLUMNS.indexOf(name)];
@@ -244,7 +244,7 @@ describe('the download’s transactions.csv', () => {
     ]);
     /** By name: the file's category, and where it files the row (its name, id and group). */
     const fromFile = async () => {
-      const doc = buildUserExport(await collectUserData({ ctx, userId: null }), new Date());
+      const doc = buildUserExport(await collectUserData({ ctx, userId: TEST_USER }), new Date());
       const [, ...rows] = parseCsv([...exportFile(doc, 'transactions-csv').pieces()].join(''));
       const col = (r: string[], name: (typeof TRANSACTION_COLUMNS)[number]) => r[TRANSACTION_COLUMNS.indexOf(name)];
       const filed = Object.fromEntries(rows.map((r) => [col(r, 'name'), [col(r, 'category'), col(r, 'nya_category'), col(r, 'nya_category_id'), col(r, 'nya_group')]]));
@@ -299,7 +299,7 @@ describe('an entry that can’t be read', () => {
     expect((await tool('list_accounts')).text).toContain('1 SimpleFIN account couldn’t be read');
 
     // The download: everything else, and the damaged entry named.
-    const doc = buildUserExport(await collectUserData({ ctx, userId: null }), new Date());
+    const doc = buildUserExport(await collectUserData({ ctx, userId: TEST_USER }), new Date());
     expect(doc.problems).toContainEqual({ section: 'connector-accounts', problem: 'unreadable', ids: [visa] });
     expect(doc.accounts.map((a) => a.name)).toEqual(['Checking']);
     expect((doc['connector-accounts'] as any[]).map((e) => e.id)).toEqual([checking]);

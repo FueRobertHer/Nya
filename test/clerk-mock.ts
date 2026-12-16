@@ -20,6 +20,18 @@ export const clerk = (g.__nyaClerk ??= { signedIn: null, reverified: true });
 // suites already give the account whose first sign-in claimed that container.
 export const TEST_USER = 'user_owner';
 
+// For a test of password mode itself, the shared password that PRs 4 to 6 of
+// its removal take out: Clerk's keys gone and nobody signed in, until the
+// preload's next reset (test/preload.ts, after the test). Call it in the
+// test, or in the beforeEach of the describe that holds such tests. Every
+// test left in password mode goes through it, so it is the one place to
+// look for them.
+export function usePasswordMode(): void {
+  delete process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
+  delete process.env.CLERK_SECRET_KEY;
+  clerk.signedIn = null;
+}
+
 const auth = async () => ({
   userId: clerk.signedIn,
   has: (params: { reverification?: unknown }) => !!clerk.signedIn && (params?.reverification === undefined || clerk.reverified),

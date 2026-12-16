@@ -1,5 +1,5 @@
 import { describe, expect, test, mock, beforeEach, afterEach } from 'bun:test';
-import './clerk-mock';
+import { TEST_USER } from './clerk-mock';
 import { FakeRedis, storageMock, ctxKey, registerTestContainer, unscopedDataKeys, TEST_CTX } from './fake-redis';
 
 // The MCP server (lib/mcp.ts, app/api/mcp): JSON-RPC 2.0 over the streamable
@@ -43,12 +43,12 @@ const saved = { ...process.env };
 beforeEach(async () => {
   fake.reset();
   forgetEpochs();
-  delete process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
-  delete process.env.CLERK_SECRET_KEY;
   delete process.env.CONTAINER_ID;
   await registerTestContainer(fake);
   ({ chaseTxns: CHASE_TXNS } = await seedPerson(fake));
-  token = (await createToken(ctx, 'Claude')).token;
+  // Made by the signed-in account, which owns the container: with Clerk, a
+  // token made without one serves nobody (lib/api-tokens.ts).
+  token = (await createToken(ctx, 'Claude', new Date(), TEST_USER)).token;
   plaidTouched.length = 0;
 });
 afterEach(() => {
@@ -306,7 +306,7 @@ describe('tools', () => {
     // Only investment accounts, and nothing entered by hand: a zero is not spending.
     fake.reset();
     await registerTestContainer(fake);
-    token = (await createToken(ctx, 'Claude')).token;
+    token = (await createToken(ctx, 'Claude', new Date(), TEST_USER)).token;
     await connectWithoutTransactions(fake, { item_id: 'item_fidelity', name: 'Fidelity', accounts: [{ account_id: 'acc_401k', type: 'investment' }] });
     const spending = await call('spending_by_category');
     expect(spending.content[0].text).toEndWith('over 0 transactions. No connection brings in bank or card transactions, so this is not a measure of spending: see notes.');
