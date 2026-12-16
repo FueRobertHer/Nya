@@ -11,13 +11,13 @@
 // A session is only good for THIS deployment's container (lib/deployment.ts).
 // A token naming any other container (after a restore replaced the registry, or
 // CONTAINER_ID changed) is refused, as is every session while the deployment's
-// container can't be worked out (misconfigured, restoring, more than one). Tokens from before sessions
-// named a container are checked against this deployment's container too, so
-// "sign out everywhere" ends them. Signing out everywhere also sets an
-// environment-wide cutoff: a token issued before it is refused whatever the
-// container, so a restore that replaces the registry (and the per-container
-// epochs) can't bring those back. The cutoff, like the epoch, is never exported
-// or restored.
+// container can't be worked out (misconfigured, restoring, more than one).
+// Tokens from before sessions named a container are checked against this
+// deployment's container too, so "sign out everywhere" ends them. Signing out
+// everywhere also sets an environment-wide cutoff: a token issued before it is
+// refused whatever the container, so a restore that replaces the registry (and
+// the per-container epochs) can't bring those back. The cutoff, like the epoch,
+// is never exported or restored.
 //
 // Checked on every gated request (proxy.ts). Each instance reuses what it read
 // for CHECK_REUSE_MS, and the proxy and route handlers keep separate copies, so a

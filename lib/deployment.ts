@@ -6,12 +6,13 @@
 //   - the admin (lib/admin-gate.ts);
 //   - the container the first Clerk sign-in claims (lib/owners.ts);
 //   - the balance ingest's container (lib/data-ctx.ts deploymentCtx);
-//   - who may sign in when no list is stored: the deployment's owners
-//     (lib/flag-read.ts);
+//   - who may sign in while CLERK_ALLOWED_USER_IDS is unset: the deployment's
+//     owners, beside the stored list (lib/auth-mode.ts, through
+//     lib/flag-read.ts);
 //   - the container scripts/move-data.ts works on;
-//   - with the shared password, the container its sessions, API tokens and
-//     notices belong to (lib/sessions.ts, lib/api-tokens.ts,
-//     lib/notice-recipients.ts).
+//   - with the shared password, the container everything is in: every data
+//     request's (lib/data-ctx.ts dataCtx), and its sessions, API tokens and
+//     notices (lib/sessions.ts, lib/api-tokens.ts, lib/notice-recipients.ts).
 //
 // When there is no such container, the answer says why instead of guessing:
 // another active container is someone else's data and never stands in for it.

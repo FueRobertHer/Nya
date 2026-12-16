@@ -17,7 +17,7 @@ describe('secretsMatch', () => {
     expect(await secretsMatch('S3CRET-VALUE', 's3cret-value')).toBe(false);
   });
 
-  test('nothing sent never matches a secret that is set', async () => {
+  test('an empty side never matches one that is not', async () => {
     expect(await secretsMatch('', 's3cret-value')).toBe(false);
     expect(await secretsMatch('s3cret-value', '')).toBe(false);
   });
@@ -26,6 +26,8 @@ describe('secretsMatch', () => {
     expect(await secretsMatch('café', 'café')).toBe(true);
     expect(await secretsMatch('café', 'cafe')).toBe(false);
     expect(await secretsMatch('🔑', '🔒')).toBe(false);
+    // The same low byte (U+0161 and U+0061): only the bytes above it differ.
+    expect(await secretsMatch('š', 'a')).toBe(false);
   });
 });
 
