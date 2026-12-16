@@ -1,7 +1,7 @@
 import { describe, expect, test, mock, beforeEach, afterEach } from 'bun:test';
 import { NextRequest } from 'next/server';
 import { FakeRedis, storageMock, testKey, unscopedDataKeys } from './fake-redis';
-import { clerk } from './clerk-mock';
+import { usePasswordMode } from './clerk-mock';
 
 const fake = new FakeRedis({ deserialize: true });
 // Nothing may be written outside a container (#53).
@@ -18,14 +18,13 @@ const logoutRoute = await import('@/app/api/logout/route');
 const saved = { ...process.env };
 let container: ReturnType<typeof asContainerId>;
 
+// This file tests the shared password's sign-in itself: its sessions
+// (lib/auth.ts, lib/sessions.ts), login, logout and gate (proxy.ts). So each
+// describe, or each test in "login", starts in password mode (usePasswordMode,
+// test/clerk-mock.ts), whatever test/preload.ts set. All but one test: which
+// container is the deployment's (deploymentContainer) has no password in it,
+// so that one runs with Clerk, as the app does.
 beforeEach(async () => {
-  // This file tests the shared password's sign-in itself: its sessions
-  // (lib/auth.ts, lib/sessions.ts), login, logout and gate (proxy.ts). So
-  // Clerk's keys go and nobody is signed in with Clerk, whatever
-  // test/preload.ts set (its beforeEach runs first).
-  delete process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
-  delete process.env.CLERK_SECRET_KEY;
-  clerk.signedIn = null;
   fake.reset();
   forgetEpochs();
   process.env.SESSION_SECRET = 'test-session-secret';
@@ -61,6 +60,7 @@ const quiet = async <T>(fn: () => Promise<T>) => {
 };
 
 describe('tokens', () => {
+  beforeEach(() => usePasswordMode());
   test('carry the container and epoch, and verify', async () => {
     const token = await createSessionToken({ container, epoch: 3 });
     expect(token.startsWith('v1.')).toBe(true);
@@ -125,6 +125,7 @@ describe('tokens', () => {
 });
 
 describe('revocation', () => {
+  beforeEach(() => usePasswordMode());
   test('starts at epoch 0; signing out everywhere ends older sessions, immediately', async () => {
     expect(await currentEpoch(container)).toBe(0);
     const before = (await verifySessionToken(await createSessionToken({ container, epoch: 0 })))!;
@@ -170,6 +171,7 @@ describe('revocation', () => {
 });
 
 describe("a session only counts in this deployment's container", () => {
+  beforeEach(() => usePasswordMode());
   const entry = (status: string) => JSON.stringify({ status, primary: true, created_at: 'x' });
 
   test('old-format sessions are ended by sign out everywhere even with CONTAINER_ID unset', async () => {
@@ -290,6 +292,7 @@ describe('login', () => {
   const cookieOf = (res: Response) => /nwt_session=([^;]+)/.exec(res.headers.get('set-cookie') ?? '')?.[1];
 
   test('issues a session for the one active container, at its current epoch', async () => {
+    usePasswordMode();
     await revokeAllSessions(container);
     await revokeAllSessions(container);
     const res = await login();
@@ -298,6 +301,7 @@ describe('login', () => {
   });
 
   test('a new session starts on the current epoch, even if this instance read an older one', async () => {
+    usePasswordMode();
     await currentEpoch(container); // cached: 0
     await fake.incr(testKey(`c:${container}:sessions:epoch`)); // another instance revoked
     const res = await login();
@@ -306,6 +310,7 @@ describe('login', () => {
   });
 
   test('refuses when there is no container, and never creates one', async () => {
+    usePasswordMode();
     fake.reset();
     delete process.env.CONTAINER_ID;
     const res = await quiet(() => login());
@@ -317,11 +322,13 @@ describe('login', () => {
   });
 
   test('refuses when CONTAINER_ID names a different container', async () => {
+    usePasswordMode();
     process.env.CONTAINER_ID = crypto.randomUUID();
     expect((await quiet(() => login())).status).toBe(503);
   });
 
   test('with two active containers, logs in to the one CONTAINER_ID names', async () => {
+    usePasswordMode();
     const second = asContainerId(crypto.randomUUID());
     await fake.hset(testKey('containers'), { [second]: JSON.stringify({ status: 'active', primary: false, created_at: 'x' }) });
     process.env.CONTAINER_ID = second;
@@ -356,11 +363,13 @@ describe('login', () => {
   });
 
   test('a wrong password is still a 401', async () => {
+    usePasswordMode();
     expect((await login('nope')).status).toBe(401);
   });
 });
 
 describe('the gate', () => {
+  beforeEach(() => usePasswordMode());
   const request = (path: string, token?: string) =>
     new NextRequest(`http://localhost${path}`, token ? { headers: { cookie: `${SESSION_COOKIE_NAME}=${token}` } } : {});
 
@@ -401,6 +410,7 @@ describe('the gate', () => {
 });
 
 describe('sign out everywhere', () => {
+  beforeEach(() => usePasswordMode());
   const logout = (token: string, body?: unknown) =>
     logoutRoute.POST(
       new NextRequest('http://localhost/api/logout', {

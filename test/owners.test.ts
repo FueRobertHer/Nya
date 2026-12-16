@@ -1,5 +1,5 @@
 import { describe, expect, test, mock, beforeEach, afterEach, afterAll } from 'bun:test';
-import { clerk } from './clerk-mock';
+import { clerk, usePasswordMode } from './clerk-mock';
 import { startRedis, upstashOn, type RealRedis } from './real-redis';
 import { FakeRedis, storageMock, registerTestContainer, TEST_CONTAINER, testKey } from './fake-redis';
 
@@ -138,7 +138,7 @@ describe('one read on every request', () => {
 
 describe('what stays as it was', () => {
   test('password mode uses the deployment container and never records an owner', async () => {
-    delete process.env.CLERK_SECRET_KEY;
+    usePasswordMode();
     clerk.signedIn = 'user_owner';
     expect(String((await dataCtx()).container)).toBe(TEST_CONTAINER);
     expect(await owners()).toEqual({});

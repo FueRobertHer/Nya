@@ -184,7 +184,6 @@ beforeEach(async () => {
 });
 afterEach(() => {
   process.env = { ...saved };
-  clerk.signedIn = null;
   setSystemTime();
 });
 

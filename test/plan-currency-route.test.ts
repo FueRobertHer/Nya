@@ -11,7 +11,6 @@ import type { FirePlanV2 } from '@/lib/fire/plan-v2';
 // currency in each entry (test/release-before-plans.test.ts).
 
 process.env.PLAID_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64');
-process.env.APP_PASSWORD = 'hunter2';
 process.env.RESTORE_UNDO_PAUSE_MS = '0';
 
 const fake = new FakeRedis({ deserialize: true });

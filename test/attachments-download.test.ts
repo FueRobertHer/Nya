@@ -1,4 +1,5 @@
 import { describe, expect, test, mock, beforeEach, afterEach, afterAll } from 'bun:test';
+import { clerk, TEST_USER } from './clerk-mock';
 import { FakeRedis, storageMock, TEST_CTX, ctxKey, registerTestContainer, unscopedDataKeys } from './fake-redis';
 import { FakeObjects, jpeg, pdf, sha, partShas, contains, MASTER } from './attachment-fixture';
 
@@ -94,10 +95,6 @@ beforeEach(async () => {
   objectsMod.setAttachmentObjectsForTests(store);
   process.env.MASTER_KEY = MASTER;
   process.env.ATTACHMENTS_QUOTA_MB = '200';
-  delete process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
-  delete process.env.CLERK_SECRET_KEY;
-  process.env.APP_PASSWORD = 'hunter2';
-  process.env.SESSION_SECRET = 'test-session-secret';
   await registerTestContainer(fake);
   await giveKey(ctx.container);
   await fake.hset(ctxKey('plaid:items'), { item: JSON.stringify({ item_id: 'item', institution_name: 'Chase', encrypted_access_token: 'x' }) });
@@ -236,7 +233,7 @@ describe('the route', () => {
   const ready = async () => (await (await route.GET()).json()) as { volumes: { volume: number; files: number }[]; plan: string; left_out: unknown[] };
   /** A volume's ZIP, and what its manifest says. */
   const volume = async (body: Record<string, unknown>) => {
-    const res = await post({ password: 'hunter2', ...body });
+    const res = await post(body);
     expect(res.status).toBe(200);
     const bytes = new Uint8Array(await res.arrayBuffer());
     expect(String(bytes.length)).toBe(res.headers.get('content-length')!);
@@ -251,7 +248,9 @@ describe('the route', () => {
     for (let i = 0; i < 3; i++) await attach('t1', jpeg(3000), 'image', NOW + i);
     const made = await ready();
     expect(made.volumes.map((v) => v.files)).toEqual([2, 1]);
-    expect((await post({ volume: 1, plan: made.plan })).status).toBe(403); // no password
+    clerk.reverified = false; // a sign-in that isn't fresh
+    expect((await post({ volume: 1, plan: made.plan })).status).toBe(403);
+    clerk.reverified = true;
     const counted = async () => Number((await fake.get<string>(ctxKey('download-count'))) ?? 0);
     const first = await volume({ volume: 1, plan: made.plan });
     expect(first.res.headers.get('x-nya-volumes')).toBe('2');
@@ -264,7 +263,7 @@ describe('the route', () => {
     await volume({ volume: 1, plan: other.plan, set: first.set });
     expect(await counted()).toBeGreaterThan(after1);
     // A forged token is no token.
-    expect(zip.setTokenHolds(`${Date.now() + 1000}.forged`, { container: ctx.container, user: null, digest: 'x', volumes: 1 })).toBe(false);
+    expect(zip.setTokenHolds(`${Date.now() + 1000}.forged`, { container: ctx.container, user: TEST_USER, digest: 'x', volumes: 1 })).toBe(false);
   });
 
   test('THE PROBE (review blocking 1): a file deleted after volume 1 never shifts another out of the set; one deleted later is named; one added is counted; one moved stays put', async () => {
@@ -331,16 +330,16 @@ describe('the route', () => {
     const plan = zip.readPlanToken(made.plan, ctx.container, Date.now());
     expect(plan).not.toBeNull();
     const old = zip.planToken({ ...(plan as Exclude<typeof plan, null | 'expired'>), until: Date.now() - 1 });
-    const expired = await post({ volume: 1, plan: old, password: 'hunter2' });
+    const expired = await post({ volume: 1, plan: old });
     expect(expired.status).toBe(409);
     const said = await expired.json();
     expect(said.plan_expired).toBe(true);
     // What was saved from it is no part of the new set (review nit 24).
     expect(said.error).toContain('save every ZIP file of the new set, and put away any you saved from this one');
     const elsewhere = zip.planToken({ ...(plan as Exclude<typeof plan, null | 'expired'>), container: '5d1c7e2a-9b3f-4c6d-8e1a-2b3c4d5e6f70' });
-    expect((await post({ volume: 1, plan: elsewhere, password: 'hunter2' })).status).toBe(400);
+    expect((await post({ volume: 1, plan: elsewhere })).status).toBe(400);
     const [head, mac] = [made.plan.slice(0, made.plan.lastIndexOf('.')), made.plan.slice(made.plan.lastIndexOf('.') + 1)];
-    expect((await post({ volume: 1, plan: `${head}x.${mac}`, password: 'hunter2' })).status).toBe(400);
+    expect((await post({ volume: 1, plan: `${head}x.${mac}` })).status).toBe(400);
     expect(await fake.get(ctxKey('download-count'))).toBeNull();
   });
 
@@ -348,7 +347,7 @@ describe('the route', () => {
     const a = jpeg(3000, 'PROTECTED-MARKER');
     await attach('t1', a);
     const made = await ready();
-    const res = await post({ volume: 1, plan: made.plan, password: 'hunter2', passphrase: 'correct horse battery' });
+    const res = await post({ volume: 1, plan: made.plan, passphrase: 'correct horse battery' });
     const file = new Uint8Array(await res.arrayBuffer());
     expect(String(file.length)).toBe(res.headers.get('content-length')!);
     expect(contains(file, 'PROTECTED-MARKER')).toBe(false);
@@ -371,7 +370,7 @@ describe('the route', () => {
     for (const bad of [{}, { volume: 1 }, { volume: 0, plan: made.plan }, { volume: 1.5, plan: made.plan }, { volume: 1, plan: made.plan, extra: 1 }, { volume: 1, plan: made.plan, passphrase: 'short' }, { volume: 1, plan: made.plan, set: 5 }, { volume: 1, plan: 7 }]) {
       expect([bad, (await post(bad)).status]).toEqual([bad, 400]);
     }
-    expect((await post({ volume: 2, plan: made.plan, password: 'hunter2' })).status).toBe(400);
+    expect((await post({ volume: 2, plan: made.plan })).status).toBe(400);
     expect(made.volumes).toEqual([expect.objectContaining({ volume: 1, files: 1 })]);
     expect(await fake.get(ctxKey('download-count'))).toBeNull();
   });

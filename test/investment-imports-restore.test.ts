@@ -10,7 +10,6 @@ import { seedOld } from './restore-fixture';
 // as the store stores it, under a key that is an account's and an import's.
 
 process.env.PLAID_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64');
-process.env.APP_PASSWORD = 'hunter2';
 process.env.RESTORE_UNDO_PAUSE_MS = '0';
 
 const fake = new FakeRedis({ deserialize: true });

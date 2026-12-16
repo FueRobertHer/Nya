@@ -1,5 +1,5 @@
 import { describe, expect, test, mock, beforeEach, afterEach } from 'bun:test';
-import { clerk } from './clerk-mock';
+import { clerk, usePasswordMode } from './clerk-mock';
 import { mockForFile } from './scoped-mock';
 import { NextRequest } from 'next/server';
 import { FakeRedis, storageMock, registerTestContainer, testKey, TEST_CONTAINER } from './fake-redis';
@@ -55,15 +55,18 @@ const call = (path: string) => proxy(new NextRequest(`https://nya.test${path}`),
 describe('which sign-in is used', () => {
   test('Clerk only when both keys are set', () => {
     expect(clerkEnabled()).toBe(true);
-    delete process.env.CLERK_SECRET_KEY;
+    // The publishable key alone.
+    usePasswordMode();
+    process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY = 'pk_test_x';
     expect(clerkEnabled()).toBe(false);
+    // The secret key alone.
+    usePasswordMode();
     process.env.CLERK_SECRET_KEY = 'sk';
-    delete process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
     expect(clerkEnabled()).toBe(false);
   });
 
   test('without Clerk keys, the shared password still guards everything', async () => {
-    delete process.env.CLERK_SECRET_KEY;
+    usePasswordMode();
     clerk.signedIn = 'user_owner'; // a Clerk session means nothing then
     expect((await call('/api/net-worth')).status).toBe(401);
     expect((await call('/')).headers.get('location')).toBe('https://nya.test/login');

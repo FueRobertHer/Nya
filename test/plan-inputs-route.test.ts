@@ -12,7 +12,6 @@ import type { FirePlanV2 } from '@/lib/fire/plan-v2';
 // plan that can't be had failing on its own, never the whole answer.
 
 process.env.PLAID_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64');
-process.env.APP_PASSWORD = 'hunter2';
 
 const fake = new FakeRedis({ deserialize: true });
 afterEach(() => expect(unscopedDataKeys(fake)).toEqual([]));

@@ -12,7 +12,6 @@ import { FakeSimplefin, fakeAccount, type FakeTxn } from './simplefin-fake';
 // it.
 
 process.env.PLAID_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64');
-process.env.APP_PASSWORD = 'hunter2';
 process.env.RESTORE_ENABLED = '1';
 process.env.RESTORE_CARRY_ON_ENABLED = '1';
 

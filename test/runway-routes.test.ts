@@ -1,5 +1,5 @@
 import { describe, expect, test, mock, beforeEach, afterEach, afterAll, setSystemTime } from 'bun:test';
-import { clerk } from './clerk-mock';
+import { TEST_USER } from './clerk-mock';
 import { FakeRedis, storageMock, ctxKey, testKey, TEST_CTX, registerTestContainer, unscopedDataKeys } from './fake-redis';
 
 // The runway and year over year through their routes and the real read layer
@@ -83,12 +83,11 @@ beforeEach(async () => {
   setSystemTime(new Date(NOW));
   fake.reset();
   forgetEpochs();
-  clerk.signedIn = null;
-  delete process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
-  delete process.env.CLERK_SECRET_KEY;
   delete process.env.CONTAINER_ID;
   await registerTestContainer(fake);
-  token = (await createToken(ctx, 'Tests')).token;
+  // Made by the signed-in account, which owns the container: with Clerk, a
+  // token made without one serves nobody (lib/api-tokens.ts).
+  token = (await createToken(ctx, 'Tests', new Date(), TEST_USER)).token;
   plaidTouched.length = 0;
 });
 afterEach(() => {

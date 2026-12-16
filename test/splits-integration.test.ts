@@ -79,8 +79,6 @@ const at = new Date().toISOString();
 beforeEach(async () => {
   fake.reset();
   forgetEpochs();
-  delete process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
-  delete process.env.CLERK_SECRET_KEY;
   delete process.env.CONTAINER_ID;
   await registerTestContainer(fake);
   plaidTouched.length = 0;

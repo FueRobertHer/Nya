@@ -1,5 +1,5 @@
 import { describe, expect, test, mock, beforeEach, afterEach } from 'bun:test';
-import './clerk-mock';
+import { TEST_USER } from './clerk-mock';
 import { FakeRedis, storageMock, registerTestContainer, unscopedDataKeys, ctxKey } from './fake-redis';
 
 // The read-only API's cash flow (#41: app/api/v1/cash-flow, lib/api-cash-flow.ts)
@@ -29,7 +29,7 @@ const fake = new FakeRedis({ deserialize: true });
 mock.module('@/lib/storage', () => storageMock(fake));
 afterEach(() => expect(unscopedDataKeys(fake)).toEqual([]));
 
-const { ctx, OTHER, daysAgo, seedPerson, seedOther } = await import('./api-fixture');
+const { ctx, OTHER, OTHER_USER, ownOther, daysAgo, seedPerson, seedOther } = await import('./api-fixture');
 const { createToken } = await import('@/lib/api-tokens');
 const { forgetEpochs } = await import('@/lib/sessions');
 const { manualTxnStore } = await import('@/lib/manual-txns');
@@ -43,12 +43,12 @@ const saved = { ...process.env };
 beforeEach(async () => {
   fake.reset();
   forgetEpochs();
-  delete process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
-  delete process.env.CLERK_SECRET_KEY;
   delete process.env.CONTAINER_ID;
   await registerTestContainer(fake);
   await seedPerson(fake);
-  token = (await createToken(ctx, 'Tests')).token;
+  // Made by the signed-in account, which owns the container: with Clerk, a
+  // token made without one serves nobody (lib/api-tokens.ts).
+  token = (await createToken(ctx, 'Tests', new Date(), TEST_USER)).token;
   plaidTouched.length = 0;
 });
 afterEach(() => {
@@ -165,9 +165,8 @@ describe('only what this token may read', () => {
 
   test('another person’s token reads only their own container', async () => {
     await seedOther(fake);
-    process.env.CONTAINER_ID = OTHER.container;
-    forgetEpochs();
-    const theirs = (await createToken(OTHER, 'Theirs')).token;
+    await ownOther(fake);
+    const theirs = (await createToken(OTHER, 'Theirs', new Date(), OTHER_USER)).token;
     const { res, body } = await flow(`from=${daysAgo(9)}`, theirs);
     expect(res.status).toBe(200);
     expect(body.money_out).toBe(77);

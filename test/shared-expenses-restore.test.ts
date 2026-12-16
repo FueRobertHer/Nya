@@ -9,7 +9,6 @@ import { seedOld } from './restore-fixture';
 // the Activity tab counts your part of the restored rows as it did before.
 
 process.env.PLAID_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64');
-process.env.APP_PASSWORD = 'hunter2';
 process.env.RESTORE_UNDO_PAUSE_MS = '0';
 
 const fake = new FakeRedis({ deserialize: true });

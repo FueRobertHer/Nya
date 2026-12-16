@@ -1,6 +1,6 @@
 import { describe, expect, test, mock, beforeEach, afterEach, afterAll } from 'bun:test';
 import { FakeRedis, storageMock, testKey, ctxKey, TEST_CTX, unscopedDataKeys } from './fake-redis';
-import { clerk } from './clerk-mock';
+import { usePasswordMode } from './clerk-mock';
 import { startRedis, upstashOn, type RealRedis } from './real-redis';
 
 // Deserializing like Upstash: what production reads back.
@@ -15,7 +15,6 @@ const {
   takeDownload,
   downloadCount,
   passwordAttemptsExhausted,
-  countWrongPassword,
   tokenFailuresExhausted,
   countTokenFailure,
   API_AUTH_MAX_FAILURES,
@@ -120,10 +119,8 @@ describe('wrong passwords, shared by the login', () => {
     );
 
   beforeEach(async () => {
-    // The shared password's login, so password mode: no Clerk keys, nobody signed in with Clerk.
-    delete process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
-    delete process.env.CLERK_SECRET_KEY;
-    clerk.signedIn = null;
+    // The shared password's login, so password mode (test/clerk-mock.ts).
+    usePasswordMode();
     process.env.SESSION_SECRET = 'test-session-secret';
     process.env.APP_PASSWORD = 'hunter2';
     (await import('@/lib/sessions')).forgetEpochs();
@@ -224,14 +221,17 @@ describe('API tokens that don’t work, counted by address (lib/api-http.ts)', (
 });
 
 // The scripts on a real Redis, where one is installed (as in CI): the double
-// has no clock, so the windows' ends are checked here.
+// has no clock, so the windows' ends are checked here. The wrong passwords
+// and the API's tokens that don't work count with the same scripts
+// (COUNT_IN_WINDOW, READ_IN_WINDOW in lib/rate-limit.ts), so their edge cases
+// are checked on the API's key, the counter that stays with Clerk.
 const hasRedis = Bun.which('redis-server') !== null;
 describe.skipIf(!hasRedis && !process.env.CI)('wrong passwords, on a real Redis', () => {
   let real: RealRedis | null = null;
   let upstash: ReturnType<typeof upstashOn>;
   const send = (command: string, args: string[]) => real!.client.send(command, args);
-  const req = new Request('http://x/api/login', { headers: { 'x-forwarded-for': '1.2.3.4' } });
-  const key = testKey('ratelimit:login:1.2.3.4');
+  const req = new Request('https://nya.test/api/v1/me', { headers: { 'x-forwarded-for': '1.2.3.4' } });
+  const key = testKey('ratelimit:api:1.2.3.4');
   /** Waits for the key's window to end, a few seconds at most. */
   const ended = async () => {
     for (let i = 0; i < 100 && Number(await send('EXISTS', [key])) === 1; i++) await Bun.sleep(25);
@@ -265,41 +265,41 @@ describe.skipIf(!hasRedis && !process.env.CI)('wrong passwords, on a real Redis'
   });
 
   test('each wrong password is counted with its window’s end in one request', async () => {
-    expect(await passwordAttemptsExhausted(req)).toBe(false);
+    expect(await tokenFailuresExhausted(req)).toBe(false);
     expect(await send('EXISTS', [key])).toBe(0); // a check writes nothing where nothing is counted
     upstash.sent.length = 0;
-    await countWrongPassword(req);
+    await countTokenFailure(req);
     expect(upstash.sent).toEqual(['eval']);
-    expect([await send('GET', [key]), Number(await send('TTL', [key]))]).toEqual(['1', LOGIN_WINDOW_SECONDS]);
+    expect([await send('GET', [key]), Number(await send('TTL', [key]))]).toEqual(['1', API_AUTH_WINDOW_SECONDS]);
     // A window part way through keeps its end.
     await send('EXPIRE', [key, '100']);
-    for (let i = 1; i < LOGIN_MAX_FAILURES; i++) await countWrongPassword(req);
-    expect(await send('GET', [key])).toBe(String(LOGIN_MAX_FAILURES));
+    for (let i = 1; i < API_AUTH_MAX_FAILURES; i++) await countTokenFailure(req);
+    expect(await send('GET', [key])).toBe(String(API_AUTH_MAX_FAILURES));
     expect(Number(await send('TTL', [key]))).toBeLessThanOrEqual(100);
-    expect(await passwordAttemptsExhausted(req)).toBe(true);
+    expect(await tokenFailuresExhausted(req)).toBe(true);
   });
 
   test('a count left without an end is given a whole window by the next check or count', async () => {
-    await send('SET', [key, String(LOGIN_MAX_FAILURES)]);
+    await send('SET', [key, String(API_AUTH_MAX_FAILURES)]);
     expect(Number(await send('TTL', [key]))).toBe(-1);
-    expect(await passwordAttemptsExhausted(req)).toBe(true);
-    expect(Number(await send('TTL', [key]))).toBe(LOGIN_WINDOW_SECONDS);
+    expect(await tokenFailuresExhausted(req)).toBe(true);
+    expect(Number(await send('TTL', [key]))).toBe(API_AUTH_WINDOW_SECONDS);
     await send('SET', [key, '3']);
-    await countWrongPassword(req);
-    expect([await send('GET', [key]), Number(await send('TTL', [key]))]).toEqual(['4', LOGIN_WINDOW_SECONDS]);
+    await countTokenFailure(req);
+    expect([await send('GET', [key]), Number(await send('TTL', [key]))]).toEqual(['4', API_AUTH_WINDOW_SECONDS]);
   });
 
   test('a window under a second from ending keeps its end, and once it has ended the address is let in and counted afresh', async () => {
     // Under half a second left, which TTL answers as 0.
-    await send('SET', [key, String(LOGIN_MAX_FAILURES - 1), 'PX', '450']);
-    await countWrongPassword(req);
-    expect(await send('GET', [key])).toBe(String(LOGIN_MAX_FAILURES));
+    await send('SET', [key, String(API_AUTH_MAX_FAILURES - 1), 'PX', '450']);
+    await countTokenFailure(req);
+    expect(await send('GET', [key])).toBe(String(API_AUTH_MAX_FAILURES));
     expect(Number(await send('PTTL', [key]))).toBeLessThanOrEqual(450);
-    expect(await passwordAttemptsExhausted(req)).toBe(true);
+    expect(await tokenFailuresExhausted(req)).toBe(true);
     expect(Number(await send('PTTL', [key]))).toBeLessThanOrEqual(450);
     await ended();
-    expect(await passwordAttemptsExhausted(req)).toBe(false);
-    await countWrongPassword(req);
-    expect([await send('GET', [key]), Number(await send('TTL', [key]))]).toEqual(['1', LOGIN_WINDOW_SECONDS]);
+    expect(await tokenFailuresExhausted(req)).toBe(false);
+    await countTokenFailure(req);
+    expect([await send('GET', [key]), Number(await send('TTL', [key]))]).toEqual(['1', API_AUTH_WINDOW_SECONDS]);
   });
 });

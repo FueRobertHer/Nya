@@ -1,5 +1,5 @@
 import { describe, expect, test, mock, beforeEach, afterEach } from 'bun:test';
-import { clerk } from './clerk-mock';
+import { clerk, usePasswordMode } from './clerk-mock';
 import { mockForFile } from './scoped-mock';
 import { FakeRedis, storageMock, TEST_CTX, TEST_CONTAINER, registerTestContainer, unscopedDataKeys } from './fake-redis';
 
@@ -471,7 +471,7 @@ describe('deleting my account', () => {
   });
 
   test('with the shared password there are no accounts to delete', async () => {
-    delete process.env.CLERK_SECRET_KEY;
+    usePasswordMode();
     expect((await route('account', 'GET')).body).toEqual({ enabled: false });
     expect((await route('account', 'DELETE', { confirm: 'DELETE' })).status).toBe(400);
   });

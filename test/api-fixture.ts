@@ -225,10 +225,15 @@ export async function connectWithoutTransactions(
 }
 
 /** Makes OTHER_USER the owner of OTHER's container (lib/owners.ts), as
- *  registerTestContainer makes TEST_USER TEST_CONTAINER's, so a token
- *  OTHER_USER made, or OTHER_USER signed in, reaches OTHER's data. */
+ *  registerTestContainer makes TEST_USER TEST_CONTAINER's, and lets it sign
+ *  in: OTHER isn't the deployment's container, so only the stored sign-in
+ *  list lets its owner in (lib/auth-mode.ts clerkUserAccess). So a token
+ *  OTHER_USER made, or OTHER_USER signed in, reaches OTHER's data. The list
+ *  is read into each instance's copy of the flags, which is forgotten here. */
 export async function ownOther(fake: FakeRedis): Promise<void> {
   await fake.hset(testKey('owners'), { [OTHER_USER]: OTHER.container });
+  await fake.hset(testKey('flags:values'), { 'sign-in': JSON.stringify({ ids: [OTHER_USER], emails: [], updatedAt: new Date().toISOString() }) });
+  (await import('@/lib/flag-cache')).flagCache.forget();
 }
 
 /** Someone else's container: none of it may ever show for the first one's token. */

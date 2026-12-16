@@ -1,5 +1,5 @@
 import { describe, expect, test, mock, beforeEach, afterEach } from 'bun:test';
-import { clerk } from './clerk-mock';
+import { clerk, usePasswordMode } from './clerk-mock';
 import { FakeRedis, storageMock, TEST_CTX, ctxKey, testKey, registerTestContainer, unscopedDataKeys } from './fake-redis';
 
 // The admin's view of storage across every account (lib/admin-storage.ts,
@@ -63,7 +63,6 @@ beforeEach(async () => {
 });
 afterEach(() => {
   process.env = { ...saved };
-  clerk.signedIn = null;
   console.error = errors;
 });
 
@@ -333,7 +332,7 @@ describe('the route', () => {
     expect(JSON.stringify([...fake.hashes.get(testKey('owners'))!])).toBe(before);
     expect(await isAdminSignIn(null)).toBe(false); // with Clerk on, someone must be signed in
     // With the shared password, the one person is the admin, while there is a container.
-    delete process.env.CLERK_SECRET_KEY;
+    usePasswordMode();
     forgetEpochs();
     expect(await isAdminSignIn(null)).toBe(true);
     fake.reset();

@@ -1,5 +1,5 @@
 import { describe, expect, test, mock, beforeEach, afterEach } from 'bun:test';
-import './clerk-mock';
+import { TEST_USER } from './clerk-mock';
 import { FakeRedis, storageMock, registerTestContainer, unscopedDataKeys } from './fake-redis';
 import { parseCsv } from './csv-parse';
 
@@ -53,12 +53,10 @@ const saved = { ...process.env };
 beforeEach(async () => {
   fake.reset();
   forgetEpochs();
-  delete process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
-  delete process.env.CLERK_SECRET_KEY;
   delete process.env.CONTAINER_ID;
   await registerTestContainer(fake);
   await seedPerson(fake);
-  token = (await createToken(ctx, 'Tests')).token;
+  token = (await createToken(ctx, 'Tests', new Date(), TEST_USER)).token;
   const taxonomy = await ensureTaxonomy(ctx);
   cat = (name) => taxonomy.categories.find((c) => c.name === name)!.id;
 });

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
 import { NextResponse } from 'next/server';
-import { clerk } from './clerk-mock';
+import { clerk, usePasswordMode } from './clerk-mock';
 import { mockForFile } from './scoped-mock';
 import { FakeRedis, storageMock, testKey, TEST_CTX, TEST_CONTAINER } from './fake-redis';
 
@@ -52,20 +52,16 @@ beforeEach(async () => {
   flagCache.forget();
   admin = 'yes';
   process.env = { ...saved };
-  // Preview, without Clerk: no fresh sign-in asked for unless a test says so.
+  // Preview: no fresh sign-in asked for unless a test says so. Signed in,
+  // but with no fresh sign-in given, so a change that asked for one would
+  // be refused (403) and a 200 shows it didn't.
   process.env.VERCEL_ENV = 'preview';
-  delete process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
-  delete process.env.CLERK_SECRET_KEY;
-  process.env.APP_PASSWORD = 'hunter2';
-  process.env.SESSION_SECRET = 'test-session-secret';
-  clerk.signedIn = null;
-  clerk.reverified = true;
+  clerk.reverified = false;
   await register(TEST_CONTAINER);
   await register(OTHER);
 });
 afterEach(() => {
   process.env = { ...saved };
-  clerk.signedIn = null;
   clerk.reverified = true;
 });
 
@@ -144,6 +140,9 @@ describe('a fresh sign-in', () => {
   });
 
   test('with the app password: off Vercel under next start too, the password again, every change', async () => {
+    usePasswordMode();
+    process.env.APP_PASSWORD = 'hunter2';
+    process.env.SESSION_SECRET = 'test-session-secret';
     delete process.env.VERCEL_ENV;
     (process.env as Record<string, string>).NODE_ENV = 'production';
     let res = await put(choose);

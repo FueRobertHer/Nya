@@ -1,7 +1,7 @@
 import { describe, expect, test, mock, beforeEach, afterEach, setSystemTime } from 'bun:test';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import './clerk-mock';
+import { TEST_USER } from './clerk-mock';
 import { FakeRedis, storageMock, ctxKey, registerTestContainer, unscopedDataKeys, TEST_CTX } from './fake-redis';
 
 // The read-only API and the MCP server, held to what their review checked by
@@ -64,13 +64,13 @@ const saved = { ...process.env };
 beforeEach(async () => {
   fake.reset();
   forgetEpochs();
-  delete process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
-  delete process.env.CLERK_SECRET_KEY;
   delete process.env.CONTAINER_ID;
   delete process.env.APP_URL;
   await registerTestContainer(fake);
   await seedPerson(fake);
-  token = (await createToken(ctx, 'Review')).token;
+  // Made by the signed-in account, which owns the container: with Clerk, a
+  // token made without one serves nobody (lib/api-tokens.ts).
+  token = (await createToken(ctx, 'Review', new Date(), TEST_USER)).token;
   sent.length = 0;
   plaidTouched.length = 0;
 });
@@ -416,7 +416,7 @@ describe('the edges of arguments and messages', () => {
   test('a net worth from balances with no date says none', async () => {
     fake.reset();
     await registerTestContainer(fake);
-    token = (await createToken(ctx, 'Review')).token;
+    token = (await createToken(ctx, 'Review', new Date(), TEST_USER)).token;
     await saveManualAccount(ctx, { account_id: 'manual_cash', name: 'Cash', institution_name: 'Cash', type: 'depository', subtype: null, balance: 40, updated_at: '1970-01-01T00:00:00.000Z' });
     const sentence = (await tool('get_net_worth', { include_history: false })).content[0].text;
     expect(sentence).toBe('Net worth 40.00 USD.');

@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, mock, test } from 'bun:test';
-import './clerk-mock';
+import { TEST_USER } from './clerk-mock';
 import { FakeRedis, storageMock, TEST_CTX, registerTestContainer, unscopedDataKeys } from './fake-redis';
 import { FakeSimplefin, fakeAccount, type FakeTxn } from './simplefin-fake';
 import { parseCsv } from './csv-parse';
@@ -72,8 +72,6 @@ beforeEach(async () => {
   fake.reset();
   server.reset();
   forgetEpochs();
-  delete process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
-  delete process.env.CLERK_SECRET_KEY;
   delete process.env.CONTAINER_ID;
   await registerTestContainer(fake);
   setTransportForTests(server.transport());
@@ -134,7 +132,7 @@ const named = (rows: any[], name: string) => rows.find((t) => t.name === name ||
 
 /** The read-only API's answer at an endpoint. */
 async function api(name: string, query = ''): Promise<any> {
-  const token = (await createToken(ctx, 'Tests')).token;
+  const token = (await createToken(ctx, 'Tests', new Date(), TEST_USER)).token;
   const route = await import(`@/app/api/v1/${name}/route`);
   const res: Response = await route.GET(new Request(`https://nya.test/api/v1/${name}${query ? `?${query}` : ''}`, { headers: { authorization: `Bearer ${token}` } }));
   expect(res.status).toBe(200);
@@ -144,7 +142,7 @@ const apiRows = async (): Promise<any[]> => (await api('transactions', 'from=200
 
 /** An MCP tool's structured answer. */
 async function tool(name: string, args: unknown): Promise<any> {
-  const token = (await createToken(ctx, 'Tests')).token;
+  const token = (await createToken(ctx, 'Tests', new Date(), TEST_USER)).token;
   const mcp = await import('@/app/api/mcp/route');
   const res: Response = await mcp.POST(
     new Request('https://nya.test/api/mcp', {
@@ -158,7 +156,7 @@ async function tool(name: string, args: unknown): Promise<any> {
 
 /** The download: its document, its transactions CSV by id, and an account's OFX statement's text. */
 async function download() {
-  const data = await collectUserData({ ctx, userId: null });
+  const data = await collectUserData({ ctx, userId: TEST_USER });
   const doc = buildUserExport(data, new Date(NOW));
   const [header, ...rows] = parseCsv([...exportFile(doc, 'transactions-csv').pieces()].join(''));
   const csv = (id: string) => {

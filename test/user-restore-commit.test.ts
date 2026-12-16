@@ -9,7 +9,6 @@ import { seedOld } from './restore-fixture';
 // store's bound checked against what is stored before anything is written.
 
 process.env.PLAID_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64');
-process.env.APP_PASSWORD = 'hunter2';
 process.env.RESTORE_ENABLED = '1';
 
 mock.module('@/lib/plaid', () => ({

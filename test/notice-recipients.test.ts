@@ -1,5 +1,6 @@
 import { describe, expect, test, mock, beforeEach, afterEach } from 'bun:test';
 import { FakeRedis, storageMock, TEST_CTX, testKey, unscopedDataKeys } from './fake-redis';
+import { usePasswordMode } from './clerk-mock';
 
 // Who is emailed about a container's connections (lib/notice-recipients.ts):
 // with Clerk, the owner's primary address if Clerk verified it; with the shared
@@ -18,7 +19,7 @@ const { ownersOf, ownersByContainer } = await import('@/lib/owners');
 const saved = { ...process.env };
 beforeEach(() => {
   fake.reset();
-  for (const k of ['NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY', 'CLERK_SECRET_KEY', 'CLERK_ALLOWED_USER_IDS', 'NOTIFY_EMAIL', 'CONTAINER_ID', 'DEMO_USER_IDS', 'VERCEL_ENV', 'RESEND_API_KEY', 'MAIL_FROM']) delete process.env[k];
+  for (const k of ['CLERK_ALLOWED_USER_IDS', 'NOTIFY_EMAIL', 'CONTAINER_ID', 'DEMO_USER_IDS', 'VERCEL_ENV', 'RESEND_API_KEY', 'MAIL_FROM']) delete process.env[k];
 });
 afterEach(() => {
   process.env = { ...saved };
@@ -102,6 +103,7 @@ describe('with Clerk', () => {
 });
 
 describe('with the shared password', () => {
+  beforeEach(usePasswordMode);
   const deployment = async () => ({ kind: 'container' as const, container: ctx.container });
 
   test('NOTIFY_EMAIL, for the deployment’s own container', async () => {
@@ -124,6 +126,7 @@ describe('with the shared password', () => {
 // Review nit: with the shared password and no NOTIFY_EMAIL, mail set up sends
 // nothing, so the public pages must not name an email service for it.
 test('this copy sends email only with mail set up and someone to write to', () => {
+  usePasswordMode();
   expect(sendsEmail()).toBe(false);
   process.env.RESEND_API_KEY = 're_test_key';
   process.env.MAIL_FROM = 'Nya <alerts@example.com>';

@@ -1,7 +1,7 @@
 import { describe, expect, test, mock, beforeEach, afterEach, setSystemTime } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
-import './clerk-mock';
+import { TEST_USER } from './clerk-mock';
 import { FakeRedis, storageMock, registerTestContainer } from './fake-redis';
 import { writingIn } from './writing-words';
 import { HELD_DAY } from './held-day';
@@ -205,12 +205,12 @@ describe('the reference, held to the API’s real answers', () => {
     setSystemTime(HELD_DAY);
     fake.reset();
     forgetEpochs();
-    delete process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
-    delete process.env.CLERK_SECRET_KEY;
     delete process.env.CONTAINER_ID;
     await registerTestContainer(fake);
     await seedPerson(fake);
-    token = (await createToken(ctx, 'Docs')).token;
+    // Made by the signed-in account, which owns the container: with Clerk, a
+    // token made without one serves nobody (lib/api-tokens.ts).
+    token = (await createToken(ctx, 'Docs', new Date(), TEST_USER)).token;
   });
   afterEach(() => setSystemTime());
 
@@ -234,7 +234,7 @@ describe('the reference, held to the API’s real answers', () => {
   test('one resource, and writing: every field each answers with is described, and each example is in the same shape', async () => {
     process.env.API_WRITES_ENABLED = '1';
     await ensureTaxonomy(ctx);
-    const writer = (await createToken(ctx, 'Writer', new Date(), null, 'write')).token;
+    const writer = (await createToken(ctx, 'Writer', new Date(), TEST_USER, 'write')).token;
     const send = async (spec: (typeof RESOURCE_SPECS)[number], id: string | null, body: unknown, version?: string) => {
       const parts = spec.path.split('/');
       const dir = parts.length === 1 ? parts[0] : parts.length === 2 ? `${parts[0]}/[id]` : `${parts[0]}/[id]/${parts[2]}`;

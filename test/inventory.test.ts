@@ -60,7 +60,6 @@ beforeEach(async () => {
 });
 afterEach(() => {
   process.env = { ...saved };
-  clerk.signedIn = null;
   console.error = errors;
 });
 
@@ -183,7 +182,7 @@ describe('reading it', () => {
     for (const r of yours) expect([r.id, r.status, r.count, r.chars]).toEqual([r.id, 'read', 0, 0]);
     // The account's own record, outside the container, is counted for it.
     expect(row(inv, 'containers')).toMatchObject({ where: 'environment', status: 'read', count: 1, chars: null });
-    // With the shared password there are no people: nothing of sharing, nor a sign-in.
+    // No account given (userId null, as password mode calls it): no people, so nothing of sharing, nor a sign-in.
     for (const id of ['owners', 'connections', 'invites:', 'grants']) expect(rows(inv).some((r) => r.id === id)).toBe(false);
     // What is about nobody by name is said apart, and not counted.
     expect(inv.elsewhere.map((r) => [r.id, r.status])).toEqual([
