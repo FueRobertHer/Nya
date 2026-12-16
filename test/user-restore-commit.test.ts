@@ -181,7 +181,9 @@ describe('a batch', () => {
 
   test('a store’s bound is checked against what is stored: past it, nothing of the batch is written', async () => {
     const group = (members: string[]) => ({ version: 1, name: 'G', category_id: 'cat1', members, date: '2026-01-02', currency: 'USD', created_at: '2026-10-01T00:00:00.000Z', updated_at: '2026-10-01T00:00:00.000Z' });
-    for (let i = 0; i < 2000; i++) await groupStore.set(ctx, `g${i}`, group([`t${i}a`, `t${i}b`]) as never);
+    // Each saved on its own, as the app saves them, all at once: one after
+    // another, 2,000 seals wait on the crypto thread in turn.
+    await Promise.all(Array.from({ length: 2000 }, (_, i) => groupStore.set(ctx, `g${i}`, group([`t${i}a`, `t${i}b`]) as never)));
     // One already there is written again; one more is past the bound.
     await writeBatch(ctx, 'store:transaction-groups', [{ id: 'g1', value: group(['t1a', 't1b']) }], RECORD);
     const past = await writeBatch(ctx, 'store:transaction-groups', [{ id: 'g1', value: group(['x', 'y']) }, { id: 'g_more', value: group(['u', 'v']) }], RECORD).catch((err) => err);
@@ -190,7 +192,7 @@ describe('a batch', () => {
     expect((await groupStore.get(ctx, 'g1'))!.members).toEqual(['t1a', 't1b']);
     expect(await groupStore.get(ctx, 'g_more')).toBeNull();
 
-    for (let i = 0; i < 150; i++) await saveManualAccount(ctx, { account_id: `manual_${i}`, name: `A${i}`, institution_name: 'Manual', type: 'other', subtype: null, balance: 1, updated_at: '2026-10-01T00:00:00.000Z' } as never);
+    await Promise.all(Array.from({ length: 150 }, (_, i) => saveManualAccount(ctx, { account_id: `manual_${i}`, name: `A${i}`, institution_name: 'Manual', type: 'other', subtype: null, balance: 1, updated_at: '2026-10-01T00:00:00.000Z' } as never)));
     const more = await writeBatch(ctx, 'manual-accounts', [{ id: 'manual_more', value: { account_id: 'manual_more', name: 'More', institution_name: 'Manual', type: 'other', subtype: null, balance: 1, updated_at: '2026-10-01T00:00:00.000Z' } }], RECORD).catch((err) => err);
     expect(more).toBeInstanceOf(BatchNotWritten);
     expect(more.status).toBe(413);

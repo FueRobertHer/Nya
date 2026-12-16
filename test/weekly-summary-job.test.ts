@@ -549,33 +549,43 @@ describe('through the daily job', () => {
       'Pacific/Auckland',
       'Pacific/Kiritimati',
     ];
+    // A container for each zone, every one in each run, as the daily job runs
+    // them all; each writes to its own address, so its sends are its own.
+    const ids = zones.map((_, i) => `0b6f5a52-3c1d-4e2f-8a9b-1c2d3e4f5a${i.toString(16).padStart(2, '0')}` as ContainerId);
+    const address = (id: string) => `${id}@example.com`;
     // From a Tuesday, with Monday's already sent, through the Wednesday after next.
     for (const [from, lastMonday, nextMonday] of [
       ['2026-10-06', '2026-10-05', '2026-10-12'],
       ['2026-07-07', '2026-07-06', '2026-07-13'],
     ]) {
-      for (const zone of zones) {
-        fake.reset();
-        await registerTestContainer(fake);
-        delivered = [];
-        byKey = new Map();
-        await turnOn(TEST_CTX, { time_zone: zone });
-        await weeklyStateStore.set(TEST_CTX, { v: 1, key: Buffer.alloc(32, 5).toString('base64url'), sent: lastMonday, sent_at: null });
-        const sends: number[] = [];
-        for (let day = 0; day < 9; day++) {
-          for (const hour of [13, 15]) {
-            const t = Date.parse(`${from}T00:00:00.000Z`) + day * DAY + hour * HOUR;
-            const before = delivered.length;
-            await run(t, { scheduledFor: new Date(t).toISOString().slice(0, 10) });
-            if (delivered.length > before) sends.push(t);
-          }
+      fake.reset();
+      await registerTestContainer(fake);
+      await fake.hset(testKey('containers'), Object.fromEntries(ids.map((id) => [id, JSON.stringify({ status: 'active', primary: false, created_at: '2026-01-01T00:00:00.000Z' })])));
+      delivered = [];
+      byKey = new Map();
+      await Promise.all(
+        ids.map(async (id, i) => {
+          await turnOn({ container: id }, { time_zone: zones[i] });
+          await weeklyStateStore.set({ container: id }, { v: 1, key: Buffer.alloc(32, 5).toString('base64url'), sent: lastMonday, sent_at: null });
+        })
+      );
+      const sends = new Map<string, number[]>(ids.map((id) => [address(id), []]));
+      for (let day = 0; day < 9; day++) {
+        for (const hour of [13, 15]) {
+          const t = Date.parse(`${from}T00:00:00.000Z`) + day * DAY + hour * HOUR;
+          const before = delivered.length;
+          await run(t, { scheduledFor: new Date(t).toISOString().slice(0, 10), recipients: async (ctx: { container: string }) => [address(ctx.container)] }, ids);
+          for (const mail of delivered.slice(before)) sends.get(mail.to.join())!.push(t);
         }
-        expect([zone, from, sends.length]).toEqual([zone, from, 1]);
-        expect([zone, delivered[0].key]).toEqual([zone, weekKey(ME, nextMonday)]);
+      }
+      for (const [i, zone] of zones.entries()) {
+        const at = sends.get(address(ids[i]))!;
+        expect([zone, from, at.length]).toEqual([zone, from, 1]);
+        expect([zone, delivered.find((mail) => mail.to.join() === address(ids[i]))!.key]).toEqual([zone, weekKey(ids[i], nextMonday)]);
         // At the day's run, never its catch-up, at the hour the card says.
-        expect([zone, new Date(sends[0]).getUTCHours()]).toEqual([zone, 13]);
+        expect([zone, new Date(at[0]).getUTCHours()]).toEqual([zone, 13]);
         const said = nextDelivery(1, zone, Date.parse(`${from}T12:00:00.000Z`))!;
-        const local = new Intl.DateTimeFormat('en-US', { timeZone: zone, hour: 'numeric', minute: 'numeric', hourCycle: 'h23' }).formatToParts(sends[0]);
+        const local = new Intl.DateTimeFormat('en-US', { timeZone: zone, hour: 'numeric', minute: 'numeric', hourCycle: 'h23' }).formatToParts(at[0]);
         const part = (type: string) => Number(local.find((p) => p.type === type)!.value);
         expect([zone, part('hour') % 24, part('minute')]).toEqual([zone, said.hour, said.minute]);
         expect([zone, said.day]).toEqual([zone, nextMonday]);
