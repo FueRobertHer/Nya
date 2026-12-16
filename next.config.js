@@ -3,8 +3,8 @@
 // the build, so one built without the publishable key could never sign anyone
 // in, and a deploy that fails leaves the last good one serving. Only the build
 // checks: a server started without a key answers every request the proxy
-// sees with a 503 (proxy.ts). Next loads the .env files before it calls nextConfig, and `next
-// typegen` calls it as a build too.
+// sees with a 503 (proxy.ts). Next loads the .env files before it calls
+// nextConfig, and `next typegen` calls it as a build too.
 //
 // /login, the old password page, goes to /sign-in for good (a 308), so old
 // bookmarks and installed apps still arrive. Config redirects run before the

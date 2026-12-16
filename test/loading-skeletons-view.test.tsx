@@ -30,7 +30,7 @@ import { GEAR, HeaderIcon, REFRESH } from '@/components/HeaderIcon';
 // What screens show while they load (components/LoadingSkeletons.tsx): Home's
 // Net worth card drawn on its own classes with placeholders for its figures,
 // the app loading as a page (what Home streams while it reads the session,
-// and what the sign-in and login pages hand over to), and Clerk's form's
+// and what the sign-in page hands over to), and Clerk's form's
 // placeholder.
 
 const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();

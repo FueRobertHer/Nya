@@ -1201,7 +1201,7 @@ const OUTSIDE: Readonly<Record<string, Outside>> = {
   },
   'ratelimit:': {
     group: 'access',
-    name: 'Failed sign-ins, and tokens or links that didn’t work, counted by the IP address they came from',
+    name: 'Demo sign-ins, and tokens or links that didn’t work, counted by the IP address they came from',
     unit: COUNT,
     kept: ['Requests with API tokens, or links to turn off a weekly summary, that didn’t work, counted by IP address'],
     plain: 'The IP address and its count, as plain text.',
