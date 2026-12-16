@@ -47,7 +47,7 @@ async function quietly<T>(fn: () => Promise<T>): Promise<{ result: T; said: stri
 const saved = { ...process.env };
 beforeEach(async () => {
   fake.reset();
-  (await import('@/lib/sessions')).forgetEpochs();
+  (await import('@/lib/deployment')).forgetDeployment();
   (await import('@/lib/auth-mode')).forgetEmails();
   // TEST_USER, signed in, owns it (registerTestContainer). The tests with
   // Clerk below take that away first, so user_a claims it, as a first

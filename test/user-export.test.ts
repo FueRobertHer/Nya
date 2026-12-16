@@ -252,7 +252,7 @@ async function seedOther() {
 
 beforeEach(async () => {
   fake.reset();
-  (await import('@/lib/sessions')).forgetEpochs();
+  (await import('@/lib/deployment')).forgetDeployment();
   await registerTestContainer(fake);
   await seedPerson();
   await seedOther();
@@ -1863,7 +1863,7 @@ describe('every store the app declares exportable on the seam', () => {
       };
       for (const store of exportable()) {
         fake.reset();
-        (await import('@/lib/sessions')).forgetEpochs();
+        (await import('@/lib/deployment')).forgetDeployment();
         await registerTestContainer(fake);
         for (const [key, value] of seeded.strings) await fake.set(key, value);
         for (const [key, fields] of seeded.hashes) await fake.hset(key, fields);

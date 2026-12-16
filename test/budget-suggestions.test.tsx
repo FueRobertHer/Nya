@@ -44,7 +44,7 @@ const { ctx, txn } = await import('./api-fixture');
 const { encrypt } = await import('@/lib/crypto');
 const { encodeJsonBlob } = await import('@/lib/blob');
 const { saveItem } = await import('@/lib/storage');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { syncsStore } = await import('@/lib/connection-records');
 const { setExcluded } = await import('@/lib/txn-annotations');
 const { rulesStore } = await import('@/lib/rules-store');
@@ -285,7 +285,7 @@ const on = (k: number, d = 10) => `${M(k)}-${String(d).padStart(2, '0')}`;
 
 beforeEach(async () => {
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   await registerTestContainer(fake);
   plaidTouched.length = 0;
 });

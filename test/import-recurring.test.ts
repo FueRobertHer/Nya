@@ -23,7 +23,7 @@ const fake = new FakeRedis({ deserialize: true });
 afterEach(() => expect(unscopedDataKeys(fake)).toEqual([]));
 mock.module('@/lib/storage', () => storageMock(fake));
 
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { saveManualAccount } = await import('@/lib/manual');
 const { detectRecurring } = await import('@/lib/recurring');
 const { calendarMonth } = await import('@/lib/calendar');
@@ -69,7 +69,7 @@ async function importFile(account_id: string, text: string): Promise<number> {
 
 beforeEach(async () => {
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   await registerTestContainer(fake);
   for (const a of [CHECKING, VISA]) await saveManualAccount(TEST_CTX, a);
 });

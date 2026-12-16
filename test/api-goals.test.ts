@@ -30,7 +30,7 @@ afterEach(() => expect(unscopedDataKeys(fake)).toEqual([]));
 
 const { ctx, OTHER, OTHER_USER, ownOther, seedPerson, seedOther, daysAgo } = await import('./api-fixture');
 const { createToken } = await import('@/lib/api-tokens');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { setGoals } = await import('@/lib/goals');
 const { goalPlansStore } = await import('@/lib/goal-plans');
 const { saveManualAccount } = await import('@/lib/manual');
@@ -51,7 +51,7 @@ let token = '';
 const saved = { ...process.env };
 beforeEach(async () => {
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   delete process.env.CONTAINER_ID;
   await registerTestContainer(fake);
   await seedPerson(fake);

@@ -53,7 +53,7 @@ const { StoredDataUnreadableError, UnreadableValueError } = await import('@/lib/
 const { declaredStore } = await import('@/lib/stores');
 const { classify } = await import('@/lib/reencrypt');
 const { collectUserData, buildUserExport, declaredSections } = await import('@/lib/user-export');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const reports = await import('@/app/api/reports/route');
 const settingsRoute = await import('@/app/api/report-settings/route');
 
@@ -62,7 +62,7 @@ const env = { ...process.env };
 
 beforeEach(async () => {
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   delete process.env.CONTAINER_ID;
   await registerTestContainer(fake);
   plaidTouched.length = 0;
@@ -606,7 +606,7 @@ describe('GET /api/reports', () => {
 
   test('with no container to reach, a 503 with the reason', async () => {
     fake.reset();
-    forgetEpochs();
+    forgetDeployment();
     const res = await quiet(() => getReport('year=2025'));
     expect(res.status).toBe(503);
   });
@@ -817,7 +817,7 @@ describe('the marked categories, a setting on the storage seam', () => {
 
   test('with no container to reach, a 503, and nothing read or written', async () => {
     fake.reset();
-    forgetEpochs();
+    forgetDeployment();
     expect((await quiet(() => settingsRoute.GET())).status).toBe(503);
     expect((await quiet(() => put({ settings: saved }))).status).toBe(503);
     expect([...fake.strings.keys()].filter((k) => k.includes('report-settings'))).toEqual([]);

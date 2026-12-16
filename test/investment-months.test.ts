@@ -18,7 +18,7 @@ mock.module('@/lib/storage', () => storageMock(fake));
 
 const { encrypt } = await import('@/lib/crypto');
 const { saveItem } = await import('@/lib/storage');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { rememberAccounts } = await import('@/lib/last-known');
 const { linkAccounts, recordDirectory, forgetEarlierAccount } = await import('@/lib/links');
 const { writeAccountCache } = await import('@/lib/cache');
@@ -68,7 +68,7 @@ const snapshot = async () => Object.fromEntries(await investmentMonthsStore.getA
 
 beforeEach(async () => {
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   await registerTestContainer(fake);
 });
 

@@ -28,7 +28,7 @@ afterEach(() => expect(unscopedDataKeys(fake)).toEqual([]));
 
 const { createToken } = await import('@/lib/api-tokens');
 const { OPERATIONS } = await import('@/lib/api-ops');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { saveManualAccount } = await import('@/lib/manual');
 const { addManualTxn, newManualTxn } = await import('@/lib/manual-txns');
 const { currencySettingsStore, NO_SETTINGS } = await import('@/lib/fx/settings');
@@ -46,7 +46,7 @@ let token = '';
 beforeEach(async () => {
   setSystemTime(new Date('2026-09-14T18:00:00Z'));
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   delete process.env.CONTAINER_ID;
   await registerTestContainer(fake);
   await fake.hset(testKey('fx:ecb'), {

@@ -15,7 +15,7 @@ process.env.PLAID_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64');
 const fake = new FakeRedis({ deserialize: true });
 mock.module('@/lib/storage', () => storageMock(fake));
 
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { ReviewStep, MappingStep, PastMigrations, UndoConfirm, countsNow, carriedNow, carryWords } = await import('@/components/MigrationSheet');
 const routes = await import('@/app/api/migration/route');
 
@@ -44,7 +44,7 @@ const review = (r: any, props: Record<string, unknown> = {}) =>
 
 beforeEach(async () => {
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   await registerTestContainer(fake);
 });
 

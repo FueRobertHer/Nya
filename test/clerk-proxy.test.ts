@@ -30,12 +30,12 @@ await mockForFile('@/lib/clerk-emails', () => ({
 
 const { proxy } = await import('@/proxy');
 const { clerkEnabled, clerkUserAllowed, clerkUserAccess, forgetEmails, EMAILS_REUSE_MS, EMAILS_STALE_MS } = await import('@/lib/auth-mode');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 
 const saved = { ...process.env };
 beforeEach(() => {
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   clerk.signedIn = null;
   for (const k of Object.keys(emailsOf)) delete emailsOf[k];
   for (const k of Object.keys(unverifiedOf)) delete unverifiedOf[k];
@@ -165,7 +165,7 @@ describe('with Clerk on', () => {
     await fake.hset(testKey('flags:values'), { 'sign-in': JSON.stringify({ ids: ['user_partner'], emails: ['friend@example.com'], updatedAt: '2026-11-01T12:00:00.000Z' }) });
     const { flagCache } = await import('@/lib/flag-cache');
     flagCache.forget();
-    forgetEpochs();
+    forgetDeployment();
     expect((await call('/api/net-worth')).status).toBe(200);
     expect(await clerkUserAccess('user_partner')).toBe('allowed');
     emailsOf.user_friend = ['Friend@example.com'];

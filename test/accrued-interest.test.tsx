@@ -36,7 +36,7 @@ mock.module('@/lib/plaid', () => ({
 
 const { encrypt } = await import('@/lib/crypto');
 const { saveItem } = await import('@/lib/storage');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { getHistory } = await import('@/lib/history');
 const { MASK, setAmountsHidden } = await import('@/lib/format');
 const netWorthRoute = await import('@/app/api/net-worth/route');
@@ -79,7 +79,7 @@ const loan = (account_id: string, outstanding: number | null) => ({
 beforeEach(async () => {
   setSystemTime();
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   await registerTestContainer(fake);
   Object.assign(plaid, { institution_id: 'ins_1', liabilitiesFail: null, accountsFail: false });
   plaid.accounts = [account('chk', 'depository', 'checking', 5000), account('stu', 'loan', 'student', 12_000)];

@@ -21,7 +21,7 @@ const fake = new FakeRedis({ deserialize: true });
 afterEach(() => expect(unscopedDataKeys(fake)).toEqual([]));
 mock.module('@/lib/storage', () => storageMock(fake));
 
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { encrypt } = await import('@/lib/crypto');
 const { firePlansStore, planFactsStore } = await import('@/lib/plan-copies');
 const { savedPlanStore } = await import('@/lib/saved-plan');
@@ -44,7 +44,7 @@ const AT = '2026-11-01T10:00:00.000Z';
 
 beforeEach(async () => {
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   await registerTestContainer(fake);
   await seedOld(fake, OTHER);
 });
@@ -255,7 +255,7 @@ describe('a download and a restore', () => {
   test('a download whose old parts are empty, as every one made since copies, says nothing of them; nor does a currency alone', async () => {
     for (const parts of [{ 'fire-plan': null, 'fire-plan-currency': null, 'plan-scenarios': [] }, { 'fire-plan': null, 'fire-plan-currency': CURRENCY, 'plan-scenarios': [] }]) {
       fake.reset();
-      forgetEpochs();
+      forgetDeployment();
       await registerTestContainer(fake);
       await seedOld(fake, OTHER);
       const text = await withParts(parts);

@@ -9,7 +9,8 @@ afterEach(() => expect(unscopedDataKeys(fake)).toEqual([]));
 mock.module('@/lib/storage', () => storageMock(fake));
 
 const { createSessionToken, verifySessionToken, SESSION_COOKIE_NAME, SESSION_MAX_AGE_SECONDS } = await import('@/lib/auth');
-const { currentEpoch, revokeAllSessions, sessionCurrent, forgetEpochs, CHECK_REUSE_MS, deploymentContainer } = await import('@/lib/sessions');
+const { currentEpoch, revokeAllSessions, sessionCurrent, forgetEpochs, CHECK_REUSE_MS } = await import('@/lib/sessions');
+const { deploymentContainer } = await import('@/lib/deployment');
 const { createFirstContainer, asContainerId } = await import('@/lib/containers');
 const { proxy } = await import('@/proxy');
 const loginRoute = await import('@/app/api/login/route');
@@ -21,9 +22,8 @@ let container: ReturnType<typeof asContainerId>;
 // This file tests the shared password's sign-in itself: its sessions
 // (lib/auth.ts, lib/sessions.ts), login, logout and gate (proxy.ts). So each
 // describe, or each test in "login", starts in password mode (usePasswordMode,
-// test/clerk-mock.ts), whatever test/preload.ts set. All but one test: which
-// container is the deployment's (deploymentContainer) has no password in it,
-// so that one runs with Clerk, as the app does.
+// test/clerk-mock.ts), whatever test/preload.ts set. Which container is the
+// deployment's has no password in it: test/deployment.test.ts tests that.
 beforeEach(async () => {
   fake.reset();
   forgetEpochs();
@@ -349,17 +349,6 @@ describe('login', () => {
     forgetEpochs();
     expect((await quiet(() => login())).status).toBe(503);
     expect(await deploymentContainer()).toEqual({ kind: 'unusable', reason: 'More than one container is marked primary.' });
-  });
-
-  test('a primary container that is not active is never replaced by another', async () => {
-    const second = asContainerId(crypto.randomUUID());
-    await fake.hset(testKey('containers'), {
-      [second]: JSON.stringify({ status: 'active', primary: false, created_at: 'x' }),
-      [container]: JSON.stringify({ status: 'restoring', primary: true, created_at: 'x' }),
-    });
-    delete process.env.CONTAINER_ID;
-    forgetEpochs();
-    expect(await deploymentContainer()).toEqual({ kind: 'unusable', reason: 'The primary container is restoring.' });
   });
 
   test('a wrong password is still a 401', async () => {

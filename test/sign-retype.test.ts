@@ -55,7 +55,7 @@ mock.module('@/lib/plaid', () => ({
 const { setTransportForTests } = await import('@/lib/connectors/http');
 const { encrypt, decrypt } = await import('@/lib/crypto');
 const { saveItem } = await import('@/lib/storage');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { currencySettingsStore, NO_SETTINGS } = await import('@/lib/fx/settings');
 const { connectorAccountsStore } = await import('@/lib/connectors/store');
 const connectRoute = await import('@/app/api/connectors/connect/route');
@@ -169,7 +169,7 @@ beforeEach(async () => {
   setSystemTime(new Date(NOW));
   fake.reset();
   simplefin.reset();
-  forgetEpochs();
+  forgetDeployment();
   await registerTestContainer(fake);
   setTransportForTests(simplefin.transport());
   await saveItem(ctx, { item_id: 'item_bank', institution_name: 'Bank', encrypted_access_token: await encrypt(ctx, 'tok') });

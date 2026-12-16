@@ -14,7 +14,7 @@ const fake = new FakeRedis({ deserialize: true });
 afterEach(() => expect(unscopedDataKeys(fake)).toEqual([]));
 mock.module('@/lib/storage', () => storageMock(fake));
 
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { linkAccounts } = await import('@/lib/links');
 const { investmentMonthsStore, readInvestmentMonths } = await import('@/lib/investment-months-store');
 const { EXPORTED, holdClockAfterExport, downloadText, restoreAll, connectAgain } = await import('./restore-run');
@@ -37,7 +37,7 @@ const OLD = await downloadText(EXPORTED);
 
 beforeEach(async () => {
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   await registerTestContainer(fake);
   process.env.RESTORE_ENABLED = '1';
 });

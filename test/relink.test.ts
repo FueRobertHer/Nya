@@ -102,7 +102,7 @@ const excludeRow = (transaction_id: string, excluded: boolean) => route('transac
 beforeEach(async () => {
   fake.reset();
   removed.length = 0;
-  (await import('@/lib/sessions')).forgetEpochs();
+  (await import('@/lib/deployment')).forgetDeployment();
   await registerTestContainer(fake);
 });
 

@@ -35,7 +35,7 @@ const scenarios = await import('@/app/api/runway-scenarios/route');
 
 beforeEach(async () => {
   fake.reset();
-  (await import('@/lib/sessions')).forgetEpochs();
+  (await import('@/lib/deployment')).forgetDeployment();
   await registerTestContainer(fake);
 });
 afterEach(() => expect(unscopedDataKeys(fake)).toEqual([]));

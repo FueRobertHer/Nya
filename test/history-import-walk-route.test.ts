@@ -29,7 +29,7 @@ mock.module('@/lib/storage', () => storageMock(fake));
 const { encrypt } = await import('@/lib/crypto');
 const { encodeJsonBlob } = await import('@/lib/blob');
 const { saveItem, removeItem } = await import('@/lib/storage');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { linkAccounts } = await import('@/lib/links');
 const { setAccountHidden } = await import('@/lib/hidden');
 const { getHistory, getAccountHistory, isBackfillDone, markBackfillDone } = await import('@/lib/history');
@@ -177,7 +177,7 @@ async function seed() {
 
 beforeEach(async () => {
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   await registerTestContainer(fake);
   await seed();
 });

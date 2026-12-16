@@ -16,7 +16,7 @@ afterEach(() => expect(unscopedDataKeys(fake)).toEqual([]));
 mock.module('@/lib/storage', () => storageMock(fake));
 
 const { restoredId } = await import('@/lib/user-restore/ids');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { createPerson, saveShare, saveIou, confirmPayment, dismissRow, saveSettings } = await import('@/lib/shared-expenses/edits');
 const { readCard } = await import('@/lib/shared-expenses/read');
 const { linkAccounts } = await import('@/lib/links');
@@ -46,7 +46,7 @@ const OLD = { text: await downloadText(EXPORTED), card: await readCard(ctx), act
 
 beforeEach(async () => {
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   await registerTestContainer(fake);
   process.env.RESTORE_ENABLED = '1';
 });

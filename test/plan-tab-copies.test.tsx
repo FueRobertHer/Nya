@@ -67,7 +67,7 @@ type PlanInputsStore = import('@/lib/plan-inputs-store').PlanInputsStore;
 
 beforeEach(async () => {
   fake.reset();
-  (await import('@/lib/sessions')).forgetEpochs();
+  (await import('@/lib/deployment')).forgetDeployment();
   await registerTestContainer(fake);
 });
 afterEach(() => expect(unscopedDataKeys(fake)).toEqual([]));

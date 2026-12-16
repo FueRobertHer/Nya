@@ -31,7 +31,7 @@ mock.module('@/lib/plaid', () => ({
 }));
 
 const { setTransportForTests } = await import('@/lib/connectors/http');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { connectorAccountsStore, connectionsStore } = await import('@/lib/connectors/store');
 const { shareableAccounts } = await import('@/lib/sharing');
 const { collectUserData, buildUserExport, countAccounts } = await import('@/lib/user-export');
@@ -66,7 +66,7 @@ afterAll(() => {
 beforeEach(async () => {
   fake.reset();
   server.reset();
-  forgetEpochs();
+  forgetDeployment();
   await registerTestContainer(fake);
   setTransportForTests(server.transport());
   plaidCalls.length = 0;

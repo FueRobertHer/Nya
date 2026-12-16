@@ -40,7 +40,7 @@ afterEach(() => expect(unscopedDataKeys(fake)).toEqual([]));
 
 const { setTransportForTests } = await import('@/lib/connectors/http');
 const { setLunchFlowApiForTests } = await import('@/lib/connectors/lunchflow');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { saveManualAccount } = await import('@/lib/manual');
 const { currencySettingsStore, NO_SETTINGS } = await import('@/lib/fx/settings');
 const { createToken } = await import('@/lib/api-tokens');
@@ -76,7 +76,7 @@ beforeEach(async () => {
   fake.reset();
   simplefin.reset();
   lunchflow.reset();
-  forgetEpochs();
+  forgetDeployment();
   plaidCalls.length = 0;
   await registerTestContainer(fake);
   // Both fakes answer as bridge.test on 127.0.0.1, under one certificate.

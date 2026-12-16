@@ -17,7 +17,7 @@ const c = await import('@/lib/crypto');
 const { registryKey, ContainerError, createFirstContainer } = await import('@/lib/containers');
 const { openStored } = await import('@/lib/repo');
 const { ownerContainer } = await import('@/lib/owners');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { containerUnavailable, KEY_UNAVAILABLE_MESSAGE } = await import('@/lib/data-ctx');
 
 const MASTER = Buffer.alloc(32, 3).toString('base64');
@@ -77,7 +77,7 @@ beforeEach(async () => {
   fake.reset();
   client = fake;
   c.forgetActiveKey();
-  forgetEpochs();
+  forgetDeployment();
   process.env.MASTER_KEY = MASTER;
   await register(A, B);
 });

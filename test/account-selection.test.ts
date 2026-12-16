@@ -86,7 +86,7 @@ beforeEach(async () => {
   failing.clear();
   linkRequests.length = 0;
   itemGetFails = false;
-  (await import('@/lib/sessions')).forgetEpochs();
+  (await import('@/lib/deployment')).forgetDeployment();
   await registerTestContainer(fake);
 });
 

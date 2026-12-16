@@ -42,7 +42,7 @@ mock.module('@/lib/plaid', () => ({
 
 const { encrypt, decrypt } = await import('@/lib/crypto');
 const { saveItem } = await import('@/lib/storage');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { currencySettingsStore, NO_SETTINGS } = await import('@/lib/fx/settings');
 const { saveManualAccount } = await import('@/lib/manual');
 const netWorthRoute = await import('@/app/api/net-worth/route');
@@ -126,7 +126,7 @@ async function readers() {
 /** A fresh, empty account, as one a download is brought back into. */
 async function emptyHere() {
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   await registerTestContainer(fake);
   await fake.hset(testKey('fx:ecb'), ecbHash());
 }

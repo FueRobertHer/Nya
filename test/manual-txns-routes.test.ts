@@ -41,7 +41,7 @@ afterEach(() => expect(unscopedDataKeys(fake)).toEqual([]));
 mock.module('@/lib/storage', () => storageMock(fake));
 
 const { encrypt } = await import('@/lib/crypto');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { saveManualAccount, getManualAccount, setManualBalance } = await import('@/lib/manual');
 const { setAccountHidden } = await import('@/lib/hidden');
 const { setOverride } = await import('@/lib/overrides');
@@ -123,7 +123,7 @@ async function quietly<T>(fn: () => Promise<T>): Promise<T> {
 
 beforeEach(async () => {
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   await registerTestContainer(fake);
   plaidRows = [];
   syncs = 0;

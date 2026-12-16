@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { secretsMatch } from '@/lib/auth';
+import { secretsMatch } from '@/lib/secrets-match';
 import { finishMasterRotation } from '@/lib/crypto';
 import { nothingSnapshotted, reasonOf, readRegistry, runSnapshots, snapshotDate } from '@/lib/snapshot-job';
 

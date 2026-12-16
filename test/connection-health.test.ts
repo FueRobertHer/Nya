@@ -42,7 +42,7 @@ const { recordSyncs, readHealthForDisplay, withHealth, recordWarning } = await i
 const { warningsStore, syncsStore, noticesStore } = await import('@/lib/connection-records');
 const { readCache, CacheKey } = await import('@/lib/cache');
 const { classifyFailure } = await import('@/lib/connection-state');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { fetchInstitution } = await import('@/lib/networth');
 type Inst = import('@/lib/networth').InstitutionResult;
 
@@ -89,7 +89,7 @@ beforeEach(async () => {
   fake.reset();
   for (const k of Object.keys(plaid)) delete plaid[k];
   txnFails.clear();
-  forgetEpochs();
+  forgetDeployment();
   console.error = () => {};
   console.warn = () => {};
   console.log = () => {};

@@ -108,7 +108,7 @@ beforeEach(async () => {
   fake.reset();
   plaid.status = 'HISTORICAL_UPDATE_COMPLETE';
   for (const k of Object.keys(plaidLater)) delete plaidLater[k];
-  (await import('@/lib/sessions')).forgetEpochs();
+  (await import('@/lib/deployment')).forgetDeployment();
   await registerTestContainer(fake);
 });
 

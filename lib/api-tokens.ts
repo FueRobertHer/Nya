@@ -87,7 +87,7 @@ import { forgetClaims } from './api-changes';
 import { getContainer, isContainerId, type ContainerId, type Ctx } from './containers';
 import { clerkEnabled, clerkUserAccess } from './auth-mode';
 import { ownedContainer } from './owners';
-import { deploymentContainer } from './sessions';
+import { deploymentContainer } from './deployment';
 import { isDemoUser } from './demo';
 import { LABEL_MAX, MAX_TOKENS, RATE_WINDOW_SECONDS, REQUESTS_PER_MINUTE, TOKEN_PREFIX, type Access } from './api-limits';
 import { checkContainerKey, ContainerKeyError } from './crypto';

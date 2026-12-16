@@ -13,13 +13,13 @@ mock.module('@/lib/storage', () => ({ ...storageMock(fake), redis: () => client,
 const { dataCtx, deploymentCtx } = await import('@/lib/data-ctx');
 const ingest = await import('@/app/api/ingest/balance/route');
 const { ownerContainer, ownersKey } = await import('@/lib/owners');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { registryKey, isContainerId } = await import('@/lib/containers');
 
 const saved = { ...process.env };
 beforeEach(async () => {
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   clerk.signedIn = null;
   process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY = 'pk_test_x';
   process.env.CLERK_SECRET_KEY = 'sk_test_x';
@@ -51,7 +51,7 @@ describe('which container a Clerk account reaches', () => {
     expect(record).toMatchObject({ status: 'active', primary: false });
     expect(await owners()).toEqual({ user_owner: TEST_CONTAINER, user_partner: theirs });
     // The deployment's container is still the first one: jobs without a session use it.
-    forgetEpochs();
+    forgetDeployment();
     expect(String((await deploymentCtx()).container)).toBe(TEST_CONTAINER);
   });
 
@@ -103,7 +103,7 @@ describe('which container a Clerk account reaches', () => {
 
   test('nothing to claim yet', async () => {
     await fake.del(registryKey());
-    forgetEpochs();
+    forgetDeployment();
     await expect(ownerContainer('user_owner')).rejects.toThrow('No container exists yet');
     expect(await owners()).toEqual({});
     expect(await fake.hgetall(registryKey())).toBeNull(); // nothing made up either
@@ -271,7 +271,7 @@ describe.skipIf(!hasRedis && !process.env.CI)('the one-step read, on a real Redi
     const send = (command: string, args: string[]) => real!.client.send(command, args);
     await send('HSET', [ownersKey(), 'user', 'null']);
     await send('HSET', [registryKey(), TEST_CONTAINER, JSON.stringify({ status: 'active', primary: true, created_at: '2026-01-01T00:00:00.000Z' })]);
-    forgetEpochs();
+    forgetDeployment();
     await expect(ownerContainer('user')).rejects.toThrow('No container to claim.');
   });
 

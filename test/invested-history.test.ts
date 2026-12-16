@@ -24,7 +24,7 @@ afterAll(() => setSystemTime());
 
 const ctx = TEST_CTX;
 const { encrypt } = await import('@/lib/crypto');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { savedPlanStore } = await import('@/lib/saved-plan');
 const { DEFAULT_PLAN } = await import('@/lib/fire/plan');
 const { setAccountHidden } = await import('@/lib/hidden');
@@ -40,7 +40,7 @@ const flagParts = { ...(await import('@/lib/flag-store')), ...(await import('@/l
 beforeEach(async () => {
   setSystemTime(new Date(NOW));
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   delete process.env.CONTAINER_ID;
   await registerTestContainer(fake);
 });

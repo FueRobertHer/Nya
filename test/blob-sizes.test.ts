@@ -13,7 +13,7 @@ mock.module('@/lib/storage', () => storageMock(fake));
 
 const { readStorageUsage } = await import('@/lib/blob-sizes');
 const { registryKey } = await import('@/lib/containers');
-const { forgetEpochs, deploymentContainer } = await import('@/lib/sessions');
+const { forgetDeployment, deploymentContainer } = await import('@/lib/deployment');
 const { saveItem } = await import('@/lib/storage');
 const route = await import('@/app/api/storage-usage/route');
 const { manualTxnStore } = await import('@/lib/manual-txns');
@@ -29,7 +29,7 @@ const saved = { ...process.env };
 const link = (item_id: string) => saveItem(ctx, { item_id, institution_name: 'Bank', encrypted_access_token: 'x' } as any);
 beforeEach(() => {
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   delete process.env.CONTAINER_ID;
 });
 afterEach(() => {

@@ -238,7 +238,7 @@ const saved = { ...process.env };
 const realFetch = globalThis.fetch;
 beforeEach(async () => {
   fake.reset();
-  (await import('@/lib/sessions')).forgetEpochs();
+  (await import('@/lib/deployment')).forgetDeployment();
   (await import('@/lib/auth-mode')).forgetEmails();
   forgetMailOffLogged();
   // TEST_USER, signed in, owns it (registerTestContainer). The tests with

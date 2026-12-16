@@ -131,7 +131,7 @@ beforeEach(async () => {
     plaidRow('t_c', { amount: 5.95, date: daysAgo(5) }),
     plaidRow('t_pending', { amount: 7.25, date: daysAgo(1), pending: true })
   );
-  (await import('@/lib/sessions')).forgetEpochs();
+  (await import('@/lib/deployment')).forgetDeployment();
   await registerTestContainer(fake);
   await fake.hset(ctxKey('plaid:items'), { item_a: JSON.stringify({ item_id: 'item_a', institution_name: 'Chase', encrypted_access_token: await encrypt(ctx, 'token-a') }) });
   await rememberAccounts(ctx, [{ item_id: 'item_a', institution_name: 'Chase', institution_id: null, error: null, accounts: [{ ...account('acct_a'), balance: 100 }] } as any]);

@@ -29,7 +29,7 @@ mock.module('@/lib/plaid', () => ({
 const { encrypt, decrypt } = await import('@/lib/crypto');
 const { decodeJsonBlob } = await import('@/lib/blob');
 const { saveItem } = await import('@/lib/storage');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const { rememberAccounts } = await import('@/lib/last-known');
 const links = await import('@/lib/links');
 const route = await import('@/app/api/net-worth/route');
@@ -74,7 +74,7 @@ async function settings() {
 beforeEach(async () => {
   setSystemTime(new Date('2026-09-14T17:00:00Z'));
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   await registerTestContainer(fake);
   await saveItem(TEST_CTX, { item_id: 'item_bank', institution_name: 'Bank', encrypted_access_token: await encrypt(TEST_CTX, 'tok') });
   plaid.accounts = [checking('new')];

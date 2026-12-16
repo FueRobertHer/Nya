@@ -13,7 +13,7 @@ mock.module('@/lib/storage', () => storageMock(fake));
 const { registryKey, ContainerError } = await import('@/lib/containers');
 const { kc } = await import('@/lib/storage');
 const { runSnapshots, readRegistry, readRuns, readRun, reasonOf, nothingSnapshotted, REGISTRY_RETRY_MS, LOCK_SECONDS, RELEASE_LOCK, RUNS_KEEP_DAYS } = await import('@/lib/snapshot-job');
-const { forgetEpochs } = await import('@/lib/sessions');
+const { forgetDeployment } = await import('@/lib/deployment');
 const runsRoute = await import('@/app/api/snapshot-runs/route');
 const { withRateLimitRetry, isRateLimited, RATE_LIMIT_MAX_ELAPSED_MS } = await import('@/lib/rate-limit-retry');
 
@@ -38,7 +38,7 @@ const saved = { ...process.env };
 const errors = console.error;
 beforeEach(() => {
   fake.reset();
-  forgetEpochs();
+  forgetDeployment();
   delete process.env.CONTAINER_ID;
   console.error = () => {};
 });
@@ -504,7 +504,7 @@ describe('the recorded outcomes', () => {
     expect(await res.json()).toEqual({ runs: want });
 
     process.env.CONTAINER_ID = B; // not in the registry
-    forgetEpochs();
+    forgetDeployment();
     const bad = await runsRoute.GET();
     expect(bad.status).toBe(503);
     expect((await bad.json()).error).toContain('not in the registry');
