@@ -3,7 +3,7 @@ import { dataCtx, containerUnavailable } from '@/lib/data-ctx';
 import { StoredDataUnreadableError, UnreadableEntriesError, StoreRefusedError, describeUnreadable } from '@/lib/repo';
 import { getEffectiveHidden, readKnownAccounts } from '@/lib/links';
 import { pendingVanishedIds } from '@/lib/vanished';
-import { placeRecorded, readHoldingsHistory } from '@/lib/holdings-history';
+import { openHoldingsHistory, placeRecorded } from '@/lib/holdings-history';
 import { readMeasuredBalances } from '@/lib/history';
 import { allocationSettingsStore } from '@/lib/allocation-settings';
 import { getEffectiveLifecycle, endDays, endOf } from '@/lib/lifecycle';
@@ -61,6 +61,8 @@ import { loggable } from '@/lib/log-safe';
 //
 // The months are read in turn, and each reduced to its days' figures before
 // the next is read, so no more than a month of positions is held at once.
+// The holdings index is read once, with the span: each month reads only its
+// positions and balances, one round trip.
 //
 // An account that ENDED (lib/lifecycle.ts: closed, left, no longer followed)
 // counts on the days before its end and not from it on, as in net worth: on
@@ -201,7 +203,8 @@ export async function POST(req: Request) {
     const place = placeRecorded(opts);
     const [settings, head, directory, pending, lifecycle] = await Promise.all([
       allocationSettingsStore.get(ctx),
-      readHoldingsHistory(ctx, null, opts),
+      // The index, read once: the span and every month below are placed by it.
+      openHoldingsHistory(ctx, opts),
       readKnownAccounts(ctx),
       pendingVanishedIds(ctx),
       getEffectiveLifecycle(ctx, effective.links),
@@ -290,7 +293,7 @@ export async function POST(req: Request) {
     const start = head.span.first && head.span.first > from ? head.span.first : from;
     const months = head.span.first === null || start > to ? [] : monthRanges(start, to);
     for (const m of months) {
-      const [{ days }, measured] = await Promise.all([readHoldingsHistory(ctx, m, opts), readMeasuredBalances(ctx, daysIn(m.from, m.to))]);
+      const [days, measured] = await Promise.all([head.days(m), readMeasuredBalances(ctx, daysIn(m.from, m.to))]);
       for (const day of days) {
         if (measured.unreadable.includes(day.date)) {
           unreadableDays.push(day.date);

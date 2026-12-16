@@ -4,6 +4,7 @@ import { storeFailure } from '@/lib/store-failure';
 import { getEffectiveHidden, readKnownAccounts } from '@/lib/links';
 import { placeRecorded } from '@/lib/holdings-history';
 import { readMeasuredBalances } from '@/lib/history';
+import { eager } from '@/lib/eager';
 import { getEffectiveLifecycle, endDays, endOf } from '@/lib/lifecycle';
 import { isBankCash, isDepositoryHsa, isInvestmentType } from '@/lib/balance';
 import { isManualId, MANUAL_CURRENCY } from '@/lib/manual';
@@ -152,6 +153,11 @@ export async function POST(req: Request) {
       type !== null && (isInvestmentType(type) || isDepositoryHsa({ type, subtype }) || (saved.plan.includeCash && isBankCash({ type, subtype })));
     const today = dayOf(Date.now());
     const from = saved.day;
+    // Each month's balances, begun now, beside the reads below, rather than
+    // one round trip a month after them: they need only the days. Taken a
+    // month at a time, oldest first, below, so the same month's failure is
+    // the one that surfaces.
+    const monthReads = from <= today ? monthRanges(from, today).map((m) => eager(readMeasuredBalances(ctx, daysIn(m.from, m.to)))) : [];
 
     const effective = await getEffectiveHidden(ctx);
     const place = placeRecorded({ links: effective.links ?? undefined, hidden: effective.hidden });
@@ -229,8 +235,8 @@ export async function POST(req: Request) {
     const spans = new Map<string, { first: string; last: string }>();
     if (from <= today) {
       // A month at a time, oldest first.
-      for (const m of monthRanges(from, today)) {
-        const measured = await readMeasuredBalances(ctx, daysIn(m.from, m.to));
+      for (const read of monthReads) {
+        const measured = await read;
         unreadableDays.push(...measured.unreadable);
         for (const date of [...measured.balances.keys()].sort()) {
           // Each balance under the account it belongs to now; of two ids of

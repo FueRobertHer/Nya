@@ -62,8 +62,8 @@
 // of the damaged bytes in one step (MapStore.replaceUnreadable), or of a
 // missing one. Nothing that can be read is ever removed for it.
 //
-// READ strictly (readHoldingsHistory, and readHoldingsMonth, readHoldingsRange
-// and readHoldingsSpan on it): nothing recorded is an empty answer, and
+// READ strictly (openHoldingsHistory, readHoldingsHistory on it, and
+// readHoldingsMonth, readHoldingsRange and readHoldingsSpan on that): nothing recorded is an empty answer, and
 // anything the seam cannot use throws, as do months a missing index leaves
 // unplaced (HoldingsIndexMissingError). Account links are followed on read,
 // as balance history follows them (getAccountHistory in lib/history.ts): what
@@ -960,36 +960,66 @@ export async function readHoldingsHistory(
   range: { from: string; to: string } | null,
   opts: ReadOptions = {}
 ): Promise<{ span: HoldingsSpan; accounts: Map<string, { first: string; last: string }>; days: HoldingsDay[] }> {
-  if (range && (!DAY.test(range.from) || !DAY.test(range.to))) throw new TypeError('holdings-history: from and to are YYYY-MM-DD dates');
+  if (range) checkRange(range);
+  const read = await openHoldingsHistory(ctx, opts);
+  return { span: read.span, accounts: read.accounts, days: range ? await read.days(range) : [] };
+}
+
+/** What openHoldingsHistory answers: the span and the accounts' spans, and
+ *  the days of any range asked for after, each placed by the one index read. */
+export type HoldingsHistoryRead = {
+  span: HoldingsSpan;
+  accounts: Map<string, { first: string; last: string }>;
+  /** Every day recorded within a range (inclusive), as readHoldingsHistory
+   *  gives them: only the months are read, by the index read already. */
+  days(range: { from: string; to: string }): Promise<HoldingsDay[]>;
+};
+
+function checkRange(range: { from: string; to: string }): void {
+  if (!DAY.test(range.from) || !DAY.test(range.to)) throw new TypeError('holdings-history: from and to are YYYY-MM-DD dates');
+}
+
+/**
+ * STRICT, as readHoldingsHistory, for a reader that asks for several ranges
+ * in turn (app/api/allocation-history, a month at a time): the index is read
+ * once, here, and every range asked for after reads only its months, placed
+ * by that one read, so the ranges agree with each other and with the span.
+ */
+export async function openHoldingsHistory(ctx: Ctx, opts: ReadOptions = {}): Promise<HoldingsHistoryRead> {
   const index = await indexStore.get(ctx, INDEX_ID);
   // No index is nothing recorded only while no month is stored either.
   if (!index && (await historyStore.count(ctx)) > 0) throw await unindexed(ctx);
   const place = placer(opts);
-  const span = spanOf(index, place);
-  const accounts = accountSpansOf(index, place);
-  if (!range || !index || range.from > range.to) return { span, accounts, days: [] };
-  const { from, to } = range;
-  const months = Object.keys(index.months)
-    .filter((m) => m >= from.slice(0, 7) && m <= to.slice(0, 7))
-    .sort();
-  const stored = await historyStore.getMany(
-    ctx,
-    months.map((m) => index.months[m])
-  );
-  const days: HoldingsDay[] = [];
-  for (const month of months) {
-    const id = index.months[month];
-    const value = stored.get(id);
-    // Claimed, but its first write never landed: nothing was recorded.
-    if (!value) continue;
-    if (value.month !== month) {
-      // Intact, but not the month the index says: a fault to look into, not
-      // something to offer for removal.
-      throw new UnreadableEntriesError(historyStore.what, [], [id], new Error('a month is stored under another month\'s id'));
-    }
-    days.push(...viewOf(value, from, to, place));
-  }
-  return { span, accounts, days };
+  return {
+    span: spanOf(index, place),
+    accounts: accountSpansOf(index, place),
+    async days(range) {
+      checkRange(range);
+      if (!index || range.from > range.to) return [];
+      const { from, to } = range;
+      const months = Object.keys(index.months)
+        .filter((m) => m >= from.slice(0, 7) && m <= to.slice(0, 7))
+        .sort();
+      const stored = await historyStore.getMany(
+        ctx,
+        months.map((m) => index.months[m])
+      );
+      const days: HoldingsDay[] = [];
+      for (const month of months) {
+        const id = index.months[month];
+        const value = stored.get(id);
+        // Claimed, but its first write never landed: nothing was recorded.
+        if (!value) continue;
+        if (value.month !== month) {
+          // Intact, but not the month the index says: a fault to look into, not
+          // something to offer for removal.
+          throw new UnreadableEntriesError(historyStore.what, [], [id], new Error('a month is stored under another month\'s id'));
+        }
+        days.push(...viewOf(value, from, to, place));
+      }
+      return days;
+    },
+  };
 }
 
 /** STRICT. Every day recorded within [from, to], as readHoldingsHistory. */
