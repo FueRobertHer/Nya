@@ -38,7 +38,9 @@ export async function GET(req: Request) {
     // what it showed before links existed. Nothing is hidden or revealed by it.
     let links = new Map<string, Link>();
     try {
-      links = effectiveLinks(await getLinks(ctx), await liveAccountIds(ctx));
+      // Read together: neither waits on the other (live ids never throw).
+      const [stored, live] = await Promise.all([getLinks(ctx), liveAccountIds(ctx)]);
+      links = effectiveLinks(stored, live);
     } catch {
       links = new Map();
     }
@@ -75,7 +77,8 @@ async function several(ctx: Ctx, list: string) {
   // As for one account: links that can't be read leave each account unjoined.
   let links = new Map<string, Link>();
   try {
-    links = effectiveLinks(await getLinks(ctx), await liveAccountIds(ctx));
+    const [stored, live] = await Promise.all([getLinks(ctx), liveAccountIds(ctx)]);
+    links = effectiveLinks(stored, live);
   } catch {
     links = new Map();
   }
