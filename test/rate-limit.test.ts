@@ -1,5 +1,6 @@
 import { describe, expect, test, mock, beforeEach, afterEach, afterAll } from 'bun:test';
 import { FakeRedis, storageMock, testKey, ctxKey, TEST_CTX, unscopedDataKeys } from './fake-redis';
+import { clerk } from './clerk-mock';
 import { startRedis, upstashOn, type RealRedis } from './real-redis';
 
 // Deserializing like Upstash: what production reads back.
@@ -119,6 +120,10 @@ describe('wrong passwords, shared by the login', () => {
     );
 
   beforeEach(async () => {
+    // The shared password's login, so password mode: no Clerk keys, nobody signed in with Clerk.
+    delete process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
+    delete process.env.CLERK_SECRET_KEY;
+    clerk.signedIn = null;
     process.env.SESSION_SECRET = 'test-session-secret';
     process.env.APP_PASSWORD = 'hunter2';
     (await import('@/lib/sessions')).forgetEpochs();

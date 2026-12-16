@@ -355,6 +355,7 @@ describe('the route', () => {
   test('a demo account that owns the deployment’s container is not the admin, and while it does, nobody is', async () => {
     demosOn();
     await seed();
+    fake.hashes.delete(testKey('owners')); // these owners alone, not registerTestContainer's
     await fake.hset(testKey('owners'), { user_demo: admin.container, user_b: OTHER.container });
     expect([await isAdminSignIn('user_demo'), await isAdmin(admin)]).toEqual([false, false]);
     expect([await isAdminSignIn('user_b'), await isAdmin(OTHER)]).toEqual([false, false]);
@@ -389,6 +390,7 @@ describe('the route', () => {
 
   test('a container mapped by hand to a real account and a demo one: nobody is the admin, the real one included', async () => {
     demosOn();
+    fake.hashes.delete(testKey('owners')); // these owners alone, not registerTestContainer's
     await fake.hset(testKey('owners'), { user_a: admin.container, user_demo: admin.container });
     expect([await isAdminSignIn('user_a'), await isAdmin(admin)]).toEqual([false, false]);
     expect(await isAdminSignIn('user_demo')).toBe(false);
@@ -396,6 +398,7 @@ describe('the route', () => {
 
   test('with demo accounts on, a container nobody is mapped to is not the admin’s: an empty list of owners is a read to doubt', async () => {
     demosOn();
+    fake.hashes.delete(testKey('owners')); // these owners alone, not registerTestContainer's
     await fake.hset(testKey('owners'), { user_b: OTHER.container });
     expect(await isAdmin(admin)).toBe(false);
     // The same mapping without demo accounts: the deployment's container, as ever.

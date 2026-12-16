@@ -76,6 +76,38 @@ const moved = (book: any, account_id: string) => ({
 const differing = (a: Record<string, unknown>, b: Record<string, unknown>) =>
   [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k])).sort();
 
+/** What `fn` asks, with the shared password instead of Clerk: Clerk's keys
+ *  taken away and nobody signed in with it while it runs, then put back. Only
+ *  the shared password asks for the password again (lib/fresh-sign-in.ts);
+ *  with Clerk, which every test here runs with, a fresh sign-in is Clerk's
+ *  own reverification (`clerk.reverified`). */
+async function withPassword<T>(fn: () => Promise<T>): Promise<T> {
+  const names = ['NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY', 'CLERK_SECRET_KEY'] as const;
+  const keys = names.map((name) => process.env[name]);
+  const signedIn = clerk.signedIn;
+  for (const name of names) delete process.env[name];
+  clerk.signedIn = null;
+  try {
+    return await fn();
+  } finally {
+    names.forEach((name, i) => {
+      if (keys[i] === undefined) delete process.env[name];
+      else process.env[name] = keys[i];
+    });
+    clerk.signedIn = signedIn;
+  }
+}
+
+/** What `fn` asks, with a Clerk sign-in that isn't fresh, then a fresh one again. */
+async function stale<T>(fn: () => Promise<T>): Promise<T> {
+  clerk.reverified = false;
+  try {
+    return await fn();
+  } finally {
+    clerk.reverified = true;
+  }
+}
+
 describe('a round trip', () => {
   test('everything comes back as the download had it, but the bank connection, whose posted rows come back held under their own ids', async () => {
     const record = await restoreAll(OLD.text);
@@ -558,7 +590,7 @@ describe('the routes', () => {
   test('a wrong password, a plan whose digest isn’t its batches, a field it doesn’t take: refused, nothing claimed', async () => {
     const { source, p, plan } = await planned(OLD.text);
     const body = startBody(p, plan, source, newUserRestoreId(), 'hunter2');
-    expect((await call('POST', '/api/user-restore', { ...body, password: 'nope' })).body).toMatchObject({ wrong_password: true });
+    expect((await withPassword(() => call('POST', '/api/user-restore', { ...body, password: 'nope' }))).body).toMatchObject({ wrong_password: true });
     expect((await call('POST', '/api/user-restore', { ...body, plan: { ...plan, digest: '0'.repeat(64) } })).status).toBe(400);
     expect((await call('POST', '/api/user-restore', { ...body, later: 1 })).status).toBe(400);
     const late = await call('POST', '/api/user-restore', { ...body, history: { first: '2025-12-29', last: '2026-10-07' } });
@@ -788,7 +820,11 @@ describe('undo and emptying', () => {
     expect((await call('DELETE', '/api/user-restore', { restore_id: record.id, confirm: true, password: 'hunter2' })).body.error).toContain('can no longer be undone');
     await userRestoreStore.set(ctx, full!);
 
-    expect((await call('DELETE', '/api/user-restore', { restore_id: record.id, confirm: true, password: 'nope' })).status).toBe(403);
+    // Only after a fresh sign-in: with Clerk, and with the shared password.
+    const notFresh = await stale(() => call('DELETE', '/api/user-restore', { restore_id: record.id, confirm: true }));
+    expect(notFresh.status).toBe(403);
+    expect(notFresh.body.clerk_error).toMatchObject({ type: 'forbidden', reason: 'reverification-error' });
+    expect((await withPassword(() => call('DELETE', '/api/user-restore', { restore_id: record.id, confirm: true, password: 'nope' }))).status).toBe(403);
     const undone = await call('DELETE', '/api/user-restore', { restore_id: record.id, confirm: true, password: 'hunter2' });
     expect(undone).toEqual({ status: 200, body: { undone: true } });
     const scan = await scanAccount(ctx);
@@ -840,7 +876,11 @@ describe('undo and emptying', () => {
     await registerTestContainer(fake);
     await seedOld(fake, ctx);
     await fake.hdel(ctxKey('plaid:items'), 'item_chase');
-    expect((await call('POST', '/api/user-restore', { action: 'empty', confirm: 'empty my account', password: 'nope' })).status).toBe(403);
+    // Only after a fresh sign-in: with Clerk, and with the shared password.
+    const notFresh = await stale(() => call('POST', '/api/user-restore', { action: 'empty', confirm: 'empty my account' }));
+    expect(notFresh.status).toBe(403);
+    expect(notFresh.body.clerk_error).toMatchObject({ type: 'forbidden', reason: 'reverification-error' });
+    expect((await withPassword(() => call('POST', '/api/user-restore', { action: 'empty', confirm: 'empty my account', password: 'nope' }))).status).toBe(403);
     expect(await call('POST', '/api/user-restore', { action: 'empty', confirm: 'empty my account', password: 'hunter2' })).toEqual({ status: 200, body: { emptied: true } });
     expect(await scanAccount(ctx)).toMatchObject({ empty: true, found: [], settings: [] });
   });

@@ -95,6 +95,9 @@ describe('demo accounts', () => {
   });
 
   test('can’t be deleted', async () => {
+    // An account that owns nothing yet, as user_owner did before the first
+    // sign-in claimed the primary container (registerTestContainer maps it).
+    fake.hashes.delete(testKey('owners'));
     expect(await deletionCheck('user_alex')).toMatchObject({ allowed: false, reason: expect.stringContaining('demo account') });
     expect(await deletionCheck('user_owner')).toEqual({ allowed: true });
   });

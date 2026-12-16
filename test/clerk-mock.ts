@@ -14,6 +14,12 @@ import { reverificationError } from '@clerk/backend/internal';
 const g = globalThis as { __nyaClerk?: { signedIn: string | null; reverified: boolean } };
 export const clerk = (g.__nyaClerk ??= { signedIn: null, reverified: true });
 
+// Who every test is signed in as unless it says otherwise: test/preload.ts
+// signs this account in before each test, and registerTestContainer
+// (test/fake-redis.ts) makes it the owner of TEST_CONTAINER. The id the
+// suites already give the account whose first sign-in claimed that container.
+export const TEST_USER = 'user_owner';
+
 const auth = async () => ({
   userId: clerk.signedIn,
   has: (params: { reverification?: unknown }) => !!clerk.signedIn && (params?.reverification === undefined || clerk.reverified),

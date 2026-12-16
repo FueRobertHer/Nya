@@ -23,7 +23,8 @@ beforeEach(async () => {
   clerk.signedIn = null;
   process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY = 'pk_test_x';
   process.env.CLERK_SECRET_KEY = 'sk_test_x';
-  await registerTestContainer(fake);
+  // Nobody owns the container yet: this file is about the claim that maps one.
+  await registerTestContainer(fake, 'active', { owner: false });
 });
 afterEach(() => {
   process.env = { ...saved };

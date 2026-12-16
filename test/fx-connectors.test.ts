@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, mock, setSystemTime, test } from 'bun:test';
-import './clerk-mock';
+import { TEST_USER } from './clerk-mock';
 import { FakeRedis, storageMock, TEST_CTX, registerTestContainer, unscopedDataKeys, testKey } from './fake-redis';
 import { FakeSimplefin, fakeAccount } from './simplefin-fake';
 import { FakeLunchFlow, lfAccount } from './lunchflow-fake';
@@ -93,7 +93,9 @@ beforeEach(async () => {
   await call(accountsRoute.PUT, { connection_id: sf.connection_id, track: [{ remote_id: 'GBP-1', type: 'depository' }] });
   const lf = await call(connectRoute.POST, { connector: 'lunchflow', token: lunchflow.key });
   await call(accountsRoute.PUT, { connection_id: lf.connection_id, track: [{ remote_id: '2001', type: 'depository' }] });
-  token = (await createToken(ctx, 'Tests')).token;
+  // Made by the signed-in account, which owns the container: with Clerk, a
+  // token made without one serves nobody (lib/api-tokens.ts).
+  token = (await createToken(ctx, 'Tests', new Date(), TEST_USER)).token;
 });
 afterEach(() => expect(plaidCalls).toEqual([]));
 

@@ -417,6 +417,7 @@ describe('the route', () => {
     process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY = 'pk_test_x';
     process.env.CLERK_SECRET_KEY = 'sk_test_x';
     process.env.CLERK_ALLOWED_USER_IDS = 'user_a,user_b';
+    fake.hashes.delete(testKey('owners')); // nobody owns it yet, so user_a's first sign-in can claim it
     await ownerContainer('user_a'); // claims the test container
     const theirs = { container: await ownerContainer('user_b') };
     await fake.hset(ctxKey('history:net-worth'), { '2026-10-01': await encrypt(ctx, '1'), '2026-10-02': await encrypt(ctx, '2') });

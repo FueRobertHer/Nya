@@ -86,7 +86,6 @@ afterAll(() => {
   globalThis.fetch = realFetch;
   dom.uninstall();
   process.env = { ...env };
-  clerk.signedIn = null;
 });
 
 const React = await import('react');

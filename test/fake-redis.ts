@@ -4,6 +4,7 @@
 
 import { afterEach } from 'bun:test';
 import { createHash } from 'node:crypto';
+import { TEST_USER } from './clerk-mock';
 
 type Hash = Map<string, string>;
 
@@ -1015,16 +1016,26 @@ export const TEST_CTX = { container: TEST_CONTAINER } as { container: any };
  *  dataCtx() resolves to it. Pair with forgetEpochs() (lib/sessions.ts), which
  *  drops the few seconds the deployment's container is reused for.
  *
+ *  It also makes TEST_USER, whom test/preload.ts signs in before each test,
+ *  TEST_CONTAINER's owner (lib/owners.ts), so the signed-in user's requests
+ *  reach its data. A test of the owner claim itself, which needs nobody to
+ *  own anything yet, passes { owner: false }.
+ *
  *  It also forgets what lib/crypto keeps of containers' keys for a minute:
  *  every file stores TEST_CONTAINER's data, so a key entry read from an
  *  earlier file's store (one wrapped under a MASTER_KEY that file set and
  *  then took away) would otherwise be used for this one's, and fail. Loaded
  *  here, after the file has mocked lib/storage. */
-export async function registerTestContainer(fake: FakeRedis, status: 'active' | 'restoring' | 'archived' = 'active'): Promise<void> {
+export async function registerTestContainer(
+  fake: FakeRedis,
+  status: 'active' | 'restoring' | 'archived' = 'active',
+  { owner = true }: { owner?: boolean } = {},
+): Promise<void> {
   (await import('@/lib/crypto')).forgetActiveKey();
   await fake.hset(testKey('containers'), {
     [TEST_CONTAINER]: JSON.stringify({ status, primary: true, created_at: '2026-01-01T00:00:00.000Z' }),
   });
+  if (owner) await fake.hset(testKey('owners'), { [TEST_USER]: TEST_CONTAINER });
 }
 
 /** Environment-wide stores (kEnv): the only keys allowed outside a container. */

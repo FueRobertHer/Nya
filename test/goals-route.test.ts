@@ -495,7 +495,10 @@ describe('a store that can’t be read', () => {
   });
 
   test('storage out of reach is a 500, never a flagged 409 or an empty list', async () => {
-    fake.failNext('hgetall');
+    // Out of reach from the request's first read: whose container it is
+    // (lib/owners.ts ownerContainer, one script). The first HGETALL is the
+    // account links', which a GET does without (they leave ids as stored).
+    fake.failNext('evalRo');
     const res = await quietly(get);
     expect(res).toEqual({ status: 500, body: { error: 'Failed to load goals' } });
   });

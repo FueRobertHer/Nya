@@ -6,7 +6,8 @@ import { join } from 'node:path';
 // test/preload.ts, in a run of its own: whatever the shell (or a .env file)
 // gives the blob ceiling and the Lunch Flow switch, and whatever a file sets
 // at load time or in a test, no test and no later file's load or beforeAll
-// sees it; the same for a shared helper's state set back with resetEachTest
+// sees it; the same for Clerk's keys and who is signed in (TEST_USER, with
+// both keys), and for a shared helper's state set back with resetEachTest
 // (test/shared-reset.ts), in two orders. Probe files run in a child `bun
 // test` from the repo root, so it reads bunfig.toml as any run does.
 
@@ -38,6 +39,31 @@ describe('the test preload', () => {
       // Bun runs the files in its own order; each one's lines stay together.
       const unset = [null, null];
       expect(Object.fromEntries(lines)).toEqual({ 'a-load': unset, a1: unset, a2: unset, 'b-load': unset, 'b-all': unset, b1: unset });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 30_000);
+
+  test('signs TEST_USER in with Clerk before each test and after it, whatever a file set at load or in a test', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'nya-preload-clerk-'));
+    try {
+      const head = `import { beforeAll, test } from 'bun:test';\nimport { clerk } from ${JSON.stringify(join(ROOT, 'test', 'clerk-mock.ts'))};\n`;
+      const seenClerk = (where: string) =>
+        `console.log('CLERK ${where} ' + JSON.stringify([process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY ?? null, process.env.CLERK_SECRET_KEY ?? null, clerk.signedIn, clerk.reverified]));`;
+      const signOff = `delete process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY; delete process.env.CLERK_SECRET_KEY; clerk.signedIn = 'user_other'; clerk.reverified = false;`;
+      writeFileSync(
+        join(dir, 'a.test.ts'),
+        `${head}${seenClerk('a-load')}\n${signOff}\ntest('a1', () => { ${seenClerk('a1')} ${signOff} });\ntest('a2', () => { ${seenClerk('a2')} ${signOff} });\n`
+      );
+      writeFileSync(join(dir, 'b.test.ts'), `${head}${seenClerk('b-load')}\nbeforeAll(() => { ${seenClerk('b-all')} });\ntest('b1', () => { ${seenClerk('b1')} });\n`);
+      const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => /^(?:PATH|HOME|TMPDIR|TZ|LANG|LC_\w+|BUN_\w+)$/.test(k)));
+      // Files in the order given (a, then b), as bun runs them by name.
+      const run = Bun.spawnSync([process.execPath, 'test', join(dir, 'a.test.ts'), join(dir, 'b.test.ts')], { cwd: ROOT, env, stdout: 'pipe', stderr: 'pipe' });
+      const said = `${run.stdout.toString()}${run.stderr.toString()}`;
+      expect(said).toContain(' 3 pass');
+      const lines = [...said.matchAll(/^CLERK (\S+) (.+)$/gm)].map((m) => [m[1], JSON.parse(m[2])]);
+      const signedIn = [expect.stringMatching(/^pk_test_/), expect.stringMatching(/^sk_test_/), 'user_owner', true];
+      expect(Object.fromEntries(lines)).toEqual({ 'a-load': signedIn, a1: signedIn, a2: signedIn, 'b-load': signedIn, 'b-all': signedIn, b1: signedIn });
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
