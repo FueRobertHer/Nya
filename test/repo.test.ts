@@ -2420,7 +2420,6 @@ describe('the key inventory', () => {
       ['history:accounts', 'a key family stored the old way'],
       ['txns:item-1', 'a key family stored the old way'],
       ['cache:rules', 'a key family stored the old way'],
-      ['sessions:rules', 'a key family stored the old way'],
       ['account-links:lockout', 'a key that backups leave out'],
     ];
     for (const [name, why] of refused) {

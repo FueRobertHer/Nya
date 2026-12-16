@@ -13,7 +13,7 @@ export const DEMO_WAIT_MS = 12_000;
 export const FORM_WAIT_MS = 15_000;
 
 /** What the demo card says when the page came back after DEMO_WAIT_MS with
- *  nothing else said, as the password login does after its own wait. */
+ *  nothing else said. */
 export const DEMO_LATE = 'Nya didn’t open. Try again, or reload the page.';
 
 /** A demo sign-in: on its way or not, which press it is, so each press

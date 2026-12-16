@@ -63,8 +63,8 @@ export const RECONNECT_ALERT_DAYS = 7;
 
 /** Where a notice email sends the person: the card of the first connection
  *  that needs attention on the Accounts tab, or Settings > Connections when it
- *  has no card (components/Dashboard.tsx), kept through sign-in (proxy.ts,
- *  app/login). */
+ *  has no card (components/Dashboard.tsx), kept through sign-in (proxy.ts
+ *  returnPath). */
 export const CONNECTIONS_PATH = '/?view=connections';
 
 /** The coarse state: what the badge says, and what the notices go by. */

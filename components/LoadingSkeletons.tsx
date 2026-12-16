@@ -780,8 +780,8 @@ export function TabSkeleton({
 
 /** The app loading, as a whole page: what Home streams while the server
  *  reads who is signed in (app/page.tsx), which a sign-in's move there shows
- *  at once; the sign-in page while a demo sign-in is on its way
- *  (components/SignInFlow.tsx); and the password login once it is accepted.
+ *  at once; and the sign-in page while a demo sign-in is on its way
+ *  (components/SignInFlow.tsx).
  *  It is the dashboard's header and Home as the dashboard draws them while it
  *  loads, the line under the name and the header's buttons included, so the
  *  dashboard arriving changes nothing: hide amounts works, Refresh turns,

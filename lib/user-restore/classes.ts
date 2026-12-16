@@ -78,7 +78,6 @@ export const FAMILY_CLASSES: Readonly<Record<string, KeyClass>> = {
   'txns-unsaved:': 'machinery',
   'history:forgetting:': 'machinery',
   'ratelimit:': 'machinery',
-  'sessions:': 'machinery',
   'move:': 'machinery',
   'snapshot:': 'machinery',
   'cache:': 'machinery',
@@ -218,13 +217,12 @@ export function classOfKey(key: string): { family: string | null; cls: KeyClass 
 }
 
 /** The machinery that is independent of the person's data (see the header):
- *  counters (by kind), sessions, caches, the rate limits, locks, the
- *  snapshot's own log and lock (SNAPSHOT_KEPT), the move's records, the API
- *  tokens, the record of showings, the weekly summary's key, and receipts and
- *  documents with their bookkeeping. */
+ *  counters (by kind), caches, the rate limits, locks, the snapshot's own
+ *  log and lock (SNAPSHOT_KEPT), the move's records, the API tokens, the
+ *  record of showings, the weekly summary's key, and receipts and documents
+ *  with their bookkeeping. */
 const KEPT_WHEN_EMPTIED: ReadonlySet<string> = new Set([
   'ratelimit:',
-  'sessions:',
   'cache:',
   'move:',
   'account-links:lock',

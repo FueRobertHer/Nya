@@ -3,8 +3,8 @@
 // Undoing a restore, and emptying an account first (docs/data-export.md,
 // "Bringing it back"; decisions 4 and 7): every key of the container but the
 // machinery that is independent of the data (lib/user-restore/classes.ts
-// keptWhenEmptied: counters, sessions, caches, locks, the person's API
-// tokens, record of showings and weekly summary key) deleted, through one
+// keptWhenEmptied: counters, caches, locks, the person's API tokens,
+// record of showings and weekly summary key) deleted, through one
 // sweep beside account deletion's (lib/account-deletion.ts
 // sweepContainerExcept). What is derived from the data (the holdings index,
 // the walk's record, a connection's markers) goes with it. The container,

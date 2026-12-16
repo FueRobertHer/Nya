@@ -1049,7 +1049,7 @@ export async function registerTestContainer(
 }
 
 /** Environment-wide stores (kEnv): the only keys allowed outside a container. */
-const ENV_WIDE = ['containers', 'crypto:', 'ratelimit:', 'sessions:legacy-cutoff', 'backups:', 'owners', 'grants', 'connections', 'invites:', 'fx:', 'flags:'];
+const ENV_WIDE = ['containers', 'crypto:', 'ratelimit:', 'backups:', 'owners', 'grants', 'connections', 'invites:', 'fx:', 'flags:'];
 
 /**
  * Every key the fake holds that is stored data outside any container. After

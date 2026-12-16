@@ -25,7 +25,6 @@ Everything under `/api/ops/*` is locked the same way (`lib/ops.ts`): it answers 
 - [Receipts and documents](#receipts-and-documents)
 - [Repairing balance signs](#repairing-balance-signs)
 - [Email and the weekly summary](#email-and-the-weekly-summary)
-- [An address locked out of the login](#an-address-locked-out-of-the-login)
 
 ## Backups
 
@@ -113,7 +112,7 @@ Don't use the app while a restore is running, and avoid 13:00 UTC (the daily sna
 
 Data is encrypted with **data keys** that the app generates and stores in Redis, each locked with one **master key**, `MASTER_KEY` (envelope encryption, `lib/crypto.ts`). `PLAID_ENCRYPTION_KEY` is the original key, `k0`: everything written before data keys existed is under it. Each container has a data key of its own once it is born with one or the migration pass gives it one ([below](#per-container-data-keys)); until then its values are under the environment's data keys.
 
-**Keep `MASTER_KEY` in your password manager.** Without it, nothing encrypted with a data key can be read, from the database or from any backup. Keep `PLAID_ENCRYPTION_KEY` and `SESSION_SECRET` safe too: losing the encryption key makes values still under `k0` permanently undecryptable (you would have to reconnect every account), and losing or leaking the session secret would let someone forge a login cookie.
+**Keep `MASTER_KEY` in your password manager.** Without it, nothing encrypted with a data key can be read, from the database or from any backup. Keep `PLAID_ENCRYPTION_KEY` safe too: losing it makes values still under `k0` permanently undecryptable (you would have to reconnect every account).
 
 ### Turning on the master key
 
@@ -325,7 +324,7 @@ Preview has its own container (a separate prefix, a separate registry): do the s
 
 Every request works in this deployment's container: the one `CONTAINER_ID` names, or with it unset, the only active one. (With Clerk on, it is the container the signed-in account owns instead; see [authentication.md](authentication.md).) Without a usable container (none, `CONTAINER_ID` wrong, the container being restored, or more than one active) data requests are refused with a 503 saying why; nothing is read or written anywhere else.
 
-Logging in with the shared password needs a container to exist, so create it before deploying to a new environment. For local development, run the app with `OPS_ENABLED=1` and an `OPS_SECRET` once, create the container with the same `curl` against `http://localhost:3000`, and set `CONTAINER_ID` in `.env.local`.
+The app needs a container to exist (the first sign-in claims it; with none, nothing loads and the app says "No container exists yet"), so create it before deploying to a new environment. For local development, run the app with `OPS_ENABLED=1` and an `OPS_SECRET` once, and create the container with the same `curl` against `http://localhost:3000`; `CONTAINER_ID` in `.env.local` is optional.
 
 ## Feature switches
 
@@ -802,7 +801,3 @@ A container being restored answers 409; run it once the restore is done. **Rolli
 A flood of links that don't work is turned away by address, counted with the API's tokens that don't work (600 in 10 minutes, `lib/api-limits.ts`); nothing about it is logged per request.
 
 **Rolling back.** A release from before the weekly summary doesn't know its stores: it sends nothing, leaves them as they are, and its re-encryption pass names them under `unclassified` and leaves them alone, as for `goal-plans` ([above](#goals-plans-and-rolling-back)). It doesn't have the link's route or page either, so a link in an email already sent asks the person to sign in, and turns nothing off, until this release is back; no summary goes meanwhile. Rolled forward, every setting is as it was, and the summaries start again with the next send day: a week the rollback missed by more than two days isn't sent late.
-
-## An address locked out of the login
-
-Ten wrong passwords from one address (the login and the password asked for before a data download count together) shut that address out of the password login for 15 minutes from the first of them. Each count is written together with its expiry in one step (`lib/rate-limit.ts`), so a lockout always ends on its own: there is no key to delete by hand. A count left without an expiry by an older release (which set the expiry with a second request that could fail) is given a whole window the next time that address tries. The demo sign-in's limit per address (on Preview) is counted the same way.

@@ -206,24 +206,18 @@ describe('checking a token', () => {
     expect(await authenticate(bearer(token), NOW)).not.toBeNull();
   });
 
-  test('with the shared password and no usable container, a good token is told to try again later', async () => {
-    usePasswordMode();
-    const { token } = await createToken(ctx, 'Raycast');
-    process.env.CONTAINER_ID = 'not-a-container';
-    forgetDeployment();
-    expect(await checkToken(bearer(token), NOW)).toEqual({ kind: 'unavailable', why: 'This copy of Nya has no data it can serve just now.' });
-  });
-
-  test('with the shared password, only a token for this deployment’s container works', async () => {
-    usePasswordMode();
-    // Another active container, with a token of its own: not this deployment's.
-    await register(OTHER.container, 'active');
-    process.env.CONTAINER_ID = TEST_CONTAINER;
-    forgetDeployment();
-    const theirs = await createToken(OTHER, 'Elsewhere');
-    expect(await authenticate(bearer(theirs.token), NOW)).toBeNull();
-    const mine = await createToken(ctx, 'Here');
-    expect((await authenticate(bearer(mine.token), NOW))?.ctx).toEqual({ container: MINE });
+  test('without both of Clerk’s keys, a good token is told to try again later; one that doesn’t work is still refused', async () => {
+    const { token, info } = await createToken(ctx, 'Raycast', new Date(), TEST_USER);
+    const wrong = bearer(formatToken(info.id, 'B'.repeat(43), TEST_CONTAINER as any));
+    const both = { NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY!, CLERK_SECRET_KEY: process.env.CLERK_SECRET_KEY! };
+    for (const keys of [['NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY'], ['CLERK_SECRET_KEY'], ['NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY', 'CLERK_SECRET_KEY']]) {
+      Object.assign(process.env, both);
+      for (const key of keys) delete process.env[key];
+      expect([keys, await checkToken(bearer(token), NOW)]).toEqual([keys, { kind: 'unavailable', why: 'Sign-in isn’t set up on this server just now.' }]);
+      expect([keys, await checkToken(wrong, NOW)]).toEqual([keys, { kind: 'refused' }]);
+    }
+    Object.assign(process.env, both);
+    expect(await authenticate(bearer(token), NOW)).not.toBeNull();
   });
 
   test('a token whose record is damaged or from another version is refused, and nothing is changed', async () => {
@@ -507,6 +501,20 @@ describe('the API’s door (lib/api-http.ts admit)', () => {
     expect((await ask(bearer(token))).status).toBe(200);
   });
 
+  test('without both of Clerk’s keys, a good token is a 503 to try again; one that doesn’t work is still a 401, and counted', async () => {
+    const { token, info } = await createToken(ctx, 'Good', new Date(), TEST_USER);
+    delete process.env.CLERK_SECRET_KEY;
+    const res = await ask(bearer(token));
+    expect(res.status).toBe(503);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(await res.json()).toEqual({ error: { code: 'unavailable', message: 'Sign-in isn’t set up on this server just now. Try again later.' } });
+    // Not counted against the address: the token is good.
+    expect(fake.strings.has(testKey('ratelimit:api:203.0.113.7'))).toBe(false);
+    const wrong = await ask(bearer(formatToken(info.id, 'B'.repeat(43), TEST_CONTAINER as any)));
+    expect(wrong.status).toBe(401);
+    expect(fake.strings.has(testKey('ratelimit:api:203.0.113.7'))).toBe(true);
+  });
+
   test('a good token whose data is being restored is a 503 to try again, never a 401', async () => {
     const { token } = await createToken(ctx, 'Good', new Date(), TEST_USER);
     await registerTestContainer(fake, 'restoring');
@@ -550,7 +558,11 @@ describe('the card’s route', () => {
     const listed = await res.json();
     expect(listed).toEqual({ tokens: [made.info], unreadable: [], unrecognised: [], limit: MAX_TOKENS, writes: false });
     expect(JSON.stringify(listed)).not.toContain(parseToken(made.token)!.secret);
-    expect((await authenticate(bearer(made.token), NOW))?.id).toBe(made.info.id);
+    // The token shown is the one kept: its id, and the hash of its secret.
+    // Without Clerk's keys it isn't served, as no token is.
+    expect(parseToken(made.token)).toEqual({ id: made.info.id, secret: expect.any(String), container: MINE });
+    expect((await apiTokenStore.get(ctx, made.info.id))!.hash).toBe(sha256(parseToken(made.token)!.secret));
+    expect(await checkToken(bearer(made.token), NOW)).toEqual({ kind: 'unavailable', why: 'Sign-in isn’t set up on this server just now.' });
   });
 
   test('with Clerk, a sign-in from the last ten minutes, or Clerk’s hint to confirm it is you', async () => {

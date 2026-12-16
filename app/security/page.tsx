@@ -353,8 +353,8 @@ export function SecurityBody({ csp }: { csp: CspMode }) {
             )}
           </ul>
           <p>
-            The database also holds the IP address of a device that typed a wrong password, for up to 15 minutes; of a
-            device that sent API tokens, or links to turn off a weekly summary, that didn’t work, for up to{' '}
+            The database also holds the IP address of a device that sent API tokens, or links to turn off a weekly
+            summary, that didn’t work, for up to{' '}
             {API_AUTH_WINDOW_SECONDS / 60} minutes; and on the demo, that of a device that used a demo account, for up to 10
             minutes. These never go into backups.
           </p>
@@ -473,13 +473,6 @@ export function SecurityBody({ csp }: { csp: CspMode }) {
           <p>
             With Clerk accounts, Clerk runs the sign-in, and only people the operator has added can get in. Your account
             window lists the devices you are signed in on, and can sign any of them out.
-          </p>
-          <p>
-            With the shared password, a correct password sets a signed cookie that the page’s scripts cannot read, sent
-            only over HTTPS and good for 30 days. Sign out everywhere ends every session on every device, this one
-            included, within seconds; changing the password does too. Each IP address gets 10 wrong passwords per 15
-            minutes, then has to wait. If the database cannot be reached, that limit is skipped rather than locking
-            everyone out.
           </p>
         </>
       ),

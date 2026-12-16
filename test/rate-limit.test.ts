@@ -1,6 +1,5 @@
 import { describe, expect, test, mock, beforeEach, afterEach, afterAll } from 'bun:test';
 import { FakeRedis, storageMock, testKey, ctxKey, TEST_CTX, unscopedDataKeys } from './fake-redis';
-import { usePasswordMode } from './clerk-mock';
 import { startRedis, upstashOn, type RealRedis } from './real-redis';
 
 // Deserializing like Upstash: what production reads back.
@@ -15,6 +14,8 @@ const {
   takeDownload,
   downloadCount,
   passwordAttemptsExhausted,
+  countWrongPassword,
+  clearWrongPasswords,
   tokenFailuresExhausted,
   countTokenFailure,
   API_AUTH_MAX_FAILURES,
@@ -25,17 +26,12 @@ const {
   LOGIN_WINDOW_SECONDS,
 } = await import('@/lib/rate-limit');
 const { classify } = await import('@/lib/reencrypt');
-const { isEnvWide, createFirstContainer } = await import('@/lib/containers');
+const { isEnvWide } = await import('@/lib/containers');
 const { isExcluded } = await import('@/lib/export');
 const { declaredStore } = await import('@/lib/stores');
-const loginRoute = await import('@/app/api/login/route');
 
-const saved = { ...process.env };
 beforeEach(() => {
   fake.reset();
-});
-afterEach(() => {
-  process.env = { ...saved };
 });
 
 const other = { container: '9c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f' } as typeof TEST_CTX;
@@ -106,79 +102,80 @@ describe('downloads of my data, per container', () => {
     expect(isEnvWide('download-count')).toBe(false);
     // Kept in backups like every store on the seam, with its expiry.
     expect(isExcluded(scoped)).toBe(false);
-    // The login's limit is still the environment's own, and never inside one.
+    // The wrong passwords' limit is still the environment's own, and never
+    // inside one.
     expect(isEnvWide('ratelimit:login:1.2.3.4')).toBe(true);
     expect(classify(`c:${TEST_CTX.container}:ratelimit:login:1.2.3.4`)).toBeNull();
   });
 });
 
-describe('wrong passwords, shared by the login', () => {
-  const login = (password: string, ip = '1.2.3.4') =>
-    loginRoute.POST(
-      new Request('http://x/api/login', { method: 'POST', headers: { 'x-forwarded-for': ip }, body: JSON.stringify({ password }) })
-    );
+describe('wrong passwords, counted by address', () => {
+  const req = (ip = '1.2.3.4') => new Request('http://x', { headers: { 'x-forwarded-for': ip } });
+  const key = testKey('ratelimit:login:1.2.3.4');
+  /** A wrong password, taken as lib/fresh-sign-in.ts takes one: checked
+   *  against the limit, which lets it through, then counted. */
+  const wrongPassword = async (ip = '1.2.3.4') => {
+    expect(await passwordAttemptsExhausted(req(ip))).toBe(false);
+    await countWrongPassword(req(ip));
+  };
 
-  beforeEach(async () => {
-    // The shared password's login, so password mode (test/clerk-mock.ts).
-    usePasswordMode();
-    process.env.SESSION_SECRET = 'test-session-secret';
-    process.env.APP_PASSWORD = 'hunter2';
-    (await import('@/lib/sessions')).forgetEpochs();
-    process.env.CONTAINER_ID = await createFirstContainer();
-  });
-
-  test(`${LOGIN_MAX_FAILURES} wrong passwords per IP, then refused even with the right one`, async () => {
-    for (let i = 0; i < LOGIN_MAX_FAILURES; i++) expect((await login('nope')).status).toBe(401);
-    expect(fake.ttls.get(testKey('ratelimit:login:1.2.3.4'))).toBe(LOGIN_WINDOW_SECONDS);
-    expect((await login('hunter2')).status).toBe(429);
+  test(`${LOGIN_MAX_FAILURES} wrong passwords per IP, then refused`, async () => {
+    for (let i = 0; i < LOGIN_MAX_FAILURES; i++) await wrongPassword();
+    expect(fake.ttls.get(key)).toBe(LOGIN_WINDOW_SECONDS);
+    expect(await passwordAttemptsExhausted(req())).toBe(true);
     // Another IP is its own count.
-    expect((await login('hunter2', '5.6.7.8')).status).toBe(200);
+    expect(await passwordAttemptsExhausted(req('5.6.7.8'))).toBe(false);
   });
 
   test('the right password clears the count', async () => {
-    for (let i = 0; i < LOGIN_MAX_FAILURES - 1; i++) await login('nope');
-    expect((await login('hunter2')).status).toBe(200);
-    expect(await fake.get(testKey('ratelimit:login:1.2.3.4'))).toBeNull();
-    expect(await passwordAttemptsExhausted(new Request('http://x', { headers: { 'x-forwarded-for': '1.2.3.4' } }))).toBe(false);
+    for (let i = 0; i < LOGIN_MAX_FAILURES - 1; i++) await wrongPassword();
+    // One short of the limit, the right password is still let through.
+    expect(await passwordAttemptsExhausted(req())).toBe(false);
+    expect(await fake.get(key)).toBe(LOGIN_MAX_FAILURES - 1);
+    await clearWrongPasswords(req());
+    expect(await fake.get(key)).toBeNull();
+    expect(await passwordAttemptsExhausted(req())).toBe(false);
   });
 
-  test('fails open when Redis can’t be read, as the login always has', async () => {
-    await fake.set(testKey('ratelimit:login:1.2.3.4'), String(LOGIN_MAX_FAILURES), { ex: LOGIN_WINDOW_SECONDS });
-    expect((await login('hunter2')).status).toBe(429);
+  test('fails open when Redis can’t be read', async () => {
+    await fake.set(key, String(LOGIN_MAX_FAILURES), { ex: LOGIN_WINDOW_SECONDS });
+    expect(await passwordAttemptsExhausted(req())).toBe(true);
     fake.failNext('eval');
-    expect((await login('hunter2')).status).toBe(200);
-    // Nor is a check and a count that can't be made a reason to answer
-    // anything but the password's own answer.
+    expect(await passwordAttemptsExhausted(req())).toBe(false);
+    // Only the read that failed: the count is still there.
+    expect(await passwordAttemptsExhausted(req())).toBe(true);
+    // Nor is a check and a count that can't be made a reason to refuse, or
+    // to fail: neither throws, and nothing is counted.
     fake.failNext('eval', 2);
-    expect((await login('nope', '5.6.7.8')).status).toBe(401);
+    expect(await passwordAttemptsExhausted(req('5.6.7.8'))).toBe(false);
+    await countWrongPassword(req('5.6.7.8'));
     expect(await fake.get(testKey('ratelimit:login:5.6.7.8'))).toBeNull();
   });
 
   test('a wrong password is counted with its window’s end in one step, so a request that dies part way leaves no count without one', async () => {
-    const key = testKey('ratelimit:login:1.2.3.4');
     // Where a count sent as INCR and then EXPIRE lost its end: the second
     // request failing after the first had counted.
     fake.failNext('expire');
-    expect((await login('nope')).status).toBe(401);
+    await wrongPassword();
     expect([await fake.get(key), fake.ttls.get(key)]).toEqual([1, LOGIN_WINDOW_SECONDS]);
     // Later counts keep the window's end.
     fake.ttls.set(key, 120);
-    expect((await login('nope')).status).toBe(401);
+    await wrongPassword();
     expect([await fake.get(key), fake.ttls.get(key)]).toEqual([2, 120]);
     // Under a second left (TTL answers 0): that window is still running.
     fake.ttls.set(key, 0);
-    expect((await login('nope')).status).toBe(401);
+    await wrongPassword();
     expect(fake.ttls.get(key)).toBe(0);
   });
 
   test('an address shut out by a count with no end, as the code before this could leave one, is given a window and let in when it ends', async () => {
-    const key = testKey('ratelimit:login:1.2.3.4');
     await fake.set(key, String(LOGIN_MAX_FAILURES));
-    expect((await login('hunter2')).status).toBe(429);
+    expect(await passwordAttemptsExhausted(req())).toBe(true);
     expect(fake.ttls.get(key)).toBe(LOGIN_WINDOW_SECONDS);
     // A count below the limit gets one from the next wrong password too.
     await fake.set(key, '3');
-    expect((await login('nope')).status).toBe(401);
+    expect(fake.ttls.get(key) ?? -1).toBe(-1);
+    await countWrongPassword(req());
     expect([await fake.get(key), fake.ttls.get(key)]).toEqual([4, LOGIN_WINDOW_SECONDS]);
   });
 });

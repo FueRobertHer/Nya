@@ -227,7 +227,6 @@ export const STORED_KEYS: readonly (readonly [key: string, where: string])[] = [
   ['history:forgetting:', 'left out: the progress of forgetting an account'],
   ['invtxns-lock:', 'left out: a lock'],
   ['account-links:lock', 'left out: a lock'],
-  ['sessions:', 'left out: the sign-out-everywhere counter'],
   ['snapshot:', 'left out: the scheduled snapshot’s log, lock and timings, and its checks on connections'],
   ['move:', 'left out: the record of a one-time data move'],
 ];
