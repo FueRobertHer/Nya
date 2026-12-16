@@ -1,5 +1,5 @@
 import { describe, expect, test, mock, beforeEach, afterEach } from 'bun:test';
-import { clerk } from './clerk-mock';
+import { clerk, usePasswordMode } from './clerk-mock';
 import { mockForFile } from './scoped-mock';
 import { FakeRedis, storageMock, registerTestContainer, testKey } from './fake-redis';
 
@@ -85,7 +85,7 @@ describe('demo accounts', () => {
   });
 
   test('nothing without Clerk', () => {
-    delete process.env.CLERK_SECRET_KEY;
+    usePasswordMode();
     expect(demoUsers()).toEqual([]);
   });
 
@@ -204,7 +204,7 @@ describe('whether the signed-in account is a demo', () => {
   test('signed out, or without Clerk, no answer; and the proxy asks for a session first', async () => {
     clerk.signedIn = null;
     expect((await ask()).status).toBe(401);
-    delete process.env.CLERK_SECRET_KEY;
+    usePasswordMode();
     clerk.signedIn = 'user_alex';
     expect((await ask()).status).toBe(404);
     const gated = (path: string) => new RegExp(`^${config.matcher[0]}$`).test(path);

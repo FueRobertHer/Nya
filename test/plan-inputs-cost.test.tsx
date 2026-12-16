@@ -219,8 +219,9 @@ const unmount = (root: Root) => act(async () => root.unmount());
 
 beforeAll(async () => {
   await registerTestContainer(fake);
-  // The account's container claimed, and its key read, before anything is
-  // counted: each request then reads only whose container it is.
+  // The account's container resolved (registerTestContainer made TEST_USER
+  // its owner) and its key read, before anything is counted: each request
+  // then reads only whose container it is.
   await dataCtx();
   for (const item_id of ['i1', 'i2']) {
     const item = { item_id, institution_name: item_id, encrypted_access_token: await encrypt(TEST_CTX, `tok-${item_id}`) };

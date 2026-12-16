@@ -150,7 +150,6 @@ async function cutOff() {
 const saved = { ...process.env };
 beforeEach(async () => {
   setSystemTime(new Date(NOW));
-  process.env.APP_PASSWORD = 'hunter2';
   process.env.RESTORE_ENABLED = '1';
   process.env.OPS_ENABLED = '1';
   process.env.OPS_SECRET = 's3cret';

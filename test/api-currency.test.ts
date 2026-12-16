@@ -1,5 +1,5 @@
 import { describe, expect, test, mock, beforeEach, afterEach, setSystemTime } from 'bun:test';
-import './clerk-mock';
+import { TEST_USER } from './clerk-mock';
 import { FakeRedis, storageMock, ctxKey, testKey, registerTestContainer, unscopedDataKeys, TEST_CTX } from './fake-redis';
 import { ecbHash } from './fx-fixture';
 
@@ -49,12 +49,12 @@ beforeEach(async () => {
   setSystemTime(new Date('2026-09-14T18:00:00Z'));
   fake.reset();
   forgetEpochs();
-  delete process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
-  delete process.env.CLERK_SECRET_KEY;
   delete process.env.CONTAINER_ID;
   await registerTestContainer(fake);
   await seedPerson(fake);
-  token = (await createToken(ctx, 'Tests')).token;
+  // Made by the signed-in account, which owns the container: with Clerk, a
+  // token made without one serves nobody (lib/api-tokens.ts).
+  token = (await createToken(ctx, 'Tests', new Date(), TEST_USER)).token;
   const updated_at = '2026-09-14T13:00:00.000Z';
   const manual = { institution_name: 'Abroad', type: 'depository' as const, subtype: null, updated_at };
   await saveManualAccount(ctx, { ...manual, account_id: 'manual_eur', name: 'Euros', balance: 2000, currency: 'EUR' });

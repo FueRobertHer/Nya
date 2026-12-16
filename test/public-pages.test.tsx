@@ -2,6 +2,7 @@ import { describe, expect, test, afterEach } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { mockForFile } from './scoped-mock';
+import { usePasswordMode } from './clerk-mock';
 import PrivacyPage from '@/app/privacy/page';
 import UnsubscribePage from '@/app/unsubscribe/page';
 import OpenDownloadPage from '@/app/open-download/page';
@@ -90,19 +91,15 @@ function backupsAre(state: 'none' | 'kept' | 'invalid', keep?: string) {
   else delete process.env.BACKUP_KEEP_DAYS;
 }
 
-/** Whether this copy sends email: with the shared password, both of Resend's
- *  settings and NOTIFY_EMAIL to write to, or none of them. */
+/** Whether this copy sends email: with Clerk, both of Resend's settings (each
+ *  account's own verified address is written to), or neither of them. */
 function mailIs(on: boolean) {
-  delete process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
-  delete process.env.CLERK_SECRET_KEY;
   if (on) {
     process.env.RESEND_API_KEY = 're_placeholder';
     process.env.MAIL_FROM = 'Nya <alerts@example.com>';
-    process.env.NOTIFY_EMAIL = 'me@example.com';
   } else {
     delete process.env.RESEND_API_KEY;
     delete process.env.MAIL_FROM;
-    delete process.env.NOTIFY_EMAIL;
   }
 }
 
@@ -717,6 +714,7 @@ describe('email, on both pages, as this copy is set up (#51)', () => {
   // Review nit: mail set up with nobody to write to sends nothing, so names
   // nothing (lib/notice-recipients.ts sendsEmail).
   test('with mail set up but nobody it may write to, no email provider is named either', () => {
+    usePasswordMode();
     mailIs(true);
     delete process.env.NOTIFY_EMAIL;
     expect(privacy()).toContain('and no email provider, since this copy of Nya sends no email of its own.');
@@ -800,7 +798,6 @@ describe('writing through a token, on both pages, offered where turned on', () =
   const mailOn = () => {
     process.env.RESEND_API_KEY = 're_test';
     process.env.MAIL_FROM = 'Nya <nya@example.com>';
-    process.env.NOTIFY_EMAIL = 'me@example.com';
   };
 
   test('the same pages whatever API_WRITES_ENABLED says', () => {

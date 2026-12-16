@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { clerk } from './clerk-mock';
 import { mockForFile } from './scoped-mock';
 import { FakeRedis, storageMock, testKey, TEST_CTX, TEST_CONTAINER } from './fake-redis';
 
@@ -18,6 +17,10 @@ await mockForFile('@/lib/admin-items', () => ({ adminCtx: async () => (admin ? T
 // App Router. notFound stays Next's own.
 const navigation = { ...(await import('next/navigation')) };
 await mockForFile('next/navigation', () => ({ ...navigation, useRouter: () => ({ refresh: () => {} }) }));
+// With Clerk on, a Production page asks Clerk's client for a fresh sign-in
+// (components/FeatureSwitchesCard.tsx WithClerk), whose hook needs the
+// provider a real page has: passed through here, as the other view tests do.
+await mockForFile('@clerk/nextjs', () => ({ useReverification: (fetcher: unknown) => fetcher }));
 
 const { readAdminPage, adminFacts } = await import('@/lib/admin-page');
 const { default: AdminPage, CHANGES_SHOWN } = await import('@/components/AdminPage');
@@ -43,9 +46,6 @@ beforeEach(async () => {
   process.env.VERCEL_ENV = 'preview';
   for (const name of ['OPS_ENABLED', 'LUNCHFLOW_ENABLED', 'DEMO_USER_IDS', 'BLOB_READ_WRITE_TOKEN', 'ATTACHMENTS_QUOTA_MB', 'BACKUP_KEEP_DAYS', 'PLAID_WEBHOOK_URL', 'OPS_SECRET', 'MAX_TXN_BLOB_CHARS'])
     delete process.env[name];
-  delete process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
-  delete process.env.CLERK_SECRET_KEY;
-  clerk.signedIn = null;
   await register(TEST_CONTAINER, '2026-01-01T00:00:00.000Z');
   await register(OTHER, '2026-02-01T00:00:00.000Z');
 });

@@ -1,5 +1,5 @@
 import { describe, expect, test, mock, beforeEach, afterEach, setSystemTime, spyOn } from 'bun:test';
-import './clerk-mock';
+import { TEST_USER } from './clerk-mock';
 import { FakeRedis, storageMock, ctxKey, registerTestContainer, unscopedDataKeys } from './fake-redis';
 
 // Writing through the API (lib/api-writes.ts, lib/api-run.ts): each write the
@@ -49,15 +49,15 @@ beforeEach(async () => {
   setSystemTime(new Date(NOW));
   fake.reset();
   forgetEpochs();
-  delete process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
-  delete process.env.CLERK_SECRET_KEY;
   delete process.env.CONTAINER_ID;
   process.env.API_WRITES_ENABLED = '1';
   await registerTestContainer(fake);
   await seedPerson(fake);
-  ({ token: writer, info: { id: writerId } } = await createToken(ctx, 'Importer', new Date(NOW), null, 'write'));
-  reader = (await createToken(ctx, 'Dashboard', new Date(NOW))).token;
-  balancer = (await createToken(ctx, 'Home Assistant', new Date(NOW), null, 'balances')).token;
+  // Made by the signed-in account, which owns the container: with Clerk, a
+  // token made without one serves nobody (lib/api-tokens.ts).
+  ({ token: writer, info: { id: writerId } } = await createToken(ctx, 'Importer', new Date(NOW), TEST_USER, 'write'));
+  reader = (await createToken(ctx, 'Dashboard', new Date(NOW), TEST_USER)).token;
+  balancer = (await createToken(ctx, 'Home Assistant', new Date(NOW), TEST_USER, 'balances')).token;
 });
 afterEach(() => {
   process.env = { ...saved };
@@ -147,7 +147,7 @@ async function both(viaApp: () => Promise<unknown>, viaApi: () => Promise<unknow
       forgetEpochs();
       await registerTestContainer(fake);
       await seedPerson(fake);
-      ({ token: writer, info: { id: writerId } } = await createToken(ctx, 'Importer', new Date(NOW), null, 'write'));
+      ({ token: writer, info: { id: writerId } } = await createToken(ctx, 'Importer', new Date(NOW), TEST_USER, 'write'));
       // The set of categories stored first: the app's own answers seed it on
       // their first read; the API's never do (lib/category-store.ts).
       await ensureTaxonomy(ctx);
@@ -217,7 +217,7 @@ describe('the gate', () => {
   });
 
   test('a token made before tokens could write stays read only, whatever is turned on', async () => {
-    const { info, token } = await createToken(ctx, 'Old', new Date(NOW));
+    const { info, token } = await createToken(ctx, 'Old', new Date(NOW), TEST_USER);
     // As the release before wrote it: no access field at all.
     expect(Object.keys((await apiTokenStore.get(ctx, info.id))!)).not.toContain('access');
     expect((await send('POST', 'tags', { token, body: { name: 'X' } })).status).toBe(403);
@@ -498,7 +498,7 @@ describe('idempotency keys', () => {
     const other = await send('POST', 'transactions', { body: { ...coffee, amount: 9 }, headers: { 'idempotency-key': 'k-1' } });
     expect([other.status, other.body.error.code]).toEqual([422, 'idempotency_key_reused']);
     // Another token's key of the same text is its own.
-    const otherToken = (await createToken(ctx, 'Other', new Date(NOW), null, 'write')).token;
+    const otherToken = (await createToken(ctx, 'Other', new Date(NOW), TEST_USER, 'write')).token;
     expect((await send('POST', 'transactions', { token: otherToken, body: coffee, headers: { 'idempotency-key': 'k-1' } })).status).toBe(201);
     expect(await rows()).toHaveLength(2);
     // Past 24 hours, the key names nothing any more.
@@ -626,7 +626,7 @@ describe('idempotency keys', () => {
     const first = await send('POST', 'transactions', { body: coffee, headers: { 'idempotency-key': 'k-damaged-4' } });
     await stopped(first.body.change_id, { unmade: true });
     fake.hashes.get(ctxKey('api-changes'))!.set(first.body.change_id, 'not a stored value');
-    const { info } = await createToken(ctx, 'Sorter', new Date(NOW), null, 'write');
+    const { info } = await createToken(ctx, 'Sorter', new Date(NOW), TEST_USER, 'write');
     fake.hashes.get(ctxKey('api-change-keys'))!.set(info.id, 'not a stored value');
     expect((await quietly(() => app('api-changes', 'DELETE', { id: first.body.change_id }))).body).toEqual({ removed: true });
     expect((await claimStore.get(ctx, writerId))!.claims.find((c) => c.change === first.body.change_id)?.made).toBe(true);

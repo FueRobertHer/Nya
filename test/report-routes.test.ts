@@ -63,9 +63,6 @@ const env = { ...process.env };
 beforeEach(async () => {
   fake.reset();
   forgetEpochs();
-  clerk.signedIn = null;
-  delete process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
-  delete process.env.CLERK_SECRET_KEY;
   delete process.env.CONTAINER_ID;
   await registerTestContainer(fake);
   plaidTouched.length = 0;

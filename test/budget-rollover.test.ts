@@ -1,5 +1,5 @@
 import { describe, expect, test, mock, beforeEach, afterEach, setSystemTime } from 'bun:test';
-import './clerk-mock';
+import { TEST_USER } from './clerk-mock';
 import { FakeRedis, storageMock, ctxKey, registerTestContainer, unscopedDataKeys, TEST_CTX, testKey } from './fake-redis';
 import { ecbHash } from './fx-fixture';
 
@@ -82,8 +82,6 @@ const on = (n: number, day = 10) => `${M(n)}-${String(day).padStart(2, '0')}`;
 beforeEach(async () => {
   fake.reset();
   forgetEpochs();
-  delete process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
-  delete process.env.CLERK_SECRET_KEY;
   delete process.env.CONTAINER_ID;
   await registerTestContainer(fake);
   plaidTouched.length = 0;
@@ -478,7 +476,7 @@ describe('the read-only API and the Budgets tab agree', () => {
     await seedBank([row('m1', on(-1), 40), row('pay', on(-1, 2), -3000, 'income')]);
     await rollover(t, 'food and drink', M(-2));
     await post({ action: 'income', enabled: true, start: M(-2), month: NOW });
-    const { token } = await createToken(ctx, 'Tests');
+    const { token } = await createToken(ctx, 'Tests', new Date(), TEST_USER);
     for (const asked of ['9999-12', addMonths(NOW, 36)]) {
       const started = performance.now();
       const res = await v1Budgets.GET(new Request(`https://nya.test/api/v1/budgets?month=${asked}`, { headers: { authorization: `Bearer ${token}` } }));
@@ -498,7 +496,7 @@ describe('the read-only API and the Budgets tab agree', () => {
     await budgetBefore({ 'food and drink': 100 });
     await seedBank([]);
     await fake.set(ctxKey('budget-months'), 'not-ciphertext-at-all-but-long-enough');
-    const { token } = await createToken(ctx, 'Tests');
+    const { token } = await createToken(ctx, 'Tests', new Date(), TEST_USER);
     const res = await v1Budgets.GET(new Request('https://nya.test/api/v1/budgets', { headers: { authorization: `Bearer ${token}` } }));
     expect(res.status).toBe(409);
     expect((await res.json()).error.code).toBe('unreadable');

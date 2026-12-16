@@ -1,5 +1,6 @@
 import { describe, expect, test, mock, beforeEach, afterEach, setSystemTime } from 'bun:test';
 import { FakeRedis, storageMock, TEST_CTX, ctxKey, testKey, registerTestContainer, unscopedDataKeys } from './fake-redis';
+import { TEST_USER } from './clerk-mock';
 
 // The emails about bank connections (lib/connection-notices.ts): exactly one
 // notice per break and one reminder a week later, across repeated runs and the
@@ -90,6 +91,10 @@ const run = (institutions: Inst[], now: number, over: Record<string, unknown> = 
     ...over,
   });
 const notice = (id: string) => noticesStore.get(ctx, id);
+/** Whom the daily job's notices go to, found as the app finds them
+ *  (lib/notice-recipients.ts): the container's owners (TEST_USER owns it),
+ *  each at the address Clerk has verified, which a test can't ask Clerk for. */
+const recipientDeps = { primaryEmail: async (id: string) => (id === TEST_USER ? 'owner@example.com' : null), allowed: async () => true };
 
 const saved = { ...process.env };
 const quiet = { log: console.log, error: console.error, warn: console.warn };
@@ -104,8 +109,6 @@ beforeEach(async () => {
   process.env.RESEND_API_KEY = 're_test_key';
   process.env.MAIL_FROM = 'Nya <alerts@example.com>';
   process.env.APP_URL = 'https://nya.example.com/';
-  delete process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
-  delete process.env.CLERK_SECRET_KEY;
   console.log = () => {};
   console.error = () => {};
   console.warn = () => {};
@@ -473,13 +476,12 @@ describe('end to end, through the daily snapshot and its catch-up', () => {
   const daily = async (t: number) => {
     setSystemTime(new Date(t));
     forgetEpochs();
-    return runSnapshots(await readRegistry(), { scheduledFor: snapshotDate(t) });
+    return runSnapshots(await readRegistry(), { scheduledFor: snapshotDate(t), mail: { recipientDeps } });
   };
 
   // With holdings history: the catch-up runs again a day whose positions could
   // not all be written. That run's notices find the day's email sent already.
   test('a day run again for its positions sends no second email, and is then done', async () => {
-    process.env.NOTIFY_EMAIL = 'owner@example.com';
     const realFetch = globalThis.fetch;
     globalThis.fetch = resend;
     try {
@@ -499,7 +501,7 @@ describe('end to end, through the daily snapshot and its catch-up', () => {
       const at = async (t: number) => {
         setSystemTime(new Date(t));
         forgetEpochs();
-        return runSnapshots(await readRegistry(), { scheduledFor: snapshotDate(day(1)), work });
+        return runSnapshots(await readRegistry(), { scheduledFor: snapshotDate(day(1)), work, mail: { recipientDeps } });
       };
       expect((await at(day(1))).results[0]).toMatchObject({ status: 'recorded', holdings_failed: 1 });
       expect(sent.map((s) => s.subject)).toEqual(['Reconnect Chase soon']);
@@ -517,7 +519,6 @@ describe('end to end, through the daily snapshot and its catch-up', () => {
   });
 
   test('a connection that breaks gets one notice and one reminder, however often the job runs', async () => {
-    process.env.NOTIFY_EMAIL = 'owner@example.com';
     const realFetch = globalThis.fetch;
     globalThis.fetch = resend;
     try {
@@ -876,7 +877,6 @@ describe('the time the emails may take', () => {
   });
 
   test('through the daily job: with its deadline already past, nothing is sent and nothing marked', async () => {
-    process.env.NOTIFY_EMAIL = 'owner@example.com';
     await fake.hset(ctxKey('plaid:items'), { item_chase: JSON.stringify({ item_id: 'item_chase', institution_name: 'Chase', encrypted_access_token: await encrypt(TEST_CTX, 'tok-late') }) });
     plaidAnswers['tok-late'] = () => {
       throw { response: { data: { error_code: 'ITEM_LOGIN_REQUIRED' } } };
@@ -884,12 +884,12 @@ describe('the time the emails may take', () => {
     setSystemTime(new Date(day(1)));
     forgetEpochs();
     // The request began 290 s ago: past MAIL_DEADLINE_MS.
-    await runSnapshots(await readRegistry(), { scheduledFor: snapshotDate(day(1)), startedAt: day(1) - 290_000, budgetMs: 300_000, mail: { fetch: resend } });
+    await runSnapshots(await readRegistry(), { scheduledFor: snapshotDate(day(1)), startedAt: day(1) - 290_000, budgetMs: 300_000, mail: { fetch: resend, recipientDeps } });
     expect(sent).toHaveLength(0);
     expect(await notice('item_chase')).toMatchObject({ notified_at: null });
     // The catch-up, on time, sends it.
     setSystemTime(new Date(day(1, 2)));
-    await runSnapshots(await readRegistry(), { scheduledFor: snapshotDate(day(1)), mail: { fetch: resend } });
+    await runSnapshots(await readRegistry(), { scheduledFor: snapshotDate(day(1)), mail: { fetch: resend, recipientDeps } });
     expect(sent.map((s) => s.subject)).toEqual(['Chase needs reconnecting']);
   });
 });
@@ -956,8 +956,6 @@ describe("Resend's rate limit", () => {
 
 // Review nit: the owners mapping was read once per container with an email due.
 test('with Clerk, the owners mapping is read once for the whole run', async () => {
-  process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY = 'pk_test_x';
-  process.env.CLERK_SECRET_KEY = 'sk_test_x';
   process.env.CLERK_ALLOWED_USER_IDS = 'user_a, user_b';
   const OTHER = '8a4f5e6d-7b8c-4d9e-bf0a-2b3c4d5e6f7a';
   await fake.hset(testKey('owners'), { user_a: ctx.container, user_b: OTHER, user_gone: OTHER });

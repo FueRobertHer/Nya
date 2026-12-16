@@ -12,7 +12,6 @@ import { seedOld } from './restore-fixture';
 // closed. Every reader, to the cent.
 
 process.env.PLAID_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64');
-process.env.APP_PASSWORD = 'hunter2';
 process.env.RESTORE_ENABLED = '1';
 
 // Plaid has nothing new to say: what is stored is what the readers read.

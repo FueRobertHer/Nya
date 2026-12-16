@@ -1,5 +1,5 @@
 import { describe, expect, test, mock, beforeEach, afterEach } from 'bun:test';
-import './clerk-mock';
+import { TEST_USER } from './clerk-mock';
 import { FakeRedis, storageMock, registerTestContainer, unscopedDataKeys, ctxKey } from './fake-redis';
 
 // Tags and notes through the read-only API and the MCP server (#40): the
@@ -42,12 +42,12 @@ let trip = '';
 beforeEach(async () => {
   fake.reset();
   forgetEpochs();
-  delete process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
-  delete process.env.CLERK_SECRET_KEY;
   delete process.env.CONTAINER_ID;
   await registerTestContainer(fake);
   await seedPerson(fake);
-  token = (await createToken(ctx, 'Tests')).token;
+  // Made by the signed-in account, which owns the container: with Clerk, a
+  // token made without one serves nobody (lib/api-tokens.ts).
+  token = (await createToken(ctx, 'Tests', new Date(), TEST_USER)).token;
   work = (await ensureTag(ctx, { name: 'Work' })).tag.id;
   trip = (await ensureTag(ctx, { name: 'Vacation 2026' })).tag.id;
   await changeAnnotation(ctx, 't_coffee', { add: [work], note: 'With the team' });

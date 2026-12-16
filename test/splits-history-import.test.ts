@@ -1,5 +1,5 @@
 import { describe, expect, test, mock, beforeEach, afterEach } from 'bun:test';
-import './clerk-mock';
+import { TEST_USER } from './clerk-mock';
 import { FakeRedis, storageMock, TEST_CTX, ctxKey, registerTestContainer, unscopedDataKeys } from './fake-redis';
 import { parseCsv } from './csv-parse';
 
@@ -815,8 +815,6 @@ describe('everywhere else transactions are counted', () => {
 
   test('the read-only API and its MCP server list an imported row once, its parts and its group beside it, and spend by its parts', async () => {
     const saved = { ...process.env };
-    delete process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
-    delete process.env.CLERK_SECRET_KEY;
     delete process.env.CONTAINER_ID;
     try {
       const { ids } = await importStatement();
@@ -842,7 +840,7 @@ describe('everywhere else transactions are counted', () => {
       expect(spentBy(spending.categories)).toMatchObject({ 'home improvement': 40, 'food and drink': 125 });
 
       // The MCP server, as an assistant calls it, answers the same.
-      const token = (await createToken(ctx, 'Tests')).token;
+      const token = (await createToken(ctx, 'Tests', new Date(), TEST_USER)).token;
       let id = 1;
       const tool = async (name: string, args: Record<string, unknown>) => {
         const res: Response = await mcp.POST(

@@ -1,5 +1,5 @@
 import { describe, expect, test, mock, beforeEach, afterEach } from 'bun:test';
-import './clerk-mock';
+import { TEST_USER } from './clerk-mock';
 import { FakeRedis, storageMock, ctxKey, registerTestContainer, unscopedDataKeys } from './fake-redis';
 
 // Goals in the read-only API and the MCP server (#42): GET /api/v1/goals and
@@ -28,7 +28,7 @@ const fake = new FakeRedis({ deserialize: true });
 mock.module('@/lib/storage', () => storageMock(fake));
 afterEach(() => expect(unscopedDataKeys(fake)).toEqual([]));
 
-const { ctx, OTHER, seedPerson, seedOther, daysAgo } = await import('./api-fixture');
+const { ctx, OTHER, OTHER_USER, ownOther, seedPerson, seedOther, daysAgo } = await import('./api-fixture');
 const { createToken } = await import('@/lib/api-tokens');
 const { forgetEpochs } = await import('@/lib/sessions');
 const { setGoals } = await import('@/lib/goals');
@@ -52,12 +52,12 @@ const saved = { ...process.env };
 beforeEach(async () => {
   fake.reset();
   forgetEpochs();
-  delete process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
-  delete process.env.CLERK_SECRET_KEY;
   delete process.env.CONTAINER_ID;
   await registerTestContainer(fake);
   await seedPerson(fake);
-  token = (await createToken(ctx, 'Tests')).token;
+  // Made by the signed-in account, which owns the container: with Clerk, a
+  // token made without one serves nobody (lib/api-tokens.ts).
+  token = (await createToken(ctx, 'Tests', new Date(), TEST_USER)).token;
   // Saved as the app saves them: through its route, which checks each. The
   // bike is archived in a save of its own, as the app archives a goal.
   const save = async (bike: Record<string, unknown>) => {
@@ -202,9 +202,8 @@ describe('GET /api/v1/goals', () => {
     await setGoals(OTHER, [{ id: ID(9), name: 'OTHER-SECRET-GOAL', target: 10, account_id: null }]);
     await goalPlansStore.set(OTHER, ID(9), { v: 1, core: { name: 'OTHER-SECRET-GOAL', target: 10, account_id: null }, plan: { monthly_target: 3 }, before: null });
     expect(JSON.stringify((await ask()).body)).not.toContain('OTHER-SECRET');
-    process.env.CONTAINER_ID = OTHER.container;
-    forgetEpochs();
-    const theirs = await ask('', (await createToken(OTHER, 'Theirs')).token);
+    await ownOther(fake);
+    const theirs = await ask('', (await createToken(OTHER, 'Theirs', new Date(), OTHER_USER)).token);
     expect(theirs.body.goals.map((g: any) => g.name)).toEqual(['OTHER-SECRET-GOAL']);
     expect(JSON.stringify(theirs.body)).not.toContain('Rainy day');
   });

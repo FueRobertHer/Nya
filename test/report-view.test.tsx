@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { NextRequest } from 'next/server';
+import { clerk } from './clerk-mock';
 import { ReportView, reportDay, reportTime, reportHeading, footerCss } from '@/components/ReportView';
 import { MarkCategoriesView, formFrom, reportQuery, csvQuery, accountantMenu } from '@/components/ReportsPage';
 import { shouldPreferCurrentYear } from '@/lib/report/default-year';
@@ -516,15 +517,10 @@ describe('the page around it', () => {
 
   test('gated like the dashboard: signed out, the page sends to the login and the data is refused', async () => {
     const { proxy } = await import('@/proxy');
-    const saved = { ...process.env };
-    delete process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
-    delete process.env.CLERK_SECRET_KEY;
-    try {
-      expect((await proxy(new NextRequest('https://nya.test/reports?year=2025'))).headers.get('location')).toBe('https://nya.test/login');
-      expect((await proxy(new NextRequest('https://nya.test/api/reports?year=2025'))).status).toBe(401);
-      expect((await proxy(new NextRequest('https://nya.test/api/report-settings'))).status).toBe(401);
-    } finally {
-      process.env = saved;
-    }
+    // Signed out of Clerk, the app's sign-in, until the preload's next reset.
+    clerk.signedIn = null;
+    expect((await proxy(new NextRequest('https://nya.test/reports?year=2025'))).headers.get('location')).toBe('https://nya.test/sign-in?redirect_url=%2Freports%3Fyear%3D2025');
+    expect((await proxy(new NextRequest('https://nya.test/api/reports?year=2025'))).status).toBe(401);
+    expect((await proxy(new NextRequest('https://nya.test/api/report-settings'))).status).toBe(401);
   });
 });

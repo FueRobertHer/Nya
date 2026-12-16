@@ -9,7 +9,6 @@ import { seedOld } from './restore-fixture';
 // counts, and what the card is told.
 
 process.env.PLAID_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64');
-process.env.APP_PASSWORD = 'hunter2';
 process.env.RESTORE_ENABLED = '1';
 
 // The bank connected again answers with its two accounts' balances

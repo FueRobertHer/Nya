@@ -15,7 +15,6 @@ import type { TaxFacts } from '@/lib/fire/tax-facts';
 // release planned with one of those parts can only be undone.
 
 process.env.PLAID_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64');
-process.env.APP_PASSWORD = 'hunter2';
 process.env.RESTORE_ENABLED = '1';
 
 const fake = new FakeRedis({ deserialize: true });

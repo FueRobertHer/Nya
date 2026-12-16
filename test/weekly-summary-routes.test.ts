@@ -1,5 +1,5 @@
 import { describe, expect, test, mock, beforeEach, afterEach, setSystemTime } from 'bun:test';
-import { clerk } from './clerk-mock';
+import { clerk, TEST_USER, usePasswordMode } from './clerk-mock';
 import { FakeRedis, storageMock, ctxKey, testKey, TEST_CTX, TEST_CONTAINER, registerTestContainer, unscopedDataKeys } from './fake-redis';
 import { NextRequest } from 'next/server';
 
@@ -26,11 +26,13 @@ const { weeklySettingStore, weeklyStateStore, SENDS_NOW_PER_DAY, UNSUBSCRIBES_PE
 const { linkToken, linkExpiry, parseLinkToken, LINK_DAYS, OFF_MESSAGE, REFUSED_MESSAGE } = await import('@/lib/weekly-summary/unsubscribe');
 const { sendNow } = await import('@/lib/weekly-summary/send-now');
 const { sendWeeklySummaries } = await import('@/lib/weekly-summary/job');
+const { noticeRecipients } = await import('@/lib/notice-recipients');
 const { forgetEpochs } = await import('@/lib/sessions');
 const { forgetMailOffLogged } = await import('@/lib/mail');
 const { API_AUTH_MAX_FAILURES } = await import('@/lib/rate-limit');
 const { config, proxy } = await import('@/proxy');
 type ContainerId = import('@/lib/containers').ContainerId;
+type Ctx = import('@/lib/containers').Ctx;
 
 const ME = TEST_CONTAINER as ContainerId;
 const OTHER = { container: '9c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f' as ContainerId };
@@ -46,12 +48,10 @@ beforeEach(async () => {
   fake.reset();
   forgetEpochs();
   forgetMailOffLogged();
-  clerk.signedIn = null;
   process.env.RESEND_API_KEY = 're_test_key';
   process.env.MAIL_FROM = 'Nya <alerts@example.com>';
   process.env.APP_URL = 'https://nya.example.com';
-  process.env.NOTIFY_EMAIL = 'owner@example.com';
-  for (const k of ['NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY', 'CLERK_SECRET_KEY', 'CLERK_ALLOWED_USER_IDS', 'CONTAINER_ID', 'VERCEL_ENV', 'DEMO_USER_IDS']) delete process.env[k];
+  for (const k of ['CLERK_ALLOWED_USER_IDS', 'CONTAINER_ID', 'VERCEL_ENV', 'DEMO_USER_IDS']) delete process.env[k];
   console.log = () => {};
   console.error = () => {};
   console.warn = () => {};
@@ -66,8 +66,6 @@ afterEach(() => {
 
 /** Signed in with Clerk as `user`, who owns `container`. */
 async function signIn(user: string, container: string = TEST_CONTAINER) {
-  process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY = 'pk_test_placeholder';
-  process.env.CLERK_SECRET_KEY = 'sk_test_placeholder';
   process.env.CLERK_ALLOWED_USER_IDS = [process.env.CLERK_ALLOWED_USER_IDS, user].filter(Boolean).join(',');
   await fake.hset(testKey('owners'), { [user]: container });
   clerk.signedIn = user;
@@ -160,6 +158,8 @@ describe('the setting', () => {
   });
 
   test('says when this copy of Nya can’t send one, and why', async () => {
+    usePasswordMode();
+    process.env.NOTIFY_EMAIL = 'owner@example.com';
     delete process.env.APP_URL;
     expect(await (await getSetting()).json()).toMatchObject({ can_send: false, why_not: expect.stringContaining('APP_URL') });
     delete process.env.NOTIFY_EMAIL;
@@ -212,6 +212,12 @@ const resend = (async (_url: string, init: RequestInit) => {
   return Response.json({ id: `email_${sent.length}` });
 }) as unknown as typeof fetch;
 
+/** Whom a summary goes to, found as the app finds them (lib/notice-recipients.ts):
+ *  the container's owners (TEST_USER owns TEST_CONTAINER), each at the address
+ *  Clerk has verified, which a test can't ask Clerk for. */
+const recipientDeps = { primaryEmail: async (id: string) => (id === TEST_USER ? 'owner@example.com' : null), allowed: async () => true };
+const toOwner = (ctx: Ctx) => noticeRecipients(ctx, recipientDeps);
+
 describe('send me one now', () => {
   beforeEach(() => {
     sent = [];
@@ -232,6 +238,12 @@ describe('send me one now', () => {
   });
 
   test('sends the preview’s summary to the owner, asked for, and while off with no link to turn it off', async () => {
+    // With the shared password, so sendNow finds whom to write to itself
+    // (noticeRecipients, NOTIFY_EMAIL): the one test of that lookup. Under
+    // Clerk it would ask Clerk's API, which no test can reach, and sendNow
+    // takes no RecipientDeps to stand in for it.
+    usePasswordMode();
+    process.env.NOTIFY_EMAIL = 'owner@example.com';
     expect(await sendNow(TEST_CTX, { weekday: 1, time_zone: 'UTC' }, { fetch: resend, sleep: async () => {} })).toMatchObject({ kind: 'sent' });
     expect(sent).toHaveLength(1);
     expect(sent[0].to).toEqual(['owner@example.com']);
@@ -245,13 +257,14 @@ describe('send me one now', () => {
     const monday = Date.parse('2026-10-12T09:00:00.000Z');
     // The setting was chosen before the day began.
     await weeklySettingStore.set(TEST_CTX, { ...(await weeklySettingStore.get(TEST_CTX))!, updated_at: '2026-09-01T00:00:00.000Z' });
-    expect(await sendNow(TEST_CTX, { weekday: 1, time_zone: 'UTC' }, { now: monday, fetch: resend, sleep: async () => {} })).toEqual({ kind: 'sent', send_day: '2026-10-12' });
+    expect(await sendNow(TEST_CTX, { weekday: 1, time_zone: 'UTC' }, { now: monday, fetch: resend, recipients: toOwner, sleep: async () => {} })).toEqual({ kind: 'sent', send_day: '2026-10-12' });
     expect(sent[0].text).toContain('https://nya.example.com/unsubscribe?t=');
     expect(sent[0].headers?.['List-Unsubscribe-Post']).toBe('List-Unsubscribe=One-Click');
     expect((await weeklyStateStore.get(TEST_CTX))!.sent).toBe('2026-10-12');
     const out = await sendWeeklySummaries([{ id: ME, status: 'active', primary: true, created_at: '2026-01-01T00:00:00.000Z' }], {
       clock: () => monday + 4 * 3_600_000,
       fetch: resend,
+      recipientDeps,
       sync: async () => {},
       ready: () => true,
     });
@@ -264,7 +277,7 @@ describe('send me one now', () => {
     await weeklySettingStore.set(TEST_CTX, { ...(await weeklySettingStore.get(TEST_CTX))!, updated_at: '2026-09-01T00:00:00.000Z' });
     const saturday = Date.parse('2026-10-17T09:00:00.000Z');
     // The sheet shows Friday, to look at it; Monday is what is saved.
-    expect(await sendNow(TEST_CTX, { weekday: 5, time_zone: 'UTC' }, { now: saturday, fetch: resend, sleep: async () => {} })).toEqual({ kind: 'sent', send_day: '2026-10-16' });
+    expect(await sendNow(TEST_CTX, { weekday: 5, time_zone: 'UTC' }, { now: saturday, fetch: resend, recipients: toOwner, sleep: async () => {} })).toEqual({ kind: 'sent', send_day: '2026-10-16' });
     expect(sent[0].text).toContain('Your week in Nya: Friday, October 9 to Thursday, October 15.');
     expect(sent[0].text).toContain("You asked Nya to send this now. It comes every Monday too, because you turned on the weekly summary.");
     expect(sent[0].text).not.toContain('every Friday');
@@ -287,12 +300,13 @@ describe('send me one now', () => {
     });
     await put({ enabled: true, weekday: 1, time_zone: 'UTC' });
     await weeklySettingStore.set(TEST_CTX, { ...(await weeklySettingStore.get(TEST_CTX))!, updated_at: '2026-09-01T00:00:00.000Z' });
-    expect(await sendNow(TEST_CTX, { weekday: 1, time_zone: 'UTC' }, { now: monday, fetch: resend, sleep: async () => {} })).toMatchObject({ kind: 'sent' });
+    expect(await sendNow(TEST_CTX, { weekday: 1, time_zone: 'UTC' }, { now: monday, fetch: resend, recipients: toOwner, sleep: async () => {} })).toMatchObject({ kind: 'sent' });
     expect(sent[0].text).toContain("Nya doesn't have enough weeks of transactions yet");
     expect((await weeklyStateStore.get(TEST_CTX))!.sent).toBeNull();
     const out = await sendWeeklySummaries([{ id: ME, status: 'active', primary: true, created_at: '2026-01-01T00:00:00.000Z' }], {
       clock: () => monday + 4 * 3_600_000,
       fetch: resend,
+      recipientDeps,
       sync: async () => {},
       ready: () => true,
     });
@@ -301,7 +315,7 @@ describe('send me one now', () => {
   });
 
   test(`at most ${SENDS_NOW_PER_DAY} a day, never a burst`, async () => {
-    for (let i = 0; i < SENDS_NOW_PER_DAY; i++) expect((await sendNow(TEST_CTX, { weekday: 1, time_zone: 'UTC' }, { fetch: resend, sleep: async () => {} })).kind).toBe('sent');
+    for (let i = 0; i < SENDS_NOW_PER_DAY; i++) expect((await sendNow(TEST_CTX, { weekday: 1, time_zone: 'UTC' }, { fetch: resend, recipients: toOwner, sleep: async () => {} })).kind).toBe('sent');
     expect(await sendNow(TEST_CTX, { weekday: 1, time_zone: 'UTC' }, { fetch: resend })).toMatchObject({ kind: 'limited' });
     expect(sent).toHaveLength(SENDS_NOW_PER_DAY);
     const res = await send({ weekday: 1, time_zone: 'UTC' });
@@ -314,7 +328,7 @@ describe('send me one now', () => {
   test('nobody to send it to, or the email service refusing it, is said, and nothing is recorded', async () => {
     expect(await sendNow(TEST_CTX, { weekday: 1, time_zone: 'UTC' }, { fetch: resend, recipients: async () => [] })).toEqual({ kind: 'no-recipient' });
     const refusing = (async () => new Response('{}', { status: 500 })) as unknown as typeof fetch;
-    expect(await sendNow(TEST_CTX, { weekday: 1, time_zone: 'UTC' }, { fetch: refusing, sleep: async () => {} })).toEqual({ kind: 'failed' });
+    expect(await sendNow(TEST_CTX, { weekday: 1, time_zone: 'UTC' }, { fetch: refusing, recipients: toOwner, sleep: async () => {} })).toEqual({ kind: 'failed' });
     expect(await weeklyStateStore.get(TEST_CTX)).toBeNull();
   });
 });
@@ -514,10 +528,12 @@ describe('the session gate', () => {
   });
 
   test('the page that asks is public, and nothing beside it', async () => {
+    // Opened from an email, signed out: Clerk's sign-in, with nobody signed in.
+    clerk.signedIn = null;
     const res = await proxy(new NextRequest('https://nya.test/unsubscribe?t=abc'));
     expect(res.status).toBe(200);
     expect(res.headers.get('location')).toBeNull();
-    expect((await proxy(new NextRequest('https://nya.test/unsubscribe/x'))).headers.get('location')).toBe('https://nya.test/login');
+    expect((await proxy(new NextRequest('https://nya.test/unsubscribe/x'))).headers.get('location')).toBe('https://nya.test/sign-in?redirect_url=%2Funsubscribe%2Fx');
     expect((await proxy(new NextRequest('https://nya.test/api/weekly-summary'))).status).toBe(401);
   });
 });
