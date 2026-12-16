@@ -456,7 +456,9 @@ beforeEach(async () => {
   signedOut.length = 0;
   made = 0;
   syncsBeforeReady = 0;
-  await registerTestContainer(fake);
+  // Nobody owns anything yet: these tests make the first sign-in's claim
+  // themselves (ownerContainer), and seed TEST_CTX as a demo account.
+  await registerTestContainer(fake, 'active', { owner: false });
   env({
     VERCEL_ENV: 'preview',
     NODE_ENV: undefined,
@@ -1008,7 +1010,7 @@ describe('what a seed sets up', () => {
       for (const x of SCENARIOS) {
         fake.reset();
         items.clear();
-        await registerTestContainer(fake);
+        await registerTestContainer(fake, 'active', { owner: false });
         await seedDemoAccount(TEST_CTX, 'user_alex', x.build(day), day, quick);
         const raw = (await fake.hgetall(`test:c:${TEST_CTX.container}:history:accounts`)) as Record<string, string>;
         for (const month of holdingsDays(day)) {

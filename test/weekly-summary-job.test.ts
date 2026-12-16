@@ -490,6 +490,7 @@ describe('who gets it', () => {
     process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY = 'pk_test_x';
     process.env.CLERK_SECRET_KEY = 'sk_test_x';
     // Alice owns this container; Bob owns another, and may see what Alice shares.
+    fake.hashes.delete(testKey('owners')); // these owners alone, not registerTestContainer's
     await fake.hset(testKey('owners'), { user_alice: TEST_CONTAINER, user_bob: OTHER.container });
     await turnOn();
     await run(MONDAY, {

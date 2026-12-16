@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { beforeEach, describe, expect, test } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { clerk } from './clerk-mock';
 import { mockForFile } from './scoped-mock';
@@ -11,15 +11,12 @@ import { mockForFile } from './scoped-mock';
 await mockForFile('@clerk/nextjs', () => ({ SignOutButton: ({ children }: { children: unknown }) => children }));
 const { default: NotAllowedPage } = await import('@/app/not-allowed/page');
 
-const saved = { ...process.env };
-beforeAll(() => {
-  process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY = 'pk_test_x';
-  process.env.CLERK_SECRET_KEY = 'sk_test_x';
+// Clerk's keys are set by test/preload.ts, which signs TEST_USER in before
+// each test and sets both back after it. An account not on the list is
+// signed in instead, before each test (this file's beforeEach runs after the
+// preload's).
+beforeEach(() => {
   clerk.signedIn = 'user_2notallowedyet';
-});
-afterAll(() => {
-  process.env = saved;
-  clerk.signedIn = null;
 });
 
 describe('Not allowed yet', () => {
