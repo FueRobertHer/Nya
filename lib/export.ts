@@ -91,8 +91,6 @@ export const SCHEMA_ERA = 'containers';
  *   - cache entries would show numbers from the moment of export as current;
  *   - rate-limit counters would lock out a login they were never about;
  *   - sync and account-link locks would block work that isn't running;
- *   - an old session epoch would bring back sessions revoked since
- *     (lib/sessions.ts);
  *   - the snapshot cron's log and lock describe the cron that wrote them
  *     (lib/snapshot-job.ts);
  *   - the data move's record would vouch for values it never copied, and a later
@@ -117,7 +115,6 @@ export const EXCLUDED_PREFIXES = [
   'cache:',
   'ratelimit:',
   'invtxns-lock:',
-  'sessions:',
   'snapshot:',
   'move:',
   'account-links:lock',

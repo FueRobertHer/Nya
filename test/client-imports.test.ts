@@ -92,9 +92,9 @@ describe('client imports', () => {
 // before gzip), and HideAmounts, with lib/format (about 9 to 13 KB). Their
 // notice comes from components/Notice.tsx, which needs only
 // components/level-icons.tsx; ConnectionStatus and TotalCaveats re-export
-// both, but bring those modules with them. Two pages are left out: /login
-// goes with password mode, and /open-download still reaches HideAmounts
-// through DownloadOptions and AccountLifecycle.
+// both, but bring those modules with them. One page is left out:
+// /open-download still reaches HideAmounts through DownloadOptions and
+// AccountLifecycle.
 describe('the public pages stay light', () => {
   const PUBLIC_PAGES = ['privacy', 'security', 'developers', 'unsubscribe'];
   const HEAVY = ['components/ConnectionStatus.tsx', 'components/HideAmounts.tsx'];

@@ -1,6 +1,5 @@
 import { redirect } from 'next/navigation';
 import { auth } from '@clerk/nextjs/server';
-import { clerkEnabled } from '@/lib/auth-mode';
 import { describeInvite, OWN_LINK, UNUSABLE } from '@/lib/sharing';
 import { AcceptInvite, InviteNote } from '@/components/AcceptInvite';
 import { Brand } from '@/components/Brand';
@@ -16,7 +15,6 @@ import { Brand } from '@/components/Brand';
 const UNCHECKED = 'Nya couldn’t check this invite link just now. Try again in a few minutes.';
 
 export default async function ConnectPage({ params }: { params: Promise<{ token: string }> }) {
-  if (!clerkEnabled()) redirect('/login');
   const { token } = await params;
   const { userId } = await auth();
   if (!userId) redirect(`/sign-in?redirect_url=${encodeURIComponent(`/connect/${token}`)}`);

@@ -1,5 +1,6 @@
 import { describe, expect, test, mock, beforeEach, afterEach } from 'bun:test';
-import { clerk, usePasswordMode } from './clerk-mock';
+import { clerk } from './clerk-mock';
+import type { ClerkKey } from '@/lib/auth-mode';
 import { mockForFile } from './scoped-mock';
 import { NextRequest } from 'next/server';
 import { FakeRedis, storageMock, registerTestContainer, testKey, TEST_CONTAINER } from './fake-redis';
@@ -28,9 +29,13 @@ await mockForFile('@/lib/clerk-emails', () => ({
   },
 }));
 
-const { proxy } = await import('@/proxy');
-const { clerkEnabled, clerkUserAllowed, clerkUserAccess, forgetEmails, EMAILS_REUSE_MS, EMAILS_STALE_MS } = await import('@/lib/auth-mode');
+const { config, proxy } = await import('@/proxy');
+const { clerkConfigProblem, clerkEnabled, clerkUserAllowed, clerkUserAccess, forgetClerkConfigReport, forgetEmails, EMAILS_REUSE_MS, EMAILS_STALE_MS } = await import('@/lib/auth-mode');
 const { forgetDeployment } = await import('@/lib/deployment');
+// A route that reads stored data, for the test that a request without the keys never reaches one.
+const tagsRoute = await import('@/app/api/tags/route');
+const { default: nextConfig } = await import('@/next.config.js');
+const { PHASE_PRODUCTION_BUILD } = await import('next/constants');
 
 const saved = { ...process.env };
 beforeEach(() => {
@@ -42,6 +47,7 @@ beforeEach(() => {
   lookups = 0;
   lookupFails = false;
   forgetEmails();
+  forgetClerkConfigReport();
   process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY = 'pk_test_x';
   process.env.CLERK_SECRET_KEY = 'sk_test_x';
   process.env.CLERK_ALLOWED_USER_IDS = 'user_owner, user_partner';
@@ -52,24 +58,167 @@ afterEach(() => {
 
 const call = (path: string) => proxy(new NextRequest(`https://nya.test${path}`), {} as any);
 
-describe('which sign-in is used', () => {
-  test('Clerk only when both keys are set', () => {
-    expect(clerkEnabled()).toBe(true);
-    // The publishable key alone.
-    usePasswordMode();
-    process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY = 'pk_test_x';
-    expect(clerkEnabled()).toBe(false);
-    // The secret key alone.
-    usePasswordMode();
-    process.env.CLERK_SECRET_KEY = 'sk';
-    expect(clerkEnabled()).toBe(false);
+const PUBLISHABLE: ClerkKey = 'NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY';
+const SECRET: ClerkKey = 'CLERK_SECRET_KEY';
+/** Each way a deployment can lack Clerk's keys: one, the other, or both. */
+const MISSING: (readonly ClerkKey[])[] = [[PUBLISHABLE], [SECRET], [PUBLISHABLE, SECRET]];
+/** Both keys set, then these taken away. */
+function without(keys: readonly ClerkKey[]): void {
+  process.env[PUBLISHABLE] = 'pk_test_x';
+  process.env[SECRET] = 'sk_test_x';
+  for (const key of keys) delete process.env[key];
+}
+
+describe('Clerk’s keys', () => {
+  test('which are missing: each one unset or empty, a key of blanks counting as set', () => {
+    expect([clerkConfigProblem(), clerkEnabled()]).toEqual([null, true]);
+    for (const keys of MISSING) {
+      without(keys);
+      expect([clerkConfigProblem(), clerkEnabled()]).toEqual([keys, false]);
+    }
+    without([]);
+    process.env[PUBLISHABLE] = '';
+    expect(clerkConfigProblem()).toEqual([PUBLISHABLE]);
+    process.env[SECRET] = '';
+    expect(clerkConfigProblem()).toEqual([PUBLISHABLE, SECRET]);
+    process.env[PUBLISHABLE] = ' ';
+    process.env[SECRET] = ' ';
+    expect([clerkConfigProblem(), clerkEnabled()]).toEqual([null, true]);
   });
 
-  test('without Clerk keys, the shared password still guards everything', async () => {
-    usePasswordMode();
-    clerk.signedIn = 'user_owner'; // a Clerk session means nothing then
-    expect((await call('/api/net-worth')).status).toBe(401);
-    expect((await call('/')).headers.get('location')).toBe('https://nya.test/login');
+  // next.config.js is plain CommonJS and names them again itself.
+  test('the build checks the same two, and names the same ones missing', () => {
+    for (const keys of MISSING) {
+      without(keys);
+      let message = '';
+      try {
+        nextConfig(PHASE_PRODUCTION_BUILD);
+      } catch (err) {
+        message = (err as Error).message;
+      }
+      expect([keys, message.match(/\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b/g)]).toEqual([keys, [...clerkConfigProblem()!]]);
+    }
+  });
+});
+
+// Without both keys nobody can sign in: every request the proxy sees is a 503,
+// a Clerk session or not, never let through and never sent to sign in.
+describe('without both of Clerk’s keys', () => {
+  const errors = console.error;
+  let logged: string[] = [];
+  beforeEach(() => {
+    logged = [];
+    console.error = (...args: unknown[]) => {
+      logged.push(args.join(' '));
+    };
+    clerk.signedIn = 'user_owner'; // allowed in: a session means nothing without the keys
+  });
+  afterEach(() => {
+    console.error = errors;
+  });
+
+  test('every page is a short page of its own, with no way in and no sign-in to be sent to', async () => {
+    for (const keys of MISSING) {
+      without(keys);
+      for (const path of ['/', '/settings', '/connect/abc', '/admin', '/security', '/privacy', '/developers', '/sign-in', '/not-allowed']) {
+        for (const signedIn of ['user_owner', null]) {
+          clerk.signedIn = signedIn;
+          const res = await call(path);
+          expect([keys, path, signedIn, res.status]).toEqual([keys, path, signedIn, 503]);
+          expect(res.headers.get('location')).toBeNull();
+          expect(res.headers.get('x-middleware-next')).toBeNull();
+          expect(res.headers.get('x-middleware-rewrite')).toBeNull();
+          expect(res.headers.get('content-type')).toBe('text/html; charset=utf-8');
+          expect(res.headers.get('cache-control')).toBe('no-store');
+          // Its own policy, allowing nothing: never the app's, with its nonce.
+          expect(res.headers.get('content-security-policy')).toBe("default-src 'none'");
+          expect(res.headers.get('content-security-policy-report-only')).toBeNull();
+          expect(res.headers.get('x-middleware-request-x-nonce')).toBeNull();
+          const page = await res.text();
+          expect(page).toStartWith('<!DOCTYPE html>');
+          expect(page).toContain('<meta name="color-scheme" content="light dark">');
+          expect(page).toContain('<title>Sign-in isn’t set up</title>');
+          expect(page).toContain('<p>Nya can’t sign anyone in on this server just now, because its sign-in isn’t set up. If you run this copy of Nya, its log says what is missing.</p>');
+          expect(page).not.toMatch(/<script|<style|<link|<img|style=|src=|href=/i);
+          expect(page).not.toMatch(/CLERK|_KEY/);
+        }
+      }
+    }
+  });
+
+  test('every API call is a 503 in JSON, whatever it asks for', async () => {
+    for (const keys of MISSING) {
+      without(keys);
+      for (const path of ['/api/net-worth', '/api/tags', '/api/weekly-summary', '/api/nope']) {
+        for (const accept of ['application/json', 'text/html']) {
+          const res = await proxy(new NextRequest(`https://nya.test${path}`, { headers: { accept } }), {} as any);
+          expect([keys, path, accept, res.status]).toEqual([keys, path, accept, 503]);
+          const body = await res.text();
+          expect(JSON.parse(body)).toEqual({ error: 'Sign-in isn’t set up on this server.' });
+          expect(body).not.toMatch(/CLERK|_KEY/);
+          expect(res.headers.get('cache-control')).toBe('no-store');
+          expect(res.headers.get('x-middleware-next')).toBeNull();
+          expect(res.headers.get('content-security-policy-report-only')).toBeNull();
+        }
+      }
+    }
+  });
+
+  // What Next does with the proxy's answer: one that lets a request through
+  // (NextResponse.next) goes on to its route, here the tags' own.
+  test('a request for data never reaches its route', async () => {
+    await registerTestContainer(fake);
+    expect(new RegExp(`^${config.matcher[0]}$`).test('/api/tags')).toBe(true);
+    let reached = 0;
+    const through = async (): Promise<Response> => {
+      const res = await call('/api/tags');
+      if (res.headers.get('x-middleware-next') !== '1') return res;
+      reached++;
+      return await tagsRoute.GET();
+    };
+    // With both keys, signed in, it does: so the check below can fail.
+    without([]);
+    expect([(await through()).status, reached]).toEqual([200, 1]);
+    for (const keys of MISSING) {
+      without(keys);
+      const res = await through();
+      expect([keys, res.status, reached]).toEqual([keys, 503, 1]);
+    }
+  });
+
+  test('a path under /api/v1 that is no endpoint is still the API’s own 404, before the keys are checked', async () => {
+    without([PUBLISHABLE, SECRET]);
+    const res = await call('/api/v1/acounts');
+    expect(res.status).toBe(404);
+    expect((await res.json()).error.code).toBe('not_found');
+    expect(logged).toEqual([]);
+  });
+
+  test('the log says which keys are missing, once per instance for each set', async () => {
+    const one = "Sign-in isn't set up: CLERK_SECRET_KEY is not set, so every request is answered 503 until it is (docs/authentication.md).";
+    const both = "Sign-in isn't set up: NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY and CLERK_SECRET_KEY are not set, so every request is answered 503 until it is (docs/authentication.md).";
+    without([SECRET]);
+    await call('/');
+    await call('/api/net-worth');
+    expect(logged).toEqual([one]);
+    without([PUBLISHABLE, SECRET]);
+    await call('/');
+    await call('/');
+    expect(logged).toEqual([one, both]);
+    without([PUBLISHABLE]);
+    await call('/');
+    expect(logged[2]).toBe("Sign-in isn't set up: NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY is not set, so every request is answered 503 until it is (docs/authentication.md).");
+    // A set already said is not said again, until the test reset.
+    without([SECRET]);
+    await call('/');
+    expect(logged).toHaveLength(3);
+    forgetClerkConfigReport();
+    await call('/');
+    expect(logged).toEqual([one, both, logged[2], one]);
+    // With both keys, nothing.
+    without([]);
+    await call('/');
+    expect(logged).toHaveLength(4);
   });
 });
 
@@ -102,8 +251,8 @@ describe('with Clerk on', () => {
     }
   });
 
-  test('so do the security, privacy, developer and protected-download pages, and the password login (which sends people to sign-in)', async () => {
-    for (const path of ['/security', '/privacy', '/developers', '/open-download', '/login']) {
+  test('so do the security, privacy, developer and protected-download pages', async () => {
+    for (const path of ['/security', '/privacy', '/developers', '/open-download']) {
       const res = await call(path);
       expect(res.status).toBe(200);
       expect(res.headers.get('location')).toBeNull();
@@ -130,7 +279,12 @@ describe('with Clerk on', () => {
     expect(api.headers.get('content-security-policy')).toBeNull();
     // A browser sent to an /api/ path that does not exist gets the HTML 404 page, so the policy too.
     const nav = await proxy(new NextRequest('https://nya.test/api/nope', { headers: { accept: 'text/html' } }), {} as any);
-    expect(nav.headers.get('content-security-policy-report-only')).toContain("'strict-dynamic'");
+    const navPolicy = nav.headers.get('content-security-policy-report-only') ?? '';
+    expect(navPolicy).toContain("'strict-dynamic'");
+    // The page is rendered with the nonce its policy names.
+    const nonce = /'nonce-([^']+)'/.exec(navPolicy)?.[1];
+    expect(nonce).toBeTruthy();
+    expect(nav.headers.get('x-middleware-request-x-nonce')).toBe(nonce!);
   });
 
   test('an allowed account gets in', async () => {

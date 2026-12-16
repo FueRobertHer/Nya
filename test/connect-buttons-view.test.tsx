@@ -107,6 +107,6 @@ describe('the two ways to connect', () => {
     // account (app/page.tsx, lib/flag-read.ts clientFlags).
     expect(dashboard).toContain("const brokerageLink = flags['brokerage-link'];");
     const page = readFileSync(join(import.meta.dir, '..', 'app', 'page.tsx'), 'utf8');
-    expect(page.match(/<Dashboard [^>]*flags=\{/g)?.length).toBe(2);
+    expect(page.match(/<Dashboard [^>]*flags=\{/g)?.length).toBe(1);
   });
 });

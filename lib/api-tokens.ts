@@ -41,19 +41,17 @@
 //   - the container must be active. One being restored or archived is
 //     `unavailable` (a 503, "try again later"), never "refused": a client
 //     told its token was refused would drop a good one;
-//   - with Clerk (lib/auth-mode.ts), the account that made the token must
-//     still own this container and be allowed in, as signing in requires; a
-//     demo account's never works. When Clerk can't say whether it is allowed
-//     in, `unavailable`;
-//   - with the shared password, the container must be this deployment's, as a
-//     session's must (lib/sessions.ts); with no usable container at all,
-//     `unavailable`;
+//   - sign-in must be set up: with a Clerk key missing (lib/auth-mode.ts),
+//     no account can be vouched for, so `unavailable`;
+//   - the account that made the token must still own this container and be
+//     allowed in, as signing in requires; a demo account's never works. When
+//     Clerk can't say whether it is allowed in, `unavailable`;
 //   - the container's own data key, when it has one, must open
 //     (lib/crypto.ts checkContainerKey), else `unavailable`. A token record
 //     under that key which can't be read for it is refused, as a damaged
 //     record is, since nothing has matched yet.
 // A 503 after the secret matched tells only its holder something, and only
-// about their own data.
+// about their own data or this server's set-up.
 //
 // RATE LIMITED per token: REQUESTS_PER_MINUTE in a window of
 // RATE_WINDOW_SECONDS (a counter map store on the seam, in the container),
@@ -85,7 +83,7 @@ import { UnreadableEntriesError, type CounterWindow } from './repo';
 import { apiTokenStore, apiRequestCount, apiWriteCount, apiWriteDays, type ApiToken } from './api-token-store';
 import { forgetClaims } from './api-changes';
 import { getContainer, isContainerId, type ContainerId, type Ctx } from './containers';
-import { clerkEnabled, clerkUserAccess } from './auth-mode';
+import { clerkConfigProblem, clerkEnabled, clerkUserAccess } from './auth-mode';
 import { ownedContainer } from './owners';
 import { deploymentContainer } from './deployment';
 import { isDemoUser } from './demo';
@@ -286,6 +284,10 @@ const REFUSED: TokenCheck = { kind: 'refused' };
 /** Whether a token whose secret matched may read its container now (see the
  *  header): its own data, reachable by signing in. */
 async function stillServes(container: ContainerId, token: ApiToken, now: number): Promise<TokenCheck | null> {
+  if (clerkConfigProblem()) return { kind: 'unavailable', why: 'Sign-in isn’t set up on this server just now.' };
+  // Past the line above, Clerk is always on: the shared password's rule after
+  // this block can't be reached, and goes with the password mode's last
+  // branches.
   if (clerkEnabled()) {
     const userId = token.user_id;
     // Made without a sign-in account (with the shared password), or by a demo

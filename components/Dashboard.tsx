@@ -1278,9 +1278,8 @@ export default function Dashboard({
     window.location.href = '/login';
   }, []);
 
-  // Ends every session for this data, on every device, this one included
-  // (lib/sessions.ts). The other devices are sent to the login page on their
-  // next request.
+  // The shared password's Sign out everywhere. Its route went with the
+  // password sign-in, and this goes with the rest of that mode's settings.
   const signOutEverywhere = useCallback(async () => {
     if (!window.confirm('Sign out on every device, including this one?')) return;
     const res = await fetch('/api/logout', {

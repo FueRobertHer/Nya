@@ -9,11 +9,10 @@ import OpenDownloadPage from '@/app/open-download/page';
 import { CoverageNote, TrustLinks } from '@/components/TrustLinks';
 import { writingIn } from './writing-words';
 import nextConfig from '@/next.config.js';
+import { PHASE_PRODUCTION_SERVER } from 'next/constants';
 import { backupRetention, keepDays, MIN_KEPT } from '@/lib/backup';
 import { backupDaysAtMost, buildDeletionReceipt, PLAID_PORTAL, type DeletionCounts } from '@/lib/deletion-receipt';
-import { SESSION_MAX_AGE_SECONDS } from '@/lib/auth';
 import { SHORT_TTL_SECONDS, WEBHOOK_TTL_SECONDS } from '@/lib/cache';
-import { LOGIN_MAX_FAILURES, LOGIN_WINDOW_SECONDS } from '@/lib/rate-limit';
 import { DEMO_WINDOW_SECONDS } from '@/lib/demo';
 import { DOWNLOADS_PER_WINDOW } from '@/lib/download-limit';
 import { containerEntry } from '@/lib/inventory';
@@ -73,8 +72,6 @@ const privacyHtml = () => renderToStaticMarkup(<PrivacyPage />);
 const security = () => text(securityHtml());
 const privacy = () => text(privacyHtml());
 
-const DAYS = SESSION_MAX_AGE_SECONDS / 86400;
-const LOGIN_WINDOW_MINUTES = LOGIN_WINDOW_SECONDS / 60;
 const DEMO_WINDOW_MINUTES = DEMO_WINDOW_SECONDS / 60;
 /** A usable master key: 32 bytes, base64. */
 const MASTER = btoa(String.fromCharCode(...new Uint8Array(32).fill(7)));
@@ -203,7 +200,7 @@ describe('the security page', () => {
       expect(page).toContain(item);
     }
     // IP addresses, in the rate limiters' keys, which exports leave out.
-    expect(page).toContain(`the IP address of a device that typed a wrong password, for up to ${LOGIN_WINDOW_MINUTES} minutes`);
+    expect(page).toContain('The database also holds the IP address of a device that sent API tokens, or links to turn off a weekly summary, that didn’t work');
     expect(page).toContain(`for up to ${DEMO_WINDOW_MINUTES} minutes. These never go into backups.`);
   });
 
@@ -253,20 +250,18 @@ describe('the security page', () => {
     expect(page).toContain('The passphrase is sent to Nya with the request, used for that, and never stored or logged. Nobody can recover a lost one.');
   });
 
-  test('deletion, sessions and the login limit, with the figures the code uses', () => {
+  test('deletion, and what signing out leaves, with the figures the code uses', () => {
     const page = security();
     expect(page).toContain('Delete my account');
     expect(page).toContain('It ends with a receipt, to copy or save');
     expect(page).toContain(`Invite links you made that nobody has used: each holds your sign-in id and the name you gave, and expires on its own within ${INVITE_HOURS} hours.`);
-    expect(page).toContain(`good for ${DAYS} days`);
     expect(page).toContain('Sign out everywhere');
-    expect(page).toContain(`${LOGIN_MAX_FAILURES} wrong passwords per ${LOGIN_WINDOW_MINUTES} minutes`);
     expect(securityHtml()).toContain(`href="${PLAID_PORTAL}"`);
   });
 
   test('describes every header the app sends (next.config.js)', async () => {
     const page = security();
-    const [rule] = await nextConfig.headers!();
+    const [rule] = await nextConfig(PHASE_PRODUCTION_SERVER).headers!();
     for (const { key } of rule.headers) expect(page).toContain(key);
     expect(page).toContain('X-Frame-Options: DENY : no other site can show Nya inside a frame.');
   });
@@ -573,8 +568,6 @@ describe('the privacy page', () => {
     const page = privacy();
     expect(page).toContain(`Invite links ${INVITE_HOURS} hours, or until used.`);
     expect(page).toContain(`used for ${SHORT_TTL_SECONDS / 60} minutes, or up to ${WEBHOOK_TTL_SECONDS / 3600} hours`);
-    expect(page).toContain(`Sessions with the shared password ${DAYS} days`);
-    expect(page).toContain(`counted by IP address ${LOGIN_WINDOW_MINUTES} minutes.`);
     expect(page).toContain('What your device keeps Your accounts, their balances and your net-worth history, as the app last showed them');
   });
 
@@ -602,7 +595,7 @@ describe('getting to them', () => {
     expect(privacyHtml()).toMatch(/href="\/privacy" aria-current="page"/);
   });
 
-  test('the links and the coverage statement shown on the sign-in pages and beside Connect an account', () => {
+  test('the links and the coverage statement shown on the sign-in page and beside Connect an account', () => {
     const links = renderToStaticMarkup(<TrustLinks />);
     expect(links).toContain('href="/security"');
     expect(links).toContain('href="/privacy"');
@@ -620,11 +613,10 @@ describe('getting to them', () => {
 
   // Read from the source: rendering these needs Clerk and the router, which
   // other test files mock process-wide in their own ways.
-  test('the login and sign-in pages show both, and every place to connect an account the coverage statement', () => {
-    for (const page of ['app/login/page.tsx', 'app/sign-in/[[...sign-in]]/page.tsx']) {
-      expect(source(page)).toContain('<CoverageNote />');
-      expect(source(page)).toContain('<TrustLinks />');
-    }
+  test('the sign-in page shows both, and every place to connect an account the coverage statement', () => {
+    const signIn = source('app/sign-in/[[...sign-in]]/page.tsx');
+    expect(signIn).toContain('<CoverageNote />');
+    expect(signIn).toContain('<TrustLinks />');
     // Both ways to connect (components/ConnectButtons.tsx) on the empty
     // state, with the statement right after them; on the Accounts tab, the
     // Add account sheet, with it behind "Which should I use?" (rendered in

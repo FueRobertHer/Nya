@@ -2,9 +2,8 @@
 //
 // The container a request's data lives in (#53). With Clerk on
 // (lib/auth-mode.ts), the one the signed-in account owns (lib/owners.ts);
-// with the shared password, this deployment's, by the same rule sessions are
-// checked by (lib/deployment.ts, deploymentContainer), and the proxy has already
-// refused any session naming another container.
+// with the shared password, this deployment's, by the rule lib/deployment.ts
+// deploymentContainer gives.
 //
 // dataCtx() is for routes behind the proxy: with Clerk on it asks Clerk who is
 // signed in, which only works where the proxy ran. A route that authenticates

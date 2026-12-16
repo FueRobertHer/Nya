@@ -274,8 +274,8 @@ describe('reading it', () => {
       expect([r.id, r.backed_up]).toEqual([r.id, archived.has(where.get(r.id)!)]);
     }
     expect(['history:net-worth', 'txns:', 'goals', 'download-count', 'containers', 'crypto:'].map((id) => row(inv, id).backed_up)).toEqual([true, true, true, true, true, true]);
-    expect(['api-tokens', 'api-requests', 'connector-secrets', 'connector-requests', 'cache:', 'snapshot:', 'sessions:'].map((id) => row(inv, id).backed_up)).toEqual([
-      false, false, false, false, false, false, false,
+    expect(['api-tokens', 'api-requests', 'connector-secrets', 'connector-requests', 'cache:', 'snapshot:'].map((id) => row(inv, id).backed_up)).toEqual([
+      false, false, false, false, false, false,
     ]);
     expect(['ratelimit:', 'backups:', 'fx:ecb'].map((id) => inv.elsewhere.find((r) => r.id === id)!.backed_up)).toEqual([false, false, false]);
   });

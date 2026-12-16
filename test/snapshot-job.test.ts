@@ -499,7 +499,8 @@ describe('the recorded outcomes', () => {
     // route serves the signed-in account's own container, whatever
     // CONTAINER_ID names.
     usePasswordMode();
-    // The container sessions and the job use: here the single active one.
+    // This deployment's own container (lib/deployment.ts): here the single
+    // active one.
     const res = await runsRoute.GET();
     expect(await res.json()).toEqual({ runs: want });
 

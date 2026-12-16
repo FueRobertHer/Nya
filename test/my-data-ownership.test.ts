@@ -77,7 +77,7 @@ const IP = '203.0.113.9';
 const PASSWORD = 'hunter2';
 /** For the tests of the shared password, in password mode (usePasswordMode,
  *  test/clerk-mock.ts): its password. The rest run with Clerk, as TEST_USER. */
-const SHARED_PASSWORD = { APP_PASSWORD: PASSWORD, SESSION_SECRET: 'test-session-secret' };
+const SHARED_PASSWORD = { APP_PASSWORD: PASSWORD };
 const PASSPHRASE = 'piano orbit lantern harvest';
 
 const post = (body: unknown) =>
@@ -617,7 +617,7 @@ describe('the fresh sign-in and the hourly limit', () => {
     expect(res.headers.get('retry-after')).toBe('3600');
   }, 30_000);
 
-  test('wrong passwords past the login’s limit wait, even with the right one', async () => {
+  test('wrong passwords past the limit wait, even with the right one', async () => {
     usePasswordMode();
     Object.assign(process.env, SHARED_PASSWORD);
     for (let i = 0; i < LOGIN_MAX_FAILURES; i++) await post({ format: 'ofx', account_id: 'acc_chk', password: 'nope' });

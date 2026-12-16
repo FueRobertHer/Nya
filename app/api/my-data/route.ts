@@ -64,9 +64,9 @@ import { finishSignJobs } from '@/lib/sign-repair';
 //     reverification hint, a 403 its useReverification hook knows: it asks
 //     the person to confirm it is them, then sends this request again.
 //   - with the shared password, the password again, in the request, compared
-//     in constant time. Wrong ones count against the login's own limit (per
-//     IP, lib/rate-limit.ts), so a stolen session cookie can't use this to
-//     guess the password faster than the login allows. A wrong password is a
+//     in constant time. Wrong ones count against the wrong-password limit
+//     (per IP, lib/rate-limit.ts), so this can't be used to guess the
+//     password quickly. A wrong password is a
 //     403, never a 401: the dashboard takes any 401 to mean signed out.
 //
 // RATE LIMITED per container (lib/rate-limit.ts): checked before the sign-in,

@@ -134,8 +134,6 @@ export function containerPrefix(ctx: Ctx): string {
  *     login's (lib/rate-limit.ts) and the demo sign-in's
  *     (app/api/demo/sign-in); a limit on what a signed-in person does is a
  *     counter store on the storage seam (lib/repo.ts), in their container;
- *   - the cutoff for sessions from before sessions named a container
- *     (lib/sessions.ts);
  *   - the nightly backup's last outcome (lib/backup.ts);
  *   - which signed-in account owns which container (lib/owners.ts), which decides
  *     the container;

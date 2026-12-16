@@ -1,6 +1,4 @@
-import { redirect } from 'next/navigation';
 import { SignIn } from '@clerk/nextjs';
-import { clerkEnabled } from '@/lib/auth-mode';
 import { demoUsers } from '@/lib/demo';
 import { loadedScenarios } from '@/lib/demo-seed/loaded';
 import { Brand } from '@/components/Brand';
@@ -12,9 +10,8 @@ import DemoSignIn from '@/components/DemoSignIn';
 import { Why } from '@/components/Why';
 import { TAGLINE } from '@/lib/tagline';
 
-// Clerk's sign-in (lib/auth-mode.ts). Without Clerk keys the app signs in with
-// the shared password instead. First the name and one line on what Nya is
-// (lib/tagline.ts). A deletion of an account ends here, so its receipt is
+// Clerk's sign-in (lib/auth-mode.ts). First the name and one line on what Nya
+// is (lib/tagline.ts). A deletion of an account ends here, so its receipt is
 // shown next, above the rest (components/DeletionReceipt.tsx). Off
 // production, the one-click demo accounts, Alex and Sam (lib/demo.ts), each
 // with the scenario it was last reset to under its name, read here
@@ -31,7 +28,6 @@ import { TAGLINE } from '@/lib/tagline';
 // (components/SignInFlow.tsx). Once Clerk signs in, Home streams the same
 // while it loads (app/page.tsx).
 export default async function SignInPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  if (!clerkEnabled()) redirect('/login');
   const demos = demoUsers();
   const params = await searchParams;
   const unavailable = params.demo === 'unavailable';

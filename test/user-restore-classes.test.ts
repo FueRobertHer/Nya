@@ -62,7 +62,6 @@ describe('the scan', () => {
 
   test('machinery and the person’s tokens are ignored; settings are listed, and the account is still empty', async () => {
     await fake.set(ctxKey('cache:net-worth'), 'x');
-    await fake.set(ctxKey('sessions:epoch'), '1');
     await fake.set(ctxKey('download-count'), '1');
     await fake.hset(ctxKey('api-tokens'), { t1: 'x' });
     await fake.set(ctxKey('categories'), 'x');
@@ -101,7 +100,7 @@ describe('the scan', () => {
   });
 
   test('emptying keeps only the machinery that is independent of the data: what is derived from it goes with it', () => {
-    for (const key of ['cache:net-worth', 'sessions:abc', 'ratelimit:x', 'snapshot:runs', 'snapshot:lock', 'move:x', 'api-tokens', 'sharing-access-log', 'weekly-summary-state', 'user-restore-starts', 'download-count', 'account-links:lock']) {
+    for (const key of ['cache:net-worth', 'ratelimit:x', 'snapshot:runs', 'snapshot:lock', 'move:x', 'api-tokens', 'sharing-access-log', 'weekly-summary-state', 'user-restore-starts', 'download-count', 'account-links:lock']) {
       expect([key, keptWhenEmptied(key)]).toEqual([key, true]);
     }
     // When each day's snapshot was taken, and what it saw of each connection:

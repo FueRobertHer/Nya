@@ -252,14 +252,6 @@ export async function flagOnForAnyone(key: AudienceKey): Promise<boolean> {
   return audience.on !== 'nobody' || audience.containers.length > 0;
 }
 
-/** Whether any stored audience names accounts it is also on for, through
- *  this instance's copy: whether judging one needs the request's container. */
-export async function flagsNameAccounts(): Promise<boolean> {
-  if (AUDIENCE_KEYS.every((key) => audienceVariable(key) !== undefined)) return false;
-  const { flags } = await cachedFlags();
-  return AUDIENCE_KEYS.some((key) => audienceOf(key, flags).containers.length > 0);
-}
-
 /** Every audience flag for `who`, as the browser gets them with the page's
  *  other server values: booleans only, never the accounts or the lists. */
 export type ClientFlags = Record<AudienceKey, boolean>;

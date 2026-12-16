@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { parsePublishableKey } from '@clerk/shared/keys';
 import nextConfig from '@/next.config.js';
+import { PHASE_DEVELOPMENT_SERVER, PHASE_PRODUCTION_BUILD, PHASE_PRODUCTION_SERVER } from 'next/constants';
 import {
   buildCsp,
   clerkFrontendApi,
@@ -202,13 +203,13 @@ describe('the policy', () => {
 
 describe('the headers on every response (next.config.js)', () => {
   test('apply to every path', async () => {
-    const rules = await nextConfig.headers!();
+    const rules = await nextConfig(PHASE_PRODUCTION_SERVER).headers!();
     expect(rules).toHaveLength(1);
     expect(rules[0].source).toBe('/:path*');
   });
 
   test('HSTS, nosniff, a strict referrer, framing off, and the rest', async () => {
-    const [rule] = await nextConfig.headers!();
+    const [rule] = await nextConfig(PHASE_PRODUCTION_SERVER).headers!();
     const h = Object.fromEntries(rule.headers.map(({ key, value }) => [key.toLowerCase(), value]));
     expect(h['strict-transport-security']).toBe('max-age=63072000; includeSubDomains');
     expect(h['strict-transport-security']).not.toContain('preload');
@@ -227,5 +228,60 @@ describe('the headers on every response (next.config.js)', () => {
     // Clerk's passkeys and copy buttons still work.
     expect(h['permissions-policy']).not.toContain('publickey-credentials');
     expect(h['permissions-policy']).not.toContain('clipboard');
+  });
+});
+
+// Nya signs in only with Clerk: a build without either of its keys stops
+// (test/clerk-proxy.test.ts checks these are the keys lib/auth-mode.ts reads).
+// The preload sets both before each test and after it.
+describe('the build without Clerk’s keys (next.config.js)', () => {
+  const PUBLISHABLE = 'NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY';
+  const SECRET = 'CLERK_SECRET_KEY';
+  const buildError = (): string => {
+    try {
+      nextConfig(PHASE_PRODUCTION_BUILD);
+    } catch (err) {
+      return (err as Error).message;
+    }
+    throw new Error('the build went ahead');
+  };
+
+  test('builds with both', () => {
+    expect(nextConfig(PHASE_PRODUCTION_BUILD).headers).toBeFunction();
+  });
+
+  test('stops, naming the one that is missing', () => {
+    delete process.env[SECRET];
+    expect(buildError()).toBe("Nya signs in only with Clerk, and CLERK_SECRET_KEY is not set, so it can't be built. Set both of Clerk's keys and build again (docs/authentication.md).");
+    process.env[SECRET] = 'sk_test_x';
+    delete process.env[PUBLISHABLE];
+    const message = buildError();
+    expect(message).toContain('NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY is not set');
+    expect(message).not.toContain(SECRET);
+  });
+
+  test('stops, naming both when both are missing', () => {
+    delete process.env[PUBLISHABLE];
+    delete process.env[SECRET];
+    expect(buildError()).toContain('NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY and CLERK_SECRET_KEY are not set');
+  });
+
+  test('an empty key is missing', () => {
+    process.env[SECRET] = '';
+    expect(buildError()).toContain('CLERK_SECRET_KEY is not set');
+  });
+
+  test('only the build checks: the servers start without them', () => {
+    delete process.env[PUBLISHABLE];
+    delete process.env[SECRET];
+    for (const phase of [PHASE_PRODUCTION_SERVER, PHASE_DEVELOPMENT_SERVER]) expect(nextConfig(phase).headers).toBeFunction();
+  });
+});
+
+describe('the old password page (next.config.js)', () => {
+  // Config redirects run before the proxy, so this works signed out, and
+  // without Clerk's keys too.
+  test('/login goes to /sign-in for good', async () => {
+    expect(await nextConfig(PHASE_PRODUCTION_SERVER).redirects!()).toEqual([{ source: '/login', destination: '/sign-in', permanent: true }]);
   });
 });

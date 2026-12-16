@@ -131,12 +131,20 @@ describe('the transport', () => {
   test('needs a token, as the API does, and says so in JSON-RPC', async () => {
     for (const authorization of [undefined, 'Bearer nya_nope', `Basic ${token}`]) {
       const res: Response = await route.POST(
-        new Request(URL_, { method: 'POST', headers: authorization ? { authorization } : { cookie: 'nwt_session=v1.x.y' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ping' }) })
+        new Request(URL_, { method: 'POST', headers: authorization ? { authorization } : { cookie: '__session=x.y.z' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ping' }) })
       );
       expect(res.status).toBe(401);
       expect(res.headers.get('www-authenticate')).toStartWith('Bearer realm="Nya"');
       expect(await res.json()).toEqual({ jsonrpc: '2.0', id: null, error: { code: -32000, message: 'A valid API token is needed, sent as Authorization: Bearer <token>.' } });
     }
+  });
+
+  test('without both of Clerk’s keys, a good token is told to try again later, in JSON-RPC', async () => {
+    delete process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
+    const { res, body } = await rpc('ping');
+    expect(res.status).toBe(503);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(body).toEqual({ jsonrpc: '2.0', id: null, error: { code: -32000, message: 'Sign-in isn’t set up on this server just now. Try again later.' } });
   });
 
   test('a page on another site is refused; a client that sends no Origin, or this site’s own, is not', async () => {

@@ -4,16 +4,16 @@
 // a fixed window that starts with its first count and expires with it. Three
 // of them:
 //
-//   - WRONG PASSWORDS, per IP, environment-wide: the login (app/api/login) and
-//     the password asked for again before a download of my data
-//     (app/api/my-data) share one counter, so a stolen session cookie can't
-//     use the download to guess the password faster than the login allows. It
-//     runs before anyone, or any container, is known, so it can't live in
-//     one, and the storage seam (lib/repo.ts) keeps containers only: it is the
-//     login's own Redis counter, moved here from app/api/login so both routes
-//     share it, and counted with its expiry in one step (COUNT_IN_WINDOW).
-//     Fails open if Redis is unreachable, as the login always has: being able
-//     to sign in beats a rate limit.
+//   - WRONG PASSWORDS, per IP, environment-wide: the password asked for again
+//     before a download of my data (app/api/my-data, lib/fresh-sign-in.ts),
+//     so the download can't be used to guess the password. It was the
+//     password login's counter, which the download shared, and keeps the
+//     login's key now the login is gone. The login ran before anyone, or any
+//     container, was known, so the counter can't live in one, and the storage
+//     seam (lib/repo.ts) keeps containers only: it is a Redis counter of its
+//     own, counted with its expiry in one step (COUNT_IN_WINDOW). Fails open
+//     if Redis is unreachable, as the login always did: being able to sign in
+//     beats a rate limit.
 //   - API TOKENS THAT DON'T WORK, per IP, environment-wide (lib/api-http.ts):
 //     a request to the read-only API or the MCP server whose token is in the
 //     right form but doesn't check out costs two reads, so an address that

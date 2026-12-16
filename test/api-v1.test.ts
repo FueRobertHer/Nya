@@ -1,5 +1,5 @@
 import { describe, expect, test, mock, beforeEach, afterEach, beforeAll } from 'bun:test';
-import { TEST_USER, usePasswordMode } from './clerk-mock';
+import { TEST_USER } from './clerk-mock';
 import { FakeRedis, storageMock, ctxKey, TEST_CONTAINER, registerTestContainer, unscopedDataKeys } from './fake-redis';
 
 // The read-only API (app/api/v1, lib/api-read.ts): every endpoint's answer,
@@ -28,7 +28,7 @@ const fake = new FakeRedis({ deserialize: true });
 mock.module('@/lib/storage', () => storageMock(fake));
 afterEach(() => expect(unscopedDataKeys(fake)).toEqual([]));
 
-const { ctx, OTHER, DAY, daysAgo, seedPerson, seedOther, connectWithoutTransactions } = await import('./api-fixture');
+const { ctx, OTHER, OTHER_USER, DAY, daysAgo, seedPerson, seedOther, ownOther, connectWithoutTransactions } = await import('./api-fixture');
 const { createToken, revokeToken, REQUESTS_PER_MINUTE } = await import('@/lib/api-tokens');
 const { OPERATIONS } = await import('@/lib/api-ops');
 const { RESOURCE_SPECS } = await import('@/lib/api-spec');
@@ -41,7 +41,6 @@ for (const op of OPERATIONS) routes[op.name] = await import(`@/app/api/v1/${op.n
 const month = daysAgo(0).slice(0, 7);
 
 let token = '';
-let otherToken = '';
 /** When Chase last synced, as this test's seeding wrote it. */
 let SYNCED_AT = '';
 const saved = { ...process.env };
@@ -79,7 +78,7 @@ const quietly = async <T>(fn: () => Promise<T>): Promise<T> => {
 describe('getting in', () => {
   test('every endpoint needs a token: a session cookie alone reaches nothing', async () => {
     for (const op of OPERATIONS) {
-      for (const headers of [{} as Record<string, string>, { cookie: 'nwt_session=v1.anything.sig' }, { authorization: 'Bearer nya_nope' }, { authorization: `Basic ${token}` }]) {
+      for (const headers of [{} as Record<string, string>, { cookie: '__session=anything.at.all' }, { authorization: 'Bearer nya_nope' }, { authorization: `Basic ${token}` }]) {
         const { res, body } = await call(op.name, '', headers);
         expect([op.name, res.status, body]).toEqual([op.name, 401, { error: { code: 'unauthorized', message: 'A valid API token is needed, sent as Authorization: Bearer <token>.' } }]);
         expect(res.headers.get('www-authenticate')).toStartWith('Bearer realm="Nya"');
@@ -95,22 +94,34 @@ describe('getting in', () => {
     expect((await call('me', '', { authorization: `Bearer ${made.token}` })).res.status).toBe(401);
   });
 
-  test('another person’s token reads only their own container', async () => {
-    // The shared password's rule that a token serves only this deployment's
-    // container (lib/api-tokens.ts), which its last line checks.
-    usePasswordMode();
+  test('another person’s token reads only their own container, and this one’s only its own', async () => {
+    // OTHER_USER owns OTHER's container and may sign in (test/api-fixture.ts ownOther).
     await seedOther(fake);
-    process.env.CONTAINER_ID = OTHER.container; // their deployment, with the shared password
-    forgetDeployment();
-    otherToken = (await createToken(OTHER, 'Theirs')).token;
-    const theirs = await call('transactions', '', { authorization: `Bearer ${otherToken}` });
+    await ownOther(fake);
+    const asThem = { authorization: `Bearer ${(await createToken(OTHER, 'Theirs', new Date(), OTHER_USER)).token}` };
+    const theirs = await call('transactions', '', asThem);
     expect(theirs.res.status).toBe(200);
     expect(theirs.body.transactions.map((t: any) => t.id)).toEqual(['t_o']);
-    const text = JSON.stringify((await call('accounts', '', { authorization: `Bearer ${otherToken}` })).body);
+    const text = JSON.stringify((await call('accounts', '', asThem)).body);
     expect(text).toContain('OTHER-SECRET-ACCOUNT');
     expect(text).not.toContain('Checking');
-    // And this deployment's own token, from the container it no longer serves, is refused.
-    expect((await call('me')).res.status).toBe(401);
+    // And this container's own token, made by its owner, still reads its own and nothing of theirs.
+    const mine = await call('transactions');
+    expect(mine.res.status).toBe(200);
+    expect(mine.body.transactions.map((t: any) => t.id)).toContain('t_coffee');
+    expect(mine.body.transactions.map((t: any) => t.id)).not.toContain('t_o');
+    const ours = JSON.stringify((await call('accounts')).body);
+    expect(ours).toContain('Checking');
+    expect(ours).not.toContain('OTHER-SECRET-ACCOUNT');
+  });
+
+  test('without both of Clerk’s keys, every endpoint tells a good token to try again later', async () => {
+    delete process.env.CLERK_SECRET_KEY;
+    for (const op of OPERATIONS) {
+      const { res, body } = await call(op.name);
+      expect([op.name, res.status, body]).toEqual([op.name, 503, { error: { code: 'unavailable', message: 'Sign-in isn’t set up on this server just now. Try again later.' } }]);
+      expect(res.headers.get('cache-control')).toBe('no-store');
+    }
   });
 
   test(`${REQUESTS_PER_MINUTE} requests a minute per token, then 429 with when to try again`, async () => {
