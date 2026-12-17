@@ -149,6 +149,15 @@ describe('what stays as it was', () => {
     process.env.CONTAINER_ID = '1c7e6b63-4d2e-4f3a-9b0c-2d3e4f5a6b7c'; // not in the registry
     forgetDeployment();
     await expect(deploymentCtx()).rejects.toThrow('CONTAINER_ID names a container that is not in the registry.');
+    process.env.INGEST_SECRET = 'ingest';
+    const res = await ingest.POST(
+      new Request('http://x/api/ingest/balance', {
+        method: 'POST',
+        headers: { authorization: 'Bearer ingest', 'content-type': 'application/json' },
+        body: JSON.stringify({ account_id: 'manual_nope', balance: 1 }),
+      })
+    );
+    expect([res.status, await res.json()]).toEqual([503, { error: 'CONTAINER_ID names a container that is not in the registry.' }]);
     delete process.env.CONTAINER_ID;
     await fake.del(registryKey());
     forgetDeployment();
