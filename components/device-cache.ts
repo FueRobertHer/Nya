@@ -2,8 +2,10 @@
 //
 // The key the dashboard keeps its last-known snapshot under, on this device.
 // One per signed-in account (Clerk), so on a shared device one person's
-// balances never paint for another; the shared password's single user keeps
-// the plain key.
+// balances never paint for another. The plain key, used when there is no
+// viewer, is where the old shared password kept its snapshot: the dashboard
+// removes it once an account opens (components/Dashboard.tsx), and so does
+// Forget this device.
 
 export const LOCAL_CACHE_KEY = 'nya:dashboard';
 

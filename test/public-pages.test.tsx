@@ -254,7 +254,8 @@ describe('the security page', () => {
     expect(page).toContain('Delete my account');
     expect(page).toContain('It ends with a receipt, to copy or save');
     expect(page).toContain(`Invite links you made that nobody has used: each holds your sign-in id and the name you gave, and expires on its own within ${INVITE_HOURS} hours.`);
-    expect(page).toContain('Sign out everywhere');
+    expect(page).toContain('even after you sign out, on one device or on every device from Manage account');
+    expect(page).toContain('Signing in Clerk runs the sign-in, and only people the operator has added can get in. Your account window lists the devices you are signed in on, and can sign any of them out.');
     expect(securityHtml()).toContain(`href="${PLAID_PORTAL}"`);
   });
 
@@ -435,7 +436,7 @@ describe('the privacy page', () => {
     expect(page).toContain(
       `True today Download my data, in Settings under Your data and privacy, gives you everything stored about you, decrypted: one JSON file, CSV files of your transactions and of your balance history, or a bank account’s or card’s transactions as an OFX file for other money apps. You can protect any of them with a passphrase of your own, which Nya never keeps. If something stored can’t be read, the file names it, apart from a few sharing and bank-account records the app itself passes over. A fresh sign-in comes first, and each account can download ${DOWNLOADS_PER_WINDOW} times an hour.`
     );
-    expect(page).toContain('Open Settings (the account menu, or the gear), then Your data and privacy, then Download my data.');
+    expect(page).toContain('Open Settings from your account menu (your picture or initial, at the top right), then Your data and privacy, then Download my data.');
     expect(page).toContain(`Each account can download ${DOWNLOADS_PER_WINDOW} times an hour.`);
     expect(page).toContain('Unless you protect it with a passphrase, the file itself is not encrypted, so keep it somewhere safe.');
     expect(page).toContain('Nya never keeps the passphrase, so a lost one can’t be recovered.');
@@ -568,6 +569,7 @@ describe('the privacy page', () => {
     expect(page).toContain(`Invite links ${INVITE_HOURS} hours, or until used.`);
     expect(page).toContain(`used for ${SHORT_TTL_SECONDS / 60} minutes, or up to ${WEBHOOK_TTL_SECONDS / 3600} hours`);
     expect(page).toContain('What your device keeps Your accounts, their balances and your net-worth history, as the app last showed them');
+    expect(page).toContain('Your sign-in sessions As long as Clerk’s session settings for this copy of Nya allow.');
   });
 
   test('says what outlives a deletion or a disconnection', () => {
@@ -722,7 +724,7 @@ describe('API tokens, on both pages', () => {
     expect(page).toContain('Requests with tokens that don’t work are counted by the address they come from');
     expect(page).toContain('Making one needs a fresh sign-in, as downloading your data does.');
     expect(page).toContain(`A token makes at most ${REQUESTS_PER_MINUTE} requests a minute;`);
-    expect(page).toContain('A token works until you revoke it, even after Sign out everywhere; it stops when the account that made it');
+    expect(page).toContain('A token works until you revoke it, even after you sign out, on one device or on every device from Manage account; it stops when the account that made it');
     expect(page).toContain('it stops when the account that made it is taken off the list of people allowed in.');
     expect(page).toContain('Deleting your account deletes every token with the rest of your data, and restoring a backup ends every token, since backups leave them out.');
     // Backups: the same kinds of data, but no tokens.
@@ -753,7 +755,7 @@ describe('API tokens, on both pages', () => {
     expect(page).toContain('Not built yet Writing your bank’s transactions through the API, and a license that lets anyone run their own copy of Nya.');
     expect(page).not.toContain('A public API');
     expect(page).toContain(
-      'API tokens Until you revoke them, or delete your account. Each is kept as its name, what it can do, the sign-in account that made it, when it was made and last used, and a hash of its secret, all encrypted; the token itself is shown once and never stored. Signing out everywhere doesn’t end them. They are never in backups, so restoring one ends them all.'
+      'API tokens Until you revoke them, or delete your account. Each is kept as its name, what it can do, the sign-in account that made it, when it was made and last used, and a hash of its secret, all encrypted; the token itself is shown once and never stored. Signing out, on one device or on every device from Manage account, doesn’t end them. They are never in backups, so restoring one ends them all.'
     );
     expect(page).toContain(`Requests with API tokens, or links to turn off a weekly summary, that didn’t work, counted by IP address ${API_AUTH_WINDOW_SECONDS / 60} minutes.`);
     expect(page).toContain(

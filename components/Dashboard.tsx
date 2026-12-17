@@ -1,10 +1,9 @@
 'use client';
 
 import ClerkAccount, { deleteAccountPart } from './ClerkAccount';
-import AccountSettings from './AccountSettings';
 import { Brand } from './Brand';
 import { useRouter } from 'next/navigation';
-import { GEAR, HeaderIcon, REFRESH } from './HeaderIcon';
+import { HeaderIcon, REFRESH } from './HeaderIcon';
 import { ConnectionsEmpty, SETTINGS_TITLES, SettingsScreen, type SettingsSection, type SettingsView } from './Settings';
 import { connectionsRow, connectionsShown, dataRow, preferencesRow, transactionsRow } from './settings-rows';
 import { themeLabel, useTheme } from './theme';
@@ -184,8 +183,8 @@ import { fmt, fmtInstantDay, fmtStaleDay, kindWords, signedBalance, type Account
 
 // Last-known dashboard snapshot, kept on-device so the app paints instantly on
 // open (and shows something useful offline) while fresh data loads. Cleared on
-// logout; keyed per account (device-cache.ts).
-/** Set once this page has been sent to the login page because its session
+// sign-out; keyed per account (device-cache.ts).
+/** Set once this page has been sent to the sign-in page because its session
  *  ended: nothing may save the snapshot again after it was cleared. */
 let signedOut = false;
 
@@ -256,7 +255,6 @@ const TAB_LABELS: Record<Tab, string> = {
 const NO_FLAGS: ClientFlags = { restore: false, 'restore-carry-on': false, lunchflow: false, 'brokerage-link': false, 'api-writes': false };
 
 export default function Dashboard({
-  clerk = false,
   viewer,
   admin = false,
   demo = false,
@@ -266,7 +264,6 @@ export default function Dashboard({
   adminOps = null,
   adminLaw = null,
 }: {
-  clerk?: boolean;
   viewer?: string;
   /** Set by the server (app/page.tsx): only the admin is sent the admin panel. */
   admin?: boolean;
@@ -583,10 +580,9 @@ export default function Dashboard({
   const [settings, setSettings] = useState<SettingsView | null>(initialSettings);
   const router = useRouter();
   // What opened it, for focus to go back to when Settings closes: recorded
-  // each time it opens from closed, whatever opened it (the account menu, the
-  // gear, a Needs attention row, a currency note, the restore banner, the
-  // Accounts tab's pill or notice), and kept while it moves between its own
-  // levels.
+  // each time it opens from closed, whatever opened it (the account menu, a
+  // Needs attention row, a currency note, the restore banner, the Accounts
+  // tab's pill or notice), and kept while it moves between its own levels.
   // Or how to find it again, when it is drawn anew as Settings closes (a
   // transaction's row, by its id).
   const settingsOpener = useRef<HTMLElement | (() => HTMLElement | null) | null>(null);
@@ -603,7 +599,7 @@ export default function Dashboard({
     setSettings(view);
   }, []);
   // The account menu's items are gone once one is chosen, so the avatar that
-  // opened the menu is the opener (in password mode, the gear, which has focus).
+  // opened the menu is the opener.
   const openSettings = useCallback(() => enterSettings('list', avatarButton() ?? (document.activeElement as HTMLElement | null)), [enterSettings]);
   const openSharing = useCallback(() => enterSettings('sharing', avatarButton() ?? (document.activeElement as HTMLElement | null)), [enterSettings]);
   const closeSettings = useCallback(() => {
@@ -616,8 +612,8 @@ export default function Dashboard({
       // opened at the top): scrolled to, so focus is seen where it lands.
       if (typeof named === 'function') opener?.scrollIntoView?.({ block: 'center' });
       // What opened it may be gone (a row on the tab, drawn anew as Settings
-      // closes): then where Settings always opens from, the avatar or the gear.
-      const target = opener?.isConnected ? opener : (avatarButton() ?? document.querySelector<HTMLElement>('.top-actions [aria-label="Settings"]'));
+      // closes): then where Settings always opens from, the avatar.
+      const target = opener?.isConnected ? opener : avatarButton();
       target?.focus({ preventScroll: true });
     });
   }, []);
@@ -830,16 +826,16 @@ export default function Dashboard({
     }
   }, [acceptCategories, acceptTags, acceptReview, acceptSharedFacts]);
 
-  // A session ended elsewhere (signed out everywhere, or the password changed)
-  // makes every API call answer 401; send the dashboard to the login page instead
-  // of showing load errors. A layout effect, so it is in place before any effect
-  // (this component's or a child's) makes the first requests.
+  // A session ended elsewhere (signed out from Manage account on another
+  // device, say) makes every API call answer 401; send the dashboard to the
+  // sign-in page instead of showing load errors. A layout effect, so it is in
+  // place before any effect (this component's or a child's) makes the first
+  // requests.
   useLayoutEffect(() => {
     const original = window.fetch;
     // Bound: a browser's fetch called without window as `this` throws.
     const call = original.bind(window);
     const watched = watchSignOut(call, {
-      clerk,
       onSignedOut: () => {
         // The saved snapshot goes too: a device signed out elsewhere (a
         // lost phone) must not keep painting balances, offline included.
@@ -849,19 +845,19 @@ export default function Dashboard({
         } catch {
           // Best-effort.
         }
-        window.location.href = clerk ? '/sign-in' : '/login';
+        window.location.href = '/sign-in';
       },
     });
     window.fetch = Object.assign(watched, original) as typeof window.fetch;
     return () => {
       window.fetch = original;
     };
-  }, [clerk]);
+  }, []);
 
   useEffect(() => {
     // Paint immediately from the last-known snapshot, then revalidate.
     try {
-      // The shared password's unkeyed snapshot belongs to no one account.
+      // The unkeyed snapshot the old shared password left is no one account's.
       if (viewer) localStorage.removeItem(LOCAL_CACHE_KEY);
       const raw = localStorage.getItem(cacheKey);
       if (raw) {
@@ -900,7 +896,7 @@ export default function Dashboard({
   useEffect(() => {
     const query = new URLSearchParams(window.location.search);
     setTab(parseTab(query));
-    setSettings(parseSettings(query, { sharing: clerk, account: !clerk, admin }));
+    setSettings(parseSettings(query, { admin }));
     if (query.get('view') === 'connections') setHealthFocus(true);
     // Once, as the page arrives: the address it came with.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -928,10 +924,10 @@ export default function Dashboard({
   // browser is idle, roughly in the order it is likely to be opened: the
   // Activity and Budgets tabs, an account's sheet and the quick-add form,
   // shared expenses, Settings' cards, Investments, what others share, the
-  // other sheets, and with Clerk, deleting the account.
+  // other sheets, and deleting the account.
   useEffect(() => {
-    if (!loading && !txnsLoading) preloadParts([activityTabPart, budgetsTabPart, accountSheetPart, manualTxnSheetPart, sharedExpensesPart, settingsCardsPart, investmentGrowthPart, sharedWithMePart, timelineNotesSheetPart, moneyInOutSheetPart, disconnectSheetPart, debtPayoffPart, importSheetPart, historyImportSheetPart, migrationSheetPart, ...(clerk ? [deleteAccountPart] : [])]);
-  }, [loading, txnsLoading, clerk]);
+    if (!loading && !txnsLoading) preloadParts([activityTabPart, budgetsTabPart, accountSheetPart, manualTxnSheetPart, sharedExpensesPart, settingsCardsPart, investmentGrowthPart, sharedWithMePart, timelineNotesSheetPart, moneyInOutSheetPart, disconnectSheetPart, debtPayoffPart, importSheetPart, historyImportSheetPart, migrationSheetPart, deleteAccountPart]);
+  }, [loading, txnsLoading]);
   // Opened on Activity (a reload of `/?tab=activity`): its code is asked for
   // at once, alongside the dashboard's first load, not after it.
   useEffect(() => {
@@ -1266,41 +1262,6 @@ export default function Dashboard({
       // Best-effort; the snapshot only lives on this device anyway.
     }
   }, []);
-
-  const logout = useCallback(async () => {
-    signedOut = true; // no load still in flight may save the snapshot again
-    try {
-      localStorage.removeItem(cacheKey);
-    } catch {
-      // Best-effort; the snapshot only lives on this device anyway.
-    }
-    await fetch('/api/logout', { method: 'POST' });
-    window.location.href = '/login';
-  }, []);
-
-  // The shared password's Sign out everywhere. Its route went with the
-  // password sign-in, and this goes with the rest of that mode's settings.
-  const signOutEverywhere = useCallback(async () => {
-    if (!window.confirm('Sign out on every device, including this one?')) return;
-    const res = await fetch('/api/logout', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ everywhere: true }),
-    }).catch(() => null);
-    if (!res?.ok) {
-      const message = await res?.json().then((b) => b?.error).catch(() => null);
-      window.alert(message || 'Could not sign out other devices. Try again.');
-      return;
-    }
-    signedOut = true; // as in logout
-    try {
-      localStorage.removeItem(cacheKey);
-    } catch {
-      // Best-effort.
-    }
-    window.location.href = '/login';
-  }, []);
-
 
   const onSuccess = useCallback(
     async (public_token: string, metadata: PlaidLinkOnSuccessMetadata) => {
@@ -2091,19 +2052,14 @@ export default function Dashboard({
         </>
       ),
     },
-    // Sharing needs Clerk: it is between people, each with their own sign-in.
-    ...(clerk
-      ? [
-          {
-            id: 'sharing' as const,
-            title: SETTINGS_TITLES.sharing,
-            sub: 'Who sees your accounts, and for how long',
-            // In place: the invite, the people and the blocked, each person
-            // in a sheet of their own (components/Sharing.tsx).
-            content: <SharingSettings />,
-          },
-        ]
-      : []),
+    {
+      id: 'sharing',
+      title: SETTINGS_TITLES.sharing,
+      sub: 'Who sees your accounts, and for how long',
+      // In place: the invite, the people and the blocked, each person in a
+      // sheet of their own (components/Sharing.tsx).
+      content: <SharingSettings />,
+    },
     {
       id: 'data',
       title: SETTINGS_TITLES.data,
@@ -2148,19 +2104,6 @@ export default function Dashboard({
         </>
       ),
     },
-    // Password mode's alone: Sign out and Sign out everywhere, which have no
-    // other home there (the header has the gear). With Clerk, the account
-    // menu holds the profile, signing out and deleting the account.
-    ...(!clerk
-      ? [
-          {
-            id: 'account' as const,
-            title: SETTINGS_TITLES.account,
-            sub: 'Sign out here, or on every device',
-            content: <AccountSettings onSignOut={logout} onSignOutEverywhere={signOutEverywhere} />,
-          },
-        ]
-      : []),
     // The admin's, last: one row to the admin page (components/AdminEntry.tsx),
     // where the deployment's switches, jobs and settings are. Only for the
     // admin, decided on the server (app/page.tsx).
@@ -2411,15 +2354,7 @@ export default function Dashboard({
               >
                 <HeaderIcon d={REFRESH} spin={refreshing || loading} />
               </button>
-              {clerk ? (
-                <ClerkAccount clearDevice={clearDevice} onOpenSettings={openSettings} onOpenSharing={openSharing} />
-              ) : (
-                // Password mode has no account menu: Sign out and Sign out
-                // everywhere are in Settings > Account.
-                <button className="icon-btn" onClick={openSettings} aria-label="Settings" title="Settings">
-                  <HeaderIcon d={GEAR} />
-                </button>
-              )}
+              <ClerkAccount clearDevice={clearDevice} onOpenSettings={openSettings} onOpenSharing={openSharing} />
             </div>
           </div>
 
@@ -2429,7 +2364,7 @@ export default function Dashboard({
             // whole page then grows from; Settings as it will be, when the
             // address has it open.
             settings ? (
-              <SettingsSkeleton view={settings} sharing={clerk} accountSection={!clerk} admin={admin} />
+              <SettingsSkeleton view={settings} admin={admin} />
             ) : (
               <TabSkeleton tab={tab} segments={{ accounts: accountsSegment, activity: activitySegment, budgets: budgetsSegment, plan: planSegment }} />
             )
@@ -2448,12 +2383,10 @@ export default function Dashboard({
                     <ActionIcon d="M12 5v14M5 12h14" />
                     Add manual
                   </button>
-                  {clerk && (
-                    <button className="secondary" onClick={openSharing}>
-                      <ActionIcon d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
-                      Sharing
-                    </button>
-                  )}
+                  <button className="secondary" onClick={openSharing}>
+                    <ActionIcon d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
+                    Sharing
+                  </button>
                 </div>
                 <p className="empty-note">
                   Manual accounts are for institutions Plaid can&apos;t reach. You type the balance and
@@ -2475,7 +2408,7 @@ export default function Dashboard({
               {/* A SimpleFIN connection whose accounts aren't chosen yet. */}
               <ConnectorCards data={connectors.data} error={connectors.error} onAsk={setConnectorAsk} onChanged={() => connectorChanged(false)} />
               {/* Someone who only follows what others share needs no bank of their own. */}
-              {clerk && <SharedWithMe refreshKey={reloadKey} viewer={viewer} />}
+              <SharedWithMe refreshKey={reloadKey} viewer={viewer} />
             </>
           ) : (
             // Keyed by dataGen: a tab left open while a restore ran (its
@@ -2775,7 +2708,7 @@ export default function Dashboard({
                     {/* What others share with me, whenever there is some; last,
                         so my own accounts don't move when it arrives. What I
                         share is in the Sharing drawer. */}
-                    {clerk && <SharedWithMe refreshKey={reloadKey} viewer={viewer} />}
+                    <SharedWithMe refreshKey={reloadKey} viewer={viewer} />
                   </div>
                   {/* What the accounts did together (components/InvestmentGrowth.tsx),
                       from the first time it is shown. */}

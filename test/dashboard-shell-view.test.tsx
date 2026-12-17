@@ -106,7 +106,7 @@ function serverRender(initialSettings: SettingsView | null, admin: boolean) {
   asked.length = 0;
   loads.length = 0;
   const html = renderToStaticMarkup(
-    <Dashboard clerk viewer={OWNER} admin={admin} demo={false} flags={FLAGS} initialTab="home" initialSettings={initialSettings} adminOps={null} adminLaw={null} />
+    <Dashboard viewer={OWNER} admin={admin} demo={false} flags={FLAGS} initialTab="home" initialSettings={initialSettings} adminOps={null} adminLaw={null} />
   );
   return { html, asked: [...asked], loads: [...loads] };
 }

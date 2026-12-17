@@ -2,7 +2,7 @@ import { afterAll, beforeEach, describe, expect, test } from 'bun:test';
 import { installDom, trackRoots, click, type, FakeEvent, type FakeElement } from './mini-dom';
 import { mockForFile } from './scoped-mock';
 
-// The account menu with Clerk on (components/ClerkAccount.tsx), used as a
+// The account menu (components/ClerkAccount.tsx), used as a
 // person would (react-dom/client over test/mini-dom.ts). A real account gets
 // Clerk's button, with its account window and Nya's Data & privacy page. A
 // shared demo account never does: Clerk's menu shows the email and its
@@ -179,7 +179,7 @@ describe('the account menu', () => {
     const v = mount();
     await settle();
     // The page as Clerk would draw it in its window: what ClerkAccount gave it.
-    respond = (url) => Response.json(url === '/api/account' && asks.at(-1)?.init?.method === 'DELETE' ? {} : { enabled: true, can_delete: true, user: FUE.id, demo: false });
+    respond = (url) => Response.json(url === '/api/account' && asks.at(-1)?.init?.method === 'DELETE' ? {} : { can_delete: true, user: FUE.id, demo: false });
     const body = drawn.bodies.at(-1) as React.ReactNode;
     // Its code first (components/lazy-part.tsx), as once Home has its figures.
     await deleteAccountPart.load();
@@ -201,7 +201,7 @@ describe('the account menu', () => {
     signedIn = { isLoaded: true, user: FUE };
     const v = mount();
     await settle();
-    respond = () => Response.json({ enabled: true, can_delete: true, user: FUE.id, demo: false });
+    respond = () => Response.json({ can_delete: true, user: FUE.id, demo: false });
     const body = drawn.bodies.at(-1) as React.ReactNode;
     await deleteAccountPart.load();
     const host = dom.document.createElement('div');
@@ -233,7 +233,7 @@ describe('the account menu', () => {
     signedIn = { isLoaded: true, user: FUE };
     const v = mount();
     await settle();
-    respond = () => Response.json({ enabled: true, can_delete: true, user: FUE.id, demo: false });
+    respond = () => Response.json({ can_delete: true, user: FUE.id, demo: false });
     const body = drawn.bodies.at(-1) as React.ReactNode;
     const host = dom.document.createElement('div');
     dom.document.body.appendChild(host);

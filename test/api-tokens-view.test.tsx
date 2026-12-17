@@ -52,7 +52,7 @@ describe('API tokens, on screen', () => {
     expect(t).toContain('A token lets a program you choose read your data');
     expect(t).toContain('It can’t change anything');
     expect(t).toContain('keep it secret, and revoke any you no longer use');
-    expect(t).toContain('Signing out everywhere doesn’t revoke tokens.');
+    expect(t).toContain('Signing out, here or on every device from Manage account, doesn’t revoke tokens.');
     expect(view()).toContain('href="/developers"');
     expect(t).toContain(`Up to ${MAX_TOKENS} tokens, and ${REQUESTS_PER_MINUTE} requests a minute each.`);
     expect(t).toContain('No tokens yet.');

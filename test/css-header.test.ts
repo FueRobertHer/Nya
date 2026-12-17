@@ -1,10 +1,9 @@
-// The dashboard's header on a phone. Beside the brand, password mode's three
-// buttons (Refresh, Log out, Sign out everywhere) don't fit at 390 px, nor
-// its two at 320 px; a row of buttons that can neither shrink nor wrap then
-// pushes the page wider than the screen, and it scrolls sideways. The suite
-// cannot lay a page out, so this holds the rules that let the header fit (seen
-// in Chromium at 320 and 390 px, in both sign-in modes, when they were written)
-// and the markup they rely on.
+// The dashboard's header on a phone. Should its buttons (Hide amounts,
+// Refresh, the account menu) not fit beside the brand, a row of buttons that
+// can neither shrink nor wrap pushes the page wider than the screen, and it
+// scrolls sideways. The suite cannot lay a page out, so this holds the rules
+// that let the header fit (seen in Chromium at 320 and 390 px when they were
+// written) and the markup they rely on.
 
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';

@@ -1935,15 +1935,15 @@ button:is(:disabled, [aria-disabled="true"]):where(:not([class*="cl-"])) {
 .top-actions {
   display: flex;
   gap: 8px;
-  /* Password mode's three buttons don't fit beside the brand on a phone:
-     they wrap onto a second line, at the right, rather than push the page
-     wider than the screen. */
+  /* Should the header's buttons not fit beside the brand on a phone, they
+     wrap onto a second line, at the right, rather than push the page wider
+     than the screen. */
   flex-wrap: wrap;
   justify-content: flex-end;
 }
 
 /* Icon button: a 44px square, its 20px icon centered, bare. The header's
-   (hide amounts, refresh, the Settings gear), a card's ⋯, the month's arrows
+   (hide amounts and refresh), a card's ⋯, the month's arrows
    and Settings' and the Plan's back. Its icon and aria-label name it, so it
    needs no edge; the transparent one is drawn in forced colors. */
 .icon-btn {

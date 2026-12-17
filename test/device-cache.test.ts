@@ -7,7 +7,7 @@ describe('the on-device dashboard snapshot', () => {
   test('is kept per signed-in account, so a shared device never shows one person the other', () => {
     expect(cacheKeyFor('user_a')).not.toBe(cacheKeyFor('user_b'));
     expect(cacheKeyFor('user_a')).not.toBe(LOCAL_CACHE_KEY);
-    expect(cacheKeyFor(undefined)).toBe(LOCAL_CACHE_KEY); // the shared password's one user
+    expect(cacheKeyFor(undefined)).toBe(LOCAL_CACHE_KEY); // no viewer: the plain key, the old shared password's
   });
 });
 
@@ -75,7 +75,7 @@ describe('the dashboard reads them on that key', () => {
     expect(watcher.indexOf('onSignedOut: () => {')).toBeGreaterThan(-1);
     expect(onSignedOut).toContain('signedOut = true');
     const cleared = onSignedOut.indexOf('localStorage.removeItem(cacheKey)');
-    const sent = onSignedOut.indexOf("window.location.href = clerk ? '/sign-in' : '/login';");
+    const sent = onSignedOut.indexOf("window.location.href = '/sign-in';");
     expect(cleared).toBeGreaterThan(-1);
     expect(sent).toBeGreaterThan(cleared);
   });

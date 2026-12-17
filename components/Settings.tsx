@@ -1,9 +1,9 @@
 'use client';
 
 // The Settings screen (docs/design/information-architecture.md#settings),
-// opened from the account menu, or the gear in password mode. A list of
-// sections, each opening its own view with a back button. It took over what
-// the Accounts tab's Manage mode used to append below the accounts.
+// opened from the account menu. A list of sections, each opening its own view
+// with a back button. It took over what the Accounts tab's Manage mode used to
+// append below the accounts.
 //
 // An in-app view rather than a route, so every card keeps the dashboard's
 // loaded data: the dashboard builds each section's cards as they were and
@@ -26,7 +26,6 @@ export const SETTINGS_TITLES: Record<SettingsSectionId, string> = {
   connections: 'Connections',
   sharing: 'Sharing',
   data: 'Your data and privacy',
-  account: 'Account',
   admin: 'Admin',
 };
 
@@ -100,8 +99,8 @@ export function SettingsScreen({
     heading.current?.focus({ preventScroll: true });
   }, [view]);
 
-  // A section the dashboard doesn't offer here (Sharing without Clerk) shows
-  // the list instead.
+  // A section the dashboard doesn't offer here (Admin, for anyone but the
+  // admin) shows the list instead.
   const section = view === 'list' ? null : (sections.find((s) => s.id === view) ?? null);
   const go = (next: SettingsView) => {
     window.scrollTo(0, 0);

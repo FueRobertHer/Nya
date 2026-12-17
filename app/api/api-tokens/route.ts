@@ -27,16 +27,16 @@ import { flagOnCached, flagOnFresh, requestWho } from '@/lib/flag-read';
 //   DELETE  { id, unreadable? }   revokes one: { revoked: true }, or 404.
 //
 // Making a token needs a FRESH SIGN-IN (lib/fresh-sign-in.ts, as downloading
-// everything does): a token goes on reading the data after "Sign out
-// everywhere", so a stolen session cookie must not be able to make one. The
-// token keeps the Clerk account that made it, which must go on owning the
-// container and being allowed in for it to work. The limit (MAX_TOKENS) is
-// checked before the sign-in, so a person at it isn't asked to sign in for
-// nothing, and again as the token is saved. A DEMO account (Preview's shared
-// ones, lib/demo.ts) can't make one: everyone who tries the demo shares its
-// data, and a token would go on reading what later visitors type. A sandbox
-// for developers is a later step. Revoking needs only the session: it only
-// ever takes access away.
+// everything does): a token goes on reading the data after its maker signs
+// out, on one device or on every device, so a stolen session cookie must not
+// be able to make one. The token keeps the Clerk account that made it, which
+// must go on owning the container and being allowed in for it to work. The
+// limit (MAX_TOKENS) is checked before the sign-in, so a person at it isn't
+// asked to sign in for nothing, and again as the token is saved. A DEMO
+// account (Preview's shared ones, lib/demo.ts) can't make one: everyone who
+// tries the demo shares its data, and a token would go on reading what later
+// visitors type. A sandbox for developers is a later step. Revoking needs only
+// the session: it only ever takes access away.
 //
 // The owner is emailed that a token was made (lib/download-notice.ts), as for
 // a download of their data: one they didn't make means someone else has

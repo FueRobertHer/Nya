@@ -27,7 +27,7 @@ describe('DemoDataView', () => {
     const html = view(INFO);
     expect(html).toContain('<h2>Demo data</h2>');
     // Where a demo account reads about itself: Settings has no Account
-    // section with Clerk, so this says it can't be deleted too.
+    // section, so this says it can't be deleted too.
     expect(html).toContain('so it can’t be deleted or bring a download back.');
     expect(html).toContain('<option value="household" selected="">Two-income household</option>');
     expect(html).toContain('Two incomes and a child.');

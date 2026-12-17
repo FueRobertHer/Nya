@@ -44,7 +44,7 @@ export async function GET() {
       return null;
     });
     return NextResponse.json(
-      { enabled: true, connections: mine.connections, blocked: mine.blocked, accounts, goals: goals ?? [], ...(goals === null ? { goals_unreadable: true } : {}) },
+      { connections: mine.connections, blocked: mine.blocked, accounts, goals: goals ?? [], ...(goals === null ? { goals_unreadable: true } : {}) },
       { headers: { 'Cache-Control': 'no-store' } }
     );
   }, 'read');
