@@ -18,9 +18,11 @@ import { mockForFile } from './scoped-mock';
 /** How many requests went through useReverification. Reset it in a test. */
 export const reverified = { calls: 0 };
 
-// One wrapper per fetcher, as the real hook keeps one while its fetcher stays
-// the same: a new function on every call would re-run an effect that depends
-// on it.
+// One wrapper per fetcher, so a card that passes a stable fetcher gets a
+// stable function back. Clerk's real hook goes further: it returns one
+// function for the component's whole life and calls the latest fetcher, so a
+// card that passes an inline fetcher gets a new function on each render here
+// but not in a page. No card puts that function in an effect's dependencies.
 const wrapped = new WeakMap<(...args: never[]) => unknown, (...args: never[]) => unknown>();
 
 function passThrough<F extends (...args: never[]) => unknown>(fetcher: F): F {

@@ -518,6 +518,9 @@ describe('a fresh sign-in', () => {
   });
 
   test('none asked for: no password field, and the change is sent once, without a prompt or a password', async () => {
+    // Answered with the hint, so a change that went through Clerk's hook would
+    // prompt and be sent again: here it is sent once, and the hint is shown.
+    answer = () => new Response(JSON.stringify({ clerk_error: { type: 'forbidden', reason: 'reverification-error' } }), { status: 403 });
     const page = await mount();
     await page.open('A new feature');
     expect(page.sheet()!.findAll((e) => e.tagName === 'INPUT' && e.getAttribute('type') === 'password')).toHaveLength(0);
@@ -526,6 +529,7 @@ describe('a fresh sign-in', () => {
     expect(prompts).toBe(0);
     expect(puts).toHaveLength(1);
     expect(puts[0].body).toEqual({ key: 'new-feature', change: { op: 'choose', choice: 'everyone' } });
+    expect(page.sheetText()).toContain('Nya couldn’t confirm it’s you. Sign out and in again, then try again.');
     page.unmount();
   });
 });
