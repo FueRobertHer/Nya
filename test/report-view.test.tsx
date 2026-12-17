@@ -515,7 +515,7 @@ describe('the page around it', () => {
     expect(text(varied)).not.toContain('All months shown:');
   });
 
-  test('gated like the dashboard: signed out, the page sends to the login and the data is refused', async () => {
+  test('gated like the dashboard: signed out, the page sends to sign-in and the data is refused', async () => {
     const { proxy } = await import('@/proxy');
     // Signed out of Clerk, the app's sign-in, until the preload's next reset.
     clerk.signedIn = null;

@@ -367,7 +367,7 @@ Sort by what is stored, nearness to the ceiling, bank connections, connector con
 
 ## Moving the data into containers
 
-This is a **one-time** migration for an environment that predates containers. A new install skips it. Data was stored under `<prefix>:<name>` and is now read from `<prefix>:c:<id>:<name>`. `bun run move-data` copies it across: byte for byte, leaving the old keys exactly as they were. It only copies a fixed list of keys (never caches, sessions or the container's own keys) and never copies a copy. It records what it copied, so a later run can tell which side changed since:
+This is a **one-time** migration for an environment that predates containers. A new install skips it. Data was stored under `<prefix>:<name>` and is now read from `<prefix>:c:<id>:<name>`. `bun run move-data` copies it across: byte for byte, leaving the old keys exactly as they were. It only copies a fixed list of keys (never caches or the container's own keys) and never copies a copy. It records what it copied, so a later run can tell which side changed since:
 
 - only the old key: copied again. If it was deleted there, the container's copy is deleted too, but only with `--propagate-deletes`, and never more than five at once. More than that is refused and the keys are named: if they really should go (say an institution with several stored keys was disconnected), delete each one by hand in the Upstash console, `DEL <prefix>:c:<id>:<name>` and then `HDEL <prefix>:c:<id>:move:copied <name>`, and run again;
 - only the container key: kept (the new release wrote or deleted it);
