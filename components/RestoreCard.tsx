@@ -21,9 +21,8 @@
 // it. Undo empties the account again, offered while unfinished and for
 // UNDO_DAYS after, with the download offered first.
 //
-// THE FRESH SIGN-IN, as for a download: with Clerk, its useReverification
-// asks the person to confirm it is them when the server says so; with the
-// shared password, it is asked for here, and emptied once used.
+// THE FRESH SIGN-IN, as for a download: Clerk's useReverification asks the
+// person to confirm it is them when the server says so.
 //
 // WHAT CAN'T BE READ of a restore is said first (components/restore-state.ts
 // unreadableNotes), each with its way out: most are elsewhere (Earlier
@@ -98,29 +97,23 @@ const listedDay = (d: string) => formatDay(d, { sentence: true });
 
 type CardProps = { onChanged?: () => void; autoScan?: boolean; refreshKey?: string | null };
 
-/** `clerk`: whether sign-in is Clerk's (lib/auth-mode.ts). Clerk's hook only
- *  works inside its provider, which exists only then. `autoScan`: look at
- *  whether the account is empty as the card opens (an account with nothing
- *  in it yet, where a restore is likely); otherwise only when asked, since
- *  the look reads every key of the account and is counted. `onChanged`: run
- *  once a restore, an undo or an emptying changed the account.
- *  `refreshKey`: changes whenever the page's data is read again (its as-of
- *  time), and the card's state is read again with it, keeping the look. */
-export default function RestoreCard({ clerk, ...props }: CardProps & { clerk: boolean }) {
-  return clerk ? <WithClerk {...props} /> : <RestoreFlow ask={ask} needsPassword {...props} />;
-}
-
-function WithClerk(props: CardProps) {
+/** `autoScan`: look at whether the account is empty as the card opens (an
+ *  account with nothing in it yet, where a restore is likely); otherwise
+ *  only when asked, since the look reads every key of the account and is
+ *  counted. `onChanged`: run once a restore, an undo or an emptying changed
+ *  the account. `refreshKey`: changes whenever the page's data is read again
+ *  (its as-of time), and the card's state is read again with it, keeping
+ *  the look. */
+export default function RestoreCard(props: CardProps) {
   const verified = useReverification(ask);
-  return <RestoreFlow ask={verified} needsPassword={false} {...props} />;
+  return <RestoreFlow ask={verified} {...props} />;
 }
 
-function RestoreFlow({ ask: send, needsPassword, onChanged, autoScan = false, refreshKey = null }: CardProps & { ask: typeof ask; needsPassword: boolean }) {
+function RestoreFlow({ ask: send, onChanged, autoScan = false, refreshKey = null }: CardProps & { ask: typeof ask }) {
   const [state, setState] = useState<RestoreState | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [phase, setPhase] = useState<Phase>({ kind: 'idle' });
   const [error, setError] = useState<string | null>(null);
-  const [password, setPassword] = useState('');
   const [passphrase, setPassphrase] = useState('');
   const [withoutOk, setWithoutOk] = useState(false);
   const [confirmUndo, setConfirmUndo] = useState(false);
@@ -161,11 +154,10 @@ function RestoreFlow({ ask: send, needsPassword, onChanged, autoScan = false, re
   const record = state?.record ?? null;
   const unfinished = !!record && record.status !== 'finished';
 
-  /** Asks with the password when the shared one signs in; null for a
-   *  cancelled Clerk window. */
+  /** The answer, or null for a cancelled Clerk window. */
   const asked = async (method: string, path: string, body: Record<string, unknown>): Promise<Answer | null> => {
     try {
-      return await send(method, path, needsPassword ? { ...body, password } : body);
+      return await send(method, path, body);
     } catch (err) {
       if (isReverificationCancelledError(err)) return null;
       return { ok: false, status: null, error: 'That didn’t work. Try again.', body: null };
@@ -266,7 +258,6 @@ function RestoreFlow({ ask: send, needsPassword, onChanged, autoScan = false, re
     setError(null);
     setPhase({ kind: 'starting', loaded, plan });
     const answer = await asked('POST', '/api/user-restore', startBody(loaded.preview, plan, loaded.source, newUserRestoreId()));
-    setPassword('');
     if (!answer) return setPhase({ kind: 'preview', loaded, plan });
     if (isHint(answer)) {
       setPhase({ kind: 'preview', loaded, plan });
@@ -288,7 +279,6 @@ function RestoreFlow({ ask: send, needsPassword, onChanged, autoScan = false, re
     setError(null);
     setPhase({ kind: 'working', what: 'Undoing the restore. This takes a minute or two.' });
     const answer = await asked('DELETE', '/api/user-restore', { restore_id: record.id, confirm: true });
-    setPassword('');
     setConfirmUndo(false);
     setPhase({ kind: 'idle' });
     if (answer && !isHint(answer) && !answer.ok) setError(answer.error);
@@ -300,7 +290,6 @@ function RestoreFlow({ ask: send, needsPassword, onChanged, autoScan = false, re
     setError(null);
     setPhase({ kind: 'working', what: 'Emptying this account.' });
     const answer = await asked('POST', '/api/user-restore', { action: 'empty', confirm: emptyWords.trim().toLowerCase() });
-    setPassword('');
     setEmptyWords('');
     setPhase({ kind: 'idle' });
     if (answer && !isHint(answer) && !answer.ok) setError(answer.error);
@@ -370,12 +359,6 @@ function RestoreFlow({ ask: send, needsPassword, onChanged, autoScan = false, re
 
   const scan = state.scan;
   const banks = waitingBanks(state.waiting);
-  const passwordField = needsPassword && (
-    <label className="field">
-      Your app password, to confirm it’s you
-      <input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} disabled={busy} />
-    </label>
-  );
 
   return (
     <div className="card download-card restore-card">
@@ -402,7 +385,7 @@ function RestoreFlow({ ask: send, needsPassword, onChanged, autoScan = false, re
             onRemove={(r) => void removeDamaged(r)}
             download={
               downloadAt === 'forget' ? (
-                <DownloadMyData clerk={!needsPassword} embedded />
+                <DownloadMyData embedded />
               ) : (
                 <button className="secondary" onClick={() => setDownloadAt('forget')}>
                   Download my data first
@@ -515,12 +498,10 @@ function RestoreFlow({ ask: send, needsPassword, onChanged, autoScan = false, re
               tokens={tokensLine(state.tokens)}
               withoutOk={withoutOk}
               onWithoutOk={setWithoutOk}
-              passwordField={passwordField}
               busy={phase.kind === 'starting'}
-              blocked={(needsPassword && !password) || !withoutOk}
+              blocked={!withoutOk}
               onCancel={() => setPhase({ kind: 'idle' })}
               onRestore={() => void start(phase.loaded, phase.plan)}
-              clerk={!needsPassword}
             />
           )}
 
@@ -576,7 +557,7 @@ function RestoreFlow({ ask: send, needsPassword, onChanged, autoScan = false, re
               </p>
               {/* The download first, here, whichever screen this card is on. */}
               {downloadAt === 'undo' ? (
-                <DownloadMyData clerk={!needsPassword} embedded />
+                <DownloadMyData embedded />
               ) : (
                 <button className="secondary" onClick={() => setDownloadAt('undo')}>
                   Download my data first
@@ -585,9 +566,8 @@ function RestoreFlow({ ask: send, needsPassword, onChanged, autoScan = false, re
               <label className="plan-check">
                 <input type="checkbox" checked={confirmUndo} onChange={(e) => setConfirmUndo(e.target.checked)} /> Empty this account again
               </label>
-              {confirmUndo && passwordField}
-              {!needsPassword && confirmUndo && <p className="panel-note">If you haven’t signed in within the last few minutes, you’ll be asked to confirm it’s you first.</p>}
-              <button className="danger" disabled={!confirmUndo || (needsPassword && !password)} onClick={() => void undo()}>
+              {confirmUndo && <p className="panel-note">If you haven’t signed in within the last few minutes, you’ll be asked to confirm it’s you first.</p>}
+              <button className="danger" disabled={!confirmUndo} onClick={() => void undo()}>
                 Undo the restore
               </button>
             </div>
@@ -610,8 +590,7 @@ function RestoreFlow({ ask: send, needsPassword, onChanged, autoScan = false, re
                 Type “{EMPTY_WORDS}”
                 <input value={emptyWords} onChange={(e) => setEmptyWords(e.target.value)} autoComplete="off" />
               </label>
-              {emptyWords.trim().toLowerCase() === EMPTY_WORDS && passwordField}
-              <button className="danger" disabled={emptyWords.trim().toLowerCase() !== EMPTY_WORDS || (needsPassword && !password)} onClick={() => void empty()}>
+              <button className="danger" disabled={emptyWords.trim().toLowerCase() !== EMPTY_WORDS} onClick={() => void empty()}>
                 Empty this account
               </button>
             </div>
@@ -687,12 +666,10 @@ export function PreviewView({
   tokens = null,
   withoutOk,
   onWithoutOk,
-  passwordField,
   busy,
   blocked,
   onCancel,
   onRestore,
-  clerk,
 }: {
   loaded: Loaded;
   sharing?: readonly string[];
@@ -700,12 +677,10 @@ export function PreviewView({
   tokens?: string | null;
   withoutOk: boolean;
   onWithoutOk: (ok: boolean) => void;
-  passwordField: ReactNode;
   busy: boolean;
   blocked: boolean;
   onCancel: () => void;
   onRestore: () => void;
-  clerk: boolean;
 }) {
   const p = loaded.preview;
   const brought = broughtLines(p.brought, p.history);
@@ -798,8 +773,7 @@ export function PreviewView({
           </label>
         </>
       )}
-      {passwordField}
-      {clerk && <p className="panel-note">If you haven’t signed in within the last few minutes, you’ll be asked to confirm it’s you first.</p>}
+      <p className="panel-note">If you haven’t signed in within the last few minutes, you’ll be asked to confirm it’s you first.</p>
       <div className="card-actions">
         <button className="secondary" onClick={onCancel} disabled={busy}>
           Cancel

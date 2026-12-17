@@ -115,7 +115,7 @@ async function mount(over: Partial<Props> = {}) {
   const host = dom.document.createElement('div');
   dom.document.body.appendChild(host);
   const root = createRoot(host as unknown as HTMLElement);
-  const props: Props = { rows: ROWS, place: 'admin', demos: true, environment: 'Preview', freshSignIn: false, clerk: true, accounts: ACCOUNTS, changes: {}, ...over };
+  const props: Props = { rows: ROWS, place: 'admin', demos: true, environment: 'Preview', freshSignIn: false, accounts: ACCOUNTS, changes: {}, ...over };
   await act(async () => {
     root.render(<FeatureSwitchesCard {...props} />);
     await settle();
@@ -438,13 +438,6 @@ describe('who may sign in', () => {
     expect(page.sheetText()).toContain('Critical: Type an email address, or a Clerk user id');
     page.unmount();
   });
-
-  test('without Clerk the list isn’t used, and it says so', async () => {
-    const page = await mount({ clerk: false });
-    await page.open('Who may sign in');
-    expect(page.sheetText()).toContain('Without Clerk, signing in is the app password, so this list isn’t used.');
-    page.unmount();
-  });
 });
 
 describe('a fresh sign-in', () => {
@@ -481,32 +474,30 @@ describe('a fresh sign-in', () => {
     page.unmount();
   });
 
-  test('with the app password: one field at the top, sent with every change, a choice or an account', async () => {
-    const page = await mount({ freshSignIn: true, clerk: false, environment: 'Production' });
+  test('every change, a choice or an account, is confirmed first, then sent again as it was', async () => {
+    // Each request is answered with the hint the first time, and with its row once confirmed.
+    const hinted = new Set<string>();
+    answer = (_url, b) => {
+      const sent = JSON.stringify(b);
+      if (hinted.has(sent)) return rowAnswer(b.key);
+      hinted.add(sent);
+      return new Response(JSON.stringify({ clerk_error: { type: 'forbidden', reason: 'reverification-error' } }), { status: 403 });
+    };
+    const page = await mount({ freshSignIn: true, environment: 'Production' });
     await page.open('Lunch Flow');
-    expect(page.sheetText()).toContain('Your app password, to confirm it’s you');
     await page.choose('Everyone');
-    expect(page.button('Save')!.disabled).toBe(true); // no password yet
-    await page.fill('Your app password', 'hunter2');
     await page.press('Save');
-    expect(puts.at(-1)!.body).toEqual({ key: 'lunchflow', change: { op: 'choose', choice: 'everyone' }, password: 'hunter2' });
+    const chose = { url: '/api/admin/flags', body: { key: 'lunchflow', change: { op: 'choose', choice: 'everyone' } } };
+    expect(prompts).toBe(1);
+    expect(puts).toEqual([chose, chose]);
     await act(async () => {
       click(page.sheet()!.findAll((e) => e.tagName === 'BUTTON' && words(e) === 'Remove')[0]);
       await settle();
     });
-    expect(puts.at(-1)!.body).toEqual({ key: 'lunchflow', change: { op: 'remove-account', container: C1 }, password: 'hunter2' });
-    page.unmount();
-  });
-
-  test('the confirm of a removal says the password comes first, while it is empty', async () => {
-    const page = await mount({ freshSignIn: true, clerk: false, environment: 'Production' });
-    await page.open('Who may sign in');
-    await act(async () => {
-      click(page.sheet()!.findAll((e) => e.tagName === 'BUTTON' && words(e) === 'Remove')[0]);
-      await settle();
-    });
-    expect(page.button('Remove')!.disabled).toBe(true);
-    expect(page.sheetText()).toContain('Type your app password on the switch’s sheet first.');
+    await act(settle);
+    const removed = { url: '/api/admin/flags', body: { key: 'lunchflow', change: { op: 'remove-account', container: C1 } } };
+    expect(prompts).toBe(2);
+    expect(puts).toEqual([chose, chose, removed, removed]);
     page.unmount();
   });
 
@@ -526,20 +517,26 @@ describe('a fresh sign-in', () => {
     page.unmount();
   });
 
-  test('none asked for: no field, and no password sent', async () => {
-    const page = await mount({ clerk: false });
+  test('none asked for: no password field, and the change is sent once, without a prompt or a password', async () => {
+    // Answered with the hint, so a change that went through Clerk's hook would
+    // prompt and be sent again: here it is sent once, and the hint is shown.
+    answer = () => new Response(JSON.stringify({ clerk_error: { type: 'forbidden', reason: 'reverification-error' } }), { status: 403 });
+    const page = await mount();
     await page.open('A new feature');
-    expect(page.sheetText()).not.toContain('app password');
+    expect(page.sheet()!.findAll((e) => e.tagName === 'INPUT' && e.getAttribute('type') === 'password')).toHaveLength(0);
     await page.choose('Everyone');
     await page.press('Save');
+    expect(prompts).toBe(0);
+    expect(puts).toHaveLength(1);
     expect(puts[0].body).toEqual({ key: 'new-feature', change: { op: 'choose', choice: 'everyone' } });
+    expect(page.sheetText()).toContain('Nya couldn’t confirm it’s you. Sign out and in again, then try again.');
     page.unmount();
   });
 });
 
 describe('/dev/flags', () => {
   test('choices alone, to the dev route; accounts and people counted, set on the admin page', async () => {
-    const page = await mount({ rows: DEV_ROWS, place: 'dev', accounts: [], environment: 'local development', clerk: false });
+    const page = await mount({ rows: DEV_ROWS, place: 'dev', accounts: [], environment: 'local development' });
     await page.open('Lunch Flow');
     expect(page.radioNames()).toEqual(['Off', 'The admin', 'The admin and the demo accounts', 'Everyone']);
     expect(page.radios()[0]).toBe('Off What turning lunchflow off does.');

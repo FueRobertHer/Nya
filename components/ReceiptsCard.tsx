@@ -20,7 +20,7 @@
 //
 // THE ZIP FILES (app/api/attachments/download). About 50 MB each, decrypted,
 // each behind a fresh sign-in as every download of your data is (Clerk's
-// useReverification, or the app password typed here), and counted as one
+// useReverification), and counted as one
 // download for the set: the first's answer carries a token the others send.
 // Each is checked whole against the size the server announced before it is
 // saved (components/DownloadMyData.tsx). A passphrase protects them all, kept
@@ -119,14 +119,14 @@ function notesOf(header: string | null): string[] {
 
 /** One volume, read to its end and checked against the size announced. A
  *  hint is handed back as it came, for Clerk's hook. */
-async function requestVolume(r: VolumeRequest, password: string | null, setPhase: (p: ZipPhase) => void): Promise<VolumeOutcome> {
+async function requestVolume(r: VolumeRequest, setPhase: (p: ZipPhase) => void): Promise<VolumeOutcome> {
   setPhase({ kind: 'preparing', volume: r.volume });
   let res: Response;
   try {
     res = await fetch('/api/attachments/download', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ volume: r.volume, plan: r.plan, ...(r.set ? { set: r.set } : {}), ...(r.passphrase ? { passphrase: r.passphrase } : {}), ...(password === null ? {} : { password }) }),
+      body: JSON.stringify({ volume: r.volume, plan: r.plan, ...(r.set ? { set: r.set } : {}), ...(r.passphrase ? { passphrase: r.passphrase } : {}) }),
     });
   } catch {
     return { ok: false, error: 'Nya could not be reached. Check your connection and try again.' };
@@ -170,14 +170,8 @@ async function requestVolume(r: VolumeRequest, password: string | null, setPhase
   };
 }
 
-type ZipProps = { send: (r: VolumeRequest, password: string | null, setPhase: (p: ZipPhase) => void) => Promise<VolumeOutcome>; needsPassword: boolean; onSaved: () => void };
-
-function ZipWithClerk({ onSaved }: { onSaved: () => void }) {
-  const verified = useReverification((r: VolumeRequest, setPhase: (p: ZipPhase) => void) => requestVolume(r, null, setPhase));
-  return <ZipDownload needsPassword={false} send={(r, _password, setPhase) => verified(r, setPhase)} onSaved={onSaved} />;
-}
-
-function ZipDownload({ send, needsPassword, onSaved }: ZipProps) {
+function ZipDownload({ onSaved }: { onSaved: () => void }) {
+  const send = useReverification((r: VolumeRequest, setPhase: (p: ZipPhase) => void) => requestVolume(r, setPhase));
   const [plan, setPlan] = useState<Plan | null>(null);
   const [planError, setPlanError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -187,7 +181,6 @@ function ZipDownload({ send, needsPassword, onSaved }: ZipProps) {
   const [notes, setNotes] = useState<string[]>([]);
   // Files added after the download was made ready: in no volume of it.
   const [added, setAdded] = useState(0);
-  const [password, setPassword] = useState('');
   const [protect, setProtect] = useState(false);
   const [passphrase, setPassphrase] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -215,12 +208,12 @@ function ZipDownload({ send, needsPassword, onSaved }: ZipProps) {
   };
 
   const busy = phase.kind === 'confirming' || phase.kind === 'preparing' || phase.kind === 'receiving';
-  const blocked = (needsPassword && !password) || (protect && passphraseHint(passphrase, confirm) !== null);
+  const blocked = protect && passphraseHint(passphrase, confirm) !== null;
 
   const download = async (v: VolumeSummary) => {
     if (!plan) return;
     try {
-      const out = await send({ volume: v.volume, volumes: plan.volumes.length, plan: plan.plan, set, passphrase: protect ? passphrase : null }, needsPassword ? password : null, setPhase);
+      const out = await send({ volume: v.volume, volumes: plan.volumes.length, plan: plan.plan, set, passphrase: protect ? passphrase : null }, setPhase);
       if (isHint(out)) return setPhase({ kind: 'error', message: 'Nya couldn’t confirm it’s you. Sign out and in again, then try again.' });
       if (!out.ok) {
         // Made ready too long ago: it is made ready again, from the start.
@@ -238,9 +231,8 @@ function ZipDownload({ send, needsPassword, onSaved }: ZipProps) {
       setSaved(next);
       setPhase({ kind: 'idle' });
       onSaved();
-      // Every volume saved: the passphrase and the password leave the page.
+      // Every volume saved: the passphrase leaves the page.
       if (next.length === plan.volumes.length) {
-        setPassword('');
         setPassphrase('');
         setConfirm('');
       }
@@ -265,14 +257,7 @@ function ZipDownload({ send, needsPassword, onSaved }: ZipProps) {
       ) : (
         <>
           <PassphraseFields on={protect} onToggle={setProtect} passphrase={passphrase} onPassphrase={setPassphrase} confirm={confirm} onConfirm={setConfirm} disabled={busy} />
-          {needsPassword ? (
-            <label className="field">
-              Your app password, to confirm it’s you
-              <input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} disabled={busy} />
-            </label>
-          ) : (
-            <p className="panel-note">If you haven’t signed in within the last few minutes, you’ll be asked to confirm it’s you first, and again for a later file if it takes long.</p>
-          )}
+          <p className="panel-note">If you haven’t signed in within the last few minutes, you’ll be asked to confirm it’s you first, and again for a later file if it takes long.</p>
           <ul className="receipts-volumes">
             {plan.volumes.map((v) => (
               <li key={v.volume}>
@@ -342,12 +327,10 @@ function ZipDownload({ send, needsPassword, onSaved }: ZipProps) {
  *  screen meanwhile (Dashboard's dataGen: a demo reset deletes them, a restore
  *  moves their links). */
 export default function ReceiptsCard({
-  clerk,
   rows,
   onChanged,
   refreshKey = 0,
 }: {
-  clerk: boolean;
   rows: readonly PickRow[] | null;
   onChanged: () => void;
   refreshKey?: number;
@@ -513,7 +496,7 @@ export default function ReceiptsCard({
         </button>
       )}
 
-      {files.length > 0 && (clerk ? <ZipWithClerk onSaved={() => void load()} /> : <ZipDownload needsPassword send={requestVolume} onSaved={() => void load()} />)}
+      {files.length > 0 && <ZipDownload onSaved={() => void load()} />}
 
       <AttachmentViewer
         files={shownFiles}

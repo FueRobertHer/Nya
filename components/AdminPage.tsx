@@ -217,7 +217,6 @@ export default function AdminPage({ data }: { data: AdminPageData }) {
             demos={data.demos?.some((d) => d.set) ?? false}
             environment={data.environment}
             freshSignIn={data.freshSignIn}
-            clerk
             accounts={data.accounts ?? []}
             changes={latest}
           />

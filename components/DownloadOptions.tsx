@@ -57,10 +57,9 @@ export const accountLabel = (a: DownloadAccount) => `${a.institution_name} · ${
 /**
  * For a passphrase field: nothing offers to save it as this site's password,
  * or fills that password in, since it is the file's and not the app's.
- * "new-password" would invite a browser to make one up and save it, and
- * beside the shared password's field the card looks like a form that changes
- * the app's own. "off" for browsers; the rest are the marks password managers
- * look for (1Password, LastPass, Bitwarden, Dashlane).
+ * "new-password" would invite a browser to make one up and save it. "off" for
+ * browsers; the rest are the marks password managers look for (1Password,
+ * LastPass, Bitwarden, Dashlane).
  */
 export const NOT_A_SIGN_IN = {
   autoComplete: 'off',

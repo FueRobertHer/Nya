@@ -1965,7 +1965,7 @@ export default function Dashboard({
           <CurrencyCard currencies={accountCurrencies} manual={manualCurrencies} focus={currencyFocus} onFocused={clearCurrencyFocus} onChanged={currencyChanged} />
           {/* The weekly summary email, off until turned on, with what
               this week's would say (components/WeeklySummaryCard.tsx). */}
-          <WeeklySummaryCard clerk={clerk} />
+          <WeeklySummaryCard />
         </>
       ),
     },
@@ -2115,7 +2115,6 @@ export default function Dashboard({
               and those that ended, which the live list no longer holds,
               labelled with their end. */}
           <DownloadMyData
-            clerk={clerk}
             accounts={downloadAccounts(
               institutions.flatMap((i) =>
                 i.accounts.map((a) => ({ account_id: a.account_id, name: a.name, institution_name: i.institution_name, type: a.type, mask: a.mask }))
@@ -2129,7 +2128,7 @@ export default function Dashboard({
               below sit beside it: a reset deletes the files, a restore moves
               their links. Not keyed: it draws nothing until its list is
               read, and the card in use would move. */}
-          {filesMode?.connected && <ReceiptsCard clerk={clerk} rows={txns} onChanged={txnEdits.refresh} refreshKey={dataGen} />}
+          {filesMode?.connected && <ReceiptsCard rows={txns} onChanged={txnEdits.refresh} refreshKey={dataGen} />}
           {/* What Nya keeps about you, kind by kind (app/your-data),
               beside the download. */}
           <InventoryEntry />
@@ -2141,11 +2140,11 @@ export default function Dashboard({
               (components/RestoreCard.tsx). The restore banner moves focus
               here. */}
           <div id="bring-back" tabIndex={-1}>
-            <RestoreCard clerk={clerk} onChanged={restoreChanged} refreshKey={asOf} />
+            <RestoreCard onChanged={restoreChanged} refreshKey={asOf} />
           </div>
           {/* API tokens for the read-only API and the MCP server
               (components/ApiTokens.tsx). */}
-          <ApiTokens clerk={clerk} changesKey={dataGen} />
+          <ApiTokens changesKey={dataGen} />
         </>
       ),
     },
@@ -2471,7 +2470,7 @@ export default function Dashboard({
               {/* Bringing back a download goes only into an empty account, so
                   it is offered here first (components/RestoreCard.tsx). */}
               <div id="bring-back">
-                <RestoreCard clerk={clerk} onChanged={restoreChanged} autoScan refreshKey={asOf} />
+                <RestoreCard onChanged={restoreChanged} autoScan refreshKey={asOf} />
               </div>
               {/* A SimpleFIN connection whose accounts aren't chosen yet. */}
               <ConnectorCards data={connectors.data} error={connectors.error} onAsk={setConnectorAsk} onChanged={() => connectorChanged(false)} />

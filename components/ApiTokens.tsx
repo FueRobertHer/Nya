@@ -13,9 +13,8 @@
 // ApiChanges.tsx).
 //
 // MAKING ONE needs a fresh sign-in, as downloading everything does
-// (lib/fresh-sign-in.ts): with Clerk, its useReverification asks the person to
-// confirm it is them when the server says so, then sends the request again;
-// with the shared password, the password is asked for here. The token is shown
+// (lib/fresh-sign-in.ts): Clerk's useReverification asks the person to confirm
+// it is them when the server says so, then sends the request again. The token is shown
 // once, with a copy button, and with a configuration for an MCP client that
 // already holds it; Nya keeps only a hash of it, so closing it loses it for
 // good. Nothing here stores it: not the page's storage, not a log.
@@ -106,14 +105,14 @@ async function copy(text: string, field: HTMLInputElement | HTMLTextAreaElement 
   return false;
 }
 
-async function requestToken(label: string, password: string | null, access: Access = 'read'): Promise<Outcome> {
+async function requestToken(label: string, access: Access = 'read'): Promise<Outcome> {
   let res: Response;
   try {
     res = await fetch('/api/api-tokens', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       // A read token is asked for exactly as before tokens could write.
-      body: JSON.stringify({ label, ...(password === null ? {} : { password }), ...(access === 'read' ? {} : { access }) }),
+      body: JSON.stringify({ label, ...(access === 'read' ? {} : { access }) }),
     });
   } catch {
     return { ok: false, error: 'Nya could not be reached. Check your connection and try again.' };
@@ -127,12 +126,11 @@ async function requestToken(label: string, password: string | null, access: Acce
   return { ok: true, made: { token: data.token, info: data.info } };
 }
 
-/** The list, making and revoking, for both kinds of sign-in. */
+/** The list, making and revoking. */
 function useTokens() {
   const [list, setList] = useState<TokenList>({ kind: 'loading' });
   const [label, setLabel] = useState('');
   const [access, setAccess] = useState<Access>('read');
-  const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [made, setMade] = useState<Made | null>(null);
@@ -165,7 +163,6 @@ function useTokens() {
         setMade(outcome.made);
         setLabel('');
         setAccess('read');
-        setPassword('');
         await load();
       }
     } catch (err) {
@@ -194,7 +191,7 @@ function useTokens() {
     }
   };
 
-  return { list, label, setLabel, access, setAccess, password, setPassword, busy, error, made, setMade, create, revoke };
+  return { list, label, setLabel, access, setAccess, busy, error, made, setMade, create, revoke };
 }
 
 /** The tokens, and the changes they made below them. The changes start over
@@ -209,22 +206,11 @@ function WithChanges({ t, view, changesKey }: { t: ReturnType<typeof useTokens>;
   );
 }
 
-function WithClerk({ changesKey }: { changesKey: number }) {
+/** `changesKey`: see WithChanges (Dashboard's dataGen). */
+export default function ApiTokens({ changesKey = 0 }: { changesKey?: number }) {
   const t = useTokens();
-  const verified = useReverification((label: string, access: Access) => requestToken(label, null, access));
-  return <WithChanges t={t} changesKey={changesKey} view={<ApiTokensView {...t} needsPassword={false} onCreate={() => t.create(() => verified(t.label, t.access))} />} />;
-}
-
-function WithPassword({ changesKey }: { changesKey: number }) {
-  const t = useTokens();
-  return <WithChanges t={t} changesKey={changesKey} view={<ApiTokensView {...t} needsPassword onCreate={() => t.create(() => requestToken(t.label, t.password, t.access))} />} />;
-}
-
-/** `clerk`: whether sign-in is Clerk's (lib/auth-mode.ts). Clerk's hook only
- *  works inside its provider, which exists only then. `changesKey`: see
- *  WithChanges (Dashboard's dataGen). */
-export default function ApiTokens({ clerk, changesKey = 0 }: { clerk: boolean; changesKey?: number }) {
-  return clerk ? <WithClerk changesKey={changesKey} /> : <WithPassword changesKey={changesKey} />;
+  const verified = useReverification((label: string, access: Access) => requestToken(label, access));
+  return <WithChanges t={t} changesKey={changesKey} view={<ApiTokensView {...t} onCreate={() => t.create(() => verified(t.label, t.access))} />} />;
 }
 
 /** The token being revoked, while the person is asked to confirm. */
@@ -236,9 +222,6 @@ export function ApiTokensView({
   setLabel,
   access = 'read',
   setAccess = () => {},
-  password,
-  setPassword,
-  needsPassword,
   busy,
   error,
   made,
@@ -252,9 +235,6 @@ export function ApiTokensView({
   setLabel: (s: string) => void;
   access?: Access;
   setAccess?: (a: Access) => void;
-  password: string;
-  setPassword: (s: string) => void;
-  needsPassword: boolean;
   busy: boolean;
   error: string | null;
   made: Made | null;
@@ -274,7 +254,7 @@ export function ApiTokensView({
   const held = list.kind === 'ready' ? list.tokens.length + list.unreadable.length + list.unrecognised.length : 0;
   const atLimit = list.kind === 'ready' && held >= list.limit;
   const writes = list.kind === 'ready' && list.writes === true;
-  const canCreate = list.kind === 'ready' && !atLimit && !busy && label.trim().length > 0 && (!needsPassword || password.length > 0);
+  const canCreate = list.kind === 'ready' && !atLimit && !busy && label.trim().length > 0;
 
   const copied2s = (which: 'token' | 'config') => {
     setCopied(which);
@@ -291,9 +271,7 @@ export function ApiTokensView({
     else setRevoking(null);
   };
 
-  const signingOut = needsPassword
-    ? 'Signing out everywhere, or changing the app password, doesn’t revoke tokens. Turning on sign-in accounts does: make new ones once you sign in.'
-    : 'Signing out everywhere doesn’t revoke tokens.';
+  const signingOut = 'Signing out everywhere doesn’t revoke tokens.';
 
   return (
     <div className="card stack">
@@ -441,23 +419,7 @@ export function ApiTokensView({
                     </div>
                   </>
                 )}
-                {needsPassword ? (
-                  <label className="field">
-                    Your app password, to confirm it’s you
-                    <input
-                      type="password"
-                      autoComplete="current-password"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' && canCreate) onCreate();
-                      }}
-                      disabled={busy}
-                    />
-                  </label>
-                ) : (
-                  <p className="helper">If you haven’t signed in within the last few minutes, you’ll be asked to confirm it’s you first.</p>
-                )}
+                <p className="helper">If you haven’t signed in within the last few minutes, you’ll be asked to confirm it’s you first.</p>
                 <div className="btn-row">
                   <button type="button" className="btn" onClick={onCreate} disabled={!canCreate}>
                     {busy ? 'Making…' : 'Make a token'}

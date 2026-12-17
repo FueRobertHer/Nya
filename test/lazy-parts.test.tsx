@@ -2,6 +2,7 @@ import { afterAll, describe, expect, jest, test } from 'bun:test';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { installDom, trackRoots, click, FakeElement, type FakeNode, fakeClock } from './mini-dom';
+import { mockClerkClient } from './clerk-client-mock';
 
 // The parts of the dashboard whose code is loaded when first needed, not with
 // Home (components/lazy-part.tsx): Home's own code never reaches them by a
@@ -11,6 +12,11 @@ import { installDom, trackRoots, click, FakeElement, type FakeNode, fakeClock } 
 
 const dom = installDom();
 afterAll(() => dom.uninstall());
+
+// The real settings cards draw here once their part has loaded (in one
+// process, an earlier file may have loaded it), and a card that asks for a
+// fresh sign-in calls Clerk's useReverification as it draws.
+await mockClerkClient();
 
 const React = await import('react');
 const { act, useState } = React;
@@ -263,13 +269,13 @@ describe('the Budgets tab and Settings cards before their code is in', () => {
   });
 
   test('a Settings card draws a card of rows still to come', () => {
-    const html = renderToStaticMarkup(<ApiTokens clerk={false} />);
+    const html = renderToStaticMarkup(<ApiTokens />);
     expect(html).toContain('aria-busy="true"');
     expect(html).toContain('class="card stack"');
   });
 
   test('a card that often draws nothing draws nothing until its code is in, unless an empty fallback is given', () => {
-    expect(renderToStaticMarkup(<RestoreCard clerk={false} />)).toBe('');
+    expect(renderToStaticMarkup(<RestoreCard />)).toBe('');
     type Cards = typeof import('@/components/settings-cards');
     const c = controlled<Cards>();
     const Links = settingsCard('AccountLinks', { quiet: true }, c.part);
@@ -286,7 +292,7 @@ describe('the Budgets tab and Settings cards before their code is in', () => {
     const Demo = settingsCard('DemoDataCard', { rare: true }, c.part);
     const m = mount(
       <div>
-        <Restore clerk={false} />
+        <Restore />
         <Demo onChanged={noop} />
       </div>
     );
