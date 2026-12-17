@@ -85,7 +85,8 @@ describe('the page', () => {
     expect(p).toContain('The token is good, but your data can’t be reached just now');
     expect(p).toContain('Try again later, and keep the token.');
     expect(p).toContain('Backups leave tokens out, so if a backup is ever restored, every token stops: make new ones.');
-    expect(p).toContain('Signing out everywhere doesn’t revoke tokens.');
+    expect(p).toContain('Signing out, on one device or on every device from Manage account, doesn’t revoke tokens.');
+    expect(p).toContain('Open Settings from your account menu (your picture or initial, at the top right), then Your data and privacy, then API tokens.');
     expect(p).toContain('The demo accounts can’t make tokens');
     expect(p).toContain('A sandbox to try the API against');
     expect(p).toContain('a transaction’s is the date it carries, the bank’s posting date or the day picked for one entered by hand');
@@ -208,8 +209,8 @@ describe('the reference, held to the API’s real answers', () => {
     delete process.env.CONTAINER_ID;
     await registerTestContainer(fake);
     await seedPerson(fake);
-    // Made by the signed-in account, which owns the container: with Clerk, a
-    // token made without one serves nobody (lib/api-tokens.ts).
+    // Made by the signed-in account, which owns the container: a token made
+    // without one serves nobody (lib/api-tokens.ts).
     token = (await createToken(ctx, 'Docs', new Date(), TEST_USER)).token;
   });
   afterEach(() => setSystemTime());

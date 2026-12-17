@@ -585,7 +585,6 @@ describe('a goal’s outlook, in words, never with the rate behind it', () => {
 describe('in the drawer', () => {
   const pat = { id: 'c1', label: 'Pat', introduced_as: null, since: '2026-09-28', sharing: { a: 'balance' }, views: {}, expires_at: null };
   const data = {
-    enabled: true,
     connections: [pat],
     accounts: [
       { id: 'a', label: 'Chase Checking ••1111', institution: 'Chase', name: 'Checking ••1111' },

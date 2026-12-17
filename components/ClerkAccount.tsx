@@ -1,12 +1,10 @@
 'use client';
 
-// The account menu when Clerk is on (lib/auth-mode.ts). For a real account,
-// Clerk's own button, with Settings and Sharing added to its menu and a
-// "Data & privacy" page (deleting the account, components/ProfileWindow.tsx)
-// added to its account window. It is the account's one home with Clerk:
-// Settings has no Account section then. Clerk's menu is the one place to sign
-// out, and its account window lists this account's sessions, which replaces
-// "sign out everywhere".
+// The account menu. For a real account, Clerk's own button, with Settings and
+// Sharing added to its menu and a "Data & privacy" page (deleting the account,
+// components/ProfileWindow.tsx) added to its account window. It is the
+// account's one home: Settings has no Account section. Clerk's menu is the one
+// place to sign out, and its account window lists this account's sessions.
 //
 // A shared demo account (lib/demo.ts) never gets Clerk's button: its menu
 // shows the account's email, and its account window shows the sign-in

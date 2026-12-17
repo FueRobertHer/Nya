@@ -26,9 +26,7 @@
 // Beside the accounts, the other kinds of share (#45 step 3): a person's sheet's
 // choices for them, and what they could work out from all of it together,
 // are components/ShareKinds.tsx; how a card draws them, components/SharedViews.tsx.
-// Only with Clerk on; with the shared password there's nobody to connect
-// with, and both parts render nothing. End dates and the records' days are in
-// components/SharingDates.tsx.
+// End dates and the records' days are in components/SharingDates.tsx.
 //
 // Class names avoid "share": ad blockers' social-share filters hide such
 // elements (Fanboy's list has ##.share-row).
@@ -90,7 +88,6 @@ export type Connection = {
   expires_at: string | null;
 };
 export type SharingPayload = {
-  enabled: boolean;
   connections?: Connection[];
   blocked?: { id: string; label: string }[];
   /** What I can share, and (`waiting`) a shared account a connector feeds
@@ -766,7 +763,6 @@ export function SharingListView({
       </div>
     );
   }
-  if (!data.enabled) return <p className="empty-note">Sharing needs accounts; this app signs in with a shared password.</p>;
   const accounts = data.accounts ?? [];
   const connections = data.connections ?? [];
   const blocked = data.blocked ?? [];

@@ -58,7 +58,7 @@ export function SignInFlow({ demoTicket, children }: { demoTicket: boolean; chil
       <main className="auth-wrap" hidden={demo.pending}>
         {children}
       </main>
-      {demo.pending && <AppLoading account="clerk" />}
+      {demo.pending && <AppLoading />}
     </DemoHoldContext.Provider>
   );
 }

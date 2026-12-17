@@ -202,7 +202,8 @@ afterEach(() => {
 describe('finding people: nobody can', () => {
   test('with no connection, nobody else in the app is listed or named anywhere', async () => {
     const third = await connectionsOf('user_third');
-    expect(third).toMatchObject({ enabled: true, connections: [], blocked: [] });
+    expect(third).toMatchObject({ connections: [], blocked: [] });
+    expect(third).not.toHaveProperty('enabled');
     expect(JSON.stringify(third)).not.toMatch(/user_(owner|partner)/);
   });
 

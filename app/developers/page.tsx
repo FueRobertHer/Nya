@@ -181,7 +181,7 @@ export default function DevelopersPage() {
       body: (
         <>
           <p>
-            Open Settings (the account menu, or the gear), then Your data and privacy, then API tokens. Name the token after the program that will use it, confirm it’s
+            Open Settings from your account menu (your picture or initial, at the top right), then Your data and privacy, then API tokens. Name the token after the program that will use it, confirm it’s
             you (as for downloading your data), and copy the token: it is shown once, and Nya keeps only a hash of it, so it
             can’t be shown again. You can have up to {MAX_TOKENS}.
           </p>
@@ -196,7 +196,7 @@ export default function DevelopersPage() {
           </p>
           <p>
             A token made to read reads everything listed below, including transactions, for as long as it exists. Keep it secret, like a
-            password. Revoke one under API tokens: the next request with it is refused. Signing out everywhere doesn’t
+            password. Revoke one under API tokens: the next request with it is refused. Signing out, on one device or on every device from Manage account, doesn’t
             revoke tokens. Deleting your account deletes them; being taken off the list of people allowed in stops the
             tokens you made working, as it stops you signing in. Backups leave
             tokens out, so if a backup is ever restored, every token stops: make new ones. Tokens start with{' '}

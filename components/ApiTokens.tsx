@@ -271,7 +271,7 @@ export function ApiTokensView({
     else setRevoking(null);
   };
 
-  const signingOut = 'Signing out everywhere doesn’t revoke tokens.';
+  const signingOut = 'Signing out, here or on every device from Manage account, doesn’t revoke tokens.';
 
   return (
     <div className="card stack">

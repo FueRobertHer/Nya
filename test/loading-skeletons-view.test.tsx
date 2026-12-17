@@ -25,7 +25,7 @@ import {
 } from '@/components/LoadingSkeletons';
 import NetWorthCard from '@/components/NetWorthCard';
 import NetWorthChart from '@/components/NetWorthChart';
-import { GEAR, HeaderIcon, REFRESH } from '@/components/HeaderIcon';
+import { HeaderIcon, REFRESH } from '@/components/HeaderIcon';
 
 // What screens show while they load (components/LoadingSkeletons.tsx): Home's
 // Net worth card drawn on its own classes with placeholders for its figures,
@@ -85,19 +85,18 @@ describe('Home while it loads', () => {
 });
 
 describe('the app loading, as a page', () => {
-  const clerk = renderToStaticMarkup(<AppLoading account="clerk" />);
-  const password = renderToStaticMarkup(<AppLoading account="password" />);
+  const page = renderToStaticMarkup(<AppLoading />);
   const actions = (html: string) => html.slice(html.indexOf('<div class="top-actions">'), html.indexOf('<section'));
 
   test('the dashboard header, with no line under the name, and Home loading', () => {
-    expect(clerk).toContain('<main class="wrap"><div class="top-row"><div class="brand">');
-    expect(clerk).toContain('<h1>Nya</h1>');
-    expect(clerk).not.toContain('class="sub"');
-    expect(clerk).toContain(renderToStaticMarkup(<HomeSkeleton />));
+    expect(page).toContain('<main class="wrap"><div class="top-row"><div class="brand">');
+    expect(page).toContain('<h1>Nya</h1>');
+    expect(page).not.toContain('class="sub"');
+    expect(page).toContain(renderToStaticMarkup(<HomeSkeleton />));
   });
 
   test('the header’s own buttons, as the dashboard draws them while it loads', () => {
-    const header = actions(clerk);
+    const header = actions(page);
     // Hide amounts works; Refresh turns, unavailable, drawn with the dashboard's own icon.
     expect(header).toContain('aria-label="Hide amounts"');
     expect(header).toContain(
@@ -108,16 +107,8 @@ describe('the app loading, as a page', () => {
     expect(header).not.toContain('Settings');
   });
 
-  test('password mode: the Settings gear, which does nothing until the dashboard is in', () => {
-    const header = actions(password);
-    expect(header).not.toContain('user-button-slot');
-    expect(header).toContain(
-      `<button class="icon-btn" aria-disabled="true" aria-label="Settings" title="Settings">${renderToStaticMarkup(<HeaderIcon d={GEAR} />)}</button>`
-    );
-  });
-
   test('said once to a screen reader: one status, the card’s', () => {
-    expect(clerk.match(/role="status"/g)?.length).toBe(1);
+    expect(page.match(/role="status"/g)?.length).toBe(1);
   });
 });
 
@@ -271,22 +262,21 @@ describe('every tab while it loads', () => {
     expect(list).toContain('aria-label="Close Settings"');
     expect(list).toContain('<h2 id="settings-loading-title">Settings</h2>');
     expect(list).toContain('<ul class="card list-rows" aria-hidden="true">');
-    expect(list.match(/<li>/g)).toHaveLength(6);
-    // Without Clerk there is no Sharing: one row fewer, as the list will draw.
-    expect(renderToStaticMarkup(<SettingsSkeleton view="list" sharing={false} />).match(/<li>/g)).toHaveLength(5);
-    // With Clerk there is no Account: one row fewer.
-    expect(renderToStaticMarkup(<SettingsSkeleton view="list" accountSection={false} />).match(/<li>/g)).toHaveLength(5);
+    expect(list.match(/<li>/g)).toHaveLength(5);
     // The admin's has Admin: one row more.
-    expect(renderToStaticMarkup(<SettingsSkeleton view="list" admin />).match(/<li>/g)).toHaveLength(7);
-    // The app password's one person is the admin, with Account and no
-    // Sharing; with Clerk, Sharing and no Account, and who is signed in isn't
-    // known yet, so no Admin.
-    expect(renderToStaticMarkup(<AppLoading account="password" settings="list" />).match(/<li>/g)).toHaveLength(6);
-    expect(renderToStaticMarkup(<AppLoading account="clerk" settings="list" />).match(/<li>/g)).toHaveLength(5);
+    expect(renderToStaticMarkup(<SettingsSkeleton view="list" admin />).match(/<li>/g)).toHaveLength(6);
+    // The app loading: who is signed in isn't known yet, so no Admin.
+    expect(renderToStaticMarkup(<AppLoading settings="list" />).match(/<li>/g)).toHaveLength(5);
     const data = renderToStaticMarkup(<SettingsSkeleton view="data" />);
     expect(data).toContain('aria-label="Back to Settings"');
     expect(data).toContain('<h2 id="settings-loading-title">Your data and privacy</h2>');
     for (const html of [list, data]) expect(html.match(/role="status"/g)?.length).toBe(1);
+  });
+
+  test('Settings for the admin, as the dashboard asks for it while it loads: six rows, as many as its list will draw', () => {
+    // The dashboard's own props for the admin (components/Dashboard.tsx): one
+    // row more than the five everyone else's list draws.
+    expect(renderToStaticMarkup(<SettingsSkeleton view="list" admin />).match(/<li>/g)).toHaveLength(6);
   });
 
   test('the known words show as words: card titles and the figures’ labels', () => {
@@ -330,13 +320,13 @@ describe('every tab while it loads', () => {
   });
 
   test('the app loading, as a page, draws the tab the address asks for', () => {
-    const plan = renderToStaticMarkup(<AppLoading account="clerk" tab="plan" />);
+    const plan = renderToStaticMarkup(<AppLoading tab="plan" />);
     expect(plan).toContain(renderToStaticMarkup(<PlanSkeleton />));
     expect(plan).not.toContain('Net worth');
     expect(plan.match(/role="status"/g)?.length).toBe(1);
-    expect(renderToStaticMarkup(<AppLoading account="clerk" />)).toContain(renderToStaticMarkup(<HomeSkeleton />));
+    expect(renderToStaticMarkup(<AppLoading />)).toContain(renderToStaticMarkup(<HomeSkeleton />));
     // Settings open over a tab: Settings' loading view, not the tab's.
-    const settings = renderToStaticMarkup(<AppLoading account="clerk" tab="plan" settings="sharing" />);
+    const settings = renderToStaticMarkup(<AppLoading tab="plan" settings="sharing" />);
     expect(settings).toContain(renderToStaticMarkup(<SettingsSkeleton view="sharing" />));
     expect(settings).not.toContain('plan-bar');
   });
