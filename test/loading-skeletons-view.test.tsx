@@ -289,6 +289,12 @@ describe('every tab while it loads', () => {
     for (const html of [list, data]) expect(html.match(/role="status"/g)?.length).toBe(1);
   });
 
+  test('Settings for the admin, as the dashboard asks for it while it loads: six rows, as many as its list will draw', () => {
+    // The dashboard's own props for the admin (components/Dashboard.tsx): one
+    // row more than the five everyone else's list draws.
+    expect(renderToStaticMarkup(<SettingsSkeleton view="list" accountSection={false} admin />).match(/<li>/g)).toHaveLength(6);
+  });
+
   test('the known words show as words: card titles and the figures’ labels', () => {
     const activity = renderToStaticMarkup(<ActivitySkeleton segment="transactions" />);
     for (const w of ['>In<', '>Out<', '>Net<', '>Transactions<', 'placeholder="Search transactions"']) expect(activity).toContain(w);

@@ -46,4 +46,37 @@ describe('the dashboard reads them on that key', () => {
     expect(dashboard.match(/<RestoreCard [^>]*refreshKey=\{asOf\}/g)).toHaveLength(2);
     expect(dashboard).not.toMatch(/<RestoreCard [^>]*refreshKey=\{reloadKey\}/);
   });
+
+  // The source between `from` and the first `to` after it, both found.
+  const between = (from: string, to: string) => {
+    const start = dashboard.indexOf(from);
+    const end = dashboard.indexOf(to, start);
+    expect(start).toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(start);
+    return dashboard.slice(start, end + to.length);
+  };
+
+  test("the old unkeyed snapshot, which is no one account's, goes when an account opens the dashboard", () => {
+    expect(dashboard).toContain('if (viewer) localStorage.removeItem(LOCAL_CACHE_KEY);');
+  });
+
+  test('a sign-out through the account menu clears the snapshot first, and no load still in flight saves it again', () => {
+    const clearDevice = between('const clearDevice = useCallback(() => {', '}, []);');
+    // One callback, clearDevice's own, not the next one's body too.
+    expect(clearDevice.match(/useCallback\(/g)).toHaveLength(1);
+    expect(clearDevice).toContain('signedOut = true');
+    expect(clearDevice).toContain('localStorage.removeItem(cacheKey)');
+    expect(dashboard).toContain('<ClerkAccount clearDevice={clearDevice}');
+  });
+
+  test('a session ended elsewhere clears the snapshot, then sends the page to sign in, on every request the dashboard makes', () => {
+    const watcher = between('watchSignOut(call, {', 'window.fetch = Object.assign(watched, original)');
+    const onSignedOut = watcher.slice(watcher.indexOf('onSignedOut: () => {'));
+    expect(watcher.indexOf('onSignedOut: () => {')).toBeGreaterThan(-1);
+    expect(onSignedOut).toContain('signedOut = true');
+    const cleared = onSignedOut.indexOf('localStorage.removeItem(cacheKey)');
+    const sent = onSignedOut.indexOf("window.location.href = clerk ? '/sign-in' : '/login';");
+    expect(cleared).toBeGreaterThan(-1);
+    expect(sent).toBeGreaterThan(cleared);
+  });
 });
