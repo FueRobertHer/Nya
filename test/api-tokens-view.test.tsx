@@ -1,12 +1,8 @@
-import { describe, expect, test, mock } from 'bun:test';
-import { mockForFile } from './scoped-mock';
+import { describe, expect, test } from 'bun:test';
+import { mockClerkClient } from './clerk-client-mock';
 import type { TokenInfo } from '@/components/ApiTokens';
-// Every name the app's components take from Clerk's client, for this file
-// only (test/scoped-mock.ts).
-await mockForFile('@clerk/nextjs', () => ({
-  useClerk: () => ({ signOut: async () => {} }),
-  useReverification: (fetcher: unknown) => fetcher,
-}));
+// Clerk's client, for this file only (test/clerk-client-mock.ts).
+await mockClerkClient();
 const { renderToStaticMarkup } = await import('react-dom/server');
 const { ApiTokensView, RevokeSheet, mcpConfig, shortDay, ACCESS_CHOICES, CHANGES_NOTE } = await import('@/components/ApiTokens');
 const { DEMO_REFUSAL, MAX_TOKENS, REQUESTS_PER_MINUTE } = await import('@/lib/api-limits');
@@ -37,9 +33,6 @@ const view = (over: Partial<Props> = {}) =>
       list={ready([])}
       label=""
       setLabel={noop}
-      password=""
-      setPassword={noop}
-      needsPassword={false}
       busy={false}
       error={null}
       made={null}
@@ -60,11 +53,6 @@ describe('API tokens, on screen', () => {
     expect(t).toContain('It can’t change anything');
     expect(t).toContain('keep it secret, and revoke any you no longer use');
     expect(t).toContain('Signing out everywhere doesn’t revoke tokens.');
-    // With the shared password, the natural move after a leak is a new password: that doesn't end them either.
-    expect(text(view({ needsPassword: true }))).toContain('Signing out everywhere, or changing the app password, doesn’t revoke tokens.');
-    // Moving to sign-in accounts does: nobody vouches for a token the password made.
-    expect(text(view({ needsPassword: true }))).toContain('Turning on sign-in accounts does: make new ones once you sign in.');
-    expect(text(view())).not.toContain('Turning on sign-in accounts');
     expect(view()).toContain('href="/developers"');
     expect(t).toContain(`Up to ${MAX_TOKENS} tokens, and ${REQUESTS_PER_MINUTE} requests a minute each.`);
     expect(t).toContain('No tokens yet.');
@@ -110,18 +98,13 @@ describe('API tokens, on screen', () => {
     expect(html).not.toContain('AAAAAAAA');
   });
 
-  test('making one needs a name, and with the shared password, the password', () => {
+  test('making one needs a name, and Clerk confirms it’s you if it has to', () => {
     expect(makeButton(view())[0]).toMatch(/disabled/);
     expect(makeButton(view({ label: '   ' }))[0]).toMatch(/disabled/);
-    const clerk = view({ label: 'Claude' });
-    expect(makeButton(clerk)[0]).not.toMatch(/disabled/);
-    expect(clerk).not.toContain('type="password"');
-    expect(text(clerk)).toContain('you’ll be asked to confirm it’s you first');
-
-    const shared = view({ label: 'Claude', needsPassword: true });
-    expect(shared).toContain('type="password"');
-    expect(makeButton(shared)[0]).toMatch(/disabled/);
-    expect(makeButton(view({ label: 'Claude', needsPassword: true, password: 'hunter2' }))[0]).not.toMatch(/disabled/);
+    const named = view({ label: 'Claude' });
+    expect(makeButton(named)[0]).not.toMatch(/disabled/);
+    expect(named).not.toContain('type="password"');
+    expect(text(named)).toContain('you’ll be asked to confirm it’s you first');
   });
 
   test('while one is being made, nothing can be changed, and an error is shown as the server said it', () => {

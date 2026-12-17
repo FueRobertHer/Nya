@@ -1,11 +1,7 @@
-import { describe, expect, test, mock, afterEach } from 'bun:test';
-import { mockForFile } from './scoped-mock';
-// Every name the app's components take from Clerk's client, for this file
-// only (test/scoped-mock.ts).
-await mockForFile('@clerk/nextjs', () => ({
-  useClerk: () => ({ signOut: async () => {} }),
-  useReverification: (fetcher: unknown) => fetcher,
-}));
+import { describe, expect, test, afterEach } from 'bun:test';
+import { mockClerkClient } from './clerk-client-mock';
+// Clerk's client, for this file only (test/clerk-client-mock.ts).
+await mockClerkClient();
 const { renderToStaticMarkup } = await import('react-dom/server');
 const { DownloadMyDataView, requestFile, formatBytes, formatsFor, localFilename, incompleteOf, CUT_OFF } = await import('@/components/DownloadMyData');
 const { DOWNLOADS_PER_WINDOW } = await import('@/lib/download-limit');
@@ -15,7 +11,7 @@ type Phase = Parameters<typeof DownloadMyDataView>[0]['phase'];
 const noop = () => {};
 const view = (over: Partial<Parameters<typeof DownloadMyDataView>[0]> = {}) =>
   renderToStaticMarkup(
-    <DownloadMyDataView format="json" onFormat={noop} needsPassword={false} password="" onPassword={noop} phase={{ kind: 'idle' }} onDownload={noop} {...over} />
+    <DownloadMyDataView format="json" onFormat={noop} phase={{ kind: 'idle' }} onDownload={noop} {...over} />
   );
 const button = (html: string) => /<button[^>]*>([^<]*)<\/button>/.exec(html)!;
 
@@ -29,7 +25,7 @@ describe('download my data, on screen', () => {
     expect(html).toContain('isn’t encrypted');
     // The limit the server applies, not a number written out separately.
     expect(html).toContain(`Up to ${DOWNLOADS_PER_WINDOW} downloads an hour.`);
-    for (const f of formatsFor(true)) expect(html).toContain(f.label);
+    for (const f of formatsFor()) expect(html).toContain(f.label);
     // The transactions CSV is every transaction, manual ones too; investments are in the JSON.
     expect(html).toContain('Every stored transaction, from your banks and entered by hand or imported, one per row');
     expect(html).toContain('Investment transactions are in the JSON file only.');
@@ -46,7 +42,7 @@ describe('download my data, on screen', () => {
     expect(html).toContain('<a href="/open-download">Open a protected download</a>');
     // The formats are radio rows.
     expect(html).toContain('<fieldset class="radio-rows">');
-    expect(html.match(/<input type="radio"/g)).toHaveLength(formatsFor(true).length);
+    expect(html.match(/<input type="radio"/g)).toHaveLength(formatsFor().length);
     expect(html).not.toMatch(/panel-note|class="download-format/);
   });
 
@@ -60,7 +56,7 @@ describe('download my data, on screen', () => {
   });
 
   test('two on one page: each one’s formats are a group of their own', () => {
-    const props = { format: 'json' as const, onFormat: noop, needsPassword: false, password: '', onPassword: noop, phase: { kind: 'idle' } as Phase, onDownload: noop };
+    const props = { format: 'json' as const, onFormat: noop, phase: { kind: 'idle' } as Phase, onDownload: noop };
     const html = renderToStaticMarkup(
       <>
         <DownloadMyDataView {...props} />
@@ -71,20 +67,9 @@ describe('download my data, on screen', () => {
     expect(names.size).toBe(2);
   });
 
-  test('sharing is promised only where there is sharing', () => {
+  test('says it holds what you share', () => {
     expect(view()).toContain('and what you share');
     expect(view()).toContain('account links and sharing settings, in one file');
-    const password = view({ needsPassword: true });
-    expect(password).not.toContain('what you share');
-    expect(password).not.toContain('sharing settings');
-    expect(password).toContain('budgets, goals and account links, in one file');
-  });
-
-  test('with the shared password, it asks for it, and won’t start without it', () => {
-    const empty = view({ needsPassword: true });
-    expect(empty).toContain('type="password"');
-    expect(button(empty)[0]).toMatch(/disabled/);
-    expect(button(view({ needsPassword: true, password: 'hunter2' }))[0]).not.toMatch(/disabled/);
   });
 
   test('with Clerk, no password: Clerk confirms it’s you if it has to', () => {
@@ -186,7 +171,7 @@ describe('the request, read to its end before anything is saved', () => {
   test('a whole file, with its caveats, named with the viewer’s date', async () => {
     phases.length = 0;
     answer(file(WHOLE, SIZE, { 'x-nya-export-notes': encodeURIComponent(JSON.stringify(['a caveat'])) }));
-    const out = await requestFile('json', null, track);
+    const out = await requestFile('json', track);
     expect(out).toMatchObject({ ok: true, filename: `nya-data-${localDate()}.json`, notes: ['a caveat'], incomplete: [] });
     expect(await (out as { blob: Blob }).blob.text()).toBe('{"format":"nya-export"}');
     expect(phases).toEqual(['preparing', 'receiving', 'receiving']);
@@ -194,7 +179,7 @@ describe('the request, read to its end before anything is saved', () => {
 
   test('a file missing something is saved, with the parts the server said it is missing them from', async () => {
     answer(file(WHOLE, SIZE, { 'x-nya-export-incomplete': 'account_history, holdings:history', 'x-nya-export-notes': encodeURIComponent(JSON.stringify(['what is missing'])) }));
-    expect(await requestFile('json', null, () => {})).toMatchObject({ ok: true, notes: ['what is missing'], incomplete: ['account_history', 'holdings:history'] });
+    expect(await requestFile('json', () => {})).toMatchObject({ ok: true, notes: ['what is missing'], incomplete: ['account_history', 'holdings:history'] });
     expect(incompleteOf(null)).toEqual([]);
     expect(incompleteOf(' , ')).toEqual([]);
   });
@@ -202,12 +187,12 @@ describe('the request, read to its end before anything is saved', () => {
   test('a body that ends early without an error saves nothing', async () => {
     // What a platform ending the stream at its time limit looks like: a clean end, short.
     answer(file(['{"format":'], SIZE));
-    expect(await requestFile('json', null, () => {})).toEqual({ ok: false, error: CUT_OFF });
+    expect(await requestFile('json', () => {})).toEqual({ ok: false, error: CUT_OFF });
   });
 
   test('more than was announced saves nothing either', async () => {
     answer(file([...WHOLE, 'extra'], SIZE));
-    expect(await requestFile('json', null, () => {})).toEqual({ ok: false, error: CUT_OFF });
+    expect(await requestFile('json', () => {})).toEqual({ ok: false, error: CUT_OFF });
   });
 
   test('a file whose size wasn’t announced saves nothing, and isn’t downloaded', async () => {
@@ -221,11 +206,11 @@ describe('the request, read to its end before anything is saved', () => {
       },
     });
     answer(new Response(body, { headers: { 'content-type': 'application/json' } }));
-    expect(await requestFile('json', null, () => {})).toEqual({ ok: false, error: CUT_OFF });
+    expect(await requestFile('json', () => {})).toEqual({ ok: false, error: CUT_OFF });
     expect(cancelled).toBe(true);
     for (const bad of ['', 'twelve', '-1', '1.5']) {
       answer(file(WHOLE, null, { 'x-nya-export-bytes': bad }));
-      expect(await requestFile('json', null, () => {})).toEqual({ ok: false, error: CUT_OFF });
+      expect(await requestFile('json', () => {})).toEqual({ ok: false, error: CUT_OFF });
     }
   });
 
@@ -237,39 +222,29 @@ describe('the request, read to its end before anything is saved', () => {
       },
     });
     answer(new Response(body, { headers: { 'x-nya-export-bytes': String(SIZE) } }));
-    expect(await requestFile('json', null, () => {})).toEqual({ ok: false, error: CUT_OFF });
+    expect(await requestFile('json', () => {})).toEqual({ ok: false, error: CUT_OFF });
   });
 
   test('Clerk’s hint is handed back for its hook, and says it is confirming', async () => {
     phases.length = 0;
     const hint = { clerk_error: { type: 'forbidden', reason: 'reverification-error', metadata: { reverification: 'strict' } } };
     answer(Response.json(hint, { status: 403 }));
-    expect(await requestFile('json', null, track)).toEqual(hint);
+    expect(await requestFile('json', track)).toEqual(hint);
     expect(phases).toEqual(['preparing', 'confirming']);
   });
 
-  test('a refusal brings its reason; a wrong password is not a sign-out', async () => {
-    answer(Response.json({ error: 'That password isn’t right.', wrong_password: true }, { status: 403 }));
-    expect(await requestFile('json', 'nope', () => {})).toEqual({ ok: false, error: 'That password isn’t right.' });
+  test('a refusal brings its reason; a 403 without Clerk’s hint is not a sign-in to confirm', async () => {
+    // An account not allowed here yet (proxy.ts): a 403, but not the hint.
+    answer(Response.json({ error: 'This account is not allowed here yet.' }, { status: 403 }));
+    expect(await requestFile('json', () => {})).toEqual({ ok: false, error: 'This account is not allowed here yet.' });
     answer(Response.json({ error: 'You can download your data 5 times an hour. Try again in 12 minutes.' }, { status: 429 }));
-    expect(await requestFile('balances-csv', 'x', () => {})).toEqual({ ok: false, error: 'You can download your data 5 times an hour. Try again in 12 minutes.' });
-  });
-
-  test('sends the password only when there is one', async () => {
-    const sent: unknown[] = [];
-    globalThis.fetch = (async (_: unknown, init: RequestInit) => {
-      sent.push(JSON.parse(String(init.body)));
-      return Response.json({ error: 'x' }, { status: 500 });
-    }) as unknown as typeof fetch;
-    await requestFile('json', null, () => {});
-    await requestFile('transactions-csv', 'hunter2', () => {});
-    expect(sent).toEqual([{ format: 'json' }, { format: 'transactions-csv', password: 'hunter2' }]);
+    expect(await requestFile('balances-csv', () => {})).toEqual({ ok: false, error: 'You can download your data 5 times an hour. Try again in 12 minutes.' });
   });
 
   test('no network at all', async () => {
     globalThis.fetch = (async () => {
       throw new TypeError('Failed to fetch');
     }) as unknown as typeof fetch;
-    expect(await requestFile('json', null, () => {})).toEqual({ ok: false, error: 'Nya could not be reached. Check your connection and try again.' });
+    expect(await requestFile('json', () => {})).toEqual({ ok: false, error: 'Nya could not be reached. Check your connection and try again.' });
   });
 });

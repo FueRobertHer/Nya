@@ -1,12 +1,8 @@
-import { describe, expect, test, mock, afterEach } from 'bun:test';
+import { describe, expect, test, afterEach } from 'bun:test';
 import { holdDay } from './held-day';
 
 holdDay();
 
-mock.module('@clerk/nextjs', () => ({
-  useClerk: () => ({ signOut: async () => {} }),
-  useReverification: (fetcher: unknown) => fetcher,
-}));
 const { renderToStaticMarkup } = await import('react-dom/server');
 const { ApiChangesView, ChangeSheet } = await import('@/components/ApiChanges');
 const { changeSentence, cannotUndo } = await import('@/components/api-change-words');

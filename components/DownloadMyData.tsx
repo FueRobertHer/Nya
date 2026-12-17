@@ -4,11 +4,10 @@
 // data and privacy. The person picks a format, confirms it is them, and the file is
 // saved by the browser.
 //
-// THE FRESH SIGN-IN. With Clerk, the request goes through Clerk's
+// THE FRESH SIGN-IN. The request goes through Clerk's
 // useReverification: when the server answers that the sign-in isn't recent
 // enough, Clerk opens its own "confirm it's you" window and sends the request
-// again once that is done. With the shared password, the password is asked
-// for here and sent with the request.
+// again once that is done.
 //
 // WHOLE FILES ONLY. The server says how many bytes the file is before
 // sending it (X-Nya-Export-Bytes), and the page counts what arrives: nothing
@@ -28,7 +27,7 @@
 // OFX statement is of one bank account or card, from the accounts the
 // dashboard shows; any format can be protected with a passphrase, typed
 // twice, sent with the request and kept nowhere: the fields are emptied once
-// the file is saved, as the password is.
+// the file is saved.
 //
 // A CARD, OR INSIDE ANOTHER. On its own it is a Settings card with its
 // heading. Bring back a download (components/RestoreCard.tsx) offers it
@@ -57,14 +56,13 @@ export type DownloadRequest = {
   passphrase?: string | null;
 };
 
-/** The formats, described. `sharing`: whether there is sharing to include
- *  (with Clerk; with the shared password there are no people to share with). */
-export function formatsFor(sharing: boolean): { value: Format; label: string; note: string }[] {
+/** The formats, described. */
+export function formatsFor(): { value: Format; label: string; note: string }[] {
   return [
     {
       value: 'json',
       label: FORMAT_LABELS.json,
-      note: `Accounts, balance history, transactions, investment transactions, budgets, goals${sharing ? ', account links and sharing settings' : ' and account links'}, in one file.`,
+      note: 'Accounts, balance history, transactions, investment transactions, budgets, goals, account links and sharing settings, in one file.',
     },
     {
       value: 'transactions-csv',
@@ -162,7 +160,7 @@ export function viewerTimeZone(): string | null {
  * which the file is not. A hint is handed back as it came, for the hook to act
  * on.
  */
-export async function requestFile(request: Format | DownloadRequest, password: string | null, setPhase: (p: Phase) => void): Promise<Outcome> {
+export async function requestFile(request: Format | DownloadRequest, setPhase: (p: Phase) => void): Promise<Outcome> {
   const { format, account = null, passphrase = null } = typeof request === 'string' ? { format: request } : request;
   setPhase({ kind: 'preparing' });
   const zone = format === 'ofx' ? viewerTimeZone() : null;
@@ -175,7 +173,6 @@ export async function requestFile(request: Format | DownloadRequest, password: s
         format,
         ...(format === 'ofx' && account ? { account_id: account.account_id, ...(zone ? { time_zone: zone } : {}) } : {}),
         ...(passphrase ? { passphrase } : {}),
-        ...(password === null ? {} : { password }),
       }),
     });
   } catch {
@@ -233,10 +230,9 @@ function save(blob: Blob, filename: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
-/** The state both kinds of sign-in share, and what to do with an outcome. */
+/** The card's state, and what to do with an outcome. */
 function useDownload(accounts: readonly DownloadAccount[]) {
   const [format, setFormat] = useState<Format>('json');
-  const [password, setPassword] = useState('');
   const [phase, setPhase] = useState<Phase>({ kind: 'idle' });
   const [accountId, setAccountId] = useState<string | null>(null);
   const [protect, setProtect] = useState(false);
@@ -259,7 +255,6 @@ function useDownload(accounts: readonly DownloadAccount[]) {
         setPhase({ kind: 'error', message: outcome.error });
       } else {
         save(outcome.blob, outcome.filename);
-        setPassword('');
         setPassphrase('');
         setConfirm('');
         setPhase({
@@ -276,7 +271,7 @@ function useDownload(accounts: readonly DownloadAccount[]) {
       else setPhase({ kind: 'error', message: 'The download didn’t work. Try again.' });
     }
   };
-  /** The view's props for what both kinds of sign-in share. */
+  /** The view's props. */
   const view = {
     format,
     onFormat: setFormat,
@@ -291,45 +286,20 @@ function useDownload(accounts: readonly DownloadAccount[]) {
     confirm,
     onConfirm: setConfirm,
   };
-  return { view, password, setPassword, setPhase, request, run };
+  return { view, setPhase, request, run };
 }
 
-type Shared = { accounts: readonly DownloadAccount[]; embedded: boolean };
-
-function WithClerk({ accounts, embedded }: Shared) {
+/** `accounts`: what an OFX statement can be of, from the dashboard.
+ *  `embedded`: the form alone, inside another card (see the header). */
+export default function DownloadMyData({ accounts = [], embedded = false }: { accounts?: readonly DownloadAccount[]; embedded?: boolean }) {
   const d = useDownload(accounts);
-  const verified = useReverification((request: DownloadRequest) => requestFile(request, null, d.setPhase));
-  return <DownloadMyDataView {...d.view} embedded={embedded} needsPassword={false} password="" onPassword={() => {}} onDownload={() => d.run(() => verified(d.request()))} />;
-}
-
-function WithPassword({ accounts, embedded }: Shared) {
-  const d = useDownload(accounts);
-  return (
-    <DownloadMyDataView
-      {...d.view}
-      embedded={embedded}
-      needsPassword
-      password={d.password}
-      onPassword={d.setPassword}
-      onDownload={() => d.run(() => requestFile(d.request(), d.password, d.setPhase))}
-    />
-  );
-}
-
-/** `clerk`: whether sign-in is Clerk's (lib/auth-mode.ts). Clerk's hook only
- *  works inside its provider, which exists only then. `accounts`: what an
- *  OFX statement can be of, from the dashboard. `embedded`: the form alone,
- *  inside another card (see the header). */
-export default function DownloadMyData({ clerk, accounts = [], embedded = false }: { clerk: boolean; accounts?: readonly DownloadAccount[]; embedded?: boolean }) {
-  return clerk ? <WithClerk accounts={accounts} embedded={embedded} /> : <WithPassword accounts={accounts} embedded={embedded} />;
+  const verified = useReverification((request: DownloadRequest) => requestFile(request, d.setPhase));
+  return <DownloadMyDataView {...d.view} embedded={embedded} onDownload={() => d.run(() => verified(d.request()))} />;
 }
 
 export function DownloadMyDataView({
   format,
   onFormat,
-  needsPassword,
-  password,
-  onPassword,
   phase,
   onDownload,
   accounts = [],
@@ -345,9 +315,6 @@ export function DownloadMyDataView({
 }: {
   format: Format;
   onFormat: (f: Format) => void;
-  needsPassword: boolean;
-  password: string;
-  onPassword: (s: string) => void;
   phase: Phase;
   onDownload: () => void;
   accounts?: readonly DownloadAccount[];
@@ -364,11 +331,8 @@ export function DownloadMyDataView({
 }) {
   const group = useId();
   const busy = phase.kind === 'confirming' || phase.kind === 'preparing' || phase.kind === 'receiving';
-  // With the shared password there are no people, so no sharing to include.
-  const sharing = !needsPassword;
   // What is still missing before the file can be asked for.
-  const blocked =
-    (needsPassword && !password) || (format === 'ofx' && !chosenAccount(accounts, accountId)) || (protect && passphraseHint(passphrase, confirm) !== null);
+  const blocked = (format === 'ofx' && !chosenAccount(accounts, accountId)) || (protect && passphraseHint(passphrase, confirm) !== null);
   const form = (
     <>
       {/* One line; what the file holds and leaves out is behind "Why". */}
@@ -378,7 +342,7 @@ export function DownloadMyDataView({
       <Why label="What is included and left out">
         <p>
           In it: your accounts and their balance history (recorded and estimated days marked), every transaction with your own categories and merchant names, investment
-          transactions, budgets, goals and account links{sharing ? ', and what you share' : ''}.
+          transactions, budgets, goals and account links, and what you share.
         </p>
         <p>
           Left out: the access tokens Nya uses to reach your banks through Plaid (credentials, not your data, and they only work for Nya), and the app’s own machinery, such as
@@ -394,7 +358,7 @@ export function DownloadMyDataView({
       <RadioRows
         legend="Format"
         name={`download-format-${group}`}
-        options={formatsFor(sharing).map((f) => ({
+        options={formatsFor().map((f) => ({
           value: f.value,
           name: f.label,
           note: f.note,
@@ -415,23 +379,7 @@ export function DownloadMyDataView({
         disabled={busy}
       />
 
-      {needsPassword ? (
-        <label className="field">
-          Your app password, to confirm it’s you
-          <input
-            type="password"
-            autoComplete="current-password"
-            value={password}
-            onChange={(e) => onPassword(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !blocked && !busy) onDownload();
-            }}
-            disabled={busy}
-          />
-        </label>
-      ) : (
-        <p className="helper">If you haven’t signed in within the last few minutes, you’ll be asked to confirm it’s you first.</p>
-      )}
+      <p className="helper">If you haven’t signed in within the last few minutes, you’ll be asked to confirm it’s you first.</p>
 
       <div className="btn-row">
         <button type="button" className="btn" onClick={onDownload} disabled={busy || blocked}>

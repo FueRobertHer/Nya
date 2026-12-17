@@ -14,7 +14,7 @@ const ON: WeeklySetting = { v: 1, enabled: true, weekday: 1, time_zone: 'America
 /** A Wednesday in October 2026: New York on summer time, Sydney too. */
 const OCT = Date.parse('2026-10-14T12:00:00.000Z');
 const ready = (over: Partial<Extract<Loaded, { kind: 'ready' }>> = {}): Loaded => ({ kind: 'ready', setting: null, canSend: true, whyNot: null, demo: false, ...over });
-const card = (loaded: Loaded, clerk = true) => renderToStaticMarkup(<WeeklySummaryView loaded={loaded} clerk={clerk} onOpen={noop} />);
+const card = (loaded: Loaded) => renderToStaticMarkup(<WeeklySummaryView loaded={loaded} onOpen={noop} />);
 
 type Body = Parameters<typeof WeeklySummarySheetBody>[0];
 const sheet = (over: Partial<Body> = {}) =>
@@ -100,7 +100,6 @@ describe('the card', () => {
     const html = card(ready());
     expect(html).toContain('It never includes balances, amounts or account numbers');
     expect(html).toContain('the email address you sign in with, once it is verified');
-    expect(card(ready(), false)).toContain('the address this copy of Nya sends its notices to');
     // One sentence on screen; the other two behind How it works, unchanged.
     const why = html.indexOf('<details class="why"><summary>How it works</summary>');
     expect(why).toBeGreaterThan(-1);
@@ -112,8 +111,6 @@ describe('the card', () => {
     expect(text(html.slice(why))).toContain(
       'It never includes balances, amounts or account numbers: open Nya for those. It goes to the email address you sign in with, once it is verified.'
     );
-    const password = card(ready(), false);
-    expect(text(password.slice(password.indexOf('<details class="why">')))).toContain('It goes to the address this copy of Nya sends its notices to.');
   });
 
   test('says why this copy of Nya can’t send one', () => {

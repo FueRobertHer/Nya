@@ -2,6 +2,7 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { installDom, trackRoots, click, type FakeElement } from './mini-dom';
+import { mockClerkClient } from './clerk-client-mock';
 
 // After a restore, its undo, an emptying or a demo reset, all of the account's
 // data is new while the page stays open (Dashboard's restoreChanged). What
@@ -10,7 +11,9 @@ import { installDom, trackRoots, click, type FakeElement } from './mini-dom';
 // such change in `dataGen`, which the hooks take as an argument and the parts
 // holding a saved object take as their key. Used as a person would
 // (react-dom/client over test/mini-dom.ts); the Dashboard itself needs Clerk
-// and Plaid Link to render, so its wiring is read from the source.
+// and Plaid Link to render, so its wiring is read from the source. ApiTokens
+// asks for a fresh sign-in through Clerk's hook, passed straight through here
+// (test/clerk-client-mock.ts).
 
 const dom = installDom();
 const realFetch = globalThis.fetch;
@@ -18,6 +21,7 @@ afterAll(() => {
   globalThis.fetch = realFetch;
   dom.uninstall();
 });
+await mockClerkClient();
 
 const React = await import('react');
 const { act, useState } = React;
@@ -165,10 +169,10 @@ describe('after all the data is replaced', () => {
   // shown once, so ApiTokens itself isn't started over.
   test('the API changes are read again, the token list is not', async () => {
     const net = fakeFetch((url) => (url.startsWith('/api/api-tokens') ? { tokens: [], writes: true } : { changes: [], next: null }));
-    const view = await mount(<ApiTokens clerk={false} changesKey={0} />);
+    const view = await mount(<ApiTokens changesKey={0} />);
     expect(net.gets('/api/api-tokens')).toBe(1);
     expect(net.gets('/api/api-changes')).toBe(1);
-    await view.rerender(<ApiTokens clerk={false} changesKey={1} />);
+    await view.rerender(<ApiTokens changesKey={1} />);
     expect(net.gets('/api/api-changes')).toBe(2);
     expect(net.gets('/api/api-tokens')).toBe(1);
     await view.unmount();
@@ -194,11 +198,11 @@ describe('after all the data is replaced', () => {
       return new Response(JSON.stringify(answer(n)), { status: 200, headers: { 'Content-Type': 'application/json' } });
     }) as typeof fetch;
     const card = () => dom.document.body.findAll((e: FakeElement) => (e.getAttribute('class') ?? '').split(' ').includes('receipts-card'))[0] ?? null;
-    const view = await mount(<ReceiptsCard clerk={false} rows={null} onChanged={() => {}} refreshKey={0} />);
+    const view = await mount(<ReceiptsCard rows={null} onChanged={() => {}} refreshKey={0} />);
     expect(asked).toBe(1);
     expect(card()).not.toBeNull();
 
-    await view.rerender(<ReceiptsCard clerk={false} rows={null} onChanged={() => {}} refreshKey={1} />);
+    await view.rerender(<ReceiptsCard rows={null} onChanged={() => {}} refreshKey={1} />);
     expect(asked).toBe(2);
     expect(card()).not.toBeNull();
     await act(async () => release());
@@ -234,9 +238,9 @@ describe('after all the data is replaced', () => {
     // Read again by argument.
     expect(dashboard).toContain('const rules = useRules(dataGen);');
     expect(dashboard).toMatch(/useSharedExpenses\(\{ [^}]*generation: dataGen/);
-    expect(dashboard).toContain('<ApiTokens clerk={clerk} changesKey={dataGen} />');
+    expect(dashboard).toContain('<ApiTokens changesKey={dataGen} />');
     // Not keyed: it draws nothing until its list is read.
-    expect(dashboard).toContain('<ReceiptsCard clerk={clerk} rows={txns} onChanged={txnEdits.refresh} refreshKey={dataGen} />');
+    expect(dashboard).toContain('<ReceiptsCard rows={txns} onChanged={txnEdits.refresh} refreshKey={dataGen} />');
     // Started over by key.
     expect(dashboard).toContain('<DebtPayoff key={dataGen} ');
     expect(dashboard).toMatch(/<HistoryImportSheet\s+key=\{dataGen\}/);

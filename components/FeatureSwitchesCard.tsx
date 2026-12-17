@@ -32,7 +32,6 @@ type Props = {
   /** Whether a change asks for a fresh sign-in (lib/flag-change.ts
    *  flagChangeNeedsFreshSignIn). */
   freshSignIn: boolean;
-  clerk: boolean;
   /** The admin page's: the accounts in the registry, named. */
   accounts?: AdminAccount[];
   /** The admin page's: each switch's latest changes, worded, latest first. */
@@ -40,8 +39,9 @@ type Props = {
 };
 
 export default function FeatureSwitchesCard(props: Props) {
-  // Clerk's hook only works inside its provider, which exists only with Clerk.
-  if (props.place === 'admin' && props.clerk && props.freshSignIn) return <WithClerk {...props} />;
+  // Only an admin change that asks for a fresh sign-in goes through Clerk's
+  // useReverification: none does on /dev/flags, in Preview or in a local `next dev`.
+  if (props.place === 'admin' && props.freshSignIn) return <WithClerk {...props} />;
   return <Switches {...props} send={(body) => putFlag(props.place === 'admin' ? '/api/admin/flags' : '/api/dev/flags', body)} />;
 }
 
@@ -50,7 +50,7 @@ function WithClerk(props: Props) {
   return <Switches {...props} send={verified as Send} />;
 }
 
-function Switches({ rows, place, demos, environment, freshSignIn, clerk, accounts = [], changes = {}, send }: Props & { send: Send }) {
+function Switches({ rows, place, demos, environment, freshSignIn, accounts = [], changes = {}, send }: Props & { send: Send }) {
   const router = useRouter();
   const day = useBrowserDay();
   const when = useBrowserWhen();
@@ -148,8 +148,6 @@ function Switches({ rows, place, demos, environment, freshSignIn, clerk, account
           onChanged={onChanged}
           demos={demos}
           environment={environment}
-          clerk={clerk}
-          askPassword={place === 'admin' && !clerk && freshSignIn}
           accounts={accounts}
           changes={changes[sheetRow.key] ?? []}
           day={day}
