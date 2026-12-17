@@ -1,5 +1,5 @@
 import { describe, expect, test, mock, beforeEach, afterEach, afterAll, setSystemTime } from 'bun:test';
-import { clerk, usePasswordMode } from './clerk-mock';
+import { clerk } from './clerk-mock';
 import { FakeRedis, storageMock, TEST_CTX, registerTestContainer, unscopedDataKeys, testKey } from './fake-redis';
 import { startRedis, type RealRedis } from './real-redis';
 
@@ -714,14 +714,6 @@ describe('sharing accounts on a connection', () => {
     await share({ acct_joint: 'balance' });
     process.env.CLERK_ALLOWED_USER_IDS = 'user_partner';
     expect(await sharedWithPartner()).toEqual([]);
-  });
-
-  test('with the shared password there is nobody to connect with', async () => {
-    usePasswordMode();
-    expect((await route('connections', 'GET')).body).toEqual({ enabled: false });
-    expect((await route('shared', 'GET')).body).toEqual({ shared: [] });
-    expect((await route('connections', 'PUT', { id: pair, accounts: {} })).status).toBe(400);
-    expect((await route('connections/invite', 'POST', {})).status).toBe(400);
   });
 });
 

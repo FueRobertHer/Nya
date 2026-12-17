@@ -637,7 +637,7 @@ export async function sendNotices(batch: PendingNotices[], opts: SendOptions = {
       continue;
     }
     if (to.length === 0) {
-      console.warn(`Connection notices: nobody to email for container ${c} (see NOTIFY_EMAIL in docs/deployment.md).`);
+      console.warn(`Connection notices: nobody to email for container ${c} (no owner of it has a verified address and may still sign in; demo accounts are never emailed).`);
       outcomes.set(c, 'no-recipient');
       continue;
     }

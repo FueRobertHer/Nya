@@ -25,7 +25,7 @@
 //   Plaid's images: merchant and counterparty logos and category icons, which
 //     transactions carry as URLs (lib/transactions.ts, components/MonthBreakdown.tsx,
 //     components/BudgetsTab.tsx). Hosts from Plaid's API reference.
-//   Clerk, only when it is on (lib/auth-mode.ts): its Frontend API, whose host
+//   Clerk: its Frontend API, whose host
 //     the publishable key names (clerkFrontendApi below), for its scripts and
 //     calls; img.clerk.com for avatars and sign-in icons; Cloudflare Turnstile,
 //     its bot check, as a script and a frame; *.protect.clerk.com, which
@@ -149,17 +149,16 @@ export type CspOptions = {
   dev: boolean;
   /** PLAID_ENV. */
   plaidEnv: string | undefined;
-  /** NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY, passed only while Clerk is on. */
-  clerkPublishableKey?: string;
+  /** NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY, which Nya can't run without (lib/auth-mode.ts). */
+  clerkPublishableKey: string;
 };
 
 /** The policy as directives and their sources, in the order they are sent. */
 export function cspDirectives(opts: CspOptions): Record<string, string[]> {
-  const clerk = opts.clerkPublishableKey ? clerkFrontendApi(opts.clerkPublishableKey) : null;
+  const clerk = clerkFrontendApi(opts.clerkPublishableKey);
   // A key that names no host leaves Clerk's own sources in: its images, bot
   // check and protection still have fixed hosts. Clerk refuses such a key
   // loudly itself.
-  const clerkOn = !!opts.clerkPublishableKey;
   const fapi = clerk ? [`https://${clerk.host}`] : [];
   return {
     'default-src': ["'self'"],
@@ -169,19 +168,23 @@ export function cspDirectives(opts: CspOptions): Record<string, string[]> {
       "'strict-dynamic'",
       ...(opts.dev ? ["'unsafe-eval'"] : []),
       PLAID_LINK_SCRIPT,
-      ...(clerkOn ? [...fapi, TURNSTILE, CLERK_PROTECT] : []),
+      ...fapi,
+      TURNSTILE,
+      CLERK_PROTECT,
     ],
     'style-src': ["'self'", "'unsafe-inline'"],
-    'img-src': ["'self'", 'data:', 'blob:', ...PLAID_IMAGES, PLAID_CDN, ...(clerkOn ? [CLERK_IMAGES] : [])],
+    'img-src': ["'self'", 'data:', 'blob:', ...PLAID_IMAGES, PLAID_CDN, CLERK_IMAGES],
     'font-src': ["'self'", PLAID_CDN],
     'connect-src': [
       "'self'",
       plaidApiHost(opts.plaidEnv),
       PLAID_CDN,
-      ...(clerkOn ? [...fapi, CLERK_IMAGES, `${CLERK_PROTECT}:*`] : []),
+      ...fapi,
+      CLERK_IMAGES,
+      `${CLERK_PROTECT}:*`,
       ...(clerk?.development ? [CLERK_TELEMETRY] : []),
     ],
-    'frame-src': [PLAID_CDN, ...(clerkOn ? [TURNSTILE, CLERK_PROTECT] : [])],
+    'frame-src': [PLAID_CDN, TURNSTILE, CLERK_PROTECT],
     'worker-src': ["'self'", 'blob:'],
     'object-src': ["'none'"],
     'base-uri': ["'none'"],

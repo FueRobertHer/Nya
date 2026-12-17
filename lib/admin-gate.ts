@@ -16,7 +16,6 @@
 
 import { deploymentContainer } from './deployment';
 import { ownedContainer, ownersOf } from './owners';
-import { clerkEnabled } from './auth-mode';
 import { demoUsers } from './demo';
 import type { ContainerId } from './containers';
 
@@ -52,18 +51,11 @@ export async function isAdminContainer(container: ContainerId): Promise<boolean>
   return owners.length > 0 && !owners.some((id) => demos.some((d) => d.id === id));
 }
 
-/** Whether this sign-in is the admin's: its Clerk account's, or with the
- *  shared password (userId null), the one person's, whenever the deployment
- *  has a container. Decided by isAdminContainer, over the container the
- *  account owns. Any doubt (no container yet, an unreadable registry or
- *  mapping) is no. */
-export async function isAdminSignIn(userId: string | null): Promise<boolean> {
+/** Whether this Clerk account is the admin: decided by isAdminContainer, over
+ *  the container the account owns. Any doubt (no container yet, an unreadable
+ *  registry or mapping) is no. */
+export async function isAdminSignIn(userId: string): Promise<boolean> {
   try {
-    if (userId === null) {
-      if (clerkEnabled()) return false;
-      const dep = await deploymentContainer();
-      return dep.kind === 'container' && (await isAdminContainer(dep.container));
-    }
     const owned = await ownedContainer(userId);
     return owned !== null && (await isAdminContainer(owned));
   } catch {

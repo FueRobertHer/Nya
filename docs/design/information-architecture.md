@@ -165,7 +165,7 @@ The tab bar is hidden, so this state keeps its own entry points, as today: the A
 4. **Unused connections** (AdminUnusedItems), as Settings > Connections had it.
 5. **Demo accounts**, never in Production: whether each is set up, and how it is reset.
 6. **Tax law** (`TaxLaw`, since the tax plan's T2): the year in use and those on their way, each a row with where it stands in one line, a badge for the coming year (neutral, then a caution from December 1), opening a sheet of its parts: each one's source and date, or when it is expected, those to come first.
-7. **Environment**, read only: the deployment's settings as the app reads them (Plaid, sign-in, the limits), whether a secret is set but never its value, and how to change them.
+7. **Environment**, read only: the deployment's settings as the app reads them (Plaid, the limits), whether a secret is set but never its value, and how to change them.
 8. **Operations**, read only: what is done by hand, each a link to its part of the operations guide, with the ops route or script it uses under its name. Nothing runs from the page.
 9. **Changes**: the record of changes to the switches, latest first, the latest 25 until **Show all**: each switch by name, with the change, when, and who under it (who only when it was not the admin).
 

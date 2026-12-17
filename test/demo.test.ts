@@ -1,5 +1,5 @@
 import { describe, expect, test, mock, beforeEach, afterEach } from 'bun:test';
-import { clerk, usePasswordMode } from './clerk-mock';
+import { clerk } from './clerk-mock';
 import { mockForFile } from './scoped-mock';
 import { FakeRedis, storageMock, registerTestContainer, testKey } from './fake-redis';
 
@@ -84,9 +84,13 @@ describe('demo accounts', () => {
     expect(tickets).toEqual([]);
   });
 
-  test('nothing without Clerk', () => {
-    usePasswordMode();
-    expect(demoUsers()).toEqual([]);
+  test('nothing without both of Clerk’s keys: the demo sign-in skips the proxy', () => {
+    for (const key of ['NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY', 'CLERK_SECRET_KEY'] as const) {
+      process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY = 'pk_test_x';
+      process.env.CLERK_SECRET_KEY = 'sk_test_x';
+      delete process.env[key];
+      expect([key, demoUsers()]).toEqual([key, []]);
+    }
   });
 
   test('let in without being on the allowlist', async () => {
@@ -201,12 +205,9 @@ describe('whether the signed-in account is a demo', () => {
     expect((await ask()).body).toEqual({ user: 'user_alex', demo: false });
   });
 
-  test('signed out, or without Clerk, no answer; and the proxy asks for a session first', async () => {
+  test('signed out, no answer; and the proxy asks for a session first', async () => {
     clerk.signedIn = null;
     expect((await ask()).status).toBe(401);
-    usePasswordMode();
-    clerk.signedIn = 'user_alex';
-    expect((await ask()).status).toBe(404);
     const gated = (path: string) => new RegExp(`^${config.matcher[0]}$`).test(path);
     expect(gated('/api/demo/me')).toBe(true);
   });

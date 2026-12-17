@@ -5,9 +5,8 @@ import { investmentAccountIds, shareableGoals } from '@/lib/share-views';
 import { viewsChangeProblem } from '@/lib/share-kinds';
 import { storeFailure } from '@/lib/store-failure';
 
-// My connections and what I share on each (lib/sharing.ts). Only with Clerk
-// on: the shared password has one user and nobody to connect with. No record
-// of showings is read here, so none can stand between me and Remove or
+// My connections and what I share on each (lib/sharing.ts). No record of
+// showings is read here, so none can stand between me and Remove or
 // Block: the drawer asks for each connection's records on their own
 // (connections/records), and for the damaged ones apart (connections/access-log).
 // Nor can my goals: they are listed for the goals kind of share when they can
@@ -27,7 +26,6 @@ async function handle(fn: () => Promise<NextResponse>, what: string): Promise<Ne
 export async function GET() {
   return handle(async () => {
     const me = await signedInCtx();
-    if (!me) return NextResponse.json({ enabled: false });
     const [mine, shareable, waiting] = await Promise.all([myConnections(me.userId), shareableAccounts(me.ctx), waitingAccounts(me.ctx)]);
     // A shared account that is only waiting for its balance is listed too,
     // marked, so its share can be ended (lib/sharing.ts saveConnection).
@@ -62,7 +60,6 @@ export async function GET() {
 export async function PUT(req: Request) {
   return handle(async () => {
     const me = await signedInCtx();
-    if (!me) return NextResponse.json({ error: 'Sharing needs accounts (Clerk).' }, { status: 400 });
     const body = await req.json().catch(() => null);
     const valid =
       body &&
@@ -88,7 +85,6 @@ export async function PUT(req: Request) {
 export async function DELETE(req: Request) {
   return handle(async () => {
     const me = await signedInCtx();
-    if (!me) return NextResponse.json({ error: 'Sharing needs accounts (Clerk).' }, { status: 400 });
     const body = await req.json().catch(() => null);
     if (!body || typeof body.id !== 'string') return NextResponse.json({ error: 'Expected { id, block? }' }, { status: 400 });
     await removeConnection(me.userId, body.id, { block: body.block === true });

@@ -1,5 +1,5 @@
 import { describe, expect, test, mock, beforeEach, afterEach } from 'bun:test';
-import { clerk, usePasswordMode } from './clerk-mock';
+import { clerk } from './clerk-mock';
 import { mockForFile } from './scoped-mock';
 import { FakeRedis, storageMock, TEST_CTX, TEST_CONTAINER, registerTestContainer, unscopedDataKeys } from './fake-redis';
 
@@ -468,12 +468,6 @@ describe('deleting my account', () => {
     process.env.BACKUP_KEEP_DAYS = 'thirty';
     expect((await as('user_partner', () => route('account', 'GET'))).body.backup_days).toBeNull();
     expect((await as('user_partner', () => route('account', 'DELETE', { confirm: 'DELETE' }))).body.receipt.backups).toBeNull();
-  });
-
-  test('with the shared password there are no accounts to delete', async () => {
-    usePasswordMode();
-    expect((await route('account', 'GET')).body).toEqual({ enabled: false });
-    expect((await route('account', 'DELETE', { confirm: 'DELETE' })).status).toBe(400);
   });
 
   test('signed out, nothing happens', async () => {

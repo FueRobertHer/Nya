@@ -8,7 +8,7 @@ import { masterKeyConfigured } from '@/lib/crypto';
 import { backupRetention, databaseBackupDays } from '@/lib/backup';
 import { KEY_GENERATIONS } from '@/lib/key-archive';
 import { backupDaysAtMost, keyDeletionText, PLAID_PORTAL, type BackupRetention } from '@/lib/deletion-receipt';
-import { sendsEmail } from '@/lib/notice-recipients';
+import { mailConfigured } from '@/lib/mail';
 import { REQUESTS_PER_MINUTE, RATE_WINDOW_SECONDS, API_AUTH_WINDOW_SECONDS } from '@/lib/api-limits';
 import { DOWNLOADS_PER_WINDOW } from '@/lib/download-limit';
 import { LINK_DAYS } from '@/lib/weekly-summary/unsubscribe';
@@ -32,19 +32,18 @@ export const metadata: Metadata = {
 // apart from the proxy, from CSP_MODE). From the environment it reads only
 // whether a master key is set (lib/crypto.ts), how backups are kept
 // (lib/backup.ts backupRetention, the rule the deletion receipt uses too, and
-// DATABASE_BACKUP_DAYS) and whether this copy sends email (sendsEmail in
-// lib/notice-recipients.ts: mail set up, and someone it may write to, which
-// also decides whether a download is emailed), and whether receipts and
-// documents can be kept (lib/attachments-mode.ts: a file store connected, and
-// a master key, without which no account has the key of its own a file
-// needs), since each changes what is true of this copy. Bringing a download
-// back and letting API tokens make changes are feature switches
+// DATABASE_BACKUP_DAYS) and whether this copy sends email (mailConfigured in
+// lib/mail.ts, which also decides whether a download is emailed), and whether
+// receipts and documents can be kept (lib/attachments-mode.ts: a file store
+// connected, and a master key, without which no account has the key of its
+// own a file needs), since each changes what is true of this copy. Bringing a
+// download back and letting API tokens make changes are feature switches
 // (lib/flags.ts), which can be on for some accounts and not others and live
 // in stored data, so the page says each is offered where whoever runs this
 // copy has turned it on.
 
 const LIMITS =
-  'it may only run scripts that carry a one-time code issued with it, and the scripts those load, and may only load from and connect to Nya itself, Plaid and, with Clerk accounts, Clerk and the bot check it uses';
+  'it may only run scripts that carry a one-time code issued with it, and the scripts those load, and may only load from and connect to Nya itself, Plaid, Clerk and the bot check it uses';
 
 const POLICY: Record<CspMode, string> = {
   enforce: `Every page also carries a Content-Security-Policy, which this copy of Nya enforces: ${LIMITS}, and no other site may show it in a frame.`,
@@ -81,7 +80,7 @@ const whoCanRead = (envelope: boolean, backups: BackupRetention, mail: boolean, 
   ],
   [
     'Clerk, the sign-in service',
-    'Your email address and your sign-in activity, and your name and picture if you sign in with Google or another account. Its bot check runs on Cloudflare (Turnstile), which sees your IP address and browser when it runs. Only when this copy of Nya uses Clerk accounts rather than a shared password.',
+    'Your email address and your sign-in activity, and your name and picture if you sign in with Google or another account. Its bot check runs on Cloudflare (Turnstile), which sees your IP address and browser when it runs.',
   ],
   ...(mail
     ? ([
@@ -267,7 +266,7 @@ export default async function SecurityPage() {
 export function SecurityBody({ csp }: { csp: CspMode }) {
   const envelope = masterKeyConfigured();
   const backups = backupRetention();
-  const mail = sendsEmail();
+  const mail = mailConfigured();
   const keys = keyDeletionText({ envelope, backups, databaseDays: databaseBackupDays() });
   // Receipts and documents: only with a master key, which gives each account
   // the data key of its own a file is locked with.
@@ -457,7 +456,6 @@ export function SecurityBody({ csp }: { csp: CspMode }) {
               .
             </li>
             <li>The first account on a copy of Nya, the operator’s own, cannot be deleted from the app.</li>
-            <li>With the shared password there is no delete button: the operator deletes the data.</li>
           </ul>
           <p>
             The <a href="/privacy">Privacy page</a> says how long everything else is kept.
@@ -511,9 +509,9 @@ export function SecurityBody({ csp }: { csp: CspMode }) {
             that already exists, but a balance, names the version it was made from, so a program working from an old read
             can’t write over what you just did. Every change is recorded for {CHANGES_KEEP_DAYS} days under API tokens,
             with what it changed, where most can be undone or forgotten. A token works until you revoke it, even after Sign
-            out everywhere or a change of the shared password; with sign-in accounts it stops when the account that made it
-            is taken off the list of people allowed in. Deleting your account deletes every token with the rest of your
-            data, and restoring a backup ends every token, since backups leave them out.
+            out everywhere; it stops when the account that made it is taken off the list of people allowed in. Deleting
+            your account deletes every token with the rest of your data, and restoring a backup ends every token, since
+            backups leave them out.
           </p>
         </>
       ),

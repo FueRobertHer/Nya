@@ -14,7 +14,6 @@ import { sharedReadRefusal } from '@/lib/share-limit';
 export async function GET() {
   try {
     const me = await signedInCtx();
-    if (!me) return NextResponse.json({ shared: [] });
     const refused = await sharedReadRefusal(me.ctx);
     if (refused) return NextResponse.json(refused.body, { status: refused.status, headers: refused.headers });
     return NextResponse.json({ shared: await sharedWithMe(me.userId) }, { headers: { 'Cache-Control': 'no-store' } });

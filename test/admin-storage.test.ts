@@ -1,5 +1,5 @@
 import { describe, expect, test, mock, beforeEach, afterEach } from 'bun:test';
-import { clerk, usePasswordMode } from './clerk-mock';
+import { clerk } from './clerk-mock';
 import { FakeRedis, storageMock, TEST_CTX, ctxKey, testKey, registerTestContainer, unscopedDataKeys } from './fake-redis';
 
 // The admin's view of storage across every account (lib/admin-storage.ts,
@@ -330,14 +330,6 @@ describe('the route', () => {
     const before = JSON.stringify([...fake.hashes.get(testKey('owners'))!]);
     expect(await isAdminSignIn('user_new')).toBe(false); // no container made for them
     expect(JSON.stringify([...fake.hashes.get(testKey('owners'))!])).toBe(before);
-    expect(await isAdminSignIn(null)).toBe(false); // with Clerk on, someone must be signed in
-    // With the shared password, the one person is the admin, while there is a container.
-    usePasswordMode();
-    forgetDeployment();
-    expect(await isAdminSignIn(null)).toBe(true);
-    fake.reset();
-    forgetDeployment();
-    expect(await isAdminSignIn(null)).toBe(false);
   });
 
   /** Preview with its demo accounts on (lib/demo.ts): Clerk on, user_demo is Alex. */
@@ -358,7 +350,6 @@ describe('the route', () => {
     await fake.hset(testKey('owners'), { user_demo: admin.container, user_b: OTHER.container });
     expect([await isAdminSignIn('user_demo'), await isAdmin(admin)]).toEqual([false, false]);
     expect([await isAdminSignIn('user_b'), await isAdmin(OTHER)]).toEqual([false, false]);
-    expect(await isAdminSignIn(null)).toBe(false); // Clerk is on
 
     // Everywhere the admin's things are, the demo gets what anyone else gets.
     clerk.signedIn = 'user_demo';

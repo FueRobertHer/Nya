@@ -21,7 +21,7 @@
 // left out.
 //
 // For one person's own container only: the Ctx is theirs (the route resolves
-// it with dataCtx), and what is read outside it is their own part (their
+// it with signedInCtx), and what is read outside it is their own part (their
 // sign-in's owners entry, their connections, their container's key entry).
 
 import { getContainer, type Ctx } from './containers';
@@ -32,13 +32,12 @@ import { EXACT, PREFIXES } from './key-families';
 import { SECTIONS, STORED_KEYS } from './user-export';
 import { myConnections } from './sharing';
 import { ownedContainer } from './owners';
-import { sendsEmail } from './notice-recipients';
-import { clerkEnabled } from './auth-mode';
+import { mailConfigured } from './mail';
 import { isExcluded, isRefetched } from './export';
 import { backupRetention, databaseBackupDays } from './backup';
 import { masterKeyConfigured } from './crypto';
 import { keyDeletionText } from './deletion-receipt';
-import { containerEntry, families, GROUPS, keptRows, kindOf, outsideEntries, SEERS, type Entry, type Group, type Outside, type Seer } from './inventory';
+import { containerEntry, families, GROUPS, keptRows, kindOf, outsideEntries, SEERS, type Entry, type Group, type Seer } from './inventory';
 
 /** How a kind's values are kept. For an encrypted kind, how many of its
  *  values say they are under the account's own key, under a key this copy
@@ -153,13 +152,11 @@ function counterWindow(name: string): string | null {
   return `Each count lasts ${windowWords(store.windowSeconds)} from the first.`;
 }
 
-/** The words for who else can see a kind, as this copy of Nya is set up:
- *  nobody to share with under the shared password, and no email service
- *  where none is set up. */
+/** The words for who else can see a kind, as this copy of Nya is set up: no
+ *  email service where none is set up. */
 function seenBy(seen: readonly Seer[] | undefined): string[] {
-  const mail = sendsEmail();
-  const people = clerkEnabled();
-  return (seen ?? []).filter((s) => (s !== 'email' || mail) && (s !== 'shared' || people)).map((s) => SEERS[s]);
+  const mail = mailConfigured();
+  return (seen ?? []).filter((s) => s !== 'email' || mail).map((s) => SEERS[s]);
 }
 
 /** How a kind's values are kept, from its kind and what its values claim. */
@@ -222,17 +219,16 @@ const quiet = <T>(what: string, run: () => Promise<T>): Promise<T | typeof FAILE
 
 /**
  * Everything Nya keeps about the person whose container this is, counted and
- * measured now (see the header). `userId` is their Clerk account, or null with
- * the shared password (no people, so no sharing). `now` stamps the answer.
+ * measured now (see the header). `userId` is their Clerk account. `now` stamps
+ * the answer.
  */
-export async function readInventory(ctx: Ctx, opts: { userId: string | null; now?: number }): Promise<Inventory> {
-  const clerk = clerkEnabled() && opts.userId !== null;
+export async function readInventory(ctx: Ctx, opts: { userId: string; now?: number }): Promise<Inventory> {
   const [measure, entry, record, owned, connections] = await Promise.all([
     quiet('the container', () => measureContainer(ctx, { heads: true })),
     quiet('the data key', () => readContainerEntry(ctx.container)),
     quiet('the account record', () => getContainer(ctx.container)),
-    clerk ? quiet('the sign-in', () => ownedContainer(opts.userId!)) : Promise.resolve(null),
-    clerk ? quiet('the sharing connections', () => myConnections(opts.userId!)) : Promise.resolve(null),
+    quiet('the sign-in', () => ownedContainer(opts.userId)),
+    quiet('the sharing connections', () => myConnections(opts.userId)),
   ]);
 
   const key = entry === FAILED ? null : entry !== null && 'key' in entry ? { own: true, since: entry.since, moved: entry.moved ?? null } : { own: false, since: null, moved: null };
@@ -297,15 +293,14 @@ export async function readInventory(ctx: Ctx, opts: { userId: string | null; now
 
   // The kinds kept outside the container: the person's own part of each,
   // where it can be counted cheaply.
-  const outsideRead = (name: string, o: Outside): OutsideRead | null => {
-    if (o.clerk && !clerk) return null; // no people with the shared password
+  const outsideRead = (name: string): OutsideRead => {
     switch (name) {
       case 'containers':
         return record === FAILED ? { status: 'unreadable' } : { status: 'read', count: record ? 1 : 0 };
       case 'owners':
         return owned === FAILED ? { status: 'unreadable' } : { status: 'read', count: owned === ctx.container ? 1 : 0 };
       case 'connections':
-        return connections === FAILED || connections === null ? { status: 'unreadable' } : { status: 'read', count: connections.connections.length + connections.blocked.length };
+        return connections === FAILED ? { status: 'unreadable' } : { status: 'read', count: connections.connections.length + connections.blocked.length };
       case 'crypto:':
         return key === null ? { status: 'unreadable' } : { status: 'read', count: key.own ? 1 : 0 };
       default:
@@ -314,8 +309,7 @@ export async function readInventory(ctx: Ctx, opts: { userId: string | null; now
   };
   const elsewhere: InventoryRow[] = [];
   for (const [name, o] of outsideEntries()) {
-    const read = o.about_you ? outsideRead(name, o) : { status: 'not-counted' as const };
-    if (read === null) continue;
+    const read = o.about_you ? outsideRead(name) : { status: 'not-counted' as const };
     const row = rowOf(
       name,
       o,

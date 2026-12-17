@@ -21,7 +21,6 @@ export async function POST(req: Request) {
     // its own words, which are about me.
     return containerUnavailable(err) ?? failed(err);
   }
-  if (!me) return NextResponse.json({ error: 'Sharing needs accounts (Clerk).' }, { status: 400 });
   const body = await req.json().catch(() => null);
   if (!body || typeof body.token !== 'string') return NextResponse.json({ error: 'Expected { token, label }' }, { status: 400 });
   try {

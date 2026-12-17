@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server';
 import { dataCtx } from '@/lib/data-ctx';
-import { clerkEnabled } from '@/lib/auth-mode';
 import { isDemoUser } from '@/lib/demo';
 import { storeFailure } from '@/lib/store-failure';
 import { weeklySettingStore } from '@/lib/weekly-summary/store';
@@ -25,7 +24,6 @@ import { cannotSend, saveSetting, DEMO_REFUSAL } from '@/lib/weekly-summary/send
 
 /** The signed-in Clerk account is one of Preview's demo accounts. */
 async function demo(): Promise<boolean> {
-  if (!clerkEnabled()) return false;
   const { auth } = await import('@clerk/nextjs/server');
   const { userId } = await auth();
   return !!userId && isDemoUser(userId);

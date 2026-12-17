@@ -974,8 +974,8 @@ export type MySharing = {
  * in, being about me, as they see it. No connection id is in it: those are
  * derived from the two people's sign-in ids.
  *
- * Without a person (the shared password), only my own records, if any: there
- * is nobody to be connected with. Throws when the connections or records
+ * Without a person (account deletion's count, lib/account-deletion.ts), only
+ * my own records, if any. Throws when the connections or records
  * can't be reached; a record that can't be read is named in the file, so a
  * damaged one never stops the download. A connection field that can't be
  * parsed counts for nothing, exactly as everywhere else in this module, so

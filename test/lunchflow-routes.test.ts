@@ -484,7 +484,7 @@ describe('everywhere else, as SimpleFIN’s are', () => {
       ['lunchflow', 't-diner'],
       ['lunchflow', 't-salary'],
     ]);
-    expect(notIncluded(false)).toContain('The Lunch Flow API key you gave Nya when you connected it: a credential, which reads your accounts there, not your data. Delete its API destination in Lunch Flow to end it.');
+    expect(notIncluded()).toContain('The Lunch Flow API key you gave Nya when you connected it: a credential, which reads your accounts there, not your data. Delete its API destination in Lunch Flow to end it.');
     const text = JSON.stringify(doc);
     expect(text).not.toContain(server.key);
     expect(text).not.toContain('connector-secrets');

@@ -1,6 +1,6 @@
 import { describe, expect, test, mock, beforeEach, afterEach } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { clerk } from './clerk-mock';
+import { clerk, TEST_USER } from './clerk-mock';
 import { FakeRedis, storageMock, TEST_CTX, ctxKey, testKey, registerTestContainer, unscopedDataKeys } from './fake-redis';
 
 // Your data (lib/inventory.ts, lib/inventory-read.ts, /api/data-inventory):
@@ -142,7 +142,7 @@ describe('the registry', () => {
       if (blob) process.env.BLOB_READ_WRITE_TOKEN = 'vercel_blob_rw_placeholder';
       else delete process.env.BLOB_READ_WRITE_TOKEN;
       const html = renderToStaticMarkup(PrivacyPage());
-      const inv = await readInventory(ctx, { userId: null, now: NOW });
+      const inv = await readInventory(ctx, { userId: TEST_USER, now: NOW });
       const cited = new Set([...rows(inv), ...inv.elsewhere].flatMap((r) => r.kept));
       for (const title of cited) expect([master, blob, title, html.includes(`<th scope="row">${title}</th>`)]).toEqual([master, blob, title, true]);
       expect(cited.has('A record that a deleted account existed')).toBe(master);
@@ -172,7 +172,7 @@ describe('the registry', () => {
 
 describe('reading it', () => {
   test('an empty account: every kind listed, each holding nothing, as read', async () => {
-    const inv = await readInventory(ctx, { userId: null, now: NOW });
+    const inv = await readInventory(ctx, { userId: TEST_USER, now: NOW });
     expect(inv.as_of).toBe('2026-10-22T12:00:00.000Z');
     expect(inv.measured).toBe(true);
     expect(inv.unknown).toBeNull();
@@ -182,8 +182,11 @@ describe('reading it', () => {
     for (const r of yours) expect([r.id, r.status, r.count, r.chars]).toEqual([r.id, 'read', 0, 0]);
     // The account's own record, outside the container, is counted for it.
     expect(row(inv, 'containers')).toMatchObject({ where: 'environment', status: 'read', count: 1, chars: null });
-    // No account given (userId null, as password mode calls it): no people, so nothing of sharing, nor a sign-in.
-    for (const id of ['owners', 'connections', 'invites:', 'grants']) expect(rows(inv).some((r) => r.id === id)).toBe(false);
+    // So are the account's sign-in, which owns this container, and its connections (none yet); its invite
+    // links and the grants are listed, not counted.
+    expect(row(inv, 'owners')).toMatchObject({ where: 'environment', status: 'read', count: 1, chars: null });
+    expect(row(inv, 'connections')).toMatchObject({ where: 'environment', status: 'read', count: 0, chars: null });
+    for (const id of ['invites:', 'grants']) expect(row(inv, id)).toMatchObject({ where: 'environment', status: 'not-counted', count: null, chars: null });
     // What is about nobody by name is said apart, and not counted.
     expect(inv.elsewhere.map((r) => [r.id, r.status])).toEqual([
       ['ratelimit:', 'not-counted'],
@@ -205,7 +208,7 @@ describe('reading it', () => {
     await fake.set(ctxKey('download-count'), '2');
     await fake.hset(ctxKey('history:backfill-pending'), { tries: '1' });
 
-    const inv = await readInventory(ctx, { userId: null, now: NOW });
+    const inv = await readInventory(ctx, { userId: TEST_USER, now: NOW });
     expect(row(inv, 'history:net-worth')).toMatchObject({
       status: 'read',
       count: 3,
@@ -243,10 +246,10 @@ describe('reading it', () => {
     const { declaredPublicStores, declaredEnvironmentStores } = await import('@/lib/stores');
     const { isEnvWide } = await import('@/lib/containers');
     delete process.env.BLOB_READ_WRITE_TOKEN;
-    expect((await readInventory(ctx, { userId: null, now: NOW })).backups).toBe('none');
+    expect((await readInventory(ctx, { userId: TEST_USER, now: NOW })).backups).toBe('none');
     process.env.BLOB_READ_WRITE_TOKEN = 'vercel_blob_rw_placeholder';
     process.env.BACKUP_KEEP_DAYS = 'a month';
-    expect((await readInventory(ctx, { userId: null, now: NOW })).backups).toBe('invalid');
+    expect((await readInventory(ctx, { userId: TEST_USER, now: NOW })).backups).toBe('invalid');
     delete process.env.BACKUP_KEEP_DAYS;
 
     // One key of every kind, where it lives (a prefix's with a name after it),
@@ -268,7 +271,7 @@ describe('reading it', () => {
       const record = JSON.parse(line);
       if (typeof record.key === 'string') archived.add(record.key);
     }
-    const inv = await readInventory(ctx, { userId: null, now: NOW });
+    const inv = await readInventory(ctx, { userId: TEST_USER, now: NOW });
     expect(inv.backups).toBe('kept');
     for (const r of [...rows(inv), ...inv.elsewhere]) {
       expect([r.id, r.backed_up]).toEqual([r.id, archived.has(where.get(r.id)!)]);
@@ -288,7 +291,7 @@ describe('reading it', () => {
       m3: await encrypt(OTHER, 'still under the original key'),
       m4: 'damaged, not ciphertext',
     });
-    const inv = await readInventory(ctx, { userId: null, now: NOW });
+    const inv = await readInventory(ctx, { userId: TEST_USER, now: NOW });
     expect(inv.key).toEqual({ own: true, since: '2026-02-01T00:00:00.000Z', moved: null });
     expect(row(inv, 'manual:accounts')).toMatchObject({ status: 'read', count: 4, encryption: { kind: 'encrypted', own: 2, shared: 1, unclear: 0, not_ciphertext: 1, unchecked: 0 } });
     expect(row(inv, 'crypto:')).toMatchObject({ where: 'environment', status: 'read', count: 1, encryption: { kind: 'wrapped' } });
@@ -297,7 +300,7 @@ describe('reading it', () => {
   test('a key nothing names is counted as such, never left out; a family kept for the whole environment found inside the container is one', async () => {
     await fake.set(ctxKey('something-a-later-version-writes'), 'abc');
     await fake.hset(ctxKey('connections'), { x: 'y' });
-    const inv = await readInventory(ctx, { userId: null, now: NOW });
+    const inv = await readInventory(ctx, { userId: TEST_USER, now: NOW });
     expect(inv.unknown).toEqual({ keys: 2, chars: 3 + 2 });
   });
 });
@@ -307,7 +310,7 @@ describe('what can’t be read is named, never shown as nothing', () => {
     await fake.hset(ctxKey('history:net-worth'), { '2026-10-01': await encrypt(ctx, '100') });
     await fake.hset(ctxKey('manual:accounts'), { m1: await encrypt(ctx, '{}') });
     fake.failNext('eval');
-    const inv = await readInventory(ctx, { userId: null, now: NOW });
+    const inv = await readInventory(ctx, { userId: TEST_USER, now: NOW });
     expect(inv.measured).toBe(true);
     for (const id of ['history:net-worth', 'manual:accounts']) {
       expect(row(inv, id)).toMatchObject({ status: 'unreadable', count: null, chars: null });
@@ -319,7 +322,7 @@ describe('what can’t be read is named, never shown as nothing', () => {
   test('a container that can’t be walked: every kind in it unreadable, none of them zero', async () => {
     await fake.hset(ctxKey('history:net-worth'), { '2026-10-01': await encrypt(ctx, '100') });
     fake.failNext('scan');
-    const inv = await readInventory(ctx, { userId: null, now: NOW });
+    const inv = await readInventory(ctx, { userId: TEST_USER, now: NOW });
     expect(inv.measured).toBe(false);
     expect(inv.unknown).toBeNull();
     const yours = rows(inv).filter((r) => r.where === 'yours');
@@ -331,7 +334,7 @@ describe('what can’t be read is named, never shown as nothing', () => {
 
   test('a data key entry that can’t be read: the key is unknown and its row unreadable, never "no key"', async () => {
     await fake.hset(testKey('crypto:container-keys'), { [ctx.container]: 'not an entry' });
-    const inv = await readInventory(ctx, { userId: null, now: NOW });
+    const inv = await readInventory(ctx, { userId: TEST_USER, now: NOW });
     expect(inv.key).toBeNull();
     expect(row(inv, 'crypto:')).toMatchObject({ status: 'unreadable', count: null });
   });
@@ -339,7 +342,7 @@ describe('what can’t be read is named, never shown as nothing', () => {
   test('an unknown key that couldn’t be measured: counted, its size not', async () => {
     await fake.set(ctxKey('something-new'), 'abc');
     fake.failNext('eval');
-    const inv = await readInventory(ctx, { userId: null, now: NOW });
+    const inv = await readInventory(ctx, { userId: TEST_USER, now: NOW });
     expect(inv.unknown).toEqual({ keys: 1, chars: null });
   });
 });
@@ -353,7 +356,7 @@ describe('numbers only', () => {
     sent.length = 0;
     // Under another key, anything decrypted would fail, and its row with it.
     process.env.PLAID_ENCRYPTION_KEY = Buffer.alloc(32, 8).toString('base64');
-    const inv = await readInventory(ctx, { userId: null, now: NOW });
+    const inv = await readInventory(ctx, { userId: TEST_USER, now: NOW });
     for (const id of ['history:net-worth', 'goals', 'txns:', 'timeline-notes']) expect(row(inv, id).status).toBe('read');
 
     const prefix = ctxKey('');

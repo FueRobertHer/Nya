@@ -19,9 +19,10 @@
 //
 // STORED in the container (lib/api-token-store.ts), in a map store on the
 // storage seam keyed by the token's id: its label, the SHA-256 of its secret,
-// the Clerk account that made it (null with the shared password), when it was
-// made and when it was last used. Encrypted like every seam value; the id is a
-// field name in plain text, as random as an account's. Not exportable: the
+// the Clerk account that made it (null on a record made with the old shared
+// password, which never works), when it was made and when it was last used.
+// Encrypted like every seam value; the id is a field name in plain text, as
+// random as an account's. Not exportable: the
 // hashes are credential material. The data download lists each token's label
 // and dates itself (lib/user-export.ts), never its hash or id. Never backed
 // up, so restoring a backup can't bring back a revoked token (the store's
@@ -75,7 +76,7 @@
 //
 // At most MAX_TOKENS per person. Making one needs a fresh sign-in
 // (lib/fresh-sign-in.ts, app/api/api-tokens), since a token goes on working
-// after "Sign out everywhere" and after APP_PASSWORD changes; a demo account
+// after its account signs out, on one device or on every one; a demo account
 // can't make one. Revoking one takes effect on its next request.
 
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
@@ -83,9 +84,8 @@ import { UnreadableEntriesError, type CounterWindow } from './repo';
 import { apiTokenStore, apiRequestCount, apiWriteCount, apiWriteDays, type ApiToken } from './api-token-store';
 import { forgetClaims } from './api-changes';
 import { getContainer, isContainerId, type ContainerId, type Ctx } from './containers';
-import { clerkConfigProblem, clerkEnabled, clerkUserAccess } from './auth-mode';
+import { clerkConfigProblem, clerkUserAccess } from './auth-mode';
 import { ownedContainer } from './owners';
-import { deploymentContainer } from './deployment';
 import { isDemoUser } from './demo';
 import { LABEL_MAX, MAX_TOKENS, RATE_WINDOW_SECONDS, REQUESTS_PER_MINUTE, TOKEN_PREFIX, type Access } from './api-limits';
 import { checkContainerKey, ContainerKeyError } from './crypto';
@@ -167,19 +167,19 @@ export class TokenLimitError extends Error {
 
 /**
  * Makes a token named `label` (cleaned by cleanLabel) for `userId`, the Clerk
- * account making it (null with the shared password), with `access` (read
- * unless said: the caller checks that this copy lets tokens write), and
- * returns it, the one time it is ever available whole, with what the list
- * shows of it. A read token's record has no `access` at all, so the release
- * before reads it. Refused (TokenLimitError) past MAX_TOKENS, counted again
- * once it is saved so that two made at once can't both pass the limit: past
- * it, the new one is taken back.
+ * account making it, with `access` (read unless said: the caller checks that
+ * this copy lets tokens write), and returns it, the one time it is ever
+ * available whole, with what the list shows of it. A read token's record has
+ * no `access` at all, so the release before reads it. Refused
+ * (TokenLimitError) past MAX_TOKENS, counted again once it is saved so that
+ * two made at once can't both pass the limit: past it, the new one is taken
+ * back.
  */
 export async function createToken(
   ctx: Ctx,
   label: string,
-  now: Date = new Date(),
-  userId: string | null = null,
+  now: Date,
+  userId: string,
   access: Access = 'read'
 ): Promise<{ token: string; info: TokenInfo }> {
   if ((await apiTokenStore.count(ctx)) >= MAX_TOKENS) throw new TokenLimitError();
@@ -285,25 +285,17 @@ const REFUSED: TokenCheck = { kind: 'refused' };
  *  header): its own data, reachable by signing in. */
 async function stillServes(container: ContainerId, token: ApiToken, now: number): Promise<TokenCheck | null> {
   if (clerkConfigProblem()) return { kind: 'unavailable', why: 'Sign-in isn’t set up on this server just now.' };
-  // Past the line above, Clerk is always on: the shared password's rule after
-  // this block can't be reached, and goes with the password mode's last
-  // branches.
-  if (clerkEnabled()) {
-    const userId = token.user_id;
-    // Made without a sign-in account (with the shared password), or by a demo
-    // account: nobody vouches for it here.
-    if (userId === null || isDemoUser(userId)) return REFUSED;
-    // The account must still own this container: one reassigned, or a
-    // co-owner taken off the mapping, takes its tokens with it. One read.
-    if ((await ownedContainer(userId)) !== container) return REFUSED;
-    const access = await clerkUserAccess(userId, now);
-    if (access === 'denied') return REFUSED;
-    if (access === 'unknown') return { kind: 'unavailable', why: 'Whether this token’s account may still sign in couldn’t be checked just now.' };
-    return null;
-  }
-  const dep = await deploymentContainer(now);
-  if (dep.kind !== 'container') return { kind: 'unavailable', why: 'This copy of Nya has no data it can serve just now.' };
-  return dep.container === container ? null : REFUSED;
+  const userId = token.user_id;
+  // A record made with the old shared password names no account, and a demo
+  // account is everyone's: nobody vouches for either here.
+  if (userId === null || isDemoUser(userId)) return REFUSED;
+  // The account must still own this container: one reassigned, or a
+  // co-owner taken off the mapping, takes its tokens with it. One read.
+  if ((await ownedContainer(userId)) !== container) return REFUSED;
+  const access = await clerkUserAccess(userId, now);
+  if (access === 'denied') return REFUSED;
+  if (access === 'unknown') return { kind: 'unavailable', why: 'Whether this token’s account may still sign in couldn’t be checked just now.' };
+  return null;
 }
 
 /**

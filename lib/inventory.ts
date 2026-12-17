@@ -125,8 +125,6 @@ export type Outside = Entry & {
   /** About them (their part of it is counted for them where that is cheap),
    *  or about nobody by name. */
   about_you: boolean;
-  /** Only with Clerk accounts: with the shared password there are no people. */
-  clerk?: boolean;
   /** What it keeps is a key locked by the master key, beside plain text. */
   wrapped?: true;
 };
@@ -1153,7 +1151,6 @@ const OUTSIDE: Readonly<Record<string, Outside>> = {
     plain: 'All of it, as plain text.',
     download: 'Not in your download: your sign-in is kept by Clerk, the sign-in service.',
     about_you: true,
-    clerk: true,
   },
   connections: {
     group: 'sharing',
@@ -1165,7 +1162,6 @@ const OUTSIDE: Readonly<Record<string, Outside>> = {
     plain: 'All of it, as plain text, apart from the records of when what is shared was shown.',
     download: 'In your download, under sharing: your side of each connection.',
     about_you: true,
-    clerk: true,
   },
   'invites:': {
     group: 'sharing',
@@ -1176,7 +1172,6 @@ const OUTSIDE: Readonly<Record<string, Outside>> = {
     plain: 'All of it, as plain text.',
     download: 'Not in your download: they are gone within 72 hours.',
     about_you: true,
-    clerk: true,
   },
   'crypto:': {
     group: 'access',
@@ -1198,7 +1193,6 @@ const OUTSIDE: Readonly<Record<string, Outside>> = {
     plain: 'All of it, as plain text.',
     download: 'Not in your download: this version no longer reads them.',
     about_you: true,
-    clerk: true,
   },
   'ratelimit:': {
     group: 'access',

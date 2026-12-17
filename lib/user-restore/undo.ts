@@ -14,8 +14,8 @@
 // after it finished, and then it is gone: past that it would erase real
 // history measured since, and everything made since, behind a lighter
 // ceremony than deleting the account. Emptying is for an account that holds
-// data no restore brought (one tried first, the shared password's one
-// container), behind a typed confirmation. Both are refused while a
+// data no restore brought (one tried first), behind a typed confirmation.
+// Both are refused while a
 // connection holds a credential (a Plaid item still billed at Plaid, a
 // connection to SimpleFIN or Lunch Flow with its Access URL or API key:
 // deleting their keys would leave them running at the provider), and when another sign-in owns the container
@@ -69,8 +69,8 @@ export function undoable(record: UserRestoreRecord, now: number): boolean {
 }
 
 /** The refusals both share (see the header): a credential stored, another
- *  sign-in. `userId` is the signed-in account, null with the shared password. */
-async function mayEmpty(ctx: Ctx, userId: string | null): Promise<void> {
+ *  sign-in. `userId` is the signed-in account. */
+async function mayEmpty(ctx: Ctx, userId: string): Promise<void> {
   const [items, secrets] = await Promise.all([getItems(ctx), secretsStore.getAllReport(ctx)]);
   if (items.length > 0) {
     const names = [...new Set(items.map((i) => i.institution_name))].join(', ');
@@ -83,7 +83,7 @@ async function mayEmpty(ctx: Ctx, userId: string | null): Promise<void> {
     const names = held > secrets.entries.size || kinds.size === 0 ? ANY_CONNECTOR : [...kinds].sort().join(' and ');
     throw new UndoRefused(`Disconnect your connection to ${names} first (on its card on the Accounts tab), then try again: emptying the account would leave it working at ${names}.`);
   }
-  if (userId !== null && (await ownersOf(ctx.container as ContainerId)).some((other) => other !== userId)) {
+  if ((await ownersOf(ctx.container as ContainerId)).some((other) => other !== userId)) {
     throw new UndoRefused('This account’s data belongs to another sign-in too, so it can’t be emptied from the app. Ask whoever runs this copy of Nya.');
   }
 }
@@ -101,7 +101,7 @@ const keepMachinery = keptWhenEmptied;
 export async function undoRestore(
   ctx: Ctx,
   id: string,
-  opts: { userId: string | null; now?: number; sleep?: (ms: number) => Promise<void>; pauseMs?: number }
+  opts: { userId: string; now?: number; sleep?: (ms: number) => Promise<void>; pauseMs?: number }
 ): Promise<{ deleted: number }> {
   const now = opts.now ?? Date.now();
   const record = await userRestoreStore.get(ctx);
@@ -127,7 +127,7 @@ export const EMPTY_WORDS = 'empty my account';
  * a finished restore's record too. Refused while a restore is unfinished
  * (undo it instead, which says what it brought). Answers how many keys went.
  */
-export async function emptyAccount(ctx: Ctx, opts: { userId: string | null }): Promise<{ deleted: number }> {
+export async function emptyAccount(ctx: Ctx, opts: { userId: string }): Promise<{ deleted: number }> {
   const report = await userRestoreStore.getReport(ctx);
   if (report.value && unfinished(report.value)) throw new UndoRefused('A restore hasn’t finished here: undo it instead (Settings, Your data and privacy, Bring back a download).');
   await mayEmpty(ctx, opts.userId);

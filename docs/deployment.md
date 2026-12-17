@@ -60,14 +60,13 @@ Eight of these are a feature switch's variable (`OPS_ENABLED`, `PLAID_BROKERAGE_
 | `MAX_TXN_BLOB_CHARS` | optional | Ceiling on one institution's stored transactions (default 8,388,608 characters). See [architecture.md](architecture.md#storage-and-encryption). |
 | `CLERK_ALLOWED_USER_IDS` | optional | Who may sign in, by Clerk user id or email: the `sign-in` feature switch's variable ([operations.md](operations.md#feature-switches)). Needed for the first sign-in on a new environment. Keep your own id in it: it is the way back in ([authentication.md](authentication.md#getting-back-in)). |
 | `CSP_MODE` | optional | The `csp` feature switch's variable ([operations.md](operations.md#feature-switches)). How pages send their Content-Security-Policy: `report-only` (the default), `enforce` or `off`. See [Security headers](#security-headers-and-the-content-security-policy). |
-| `CONTAINER_ID` | optional | Which container this deployment serves. See [operations.md](operations.md#containers). |
+| `CONTAINER_ID` | optional | Which container is this deployment's own: the one the first sign-in claims, the admin's and the balance ingest's. See [operations.md](operations.md#containers). |
 | `REDIS_PREFIX` | optional | Overrides the key namespace (defaults to the Vercel environment name, or `dev` locally). |
 | `DEMO_USER_IDS` | optional | Every environment but Production: the two one-click demo accounts, Alex and Sam. See [authentication.md](authentication.md#demo-accounts). |
 | `RESEND_API_KEY`, `MAIL_FROM` | optional | Email notices about bank connections that need you, and about each download of someone's data, new API token, restore, undo or emptying of an account, and the weekly summary for those who turn it on, sent through Resend. Both set turns them on; without them nothing is sent and the log says so once. See [Email notices](#email-notices). |
-| `NOTIFY_EMAIL` | optional | With the shared password, where those notices go (one address, or a few separated by commas). Without it nothing is sent, and `/privacy` and `/security` name no email service. Ignored with Clerk, where each account's notices go to its own verified address. |
 | `APP_URL` | optional | The app's public `https` address, for the link in a notice email (`http://localhost:3000` works locally). Unset, the email says to open Nya without a link, and no weekly summary goes: each must carry its link to turn it off. |
 
-`APP_PASSWORD` and `SESSION_SECRET` are no longer used: Nya signs in only with Clerk. Delete them from the host once you won't roll back past this release.
+`APP_PASSWORD`, `SESSION_SECRET` and `NOTIFY_EMAIL` are no longer used: Nya signs in only with Clerk, and emails each account at its own verified address. Delete them from the host once you won't roll back past this release.
 
 ## 4. Scheduled jobs
 
@@ -135,7 +134,7 @@ When a bank connection needs you (a sign-in to redo, a connection to remove and 
 2. Create an API key with sending access only, and set it as `RESEND_API_KEY` (mark it Sensitive in Vercel).
 3. Set `MAIL_FROM` to an address on that domain, on its own or with a name: `Nya <alerts@example.com>`.
 4. Set `APP_URL` to the app's public address, so each email links straight to the connection that needs attention on the Accounts tab.
-5. With the shared password, set `NOTIFY_EMAIL` to the address to tell. With Clerk, nothing to set: each account's notices go to its primary email address once Clerk has verified it, and to nobody else. Preview's demo accounts are never emailed.
+5. There is no address to set: each account's notices go to its primary email address once Clerk has verified it, and to nobody else. Preview's demo accounts are never emailed.
 
 The notices come from the daily snapshot, and crons run only on the production deployment ([Scheduled jobs](#4-scheduled-jobs)), so only production sends them. The record of what was sent is in the backups, so a restored copy doesn't send those again.
 

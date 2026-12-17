@@ -111,11 +111,10 @@ describe('where it is read and written', () => {
     const page = read('app/page.tsx');
     expect(page).toContain('const params = await searchParams;');
     expect(page).toContain('const tab = parseTab(params);');
-    // Sharing only where there is Clerk to share between people, Account
-    // only without it; Admin only for the admin: without Clerk the one
-    // person, with it read again once who is signed in is known, so the app
-    // loading has no Admin row.
-    expect(page).toContain('const settings = parseSettings(params, { sharing: clerkEnabled(), account: !clerkEnabled(), admin: !clerkEnabled() });');
+    // Sharing always, Account never (Clerk's account menu holds it), and
+    // Admin read again once who is signed in is known, so the app loading
+    // has no Admin row.
+    expect(page).toContain('const settings = parseSettings(params, { sharing: true, account: false, admin: false });');
     expect(page).toContain('<AppLoading account="clerk" tab={tab} settings={settings} />');
     expect(page).toContain('const settings = parseSettings(params, { sharing: true, account: false, admin });');
     expect(page.match(/initialTab=\{tab\} initialSettings=\{settings\}/g)?.length).toBe(1);

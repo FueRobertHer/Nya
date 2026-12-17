@@ -16,7 +16,6 @@ import { adminAccounts, describeChange, opsOpen, switchRows, type AdminAccount, 
 import { flagChangeNeedsFreshSignIn } from './flag-change';
 import { flagEnvironment, type FlagValue } from './flags';
 import { DEMO_NAMES, demoUsers } from './demo';
-import { clerkEnabled } from './auth-mode';
 import { maxBlobChars } from './blob';
 import { unusedDays } from './item-usage';
 import { quotaBytes } from './attachments-mode';
@@ -34,7 +33,6 @@ export type AdminPageData = {
   /** Whether a change to a switch asks for a fresh sign-in
    *  (lib/flag-change.ts flagChangeNeedsFreshSignIn). */
   freshSignIn: boolean;
-  clerk: boolean;
   /** The demo accounts by name and whether DEMO_USER_IDS sets each up; null
    *  in Production, which offers none. */
   demos: { label: string; set: boolean }[] | null;
@@ -84,12 +82,6 @@ export function adminFacts(): AdminFact[] {
       variable: 'PLAID_WEBHOOK_URL',
       value: webhooksEnabled() ? 'On' : 'Off',
       about: 'Plaid tells Nya when new data arrives. Off, Nya reads it again more often instead.',
-    },
-    {
-      name: 'Sign-in',
-      variable: 'NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY, CLERK_SECRET_KEY',
-      value: clerkEnabled() ? 'Clerk' : 'App password',
-      about: 'Clerk while both its keys are set; otherwise the app password, APP_PASSWORD.',
     },
     { name: 'Ops secret', variable: 'OPS_SECRET', value: process.env.OPS_SECRET ? 'Set' : 'Not set', about: 'What the ops routes ask for while they are on.' },
     {
@@ -141,7 +133,6 @@ export async function readAdminPage(admin: Ctx, now: Date = new Date()): Promise
   return {
     environment: ENVIRONMENT_WORDS[environment],
     freshSignIn: flagChangeNeedsFreshSignIn(),
-    clerk: clerkEnabled(),
     demos: environment === 'production' ? null : DEMO_NAMES.map((label) => ({ label, set: ready.some((u) => u.label === label) })),
     rows: report ? switchRows(report, 'admin') : null,
     changes: record ? { lines: record.entries.map((c) => describeChange(c, admin.container)), unreadable: record.unrecognised.length } : null,

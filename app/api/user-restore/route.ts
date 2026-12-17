@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
 import { dataCtx, containerUnavailable } from '@/lib/data-ctx';
 import type { Ctx } from '@/lib/containers';
-import { clerkEnabled } from '@/lib/auth-mode';
 import { isDemoUser } from '@/lib/demo';
 import { freshSignIn } from '@/lib/fresh-sign-in';
 import { storeFailure } from '@/lib/store-failure';
@@ -61,7 +60,7 @@ import type { TokensNow, UnreadableAccount, UnrecognisedAccount } from '@/compon
 //                             be (`ends`), apart from the record's own;
 //                             and with ?scan=1 whether this account is
 //                             empty enough (a scan of its keys, counted:
-//                             PREVIEWS_PER_HOUR), and, with Clerk, the people
+//                             PREVIEWS_PER_HOUR), and the people
 //                             this account shares with already (`sharing`),
 //                             who would see what a restore brings back as it
 //                             is shared, and the API tokens made here, which
@@ -99,7 +98,6 @@ const DEMO_REFUSAL = 'This is a demo account, shared by everyone who tries the a
 
 /** The signed-in Clerk account is one of Preview's demo accounts. */
 async function isDemo(): Promise<boolean> {
-  if (!clerkEnabled()) return false;
   const { auth } = await import('@clerk/nextjs/server');
   const { userId } = await auth();
   return !!userId && isDemoUser(userId);
@@ -172,10 +170,8 @@ async function named(
 /** Whom this account shares with now, and what: sharing is between people,
  *  outside the account, so an empty account can share already (a net worth,
  *  spending), and a restore's data is then shown as it is shared. What I
- *  call each, the kinds and how many accounts; none with the shared
- *  password, which has no people. */
+ *  call each, the kinds and how many accounts. */
 async function sharingNow(): Promise<{ label: string; kinds: string[]; accounts: number }[]> {
-  if (!clerkEnabled()) return [];
   const { auth } = await import('@clerk/nextjs/server');
   const { userId } = await auth();
   if (!userId) return [];

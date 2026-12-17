@@ -7,9 +7,8 @@
 // has signed in as them, and this is how they find out.
 //
 // TO THE OWNER, and nobody else, as the notices about bank connections go
-// (lib/notice-recipients.ts): with Clerk, the verified primary address of
-// each account that owns the container; with the shared password,
-// NOTIFY_EMAIL, for the deployment's own container only.
+// (lib/notice-recipients.ts): the verified primary address of each account
+// that owns the container.
 //
 // NEVER WHAT WAS DOWNLOADED. No balance, amount or account number, no name of
 // an account or a bank, nothing from the file: the time (in UTC, which is
@@ -29,7 +28,6 @@
 
 import { randomUUID } from 'node:crypto';
 import type { Ctx } from './containers';
-import { clerkEnabled } from './auth-mode';
 import { appUrl } from './app-url';
 import { MailError, isEmailAddress, mailConfigured, sendMail, type MailResult } from './mail';
 import { noticeRecipients } from './notice-recipients';
@@ -74,15 +72,12 @@ export function noticeTime(at: Date): string {
 }
 
 /**
- * The email, in plain text. `clerk` says how people sign in here, which
- * decides what "secure your account" means; `link` is the app's address, or
- * null without APP_URL.
+ * The email, in plain text. `link` is the app's address, or null without
+ * APP_URL.
  */
-export function composeAccessNotice(event: AccessEvent, at: Date, opts: { clerk: boolean; link: string | null }): { subject: string; text: string } {
+export function composeAccessNotice(event: AccessEvent, at: Date, opts: { link: string | null }): { subject: string; text: string } {
   const when = noticeTime(at);
-  const secure = opts.clerk
-    ? "open your account window in Nya (your picture or initial at the top right, then Manage account), sign out every device you don't recognize, and change your password."
-    : 'use Sign out everywhere in Nya (Settings > Account) to end every session, and change the app password, or ask whoever runs Nya to.';
+  const secure = "open your account window in Nya (your picture or initial at the top right, then Manage account), sign out every device you don't recognize, and change your password.";
   const open = opts.link ? `Open Nya: ${opts.link}/` : 'Open Nya to do it.';
   const footer =
     'Nya emails you each time your data is downloaded, brought back or emptied, or an API token is made to read it. Its emails never include balances, amounts or account numbers.';
@@ -188,10 +183,10 @@ export async function sendAccessNotice(ctx: Ctx, event: AccessEvent, at: Date, d
     return 'failed';
   }
   if (to.length === 0) {
-    console.warn(`${label}: not sent, nobody to email (see NOTIFY_EMAIL in docs/deployment.md).`);
+    console.warn(`${label}: not sent, nobody to email (no owner of it has a verified address and may still sign in; demo accounts are never emailed).`);
     return 'no-recipient';
   }
-  const { subject, text } = composeAccessNotice(event, at, { clerk: clerkEnabled(), link: appUrl() });
+  const { subject, text } = composeAccessNotice(event, at, { link: appUrl() });
   const mail = { to, subject, text, idempotencyKey: `nya-${event.kind}-${randomUUID()}` };
   const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
   let result: MailResult;

@@ -1,18 +1,19 @@
 // lib/data-ctx.ts
 //
-// The container a request's data lives in (#53). With Clerk on
-// (lib/auth-mode.ts), the one the signed-in account owns (lib/owners.ts);
-// with the shared password, this deployment's, by the rule lib/deployment.ts
-// deploymentContainer gives.
+// The container a request's data lives in (#53): the one the signed-in Clerk
+// account owns (lib/owners.ts).
 //
-// dataCtx() is for routes behind the proxy: with Clerk on it asks Clerk who is
-// signed in, which only works where the proxy ran. A route that authenticates
-// itself (a cron, the balance ingest) uses deploymentCtx().
+// dataCtx() and signedInCtx() are for routes behind the proxy: they ask Clerk
+// who is signed in, which only works where the proxy ran. A route that
+// authenticates itself (the balance ingest) uses deploymentCtx(): this
+// deployment's container, by the rule lib/deployment.ts deploymentContainer
+// gives.
 //
 // Resolve it once per request, at the route, and pass it down: every function
 // that reads or writes stored data takes the Ctx, so a key cannot be built for
 // a container nobody resolved, and resolving costs one registry read per
-// request at most (deploymentContainer reuses it for a few seconds).
+// request at most (lib/owners.ts ownerContainer reads the account's entry and
+// its registry record in one step).
 //
 // Never a guess: with no usable container (none yet, misconfigured, being
 // restored, several) the request is refused with the reason, rather than
@@ -21,7 +22,6 @@
 import { NextResponse } from 'next/server';
 import { ContainerError, type Ctx } from './containers';
 import { deploymentContainer } from './deployment';
-import { clerkEnabled } from './auth-mode';
 import { ownerContainer } from './owners';
 import { checkContainerKey, ContainerKeyError } from './crypto';
 
@@ -31,20 +31,15 @@ import { checkContainerKey, ContainerKeyError } from './crypto';
 // (docs/architecture.md, "Per-container data keys"). Kept with the
 // container's map entry for a minute: no round trip in the hot path.
 
-// With Clerk on (lib/auth-mode.ts), the container is the signed-in account's
-// (lib/owners.ts); the proxy has already checked the account is allowed.
+// The signed-in account's container (lib/owners.ts); the proxy has already
+// checked the account is allowed.
 export async function dataCtx(now: number = Date.now()): Promise<Ctx> {
-  if (!clerkEnabled()) return deploymentCtx(now);
-  const { auth } = await import('@clerk/nextjs/server');
-  const { userId } = await auth();
-  if (!userId) throw new ContainerError('Not signed in.');
-  return checked({ container: await ownerContainer(userId, now) });
+  return (await signedInCtx(now)).ctx;
 }
 
 /** The signed-in Clerk account and its container, for routes that act as a
- *  person (sharing). Null in password mode, which has no people. */
-export async function signedInCtx(now: number = Date.now()): Promise<{ userId: string; ctx: Ctx } | null> {
-  if (!clerkEnabled()) return null;
+ *  person (sharing). */
+export async function signedInCtx(now: number = Date.now()): Promise<{ userId: string; ctx: Ctx }> {
   const { auth } = await import('@clerk/nextjs/server');
   const { userId } = await auth();
   if (!userId) throw new ContainerError('Not signed in.');
