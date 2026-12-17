@@ -1300,7 +1300,7 @@ An AI assistant with a token that can make changes is told to change only what y
 
 ## Sharing with someone
 
-With accounts (Clerk), people who connect by an invite link can share parts of their finances with each other, read-only, each choosing what the other sees and for how long, and seeing exactly what that is and each time it was shown. How connecting, ends, previews and the records of showings work is in [authentication.md](authentication.md#sharing-between-people).
+People who connect by an invite link can share parts of their finances with each other, read-only, each choosing what the other sees and for how long, and seeing exactly what that is and each time it was shown. How connecting, ends, previews and the records of showings work is in [authentication.md](authentication.md#sharing-between-people).
 
 What can be shared, each on its own, and none of it until it is chosen:
 

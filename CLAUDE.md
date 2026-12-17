@@ -21,7 +21,7 @@
 
 ## Checking UI
 
-- The dev server (`bun run dev`) reads `.env.development.local`, which points at the real Upstash Redis and Clerk, with the deployment's own password. Don't sign in or write through it.
+- The dev server (`bun run dev`) reads `.env.development.local`, which points at the real Upstash Redis and Clerk. Don't sign in or write through it.
 - Prove UI behavior with view tests instead (`test/*-view.test.tsx`, with `test/fake-redis.ts` for storage).
 - To check layout (320px fit, 44px targets, hover, focus), serve a static page that links `app/globals.css` and holds the markup in question, from a throwaway server outside the repo, and measure it in the browser.
 - To look at real screens, use the public Preview demo linked in the README. Its sandbox demo accounts need no password, but it trails `main`.
