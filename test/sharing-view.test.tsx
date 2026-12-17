@@ -152,7 +152,7 @@ describe('Settings > Sharing, the list in place, and a person’s sheet', () => 
   });
 
   test('the list is cards on the screen: Invite someone and People, each person a row that opens their sheet', () => {
-    const html = panel({ enabled: true, connections: [pat], blocked: [], accounts });
+    const html = panel({ connections: [pat], blocked: [], accounts });
     expect(html).toContain('<section class="card stack" aria-labelledby="sharing-invite-title"><div class="card-header"><h2 id="sharing-invite-title">Invite someone</h2></div>');
     expect(html).toContain('<h2 id="sharing-people-title" tabindex="-1">People</h2>');
     expect(html).toContain('<ul class="list-rows"><li><button class="list-row" aria-haspopup="dialog">');
@@ -162,7 +162,7 @@ describe('Settings > Sharing, the list in place, and a person’s sheet', () => 
   });
 
   test('the blocked: each a row with Unblock beside it, never a button inside a button', () => {
-    const html = panel({ enabled: true, connections: [], blocked: [{ id: 'c9', label: 'Ex' }], accounts });
+    const html = panel({ connections: [], blocked: [{ id: 'c9', label: 'Ex' }], accounts });
     expect(html).toContain('<h2 id="sharing-blocked-title" tabindex="-1">Blocked</h2>');
     const row = html.slice(html.indexOf('<div class="list-row">'), html.indexOf('</li>', html.indexOf('<div class="list-row">')));
     expect(row).toContain('<span class="list-row-title">Ex</span>');
@@ -170,38 +170,34 @@ describe('Settings > Sharing, the list in place, and a person’s sheet', () => 
   });
 
   test('what the list’s actions did is said in its one status region, always there; a failure is an alert as it appears', () => {
-    const quiet = panel({ enabled: true, connections: [], accounts });
+    const quiet = panel({ connections: [], accounts });
     expect(quiet).toContain('<div role="status"></div>');
-    const done = panel({ enabled: true, connections: [], accounts }, { notice: 'Unblocked.' });
+    const done = panel({ connections: [], accounts }, { notice: 'Unblocked.' });
     // Focus can land on it, once a sheet that asked has gone with its button.
     expect(done).toContain('<div role="status"><div class="notice done" tabindex="-1">');
     expect(text(done)).toContain('Unblocked.');
-    const failed = panel({ enabled: true, connections: [], accounts }, { error: 'Something went wrong.' });
+    const failed = panel({ connections: [], accounts }, { error: 'Something went wrong.' });
     expect(failed).toContain('<div class="notice critical" role="alert">');
     expect(failed).toContain('<div role="status"></div>');
     expect(failed.match(/role="status"/g)).toHaveLength(1);
   });
 
-  test('says sharing needs accounts with the shared password', () => {
-    expect(panel({ enabled: false })).toContain('Sharing needs accounts');
-  });
-
   test('with no connections: the way to invite someone, and nobody listed', () => {
-    const html = panel({ enabled: true, connections: [], blocked: [], accounts });
+    const html = panel({ connections: [], blocked: [], accounts });
     expect(html).toContain('Create invite link');
     expect(html).toContain('No one yet.');
     expect(html).not.toContain('Chase Checking');
   });
 
   test('a new link, to send yourself, with when it stops working', () => {
-    const html = panel({ enabled: true, connections: [], accounts: [] }, { invite: { url: 'https://nya.test/connect/abc', expires_at: '2026-10-01T00:00:00Z' } });
+    const html = panel({ connections: [], accounts: [] }, { invite: { url: 'https://nya.test/connect/abc', expires_at: '2026-10-01T00:00:00Z' } });
     expect(html).toContain('https://nya.test/connect/abc');
     expect(html).toContain('It works once, until');
     expect(html).toContain('>Copy<'); // no touch share menu here
   });
 
   test('the list: each person, what they see of mine (paused shares not counted), and the blocked', () => {
-    const html = panel({ enabled: true, connections: [pat], blocked: [{ id: 'c9', label: 'Ex' }], accounts });
+    const html = panel({ connections: [pat], blocked: [{ id: 'c9', label: 'Ex' }], accounts });
     expect(html).toContain('Pat');
     expect(html).toContain(`Sees 1 of your accounts · since ${shortDate('2026-09-28')}`);
     expect(html).toContain('Ex');
@@ -210,7 +206,7 @@ describe('Settings > Sharing, the list in place, and a person’s sheet', () => 
   });
 
   test('a connection: their introduction, each account with its level, remove and block', () => {
-    const html = panel({ enabled: true, connections: [pat], accounts }, { current: pat, draft: { a: 'exists' } });
+    const html = panel({ connections: [pat], accounts }, { current: pat, draft: { a: 'exists' } });
     expect(html).toContain(`<p class="helper">They introduced themselves as “Patricia”. Connected ${shortDate('2026-09-28')}.</p>`);
     expect(html).not.toContain('Not who you meant to invite');
     expect(html).toContain('Pat can see 1 of your accounts');
@@ -225,7 +221,7 @@ describe('Settings > Sharing, the list in place, and a person’s sheet', () => 
   // the sheet's h2, helper text, Notices, rows for its actions, and Cancel
   // and Save kept in view in its footer, never a button pair in the body.
   test('a person’s sheet: h3 subheadings, What they see and Remove and Block as rows, Cancel then Save in its footer, and nothing on the classes they replace', () => {
-    const html = panel({ enabled: true, connections: [pat], accounts }, { current: pat, draft: { a: 'exists' }, records: recs() });
+    const html = panel({ connections: [pat], accounts }, { current: pat, draft: { a: 'exists' }, records: recs() });
     for (const h of ['What they can see', 'More than accounts', 'Shown to them', 'Shown to you']) expect(html).toContain(`<h3 class="section-label">${h}</h3>`);
     // See what Pat sees opens the sheet's second level: a row with a chevron.
     expect(html).toMatch(/<ul class="card list-rows"><li><button type="button" class="list-row" aria-haspopup="dialog"><span class="list-row-text"><span class="list-row-title">See what Pat sees<\/span><\/span><svg/);
@@ -246,10 +242,10 @@ describe('Settings > Sharing, the list in place, and a person’s sheet', () => 
   });
 
   test('what a save did is a done line in the body’s status region; why Save failed is beside it in the footer, which it names', () => {
-    const done = panel({ enabled: true, connections: [pat], accounts }, { current: pat, notice: 'Saved.' });
+    const done = panel({ connections: [pat], accounts }, { current: pat, notice: 'Saved.' });
     expect(done).toMatch(/<div role="status"><div class="notice done" tabindex="-1"><svg[^]*?<span class="visually-hidden">Done: <\/span>Saved\.<\/div><\/div><\/div>/);
     expect(done.slice(done.indexOf('<div class="sheet-footer">'))).not.toContain('Saved.');
-    const failed = panel({ enabled: true, connections: [pat], accounts }, { current: pat, error: 'That couldn’t be saved.' });
+    const failed = panel({ connections: [pat], accounts }, { current: pat, error: 'That couldn’t be saved.' });
     const footer = failed.slice(failed.indexOf('<div class="sheet-footer">'));
     const id = /<div class="sheet-footer-note" id="([^"]+)"><div class="notice critical" role="alert">/.exec(footer)?.[1];
     expect(id).toBeTruthy();
@@ -265,9 +261,9 @@ describe('Settings > Sharing, the list in place, and a person’s sheet', () => 
       { id: 'x', label: 'My Bank Loan', institution: 'My Bank', name: 'Loan', waiting: true },
     ];
     const sharing = { ...pat, sharing: { a: 'exists', w: 'balance' } };
-    const list = panel({ enabled: true, connections: [sharing], accounts: withWaiting });
+    const list = panel({ connections: [sharing], accounts: withWaiting });
     expect(list).toContain(`Sees 1 of your accounts · since ${shortDate('2026-09-28')}`);
-    const html = panel({ enabled: true, connections: [sharing], accounts: withWaiting }, { current: sharing, draft: { a: 'exists', w: 'balance', x: 'none' } });
+    const html = panel({ connections: [sharing], accounts: withWaiting }, { current: sharing, draft: { a: 'exists', w: 'balance', x: 'none' } });
     expect(html).toContain('Pat can see 1 of your accounts');
     expect(text(html)).toContain('Visa Waiting for its balance: shown to them again once it has one');
     // Only to keep at its level, or to end.
@@ -287,7 +283,7 @@ describe('Settings > Sharing, the list in place, and a person’s sheet', () => 
       { id: 'b', label: 'Chase Card ••2222', institution: 'Chase', name: 'Card ••2222' },
       { id: 'c', label: 'Manual House', institution: 'Manual', name: 'House' },
     ];
-    const html = panel({ enabled: true, connections: [pat], accounts: grouped }, { current: pat });
+    const html = panel({ connections: [pat], accounts: grouped }, { current: pat });
     expect(html.match(/class="institution-name"/g)).toHaveLength(2);
     expect(html).toMatch(/Chase<\/p>.*Checking ••1111.*Card ••2222.*Manual<\/p>.*House/s);
   });
@@ -299,7 +295,7 @@ describe('Settings > Sharing, the list in place, and a person’s sheet', () => 
   // fit side by side. The suite can't lay a page out: this holds the class
   // and the rules that do it.
   test('each account’s choice can take a line of its own, so it reads whole', () => {
-    const html = panel({ enabled: true, connections: [pat], accounts }, { current: pat });
+    const html = panel({ connections: [pat], accounts }, { current: pat });
     const rows = html.match(/<div class="peer-row[^"]*">/g) ?? [];
     expect(rows.length).toBe(accounts.length);
     for (const row of rows) expect(row).toBe('<div class="peer-row peer-level-row">');
@@ -321,14 +317,14 @@ describe('Settings > Sharing, the list in place, and a person’s sheet', () => 
 
   test('says when a connection sees nothing of mine', () => {
     const none = { ...pat, sharing: {} };
-    expect(panel({ enabled: true, connections: [none], accounts: [] }, { current: none })).toContain('Pat can’t see any of your accounts.');
+    expect(panel({ connections: [none], accounts: [] }, { current: none })).toContain('Pat can’t see any of your accounts.');
   });
 
   test('uses no class an ad blocker hides', () => {
     const damaged = { damaged: ['a'.repeat(32)], maybe_connected: false };
     const html =
-      panel({ enabled: true, connections: [pat], blocked: [{ id: 'c9', label: 'Ex' }], accounts }, { current: pat, records: recs({ days: [day('2026-10-04', 1)], total_days: 9 }) }) +
-      panel({ enabled: true, connections: [pat], accounts }, { damaged });
+      panel({ connections: [pat], blocked: [{ id: 'c9', label: 'Ex' }], accounts }, { current: pat, records: recs({ days: [day('2026-10-04', 1)], total_days: 9 }) }) +
+      panel({ connections: [pat], accounts }, { damaged });
     expect(html).not.toMatch(/class="[^"]*\bshare/);
   });
 });
@@ -500,12 +496,12 @@ describe('when a share ends', () => {
   test('the tax season choice shows the exact day it ends, and only in its months', () => {
     inZone('America/New_York');
     setSystemTime(new Date(2027, 0, 10, 12));
-    const html = panel({ enabled: true, connections: [pat], accounts }, { current: pat });
+    const html = panel({ connections: [pat], accounts }, { current: pat });
     expect(html).toContain('<option value="tax">Tax season, until Apr 30, 2027</option>');
     setSystemTime(new Date(2027, 4, 1, 12));
-    expect(panel({ enabled: true, connections: [pat], accounts }, { current: pat })).not.toContain('Tax season');
+    expect(panel({ connections: [pat], accounts }, { current: pat })).not.toContain('Tax season');
     // Chosen earlier and not saved yet, it reads as no end once May comes, and sends none.
-    expect(panel({ enabled: true, connections: [pat], accounts }, { current: pat, endChoice: 'tax' })).toContain('<option value="none" selected="">No end date</option>');
+    expect(panel({ connections: [pat], accounts }, { current: pat, endChoice: 'tax' })).toContain('<option value="none" selected="">No end date</option>');
   });
 
   test('a date picked runs through that day, and a day that doesn’t exist is none', () => {
@@ -587,9 +583,9 @@ describe('when it was shown', () => {
 describe('a connection’s end, preview and records in the drawer', () => {
   test('a share with an end says until when, in the list and on the connection', () => {
     const c = { ...pat, expires_at: endAfterDays(10) };
-    const list = text(panel({ enabled: true, connections: [c], accounts }));
+    const list = text(panel({ connections: [c], accounts }));
     expect(list).toContain(`Sees 1 of your accounts until ${endLabel(c.expires_at)} · since ${shortDate('2026-09-28')}`);
-    const html = panel({ enabled: true, connections: [c], accounts }, { current: c, draft: { a: 'exists' } });
+    const html = panel({ connections: [c], accounts }, { current: c, draft: { a: 'exists' } });
     expect(text(html)).toContain(`Pat can see 1 of your accounts, read-only, until ${endLabel(c.expires_at)}.`);
     expect(html).toContain(`<option value="keep" selected="">Until ${endLabel(c.expires_at)}, as saved</option>`);
     expect(html).not.toContain('Renew');
@@ -598,8 +594,8 @@ describe('a connection’s end, preview and records in the drawer', () => {
   test('an ended share says so, keeps the choices, and renews in one tap', () => {
     const past = new Date(Date.now() - DAY).toISOString();
     const c = { ...pat, expires_at: past };
-    expect(text(panel({ enabled: true, connections: [c], accounts }))).toContain(`Ended ${endLabel(past)} · since`);
-    const html = panel({ enabled: true, connections: [c], accounts }, { current: c, draft: { a: 'exists' } });
+    expect(text(panel({ connections: [c], accounts }))).toContain(`Ended ${endLabel(past)} · since`);
+    const html = panel({ connections: [c], accounts }, { current: c, draft: { a: 'exists' } });
     expect(text(html)).toContain(`Ended ${endLabel(past)}: Pat sees none of your accounts now. Your choices below are kept.`);
     // Paused, and it needs the person: a caution, with Renew in it.
     const ended = html.slice(html.indexOf('<div class="notice caution">'), html.indexOf('</button>', html.indexOf('<div class="notice caution">')) + 9);
@@ -610,24 +606,24 @@ describe('a connection’s end, preview and records in the drawer', () => {
   });
 
   test('how long they can see it: no end, 7 or 30 days, or a date', () => {
-    const html = panel({ enabled: true, connections: [pat], accounts }, { current: pat });
+    const html = panel({ connections: [pat], accounts }, { current: pat });
     expect(html).toContain('<option value="none" selected="">No end date</option>');
     for (const option of ['7 days, until', '30 days, until', 'Until a date you choose']) expect(html).toContain(option);
     expect(html).not.toContain('value="keep"'); // no end saved to keep
     expect(html).not.toContain('type="date"');
-    const picking = panel({ enabled: true, connections: [pat], accounts }, { current: pat, endChoice: 'date' });
+    const picking = panel({ connections: [pat], accounts }, { current: pat, endChoice: 'date' });
     expect(picking).toContain('type="date"');
     // Save waits until a day is picked, and says so beside it, in the footer.
     const waits = /<p class="helper sheet-footer-note" id="([^"]+)">To save, choose the last day they can see it\.<\/p>/.exec(picking)?.[1];
     expect(waits).toBeTruthy();
     expect(picking).toContain(`<button type="button" class="btn" disabled="" aria-describedby="${waits}">Save</button>`);
-    const picked = panel({ enabled: true, connections: [pat], accounts }, { current: pat, endChoice: 'date', endDay: '2026-12-31' });
+    const picked = panel({ connections: [pat], accounts }, { current: pat, endChoice: 'date', endDay: '2026-12-31' });
     expect(picked).toContain('<button type="button" class="btn">Save</button>');
     expect(picked).not.toContain('sheet-footer-note');
   });
 
   test('a way to see exactly what they see', () => {
-    expect(panel({ enabled: true, connections: [pat], accounts }, { current: pat })).toContain('See what Pat sees');
+    expect(panel({ connections: [pat], accounts }, { current: pat })).toContain('See what Pat sees');
   });
 
   test('both records: what was shown to them, by day, newest first, and what was shown to me', () => {
@@ -635,7 +631,7 @@ describe('a connection’s end, preview and records in the drawer', () => {
       { days: [day('2026-10-04', 3, lv(0, 2, 0)), day('2026-10-02', 1, lv(0, 0, 1))], total_days: 2 },
       { days: [day('2026-10-03', 4, lv(1, 0, 0))], total_days: 1 }
     );
-    const html = text(panel({ enabled: true, connections: [pat], accounts }, { current: pat, records }));
+    const html = text(panel({ connections: [pat], accounts }, { current: pat, records }));
     const toThem = html.slice(html.indexOf('Shown to them'), html.indexOf('Shown to you'));
     const toMe = html.slice(html.indexOf('Shown to you'));
     const oct4 = `Shown 3 times on ${shortDate('2026-10-04')}, balances of 2 accounts.`;
@@ -651,16 +647,16 @@ describe('a connection’s end, preview and records in the drawer', () => {
     expect(toMe).not.toContain(oct4);
     // Five days came, of eight: "Show all" asks for the rest, and says whether they are open.
     const many = recs({ days: Array.from({ length: 5 }, (_, i) => day(`2026-09-0${8 - i}`, 1)), total_days: 8 });
-    const long = panel({ enabled: true, connections: [pat], accounts }, { current: pat, records: many });
+    const long = panel({ connections: [pat], accounts }, { current: pat, records: many });
     expect(text(long).match(/Shown once/g)).toHaveLength(5);
     expect(long).toContain('<div class="btn-row"><button type="button" class="btn ghost" aria-expanded="false">Show all 8 days</button></div>');
     // Five or fewer in all: nothing more to show.
-    expect(panel({ enabled: true, connections: [pat], accounts }, { current: pat, records })).not.toContain('Show all');
+    expect(panel({ connections: [pat], accounts }, { current: pat, records })).not.toContain('Show all');
   });
 
   test('the connection and its controls are there before its records, and whether they load or not', () => {
     for (const opts of [{}, { recordsFailed: true }]) {
-      const html = text(panel({ enabled: true, connections: [pat], accounts }, { current: pat, ...opts }));
+      const html = text(panel({ connections: [pat], accounts }, { current: pat, ...opts }));
       for (const control of ['What you call them', 'Chase Checking ••1111', 'How long they can see it', 'Save', 'See what Pat sees', 'Remove', 'Block']) {
         expect(html).toContain(control);
       }
@@ -671,7 +667,7 @@ describe('a connection’s end, preview and records in the drawer', () => {
   });
 
   test('a record with nothing in it says nothing was recorded, and since when, never that they haven’t looked', () => {
-    const none = (record_since: string | null) => text(panel({ enabled: true, connections: [pat], accounts }, { current: pat, records: recs(empty, empty, { record_since }) }));
+    const none = (record_since: string | null) => text(panel({ connections: [pat], accounts }, { current: pat, records: recs(empty, empty, { record_since }) }));
     const since = new Date(Date.now() - 3 * DAY).toISOString();
     expect(none(since).match(new RegExp(`Nothing recorded since ${shortDate(since)}\\.`, 'g'))).toHaveLength(2);
     expect(none('2025-01-01T00:00:00.000Z').match(/Nothing recorded in the last 90 days\./g)).toHaveLength(2);
@@ -682,12 +678,12 @@ describe('a connection’s end, preview and records in the drawer', () => {
 
   test('a record that can’t be shown says why, and only my own damaged one can be cleared', () => {
     const problem = (p: string) => ({ days: null, problem: p });
-    const shown = (records: any) => text(panel({ enabled: true, connections: [pat], accounts }, { current: pat, records }));
+    const shown = (records: any) => text(panel({ connections: [pat], accounts }, { current: pat, records }));
     const damaged = shown(recs(problem('unreadable')));
     expect(damaged).toContain('This record can’t be read, so new showings aren’t being recorded. Clearing it starts a new one; nothing readable is lost.');
     expect(damaged).toContain('Clear the record');
     // Each a caution, as before; Clear the record is a button in it (it asks first, in a level of the sheet).
-    const html = panel({ enabled: true, connections: [pat], accounts }, { current: pat, records: recs(problem('unreadable')) });
+    const html = panel({ connections: [pat], accounts }, { current: pat, records: recs(problem('unreadable')) });
     const caution = html.slice(html.indexOf('<div class="notice caution">'));
     expect(text(caution)).toMatch(/^ ?Caution: This record can’t be read/);
     expect(caution).toContain('<div class="btn-row"><button type="button" class="btn secondary">Clear the record</button></div>');
@@ -717,7 +713,7 @@ describe('a connection’s end, preview and records in the drawer', () => {
   });
 
   test('records of mine that can’t be read and that no connection is matched to can be cleared, said as truly as Nya knows it', () => {
-    const list = (damaged: any) => text(panel({ enabled: true, connections: [pat], accounts }, { damaged }));
+    const list = (damaged: any) => text(panel({ connections: [pat], accounts }, { damaged }));
     const one = list({ damaged: ['a'.repeat(32)], maybe_connected: false });
     expect(one).toContain('A record of showings from someone you’re no longer connected with can’t be read.');
     expect(one).toContain('Clear it');
@@ -730,7 +726,7 @@ describe('a connection’s end, preview and records in the drawer', () => {
     );
     for (const nothing of [{ damaged: [], maybe_connected: false }, null]) expect(list(nothing)).not.toContain('can’t be read');
     // A caution, as it was, with its button in it.
-    const html = panel({ enabled: true, connections: [pat], accounts }, { damaged: { damaged: ['a'.repeat(32)], maybe_connected: false } });
+    const html = panel({ connections: [pat], accounts }, { damaged: { damaged: ['a'.repeat(32)], maybe_connected: false } });
     expect(html).toContain('<div class="notice caution">');
     expect(html).toContain('<button class="btn secondary">Clear it</button>');
   });

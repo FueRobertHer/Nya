@@ -51,7 +51,6 @@ export async function GET() {
   if (!userId) return NextResponse.json({ error: 'Not signed in.' }, { status: 401 });
   const check = await deletionCheck(userId);
   return NextResponse.json({
-    enabled: true,
     can_delete: check.allowed,
     ...(check.allowed ? { backup_days: backupDays(), own_key: await ownKeyOf(userId), database_days: databaseBackupDays() } : { reason: check.reason }),
   });

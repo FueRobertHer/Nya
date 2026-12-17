@@ -160,7 +160,7 @@ describe('the receipt, on screen', () => {
 
   test('shown in place of the form when it can’t be kept for the sign-in page', () => {
     const inPlace = renderToStaticMarkup(
-      <DeleteAccountView status={{ enabled: true, can_delete: true }} typed="" busy={false} error="" onType={() => {}} onDelete={() => {}} receipt={receipt()} />
+      <DeleteAccountView status={{ can_delete: true }} typed="" busy={false} error="" onType={() => {}} onDelete={() => {}} receipt={receipt()} />
     );
     expect(inPlace).toContain('Your account was deleted');
     expect(inPlace).toContain('>Sign out</button>');
@@ -169,12 +169,12 @@ describe('the receipt, on screen', () => {
 
   test('before deleting: the honest backup window, and a nudge to download first', () => {
     const form = renderToStaticMarkup(
-      <DeleteAccountView status={{ enabled: true, can_delete: true, backup_days: 31 }} typed="" busy={false} error="" onType={() => {}} onDelete={() => {}} />
+      <DeleteAccountView status={{ can_delete: true, backup_days: 31 }} typed="" busy={false} error="" onType={() => {}} onDelete={() => {}} />
     );
     expect(form).toContain('Nightly backups keep a copy for up to 31 days: encrypted, except dates, ids, bank names and the merchant names you renamed.');
     expect(form).toContain('use Download my data in Settings, Your data and privacy, first');
     expect(form).toContain('you’ll get a receipt');
-    const none = renderToStaticMarkup(<DeleteAccountView status={{ enabled: true, can_delete: true, backup_days: null }} typed="" busy={false} error="" onType={() => {}} onDelete={() => {}} />);
+    const none = renderToStaticMarkup(<DeleteAccountView status={{ can_delete: true, backup_days: null }} typed="" busy={false} error="" onType={() => {}} onDelete={() => {}} />);
     expect(none).not.toContain('Nightly backups');
   });
 });
@@ -264,7 +264,7 @@ describe('the receipt, on the data key', () => {
 
   test('before deleting: whether the data is under a key of its own, and the database host’s backups', () => {
     const view = (status: object) =>
-      renderToStaticMarkup(<DeleteAccountView status={{ enabled: true, can_delete: true, ...status }} typed="" busy={false} error="" onType={() => {}} onDelete={() => {}} />);
+      renderToStaticMarkup(<DeleteAccountView status={{ can_delete: true, ...status }} typed="" busy={false} error="" onType={() => {}} onDelete={() => {}} />);
     expect(view({ own_key: true })).toContain('Your data is encrypted under a key of its own, which is destroyed with your account');
     expect(view({ own_key: true })).toContain('and the receipt names any copy that still holds the key');
     expect(view({ own_key: false })).toContain('Your data is encrypted under a key shared by everyone on this copy of Nya, until whoever runs it moves it to one of its own');

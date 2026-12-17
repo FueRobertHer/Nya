@@ -2,7 +2,7 @@ import { afterAll, beforeEach, describe, expect, test } from 'bun:test';
 import { installDom, trackRoots, click, type, FakeEvent, type FakeElement } from './mini-dom';
 import { mockForFile } from './scoped-mock';
 
-// The account menu with Clerk on (components/ClerkAccount.tsx), used as a
+// The account menu (components/ClerkAccount.tsx), used as a
 // person would (react-dom/client over test/mini-dom.ts). A real account gets
 // Clerk's button, with its account window and Nya's Data & privacy page. A
 // shared demo account never does: Clerk's menu shows the email and its
@@ -16,11 +16,18 @@ import { mockForFile } from './scoped-mock';
 const drawn: { userButton: number; pages: { label: string; url: string }[]; bodies: unknown[] } = { userButton: 0, pages: [], bodies: [] };
 let drawnFor: (string | undefined)[] = [];
 const calls: string[] = [];
+// Clerk's listeners (addListener): each one added and not yet taken off.
+const listeners = new Set<(resources: { session: unknown }) => void>();
 type User = { id: string; fullName: string | null; imageUrl: string; primaryEmailAddress: { emailAddress: string } | null };
 let signedIn: { isLoaded: boolean; user: User | null } = { isLoaded: true, user: null };
 await mockForFile('@clerk/nextjs', () => ({
   useClerk: () => ({
-    addListener: () => () => {},
+    addListener: (listener: (resources: { session: unknown }) => void) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
     signOut: async () => {
       calls.push('signOut');
     },
@@ -88,6 +95,7 @@ beforeEach(() => {
   drawn.bodies = [];
   drawnFor = [];
   calls.length = 0;
+  listeners.clear();
   asks = [];
   respond = server;
   signedIn = { isLoaded: true, user: null };
@@ -138,12 +146,40 @@ describe('the account menu', () => {
     v.unmount();
   });
 
+  test('signing out through Clerk’s own menu clears what this device keeps once Clerk reports the session gone, and not before', async () => {
+    signedIn = { isLoaded: true, user: FUE };
+    const v = mount();
+    await settle();
+    // Clerk's menu signs out without passing through the app: what Clerk
+    // reports to the listener ClerkAccount added is all it hears.
+    expect(listeners.size).toBe(1);
+    const report = (session: unknown) =>
+      act(() => {
+        for (const listener of [...listeners]) listener({ session });
+      });
+    // A first report without a session clears nothing: there was none to go.
+    report(null);
+    expect(calls).toEqual([]);
+    report({});
+    expect(calls).toEqual([]);
+    // Not known yet (Clerk still loading) is not gone.
+    report(undefined);
+    expect(calls).toEqual([]);
+    report(null);
+    expect(calls).toEqual(['clearDevice']);
+    // Once only: a later report still without one clears nothing more.
+    report(null);
+    expect(calls).toEqual(['clearDevice']);
+    v.unmount();
+    expect(listeners.size).toBe(0);
+  });
+
   test('deleting the account from its Data & privacy page clears what this device keeps first, then signs out', async () => {
     signedIn = { isLoaded: true, user: FUE };
     const v = mount();
     await settle();
     // The page as Clerk would draw it in its window: what ClerkAccount gave it.
-    respond = (url) => Response.json(url === '/api/account' && asks.at(-1)?.init?.method === 'DELETE' ? {} : { enabled: true, can_delete: true, user: FUE.id, demo: false });
+    respond = (url) => Response.json(url === '/api/account' && asks.at(-1)?.init?.method === 'DELETE' ? {} : { can_delete: true, user: FUE.id, demo: false });
     const body = drawn.bodies.at(-1) as React.ReactNode;
     // Its code first (components/lazy-part.tsx), as once Home has its figures.
     await deleteAccountPart.load();
@@ -165,7 +201,7 @@ describe('the account menu', () => {
     signedIn = { isLoaded: true, user: FUE };
     const v = mount();
     await settle();
-    respond = () => Response.json({ enabled: true, can_delete: true, user: FUE.id, demo: false });
+    respond = () => Response.json({ can_delete: true, user: FUE.id, demo: false });
     const body = drawn.bodies.at(-1) as React.ReactNode;
     await deleteAccountPart.load();
     const host = dom.document.createElement('div');
@@ -197,7 +233,7 @@ describe('the account menu', () => {
     signedIn = { isLoaded: true, user: FUE };
     const v = mount();
     await settle();
-    respond = () => Response.json({ enabled: true, can_delete: true, user: FUE.id, demo: false });
+    respond = () => Response.json({ can_delete: true, user: FUE.id, demo: false });
     const body = drawn.bodies.at(-1) as React.ReactNode;
     const host = dom.document.createElement('div');
     dom.document.body.appendChild(host);

@@ -361,7 +361,7 @@ const retention = (backups: BackupRetention, mail: boolean, keys: Keys, files: A
   ['Counts that limit how often you can do something', countsRow(backups)],
   [
     'API tokens',
-    `Until you revoke them, or delete your account. Each is kept as its name, what it can do, the sign-in account that made it, when it was made and last used, and a hash of its secret, all encrypted; the token itself is shown once and never stored. Signing out everywhere doesn’t end them. They are never in backups, so restoring one ends them all.`,
+    `Until you revoke them, or delete your account. Each is kept as its name, what it can do, the sign-in account that made it, when it was made and last used, and a hash of its secret, all encrypted; the token itself is shown once and never stored. Signing out, on one device or on every device from Manage account, doesn’t end them. They are never in backups, so restoring one ends them all.`,
   ],
   [
     'Requests counted for each API token',
@@ -420,7 +420,7 @@ const retention = (backups: BackupRetention, mail: boolean, keys: Keys, files: A
   ],
   ['Weekly summaries you asked for now, and uses of a link to turn one off', 'Counted for a day, and for an hour.'],
   ['Reads of what is shared with you, and of what someone sees of yours', `Counted for ${SHARED_READS_WINDOW_SECONDS / 60} minutes.`],
-  ['Sessions with Clerk accounts', 'As long as Clerk’s session settings for this copy of Nya allow.'],
+  ['Your sign-in sessions', 'As long as Clerk’s session settings for this copy of Nya allow.'],
   ['Requests with API tokens, or links to turn off a weekly summary, that didn’t work, counted by IP address', `${API_AUTH_WINDOW_SECONDS / 60} minutes.`],
   [
     'What your device keeps',
@@ -521,7 +521,7 @@ export default function PrivacyPage() {
       body: (
         <>
           <p>
-            Open Settings (the account menu, or the gear), then Your data and privacy, then Download my data. Choose everything, as one JSON file, or
+            Open Settings from your account menu (your picture or initial, at the top right), then Your data and privacy, then Download my data. Choose everything, as one JSON file, or
             your transactions or your balance history, each as a CSV file for a spreadsheet, or one bank account’s or
             card’s transactions as an OFX file, which other money apps import. The values come decrypted.
           </p>

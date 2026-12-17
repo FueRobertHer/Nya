@@ -11,7 +11,7 @@ import { useLayoutEffect, type ReactNode } from 'react';
 import { Brand } from './Brand';
 import { HideAmountsToggle } from './HideAmounts';
 import { Why } from './Why';
-import { GEAR, HeaderIcon, REFRESH } from './HeaderIcon';
+import { HeaderIcon, REFRESH } from './HeaderIcon';
 import ActivityBar, { type ActivitySegment } from './ActivityBar';
 import BudgetsBar, { type BudgetsSegment } from './BudgetsBar';
 import AccountsSegments, { type AccountsSegment } from './AccountsSegments';
@@ -713,20 +713,14 @@ export function PlanSkeleton({ segment = null }: { segment?: PlanSegment | null 
 /** Settings while the dashboard's first load is on its way, when the address
  *  has it open (a reload there, lib/dashboard-tab.ts): its bar with the title
  *  it will have, then its list's rows, or a section's first card, still to
- *  come (components/Settings.tsx). `sharing`: whether its list has Sharing,
- *  which it has only with Clerk; `accountSection`, whether it has Account,
- *  which it has only without Clerk (not `account`, which AppLoading uses for
- *  the sign-in mode); `admin`, whether it has Admin, which only the admin's
- *  has; so the rows are as many as it will draw. */
+ *  come (components/Settings.tsx). `admin`: whether its list has Admin,
+ *  which only the admin's has, the one section that varies; so the rows are
+ *  as many as it will draw. */
 export function SettingsSkeleton({
   view,
-  sharing = true,
-  accountSection = true,
   admin = false,
 }: {
   view: SettingsView;
-  sharing?: boolean;
-  accountSection?: boolean;
   admin?: boolean;
 }) {
   useInStep();
@@ -739,7 +733,7 @@ export function SettingsSkeleton({
         <h2 id="settings-loading-title">{view === 'list' ? 'Settings' : SETTINGS_TITLES[view]}</h2>
       </div>
       {view === 'list' ? (
-        <RowsSkeleton count={Object.keys(SETTINGS_TITLES).length - (sharing ? 0 : 1) - (accountSection ? 0 : 1) - (admin ? 0 : 1)} className="card list-rows" />
+        <RowsSkeleton count={Object.keys(SETTINGS_TITLES).length - (admin ? 0 : 1)} className="card list-rows" />
       ) : (
         <section className="card stack" aria-hidden="true">
           <div className="card-header">
@@ -786,13 +780,11 @@ export function TabSkeleton({
  *  loads, the line under the name and the header's buttons included, so the
  *  dashboard arriving changes nothing: hide amounts works, Refresh turns,
  *  unavailable, and the account menu's place holds the circle the
- *  dashboard's own keeps until Clerk draws the avatar (ClerkAccount). The
- *  Settings gear of password mode does nothing until the dashboard is in.
- *  With Settings in the address, Settings' loading view in place of the tab's:
- *  with Admin for the app password, whose one person is the admin; without it
- *  with Clerk, where who is signed in isn't known yet, so the admin's reload
+ *  dashboard's own keeps until Clerk draws the avatar (ClerkAccount).
+ *  With Settings in the address, Settings' loading view in place of the tab's,
+ *  without Admin: who is signed in isn't known yet, so the admin's reload
  *  draws one row fewer than the list it lands on. */
-export function AppLoading({ account, tab = 'home', settings = null }: { account: 'clerk' | 'password'; tab?: Tab; settings?: SettingsView | null }) {
+export function AppLoading({ tab = 'home', settings = null }: { tab?: Tab; settings?: SettingsView | null }) {
   return (
     <main className="wrap">
       <div className="top-row">
@@ -802,18 +794,12 @@ export function AppLoading({ account, tab = 'home', settings = null }: { account
           <button className="icon-btn" disabled aria-label="Refresh" title="Refresh">
             <HeaderIcon d={REFRESH} spin />
           </button>
-          {account === 'clerk' ? (
-            <div className="user-button-slot">
-              <span className="skeleton user-button-skeleton" aria-hidden="true" />
-            </div>
-          ) : (
-            <button className="icon-btn" aria-disabled="true" aria-label="Settings" title="Settings">
-              <HeaderIcon d={GEAR} />
-            </button>
-          )}
+          <div className="user-button-slot">
+            <span className="skeleton user-button-skeleton" aria-hidden="true" />
+          </div>
         </div>
       </div>
-      {settings ? <SettingsSkeleton view={settings} sharing={account === 'clerk'} accountSection={account === 'password'} admin={account === 'password'} /> : <TabSkeleton tab={tab} />}
+      {settings ? <SettingsSkeleton view={settings} /> : <TabSkeleton tab={tab} />}
     </main>
   );
 }

@@ -96,7 +96,7 @@ globalThis.fetch = (async (url: string, init?: RequestInit) => {
     brokenRead = false;
     return new Response('<html>cut off', { status: 200 });
   }
-  if (path === '/api/connections') return Response.json({ enabled: true, connections, blocked, accounts });
+  if (path === '/api/connections') return Response.json({ connections, blocked, accounts });
   if (path === '/api/connections/access-log' && method === 'DELETE') {
     damaged = damaged.filter((d) => d !== body.id);
     if (body.id === RECORD_ID) recordUnreadable = false;

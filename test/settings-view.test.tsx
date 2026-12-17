@@ -44,8 +44,8 @@ describe('SettingsScreen', () => {
     expect(view('preferences')).toContain('<h2 id="settings-title" tabindex="-1">');
   });
 
-  test('a section not offered (Sharing without Clerk) shows the list', () => {
-    const html = view('sharing');
+  test('a section not offered (Admin, for anyone but the admin) shows the list', () => {
+    const html = view('admin');
     expect(html).toContain('>Settings</h2>');
     expect(html).toContain('list-row');
   });
@@ -137,9 +137,9 @@ describe('the dashboard', () => {
       preferences: ['<CurrencyCard', '<WeeklySummaryCard'],
       transactions: ['<CategoriesCard', '<TagsCard', '<RulesCard', '<VendorDefaultsCard', '<ReviewSettingsCard'],
       connections: ['allHiddenInstitutions.map', '<AccountLinks', '<ConnectionsEmpty'],
+      // In place (components/Sharing.tsx).
+      sharing: ['content: <SharingSettings />,'],
       data: ['<DownloadMyData', '{filesMode?.connected && <ReceiptsCard', '<InventoryEntry', '<div id="bring-back" tabIndex={-1}>', '<ApiTokens'],
-      // Its card (components/AccountSettings.tsx), with password mode's two.
-      account: ['<AccountSettings', 'onSignOut={logout}', 'onSignOutEverywhere={signOutEverywhere}'],
       // The admin's one row to the admin page, where unused connections,
       // storage and the nightly jobs now are (components/AdminPage.tsx).
       admin: ['content: <AdminEntry />,'],
@@ -148,22 +148,21 @@ describe('the dashboard', () => {
       const text = section(id);
       for (const card of cards) expect([id, card, text.includes(card)]).toEqual([id, card, true]);
     }
-    // No Account row with Clerk, whose account menu holds the profile,
-    // signing out and deleting the account; an Account row in password mode,
-    // the one home there of Sign out and Sign out everywhere.
-    expect(dashboard).toContain("...(!clerk\n      ? [\n          {\n            id: 'account' as const,");
-    expect(dashboard).not.toContain("id: 'account',");
-    const card = readFileSync(join(import.meta.dir, '..', 'components', 'AccountSettings.tsx'), 'utf8').replace(/\r\n/g, '\n');
-    expect(card).not.toMatch(/@clerk|Manage account|ClerkCard/);
-    // Password mode's two say how they differ, and both say "Sign out".
-    expect(card).toContain('Sign out everywhere also signs out every other device.');
+    // No Account row: the account menu holds the profile, signing out and
+    // deleting the account.
+    expect(dashboard).not.toContain("id: 'account'");
+    expect(dashboard).not.toContain('<AccountSettings');
     expect(dashboard).not.toContain('Log out');
-    // Sharing only where there is Clerk to share between people; Admin only
-    // for the admin, last.
-    expect(dashboard).toContain("...(clerk\n      ? [\n          {\n            id: 'sharing' as const,");
+    // Sharing for everyone, an entry like the others; Admin only for the
+    // admin, last.
+    expect(dashboard).toContain("\n    {\n      id: 'sharing',\n      title: SETTINGS_TITLES.sharing,");
+    expect(dashboard).not.toMatch(/\.\.\.\(!?clerk\b/);
     expect(dashboard).toContain("...(admin\n      ? [\n          {\n            id: 'admin' as const,");
-    expect(dashboard.indexOf("id: 'account' as const")).toBeGreaterThan(-1);
-    expect(dashboard.indexOf("id: 'admin' as const")).toBeGreaterThan(dashboard.indexOf("id: 'account' as const"));
+    const sharing = dashboard.indexOf("id: 'sharing'");
+    const data = dashboard.indexOf("id: 'data'");
+    expect(sharing).toBeGreaterThan(-1);
+    expect(data).toBeGreaterThan(sharing);
+    expect(dashboard.indexOf("id: 'admin' as const")).toBeGreaterThan(data);
     // The admin's items are on the admin page, not in Settings.
     expect(dashboard).not.toContain('AdminUnusedItems');
     expect(dashboard).toContain('<InventoryEntry />');
@@ -189,10 +188,10 @@ describe('the dashboard', () => {
     expect(dashboard).toContain("const openSharing = useCallback(() => enterSettings('sharing', avatarButton() ?? (document.activeElement as HTMLElement | null)), [enterSettings]);");
     // Only from closed: moving between its own levels keeps the first opener.
     expect(dashboard).toContain('if (!settingsShown.current) settingsOpener.current = opener;');
-    expect(dashboard).toContain("const target = opener?.isConnected ? opener : (avatarButton() ?? document.querySelector<HTMLElement>('.top-actions [aria-label=\"Settings\"]'));");
+    expect(dashboard).toContain('const target = opener?.isConnected ? opener : avatarButton();');
     // Nothing else sets Settings open but enterSettings, the address, and the tab bar's close.
     const opens = [...dashboard.matchAll(/setSettings\(([^)]*)\)/g)].map((m) => m[1]);
-    expect(opens.sort()).toEqual(['null', 'null', 'parseSettings(query, { sharing: clerk, account: !clerk, admin }', 'view'].sort());
+    expect(opens.sort()).toEqual(['null', 'null', 'parseSettings(query, { admin }', 'view'].sort());
   });
 
   test('Sharing is in place, one place: the account menu and the empty state open Settings > Sharing', () => {
@@ -204,7 +203,7 @@ describe('the dashboard', () => {
   });
 
   test('a reload in Settings shows Settings loading, not the tab under it', () => {
-    expect(dashboard).toContain('settings ? (\n              <SettingsSkeleton view={settings} sharing={clerk} accountSection={!clerk} admin={admin} />\n            ) : (\n              <TabSkeleton');
+    expect(dashboard).toContain('settings ? (\n              <SettingsSkeleton view={settings} admin={admin} />\n            ) : (\n              <TabSkeleton');
   });
 
   // The institution's card and its rows (components/InstitutionCard.tsx).
@@ -260,9 +259,11 @@ describe('the dashboard', () => {
     expect(dashboard).not.toContain('optionsTarget');
   });
 
-  test('password mode has a gear for Settings instead of the sign-out buttons in the header', () => {
+  test('the header’s account menu opens Settings and Sharing, and there is no Settings button or sign-out button beside it', () => {
     const header = dashboard.slice(dashboard.indexOf('<div className="top-actions">'), dashboard.indexOf('{loading ? ('));
-    expect(header).toContain('aria-label="Settings"');
+    expect(header).toContain('<ClerkAccount clearDevice={clearDevice} onOpenSettings={openSettings} onOpenSharing={openSharing} />');
+    expect(header).not.toContain('aria-label="Settings"');
+    expect(header).not.toContain('GEAR');
     expect(header).not.toContain('onClick={logout}');
     expect(header).not.toContain('onClick={signOutEverywhere}');
     expect(header).toContain('onOpenSettings={openSettings}');

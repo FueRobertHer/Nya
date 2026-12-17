@@ -17,7 +17,7 @@ export const TABS = ['home', 'accounts', 'activity', 'budgets', 'plan'] as const
 export type Tab = (typeof TABS)[number];
 
 /** Settings' sections (components/Settings.tsx), in the order it lists them. */
-export const SETTINGS_SECTIONS = ['preferences', 'transactions', 'connections', 'sharing', 'data', 'account', 'admin'] as const;
+export const SETTINGS_SECTIONS = ['preferences', 'transactions', 'connections', 'sharing', 'data', 'admin'] as const;
 export type SettingsSectionId = (typeof SETTINGS_SECTIONS)[number];
 /** What Settings shows: its list of sections, or one of them. */
 export type SettingsView = 'list' | SettingsSectionId;
@@ -49,20 +49,17 @@ export function tabHref(tab: Tab, href: string): string {
 
 /** Whether the address asks for Settings, and which part of it: `?settings=`
  *  naming a section opens that section; any other value (`list`, empty, one
- *  it doesn't know) opens the list. Absent, Settings is closed. Sharing is
- *  only offered with Clerk (`sharing: false` without it), Account only
- *  without it (`account: false` with Clerk, whose account menu holds it all),
- *  and Admin only to the admin (`admin: false` for anyone else, or while who
- *  it is isn't known), so asking for any of them then opens the list. Takes
- *  the page's searchParams or a URLSearchParams. */
+ *  it doesn't know, such as an old address's `account`) opens the list.
+ *  Absent, Settings is closed. Admin is only offered to the admin
+ *  (`admin: false` for anyone else, or while who it is isn't known), so
+ *  asking for it then opens the list too. Takes the page's searchParams or a
+ *  URLSearchParams. */
 export function parseSettings(
   query: Query | URLSearchParams,
-  { sharing = true, account = true, admin = true }: { sharing?: boolean; account?: boolean; admin?: boolean } = {}
+  { admin = true }: { admin?: boolean } = {}
 ): SettingsView | null {
   const value = query instanceof URLSearchParams ? query.get('settings') : first(query.settings);
   if (value === null || value === undefined) return null;
-  if (value === 'sharing' && !sharing) return 'list';
-  if (value === 'account' && !account) return 'list';
   if (value === 'admin' && !admin) return 'list';
   return (SETTINGS_SECTIONS as readonly string[]).includes(value) ? (value as SettingsSectionId) : 'list';
 }

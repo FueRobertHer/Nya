@@ -33,7 +33,7 @@ Two plans were drawn up independently from the code on `origin/main` and from th
 |---|---|---|
 | Keep five tabs; a settings surface off the header | Adopted | The tabs are right; their contents are the problem. |
 | Settings as a sheet | Changed to a full screen | Thirteen-plus cards in a bottom sheet means long scrolling sheets and sheets on sheets. |
-| A gear button in the header | Changed: Settings leads the avatar menu; a gear only in password mode | The header already has three icons. |
+| A gear button in the header | Changed: Settings leads the avatar menu | The header already has three icons. |
 | Group accounts by institution (Claude had proposed by type) | Adopted | Balances fail per institution, and "this subtotal is short" needs an institution card to sit on. A type summary line keeps the overview. |
 | Add account sheet; institution ⋯ menu; account sheet | Adopted | Removes the onboarding block and Manage's row buttons; fixes buttons nested in clickable rows. |
 | A Connections pill plus a Connections section | Adopted with a rule | A problem shows on its card and is counted on Home; the pill only scrolls to it. Otherwise status would be in four places. |

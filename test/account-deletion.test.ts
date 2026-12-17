@@ -265,17 +265,21 @@ describe('deleting my account', () => {
   });
 
   test('the primary account can’t be deleted from the app', async () => {
-    expect((await as('user_owner', () => route('account', 'GET'))).body).toMatchObject({ enabled: true, can_delete: false });
+    const owner = (await as('user_owner', () => route('account', 'GET'))).body;
+    expect(owner).toMatchObject({ can_delete: false });
+    expect(owner).not.toHaveProperty('enabled');
     const res = await as('user_owner', () => route('account', 'DELETE', { confirm: 'DELETE' }));
     expect(res.status).toBe(409);
     expect(keysOf(TEST_CONTAINER).length).toBeGreaterThan(0);
-    expect((await as('user_partner', () => route('account', 'GET'))).body).toMatchObject({ enabled: true, can_delete: true });
+    const partnerReply = (await as('user_partner', () => route('account', 'GET'))).body;
+    expect(partnerReply).toMatchObject({ can_delete: true });
+    expect(partnerReply).not.toHaveProperty('enabled');
   });
 
   test('an account whose data belongs to another sign-in too can’t be deleted from the app', async () => {
     // The owners mapping edited by hand to give one container to two accounts (docs/authentication.md).
     await fake.hset(ownersKey(), { user_other: partner.container });
-    expect((await as('user_partner', () => route('account', 'GET'))).body).toMatchObject({ enabled: true, can_delete: false, reason: expect.stringContaining('belongs to another sign-in too') });
+    expect((await as('user_partner', () => route('account', 'GET'))).body).toMatchObject({ can_delete: false, reason: expect.stringContaining('belongs to another sign-in too') });
     expect((await as('user_partner', () => route('account', 'DELETE', { confirm: 'DELETE' }))).status).toBe(409);
     expect(keysOf(partner.container).length).toBeGreaterThan(0);
     await fake.hdel(ownersKey(), 'user_other');

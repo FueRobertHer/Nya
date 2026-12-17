@@ -469,7 +469,7 @@ export function SecurityBody({ csp }: { csp: CspMode }) {
       body: (
         <>
           <p>
-            With Clerk accounts, Clerk runs the sign-in, and only people the operator has added can get in. Your account
+            Clerk runs the sign-in, and only people the operator has added can get in. Your account
             window lists the devices you are signed in on, and can sign any of them out.
           </p>
         </>
@@ -508,8 +508,8 @@ export function SecurityBody({ csp }: { csp: CspMode }) {
             Every change to something
             that already exists, but a balance, names the version it was made from, so a program working from an old read
             can’t write over what you just did. Every change is recorded for {CHANGES_KEEP_DAYS} days under API tokens,
-            with what it changed, where most can be undone or forgotten. A token works until you revoke it, even after Sign
-            out everywhere; it stops when the account that made it is taken off the list of people allowed in. Deleting
+            with what it changed, where most can be undone or forgotten. A token works until you revoke it, even after you
+            sign out, on one device or on every device from Manage account; it stops when the account that made it is taken off the list of people allowed in. Deleting
             your account deletes every token with the rest of your data, and restoring a backup ends every token, since
             backups leave them out.
           </p>

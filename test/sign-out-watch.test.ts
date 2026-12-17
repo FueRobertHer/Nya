@@ -21,47 +21,40 @@ const server = (...statuses: number[]) => {
 };
 
 describe('noticing a session has ended', () => {
-  test('password mode: a 401 from the API signs out at once, whatever Clerk says', async () => {
-    g.Clerk = { session: { getToken: async () => 'token' } };
-    const { call, calls } = server(401, 200);
-    let out = 0;
-    const res = await watchSignOut(call, { clerk: false, onSignedOut: () => out++ })('/api/net-worth');
-    expect(res.status).toBe(401);
-    expect(out).toBe(1);
-    expect(calls.length).toBe(1);
-  });
-
-  test('other 401s are not a sign-out: the login call, other sites', async () => {
+  test('other 401s are not a sign-out: other sites, and this site outside the API', async () => {
     const { call } = server(401, 401);
     let out = 0;
-    const watched = watchSignOut(call, { clerk: false, onSignedOut: () => out++ });
-    await watched('/api/login');
+    const watched = watchSignOut(call, { onSignedOut: () => out++ });
     await watched('https://elsewhere.test/api/x');
+    await watched('/reports');
     expect(out).toBe(0);
   });
 
-  test('Clerk: an expired cookie is renewed and the call tried once more', async () => {
+  test('an expired session cookie is renewed and the call tried once more', async () => {
     let renewed = 0;
     g.Clerk = { session: { getToken: async () => (renewed++, 'token') } };
     const { call, calls } = server(401, 200);
     let out = 0;
-    const res = await watchSignOut(call, { clerk: true, onSignedOut: () => out++ })('/api/net-worth');
+    const res = await watchSignOut(call, { onSignedOut: () => out++ })('/api/net-worth');
     expect(res.status).toBe(200);
     expect(renewed).toBe(1);
     expect(calls.length).toBe(2);
     expect(out).toBe(0);
   });
 
-  test('Clerk: still 401 after renewing, or no session to renew, is a sign-out', async () => {
+  test('still 401 after renewing, or no session to renew, is a sign-out', async () => {
     g.Clerk = { session: { getToken: async () => 'token' } };
     let out = 0;
-    await watchSignOut(server(401, 401).call, { clerk: true, onSignedOut: () => out++ })('/api/net-worth');
+    await watchSignOut(server(401, 401).call, { onSignedOut: () => out++ })('/api/net-worth');
     expect(out).toBe(1);
     g.Clerk = { session: null };
-    await watchSignOut(server(401).call, { clerk: true, onSignedOut: () => out++ })('/api/net-worth');
+    const none = server(401);
+    const res = await watchSignOut(none.call, { onSignedOut: () => out++ })('/api/net-worth');
+    expect(res.status).toBe(401);
+    expect(none.calls.length).toBe(1);
     expect(out).toBe(2);
     g.Clerk = { session: { getToken: async () => { throw new Error('offline'); } } };
-    await watchSignOut(server(401).call, { clerk: true, onSignedOut: () => out++ })('/api/net-worth');
+    await watchSignOut(server(401).call, { onSignedOut: () => out++ })('/api/net-worth');
     expect(out).toBe(3);
   });
 
@@ -69,7 +62,7 @@ describe('noticing a session has ended', () => {
     g.Clerk = { session: { getToken: async () => 'token' } };
     const { call, calls } = server(401, 200);
     let out = 0;
-    await watchSignOut(call, { clerk: true, onSignedOut: () => out++ })(new Request('https://nya.test/api/budgets', { method: 'POST', body: '{}' }));
+    await watchSignOut(call, { onSignedOut: () => out++ })(new Request('https://nya.test/api/budgets', { method: 'POST', body: '{}' }));
     expect(calls.length).toBe(1);
     expect(out).toBe(1);
   });

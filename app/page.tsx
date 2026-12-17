@@ -11,18 +11,18 @@ import { lawAttention, type LawAttention } from '@/lib/law-card';
 export default async function Home({ searchParams }: { searchParams: Promise<{ [key: string]: string | string[] | undefined }> }) {
   // The tab the address asks for (lib/dashboard-tab.ts), so a reload draws
   // that tab's loading view first and comes back to it; and Settings, open
-  // over it, the same way (Account and Admin open its list: the admin isn't
-  // known yet, so SignedInHome reads it again once they are).
+  // over it, the same way (Admin opens its list: the admin isn't known yet,
+  // so SignedInHome reads it again once they are).
   const params = await searchParams;
   const tab = parseTab(params);
-  const settings = parseSettings(params, { sharing: true, account: false, admin: false });
+  const settings = parseSettings(params, { admin: false });
   // Who is signed in, and whether they are the admin, are read before the
   // dashboard is sent. Meanwhile the page streams the app loading
   // (components/LoadingSkeletons.tsx), the header and Net worth card the
   // dashboard draws while it loads: so once Clerk signs someone in and moves
   // here, that shows at once, where the sign-in page stayed before.
   return (
-    <Suspense fallback={<AppLoading account="clerk" tab={tab} settings={settings} />}>
+    <Suspense fallback={<AppLoading tab={tab} settings={settings} />}>
       <SignedInHome tab={tab} params={params} />
     </Suspense>
   );
@@ -76,8 +76,8 @@ async function SignedInHome({ tab, params }: { tab: Tab; params: { [key: string]
   // this account here, so the browser gets booleans alone; with no container
   // known, only Everyone and the variables count.
   const flags = await clientFlags(flagWho(container, userId ?? null, { admin }));
-  const settings = parseSettings(params, { sharing: true, account: false, admin });
+  const settings = parseSettings(params, { admin });
   // A shared demo account (lib/demo.ts), for what Settings' Your data row lists.
   const demo = !!userId && isDemoUser(userId);
-  return <Dashboard clerk viewer={userId ?? undefined} admin={admin} demo={demo} flags={flags} initialTab={tab} initialSettings={settings} adminOps={admin ? await adminOps() : null} adminLaw={admin ? adminLaw() : null} />;
+  return <Dashboard viewer={userId ?? undefined} admin={admin} demo={demo} flags={flags} initialTab={tab} initialSettings={settings} adminOps={admin ? await adminOps() : null} adminLaw={admin ? adminLaw() : null} />;
 }

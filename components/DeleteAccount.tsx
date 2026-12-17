@@ -3,8 +3,8 @@
 // Deleting my account and all its data (lib/account-deletion.ts), on the
 // "Data & privacy" page of Clerk's account window (components/ProfileWindow.tsx),
 // opened from the account menu's Manage account (components/ClerkAccount.tsx).
-// Only with Clerk on. Asks for DELETE typed out;
-// the primary account is told why it can't be deleted here.
+// Asks for DELETE typed out; the primary account is told why it can't be
+// deleted here.
 //
 // It ends with a receipt (lib/deletion-receipt.ts). The receipt is kept in the
 // tab's sessionStorage and shown on the sign-in page the deletion signs out
@@ -20,7 +20,7 @@ import { DeletionReceiptView, keepPartial, keepReceipt, withEarlierAttempts } fr
 import { DeleteAccountSkeleton } from './LoadingSkeletons';
 import { Notice } from './TotalCaveats';
 
-type Status = { enabled: boolean; can_delete?: boolean; reason?: string; backup_days?: number | null; own_key?: boolean | null; database_days?: number | null } | 'failed';
+type Status = { can_delete?: boolean; reason?: string; backup_days?: number | null; own_key?: boolean | null; database_days?: number | null } | 'failed';
 
 export default function DeleteAccount({ beforeSignOut }: { beforeSignOut: () => void }) {
   const { signOut } = useClerk();
@@ -112,7 +112,6 @@ export function DeleteAccountView({
         Could not check this account. Close this window and try again.
       </Notice>
     );
-  if (!status.enabled) return null;
   return (
     <div className="privacy-panel">
       <h3>Delete my account</h3>
