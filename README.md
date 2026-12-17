@@ -38,7 +38,7 @@ Two pages anyone can open without signing in, `/security` and `/privacy`, say in
 
 ## Screenshots
 
-Captured in December 2026 from the live demo, signed in as the demo account Sam (a two-income household), so every account, balance and transaction is made up: the banks are Plaid's sandbox institutions. The Activity summary shows November, the last whole month.
+Captured in December 2026 from the live demo, signed in as the demo account Sam (a two-income household), so every account, balance and transaction is made up: the banks and brokerages, real names included, are linked through Plaid's sandbox. Activity's Spending view shows November, the last whole month.
 
 <table>
   <tr>
@@ -51,13 +51,13 @@ Captured in December 2026 from the live demo, signed in as the demo account Sam 
   <tr>
     <td><img src="docs/screenshots/home.png" alt="Home tab: net worth with its 30-day change, the net worth chart over six months with a note marked on it, and Needs attention" width="165"></td>
     <td><img src="docs/screenshots/accounts.png" alt="Accounts tab: totals for cash, credit, investments, loans and other, then each institution with its accounts and balances" width="165"></td>
-    <td><img src="docs/screenshots/activity.png" alt="Activity tab, Spending view for November: money in, out and net, and a cash flow chart from two payrolls into spending groups, loan payments and what was left over" width="165"></td>
+    <td><img src="docs/screenshots/activity.png" alt="Activity tab, Spending view for November: money in, out and net, and a cash flow chart from two payrolls and interest into spending groups, loan payments and what was left over" width="165"></td>
     <td><img src="docs/screenshots/budgets.png" alt="Budgets tab, Month view: budgeted spending so far, then category budgets with meters, one marked Over" width="165"></td>
     <td><img src="docs/screenshots/plan.png" alt="Plan tab: financial independence around age 49, progress toward the FI number, and the projected path to age 95" width="165"></td>
   </tr>
 </table>
 
-On the Accounts tab, tapping any account row opens its sheet: the account's own balance history, an investment account's holdings with gain or loss against cost basis, and its actions (Hide and Mark as closed, with Update balance and Add transaction on a manual account, and rarer ones such as Delete in its **⋯**). Each linked institution's **Options** holds Add or remove accounts and Disconnect, hidden accounts collect in their own card, accounts that ended in another, and accounts someone shares with you are listed read-only under **Shared with me**.
+On the Accounts tab, tapping any account row opens its sheet: the account's own balance history, an investment account's holdings with gain or loss against cost basis, and its actions (Hide and Mark as closed, plus Update balance and Add transaction on a manual account, and Delete in a manual account's **⋯** menu). Each linked institution's **⋯** menu holds Add or remove accounts and Disconnect, hidden accounts collect in their own card, accounts that ended in another, and accounts someone shares with you are listed read-only under **Shared with me**.
 
 <table>
   <tr>
@@ -67,7 +67,7 @@ On the Accounts tab, tapping any account row opens its sheet: the account's own 
   </tr>
   <tr>
     <td><img src="docs/screenshots/accounts-holdings.png" alt="An investment account's sheet scrolled to its holdings: cash and two funds with quantity, value and gain against cost basis, then the account's buys and contributions" width="210"></td>
-    <td><img src="docs/screenshots/accounts-history.png" alt="An account's sheet: its balance, the change this year split into deposits and returns, and its balance history chart" width="210"></td>
+    <td><img src="docs/screenshots/accounts-history.png" alt="An investment account's sheet: its balance, its change this year, and its balance history chart" width="210"></td>
     <td><img src="docs/screenshots/accounts-ended.png" alt="Accounts that ended, expanded to show a closed card with the day it closed and its note, then Shared with me listing another person's accounts read-only" width="210"></td>
   </tr>
 </table>
@@ -83,7 +83,7 @@ Activity lists transactions grouped by day with each day's net on its heading, a
   <tr>
     <td><img src="docs/screenshots/activity-transactions.png" alt="Transaction list grouped by day, each day with its net, and each row with the merchant's logo, category, account and amount" width="210"></td>
     <td><img src="docs/screenshots/budgets-recurring.png" alt="Recurring bills detected from repeating charges, each with its bank and account, how often, how many times it was seen and the next expected date" width="210"></td>
-    <td><img src="docs/screenshots/budgets-goals.png" alt="Goals: an emergency fund and a college fund, each with its progress and when it should be reached, and a debt payoff plan" width="210"></td>
+    <td><img src="docs/screenshots/budgets-goals.png" alt="Goals: an emergency fund and a college fund, each with its progress and the month it is on pace to be reached, and a debt payoff plan" width="210"></td>
   </tr>
 </table>
 
