@@ -36,11 +36,12 @@ const IMPLEMENTATION = ['lib/storage.ts', 'lib/repo.ts'];
  * this test fails until it does. Never add a file to it; build on lib/repo.ts.
  *
  * One entry moved without growing the list: the login's wrong-password limiter
- * left the password login's route (since removed) for lib/rate-limit.ts, unchanged (same key, same
- * commands; it has since counted with its expiry in one script), so the data
- * download's password check shares it. It is
- * environment-wide (it counts by address before any container is known), which
- * the seam, containers only, cannot hold. A move, not a new raw store.
+ * left the password login's route for lib/rate-limit.ts (a move, not a new raw
+ * store), and the route and the limiter have since gone with the password.
+ * lib/rate-limit.ts stays for the API's limit per address on tokens and
+ * weekly-summary links that don't work (ratelimit:api:<ip>): environment-wide,
+ * counted by address before any container is known, which the seam, containers
+ * only, cannot hold.
  */
 const LEGACY = [
   'app/api/demo/sign-in/route.ts',
@@ -138,12 +139,11 @@ const FROZEN_PREFIXES = [
  * and a second file building from an existing template (txns:${...}) adds no
  * new name, so each name is frozen with its files. A store declared through
  * the seam builds its key in lib/repo.ts from its declared name, so it never
- * adds one. Like LEGACY, this only shrinks. "ratelimit:login:x" moved with
- * the login's limiter from the password login's route to lib/rate-limit.ts (see
- * LEGACY): a move, not a new name. The one name added since,
- * "ratelimit:api:x", was approved with the API's review: a limit per address
- * on tokens that don't work, counted before any container is known, which the
- * seam (containers only) can't hold. It is the login's own pattern, beside it,
+ * adds one. Like LEGACY, this only shrinks. One name was added since,
+ * "ratelimit:api:x", approved with the API's review: a limit per address on
+ * tokens that don't work (the links that turn a weekly summary off count there
+ * too), counted before any container is known, which the seam (containers
+ * only) can't hold. It sits beside the demo sign-in's "ratelimit:demo:x",
  * under the family already listed, and test/rate-limit-keys.test.ts holds it
  * to the environment's. The key store's own records for a data key per
  * container ("crypto:container-keys", "crypto:destroyed", "crypto:key-seq")
@@ -215,7 +215,6 @@ const FROZEN_KEY_NAMES = [
   'plaid:new-accounts in lib/new-accounts.ts',
   'ratelimit:api:x in lib/rate-limit.ts',
   'ratelimit:demo:x in app/api/demo/sign-in/route.ts',
-  'ratelimit:login:x in lib/rate-limit.ts',
   'snapshot:item-usage in lib/item-usage.ts',
   'snapshot:lock in lib/snapshot-job.ts',
   'snapshot:runs in lib/snapshot-job.ts',

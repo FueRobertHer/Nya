@@ -527,9 +527,8 @@ export default function PrivacyPage() {
             card’s transactions as an OFX file, which other money apps import. The values come decrypted.
           </p>
           <p>
-            A fresh sign-in comes first: with Clerk accounts, one from the last ten minutes, or Clerk asks you to confirm
-            it is you; with the shared password, the password again. Each account can download {DOWNLOADS_PER_WINDOW} times
-            an hour. {downloadEmail(mail)}
+            A fresh sign-in comes first: one from the last ten minutes, or Clerk asks you to confirm it is you. Each
+            account can download {DOWNLOADS_PER_WINDOW} times an hour. {downloadEmail(mail)}
           </p>
           <p>
             Unless you protect it with a passphrase, the file itself is not encrypted, so keep it somewhere safe. Protected,

@@ -1,5 +1,5 @@
 import { describe, expect, test, mock, beforeEach, afterEach } from 'bun:test';
-import { clerk, usePasswordMode, TEST_USER } from './clerk-mock';
+import { clerk, TEST_USER } from './clerk-mock';
 import { FakeRedis, storageMock, testKey, ctxKey, TEST_CTX, registerTestContainer, unscopedDataKeys } from './fake-redis';
 import { parseCsv } from './csv-parse';
 
@@ -14,7 +14,7 @@ const { encodeJsonBlob } = await import('@/lib/blob');
 const { saveManualAccount } = await import('@/lib/manual');
 const { setBudgets } = await import('@/lib/budgets');
 const { ownerContainer } = await import('@/lib/owners');
-const { DOWNLOADS_PER_WINDOW, LOGIN_MAX_FAILURES, passwordAttemptsExhausted } = await import('@/lib/rate-limit');
+const { DOWNLOADS_PER_WINDOW } = await import('@/lib/rate-limit');
 const route = await import('@/app/api/my-data/route');
 
 const IP = '203.0.113.7';
@@ -61,19 +61,14 @@ afterEach(() => {
   clerk.reverified = true;
 });
 
-describe('with the shared password', () => {
-  // For the tests of the shared password, in password mode (usePasswordMode,
-  // test/clerk-mock.ts): its password. The rest run with Clerk, as TEST_USER.
-  const SHARED_PASSWORD = { APP_PASSWORD: 'hunter2' };
+describe('the download, signed in as TEST_USER', () => {
   beforeEach(async () => {
     await saveManualAccount(TEST_CTX, manual('manual_mine', 'Piggy bank') as any);
     await setBudgets(TEST_CTX, { Food: 400 });
   });
 
-  test('the password again, then the whole file, as an attachment nobody keeps a copy of', async () => {
-    usePasswordMode();
-    Object.assign(process.env, SHARED_PASSWORD);
-    const { result: res, said } = await quietly(() => post({ format: 'json', password: 'hunter2' }));
+  test('a fresh sign-in, then the whole file, as an attachment nobody keeps a copy of', async () => {
+    const { result: res, said } = await quietly(() => post({ format: 'json' }));
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toBe('application/json; charset=utf-8');
     expect(res.headers.get('content-disposition')).toMatch(/^attachment; filename="nya-data-\d{4}-\d{2}-\d{2}\.json"$/);
@@ -85,42 +80,10 @@ describe('with the shared password', () => {
     expect(res.headers.get('content-length')).toBe(String(body.byteLength));
     expect(res.headers.get('x-nya-export-bytes')).toBe(String(body.byteLength));
     const doc = JSON.parse(new TextDecoder().decode(body));
-    expect(doc).toMatchObject({ format: 'nya-export', version: 2, sharing: null, budgets: [{ category: 'Food', monthly_amount: 400 }] });
+    expect(doc).toMatchObject({ format: 'nya-export', version: 2, sharing: { connections: [], blocked: [], unmatched: [] }, budgets: [{ category: 'Food', monthly_amount: 400 }] });
     expect(doc.manual_accounts.map((m: { name: string }) => m.name)).toEqual(['Piggy bank']);
     // The log says a download happened, and nothing of what was in it.
     expect(said).toEqual(['Data download: json']);
-  });
-
-  test('a wrong or missing password is refused with a 403, never the 401 that means signed out', async () => {
-    usePasswordMode();
-    Object.assign(process.env, SHARED_PASSWORD);
-    for (const body of [{ format: 'json', password: 'nope' }, { format: 'json' }, { format: 'json', password: '' }]) {
-      const res = await post(body);
-      expect(res.status).toBe(403);
-      expect(await res.json()).toMatchObject({ wrong_password: true });
-    }
-    // Counted with every other wrong password, per IP (lib/rate-limit.ts).
-    expect(Number(await fake.get(testKey(`ratelimit:login:${IP}`)))).toBe(3);
-    // Nothing was downloaded, so no download was counted.
-    expect(await fake.get(ctxKey('download-count'))).toBeNull();
-  });
-
-  test('after the limit of wrong passwords, even the right one waits', async () => {
-    usePasswordMode();
-    Object.assign(process.env, SHARED_PASSWORD);
-    for (let i = 0; i < LOGIN_MAX_FAILURES; i++) await post({ format: 'json', password: 'nope' });
-    expect((await post({ format: 'json', password: 'hunter2' })).status).toBe(429);
-    // The count is the shared one, per IP, that every route asking for the
-    // password checks: this route can't be used to guess faster.
-    expect(await passwordAttemptsExhausted(new Request('http://x', { headers: { 'x-forwarded-for': IP } }))).toBe(true);
-  });
-
-  test('the right password clears the wrong ones', async () => {
-    usePasswordMode();
-    Object.assign(process.env, SHARED_PASSWORD);
-    await post({ format: 'json', password: 'nope' });
-    expect((await quietly(() => post({ format: 'json', password: 'hunter2' }))).result.status).toBe(200);
-    expect(await fake.get(testKey(`ratelimit:login:${IP}`))).toBeNull();
   });
 
   test(`${DOWNLOADS_PER_WINDOW} downloads an hour, then a 429 that says when`, async () => {
@@ -135,12 +98,11 @@ describe('with the shared password', () => {
     expect((await res.json()).error).toBe(`You can download your data ${DOWNLOADS_PER_WINDOW} times an hour. Try again in 60 minutes.`);
   });
 
-  test('turned away for the limit before the password is even checked', async () => {
-    usePasswordMode();
-    Object.assign(process.env, SHARED_PASSWORD);
+  test('turned away for the limit before the sign-in is asked for', async () => {
+    // A sign-in that isn't fresh: were it asked for first, the answer would be Clerk's 403.
+    clerk.reverified = false;
     await fake.set(ctxKey('download-count'), String(DOWNLOADS_PER_WINDOW));
-    expect((await post({ format: 'json', password: 'nope' })).status).toBe(429);
-    expect(await fake.get(testKey(`ratelimit:login:${IP}`))).toBeNull();
+    expect((await post({ format: 'json' })).status).toBe(429);
   });
 
   test('a limit that can’t be read stops the download', async () => {
@@ -266,7 +228,7 @@ describe('with the shared password', () => {
   });
 
   test('every field is checked', async () => {
-    for (const body of ['not json', [], { format: 'xml', password: 'hunter2' }, { password: 'hunter2' }, { format: 'json', password: 42 }, { format: 'json', password: 'x'.repeat(1025) }]) {
+    for (const body of ['not json', [], { format: 'xml' }, {}]) {
       expect((await post(body)).status).toBe(400);
     }
   });
@@ -305,12 +267,6 @@ describe('with Clerk', () => {
     // Once confirmed, the same request goes through.
     clerk.reverified = true;
     expect((await quietly(() => post({ format: 'json' }))).result.status).toBe(200);
-  });
-
-  test('a password is not what Clerk asks for', async () => {
-    clerk.signedIn = 'user_a';
-    clerk.reverified = false;
-    expect((await post({ format: 'json', password: 'anything' })).status).toBe(403);
   });
 
   test('signed out, nothing is read', async () => {

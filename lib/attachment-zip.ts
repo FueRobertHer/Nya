@@ -370,7 +370,7 @@ function planKey(): Buffer {
   return keys().plan;
 }
 
-type SetFacts = { container: string; user: string | null; digest: string; volumes: number };
+type SetFacts = { container: string; user: string; digest: string; volumes: number };
 
 /** A token for the rest of a set: bound to who asked, the account, the plan
  *  (planDigest) and the number of volumes, for SET_MS from the last volume

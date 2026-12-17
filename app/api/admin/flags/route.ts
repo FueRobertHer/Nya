@@ -3,7 +3,7 @@ import { containerUnavailable } from '@/lib/data-ctx';
 import { adminCtx, notAdmin } from '@/lib/admin-items';
 import { getContainer, type Ctx } from '@/lib/containers';
 import { sameSite } from '@/lib/same-site';
-import { freshSignIn, PASSWORD_MAX } from '@/lib/fresh-sign-in';
+import { freshSignIn } from '@/lib/fresh-sign-in';
 import { flagsStore } from '@/lib/flag-store';
 import { flagCache } from '@/lib/flag-cache';
 import { isFlagKey, type FlagValue } from '@/lib/flags';
@@ -12,7 +12,7 @@ import { switchRow } from '@/lib/flag-view';
 import { StoredDataUnreadableError, StoreRefusedError } from '@/lib/repo';
 
 // The admin page's change to one feature switch (lib/flag-change.ts says
-// which changes there are): PUT { key, change, password? }, from the Feature
+// which changes there are): PUT { key, change }, from the Feature
 // switches card on /admin. Answers the flag's row as it now stands
 // (lib/flag-view.ts switchRow).
 //
@@ -57,15 +57,13 @@ export async function PUT(req: Request) {
   if (!isFlagKey(key)) return json(400, { error: 'Name a feature switch this release knows.' });
   const change = parseFlagChange(key, body?.change);
   if ('refused' in change) return json(400, { error: change.refused });
-  const password = body?.password;
-  if (password !== undefined && password !== null && (typeof password !== 'string' || password.length > PASSWORD_MAX)) return json(400, { error: 'password must be text.' });
 
   try {
     if (change.op === 'add-account' && (await getContainer(change.container))?.status !== 'active') {
       return json(400, { error: 'That account isn’t one in use here.' });
     }
     if (flagChangeNeedsFreshSignIn()) {
-      const fresh = await freshSignIn(req, typeof password === 'string' ? password : null);
+      const fresh = await freshSignIn();
       if (fresh instanceof NextResponse) return fresh;
     }
     let seen: FlagValue | null = null;

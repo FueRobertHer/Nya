@@ -14,9 +14,10 @@
 // 2. REFUSE A POPULATED TARGET unless told to overwrite, and the caller takes a
 //    fresh export of it before anything is deleted (scripts/restore.ts does).
 // 3. REPLACE, DON'T MERGE. Overwrite deletes every key under the prefix first
-//    (except login rate limits), so the result is exactly the archive: no stray
-//    Item from after the backup, no leftover hash field. That also makes a re-run
-//    after a crash safe.
+//    (except the running environment's own keys, PRESERVED_PREFIXES, and the
+//    refetched exchange rates), so the result is exactly the archive: no stray
+//    Item from after the backup, no leftover hash field. That also makes a
+//    re-run after a crash safe.
 // 4. READ IT ALL BACK. The target is exported again and compared record for
 //    record with the archive; only an exact match is reported as a restore.
 //
@@ -86,11 +87,12 @@ const HSET_CHUNK_CHARS = 512 * 1024;
 const MIN_RESTORED_TTL = 60;
 
 /** Never deleted by an overwrite: they belong to the running environment, not to
- *  the data being restored. Login rate-limit counters; the snapshot cron's log
- *  and lock; the nightly jobs' run log (lib/backup.ts startRun), which says what
- *  ran here, the restore's own nights included; and the data move's record, lock
- *  and retirement (restoring over them would let a later move misjudge what it
- *  copied). Judged inside containers too. */
+ *  the data being restored. The rate-limit counters by address (demo sign-ins,
+ *  and API tokens and weekly-summary links that don't work); the daily
+ *  snapshot's records and lock; the nightly jobs' run log (lib/backup.ts
+ *  startRun), which says what ran here, the restore's own nights included; and
+ *  the data move's record, lock and retirement (restoring over them would let a
+ *  later move misjudge what it copied). Judged inside containers too. */
 const PRESERVED_PREFIXES = ['ratelimit:', 'snapshot:', 'backups:runs', 'move:'];
 
 /** Preserved too: the refetched public data (lib/export.ts REFETCHED_PREFIXES,

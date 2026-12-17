@@ -233,7 +233,7 @@ describe('the list of keys', () => {
     expect(classify(`${c}${c}goals`)).toBeNull(); // never nested
     expect(classify('c:not-a-uuid:goals')).toBeNull();
     // Environment-wide stores never belong inside a container.
-    for (const envWide of ['crypto:keys', 'crypto:active', 'containers', 'ratelimit:login:1.2.3.4']) {
+    for (const envWide of ['crypto:keys', 'crypto:active', 'containers', 'ratelimit:api:1.2.3.4']) {
       expect(classify(envWide)).toBe('plain');
       expect(classify(`${c}${envWide}`)).toBeNull();
     }

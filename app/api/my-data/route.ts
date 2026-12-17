@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { dataCtx, containerUnavailable } from '@/lib/data-ctx';
 import type { Ctx } from '@/lib/containers';
 import { downloadAllowed, takeDownload, DOWNLOADS_PER_WINDOW } from '@/lib/rate-limit';
-import { freshSignIn, PASSWORD_MAX } from '@/lib/fresh-sign-in';
+import { freshSignIn } from '@/lib/fresh-sign-in';
 import {
   collectUserData,
   buildUserExport,
@@ -30,10 +30,10 @@ import { finishSignJobs } from '@/lib/sign-repair';
 //
 // POST { format: "json" | "transactions-csv" | "balances-csv" | "ofx",
 //        account_id? and time_zone? (with "ofx", and only then),
-//        passphrase?, password? }.
-// POST, not GET: the request carries a password in the shared-password mode,
-// and a passphrase when the file is to be protected, and a download link must
-// not be something a page can make a browser fetch.
+//        passphrase? }.
+// POST, not GET: the request carries a passphrase when the file is to be
+// protected, and a download link must not be something a page can make a
+// browser fetch.
 //
 // OFX is one account's statement (lib/ofx-export.ts): a bank account or a
 // card of the person's own (linked, kept up to date through SimpleFIN, or
@@ -57,17 +57,12 @@ import { finishSignJobs } from '@/lib/sign-repair';
 // download never waits on the email, nor fails because it failed.
 //
 // Behind a FRESH SIGN-IN (lib/fresh-sign-in.ts, which making an API token
-// shares), on top of the session the proxy already checked:
-//   - with Clerk (lib/auth-mode.ts), a sign-in verified within the last ten
-//     minutes (Clerk's "strict" reverification: the second factor if the
-//     account has one, the first otherwise). Without it the answer is Clerk's
-//     reverification hint, a 403 its useReverification hook knows: it asks
-//     the person to confirm it is them, then sends this request again.
-//   - with the shared password, the password again, in the request, compared
-//     in constant time. Wrong ones count against the wrong-password limit
-//     (per IP, lib/rate-limit.ts), so this can't be used to guess the
-//     password quickly. A wrong password is a
-//     403, never a 401: the dashboard takes any 401 to mean signed out.
+// shares), on top of the session the proxy already checked: a Clerk sign-in
+// verified within the last ten minutes (Clerk's "strict" reverification: the
+// second factor if the account has one, the first otherwise). Without it the
+// answer is Clerk's reverification hint, a 403 its useReverification hook
+// knows: it asks the person to confirm it is them, then sends this request
+// again.
 //
 // RATE LIMITED per container (lib/rate-limit.ts): checked before the sign-in,
 // so a person over the limit isn't asked to sign in for nothing, and counted
@@ -96,17 +91,14 @@ import { finishSignJobs } from '@/lib/sign-repair';
 // export and the nightly backup.
 export const maxDuration = 300;
 
-type Body = { format: DownloadFormat; account_id: string | null; time_zone: string | null; passphrase: string | null; password: string | null };
+type Body = { format: DownloadFormat; account_id: string | null; time_zone: string | null; passphrase: string | null };
 
 /** The request, or what is wrong with it. A message never repeats the
- *  password or the passphrase it was sent. */
+ *  passphrase it was sent. */
 function parseBody(raw: unknown): Body | string {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return 'Send { format }.';
-  const { format, password, account_id, time_zone, passphrase } = raw as Record<string, unknown>;
+  const { format, account_id, time_zone, passphrase } = raw as Record<string, unknown>;
   if (!isDownloadFormat(format)) return `format must be one of: ${DOWNLOAD_FORMATS.join(', ')}.`;
-  if (password !== undefined && password !== null && (typeof password !== 'string' || password.length > PASSWORD_MAX)) {
-    return 'password must be text.';
-  }
   if (format === 'ofx') {
     if (typeof account_id !== 'string' || !ACCOUNT_ID.test(account_id)) return 'Send the account_id of the account to download as OFX.';
   } else if (account_id !== undefined && account_id !== null) {
@@ -125,7 +117,6 @@ function parseBody(raw: unknown): Body | string {
     account_id: format === 'ofx' ? (account_id as string) : null,
     time_zone: format === 'ofx' ? timeZoneOf(time_zone) : null,
     passphrase: typeof passphrase === 'string' ? passphrase : null,
-    password: typeof password === 'string' ? password : null,
   };
 }
 
@@ -171,7 +162,7 @@ export async function POST(req: Request) {
     return limitUnreadable();
   }
 
-  const signedIn = await freshSignIn(req, body.password);
+  const signedIn = await freshSignIn();
   if (signedIn instanceof NextResponse) return signedIn;
 
   try {

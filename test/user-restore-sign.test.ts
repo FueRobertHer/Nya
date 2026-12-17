@@ -242,7 +242,7 @@ describe('a download made while a job was pending', () => {
     // Brought back as the page does it, the finish's own answer read: it
     // names the account and the days.
     const { source, c, p, plan } = await planned(text);
-    const record = await startRestore(fetcher, startBody(p, plan, source, newUserRestoreId(), 'hunter2'));
+    const record = await startRestore(fetcher, startBody(p, plan, source, newUserRestoreId()));
     await sendBatches(source, c, record, { fetcher, plan });
     const finished = await quiet(() => restoreCall('POST', `/api/user-restore/batch?restore_id=${encodeURIComponent(record.id)}&finish=1`));
     expect(finished.status).toBe(200);

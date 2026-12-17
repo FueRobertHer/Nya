@@ -13,17 +13,12 @@ const {
   downloadAllowed,
   takeDownload,
   downloadCount,
-  passwordAttemptsExhausted,
-  countWrongPassword,
-  clearWrongPasswords,
   tokenFailuresExhausted,
   countTokenFailure,
   API_AUTH_MAX_FAILURES,
   API_AUTH_WINDOW_SECONDS,
   DOWNLOADS_PER_WINDOW,
   DOWNLOAD_WINDOW_SECONDS,
-  LOGIN_MAX_FAILURES,
-  LOGIN_WINDOW_SECONDS,
 } = await import('@/lib/rate-limit');
 const { classify } = await import('@/lib/reencrypt');
 const { isEnvWide } = await import('@/lib/containers');
@@ -102,81 +97,10 @@ describe('downloads of my data, per container', () => {
     expect(isEnvWide('download-count')).toBe(false);
     // Kept in backups like every store on the seam, with its expiry.
     expect(isExcluded(scoped)).toBe(false);
-    // The wrong passwords' limit is still the environment's own, and never
-    // inside one.
-    expect(isEnvWide('ratelimit:login:1.2.3.4')).toBe(true);
-    expect(classify(`c:${TEST_CTX.container}:ratelimit:login:1.2.3.4`)).toBeNull();
-  });
-});
-
-describe('wrong passwords, counted by address', () => {
-  const req = (ip = '1.2.3.4') => new Request('http://x', { headers: { 'x-forwarded-for': ip } });
-  const key = testKey('ratelimit:login:1.2.3.4');
-  /** A wrong password, taken as lib/fresh-sign-in.ts takes one: checked
-   *  against the limit, which lets it through, then counted. */
-  const wrongPassword = async (ip = '1.2.3.4') => {
-    expect(await passwordAttemptsExhausted(req(ip))).toBe(false);
-    await countWrongPassword(req(ip));
-  };
-
-  test(`${LOGIN_MAX_FAILURES} wrong passwords per IP, then refused`, async () => {
-    for (let i = 0; i < LOGIN_MAX_FAILURES; i++) await wrongPassword();
-    expect(fake.ttls.get(key)).toBe(LOGIN_WINDOW_SECONDS);
-    expect(await passwordAttemptsExhausted(req())).toBe(true);
-    // Another IP is its own count.
-    expect(await passwordAttemptsExhausted(req('5.6.7.8'))).toBe(false);
-  });
-
-  test('the right password clears the count', async () => {
-    for (let i = 0; i < LOGIN_MAX_FAILURES - 1; i++) await wrongPassword();
-    // One short of the limit, the right password is still let through.
-    expect(await passwordAttemptsExhausted(req())).toBe(false);
-    expect(await fake.get(key)).toBe(LOGIN_MAX_FAILURES - 1);
-    await clearWrongPasswords(req());
-    expect(await fake.get(key)).toBeNull();
-    expect(await passwordAttemptsExhausted(req())).toBe(false);
-  });
-
-  test('fails open when Redis can’t be read', async () => {
-    await fake.set(key, String(LOGIN_MAX_FAILURES), { ex: LOGIN_WINDOW_SECONDS });
-    expect(await passwordAttemptsExhausted(req())).toBe(true);
-    fake.failNext('eval');
-    expect(await passwordAttemptsExhausted(req())).toBe(false);
-    // Only the read that failed: the count is still there.
-    expect(await passwordAttemptsExhausted(req())).toBe(true);
-    // Nor is a check and a count that can't be made a reason to refuse, or
-    // to fail: neither throws, and nothing is counted.
-    fake.failNext('eval', 2);
-    expect(await passwordAttemptsExhausted(req('5.6.7.8'))).toBe(false);
-    await countWrongPassword(req('5.6.7.8'));
-    expect(await fake.get(testKey('ratelimit:login:5.6.7.8'))).toBeNull();
-  });
-
-  test('a wrong password is counted with its window’s end in one step, so a request that dies part way leaves no count without one', async () => {
-    // Where a count sent as INCR and then EXPIRE lost its end: the second
-    // request failing after the first had counted.
-    fake.failNext('expire');
-    await wrongPassword();
-    expect([await fake.get(key), fake.ttls.get(key)]).toEqual([1, LOGIN_WINDOW_SECONDS]);
-    // Later counts keep the window's end.
-    fake.ttls.set(key, 120);
-    await wrongPassword();
-    expect([await fake.get(key), fake.ttls.get(key)]).toEqual([2, 120]);
-    // Under a second left (TTL answers 0): that window is still running.
-    fake.ttls.set(key, 0);
-    await wrongPassword();
-    expect(fake.ttls.get(key)).toBe(0);
-  });
-
-  test('an address shut out by a count with no end, as the code before this could leave one, is given a window and let in when it ends', async () => {
-    await fake.set(key, String(LOGIN_MAX_FAILURES));
-    expect(await passwordAttemptsExhausted(req())).toBe(true);
-    expect(fake.ttls.get(key)).toBe(LOGIN_WINDOW_SECONDS);
-    // A count below the limit gets one from the next wrong password too.
-    await fake.set(key, '3');
-    expect(fake.ttls.get(key) ?? -1).toBe(-1);
-    await countWrongPassword(req());
-    expect([await fake.get(key), fake.ttls.get(key)]).toEqual([4, LOGIN_WINDOW_SECONDS]);
+    // The limits counted by address are still the environment's own, and
+    // never inside one.
+    expect(isEnvWide('ratelimit:api:203.0.113.7')).toBe(true);
+    expect(classify(`c:${TEST_CTX.container}:ratelimit:api:203.0.113.7`)).toBeNull();
   });
 });
 
@@ -190,17 +114,29 @@ describe('API tokens that don’t work, counted by address (lib/api-http.ts)', (
     fake.failNext('expire');
     await countTokenFailure(req);
     expect([await fake.get(key), fake.ttls.get(key)]).toEqual([1, API_AUTH_WINDOW_SECONDS]);
-    // Later counts keep the window's end.
+    // Later checks and counts keep the window's end.
     fake.ttls.set(key, 120);
+    expect(await tokenFailuresExhausted(req)).toBe(false);
     await countTokenFailure(req);
     expect([await fake.get(key), fake.ttls.get(key)]).toEqual([2, 120]);
+    // Under a second left (TTL answers 0): that window is still running.
+    fake.ttls.set(key, 0);
+    expect(await tokenFailuresExhausted(req)).toBe(false);
+    expect(fake.ttls.get(key)).toBe(0);
+    await countTokenFailure(req);
+    expect(fake.ttls.get(key)).toBe(0);
   });
 
-  test('a count left without an end is given a window by the next check, so an address is never shut out for good', async () => {
+  test('a count left without an end is given a window by the next check or count, so an address is never shut out for good', async () => {
     await fake.set(key, String(API_AUTH_MAX_FAILURES));
     expect(fake.ttls.get(key) ?? -1).toBe(-1);
     expect(await tokenFailuresExhausted(req)).toBe(true);
     expect(fake.ttls.get(key)).toBe(API_AUTH_WINDOW_SECONDS);
+    // A count below the limit gets one from the next count too.
+    await fake.set(key, '3');
+    expect(fake.ttls.get(key) ?? -1).toBe(-1);
+    await countTokenFailure(req);
+    expect([await fake.get(key), fake.ttls.get(key)]).toEqual([4, API_AUTH_WINDOW_SECONDS]);
     // Below the limit, and for another address, nothing is refused.
     await fake.set(key, String(API_AUTH_MAX_FAILURES - 1), { ex: 60 });
     expect(await tokenFailuresExhausted(req)).toBe(false);
@@ -218,12 +154,12 @@ describe('API tokens that don’t work, counted by address (lib/api-http.ts)', (
 });
 
 // The scripts on a real Redis, where one is installed (as in CI): the double
-// has no clock, so the windows' ends are checked here. The wrong passwords
-// and the API's tokens that don't work count with the same scripts
-// (COUNT_IN_WINDOW, READ_IN_WINDOW in lib/rate-limit.ts), so their edge cases
-// are checked on the API's key, the counter that stays with Clerk.
+// has no clock, so the windows' ends are checked here. API tokens and
+// weekly-summary links that don't work count with these scripts
+// (COUNT_IN_WINDOW, READ_IN_WINDOW in lib/rate-limit.ts), and demo sign-ins
+// with the first, so their edge cases are checked on the API's key.
 const hasRedis = Bun.which('redis-server') !== null;
-describe.skipIf(!hasRedis && !process.env.CI)('wrong passwords, on a real Redis', () => {
+describe.skipIf(!hasRedis && !process.env.CI)('tokens and links that don’t work, counted by address on a real Redis', () => {
   let real: RealRedis | null = null;
   let upstash: ReturnType<typeof upstashOn>;
   const send = (command: string, args: string[]) => real!.client.send(command, args);
@@ -249,7 +185,7 @@ describe.skipIf(!hasRedis && !process.env.CI)('wrong passwords, on a real Redis'
     real = null;
   });
 
-  test('an API token that doesn’t work is counted with its window’s end in one request, too', async () => {
+  test('an API token that doesn’t work is counted with its window’s end in one request, and a check gives a count without one its window', async () => {
     const apiReq = new Request('https://nya.test/api/v1/me', { headers: { 'x-forwarded-for': '203.0.113.7' } });
     const apiKey = testKey('ratelimit:api:203.0.113.7');
     upstash.sent.length = 0;
@@ -261,7 +197,7 @@ describe.skipIf(!hasRedis && !process.env.CI)('wrong passwords, on a real Redis'
     expect(Number(await send('TTL', [apiKey]))).toBe(API_AUTH_WINDOW_SECONDS);
   });
 
-  test('each wrong password is counted with its window’s end in one request', async () => {
+  test('every count up to the limit is one request, and a window part way through keeps its end', async () => {
     expect(await tokenFailuresExhausted(req)).toBe(false);
     expect(await send('EXISTS', [key])).toBe(0); // a check writes nothing where nothing is counted
     upstash.sent.length = 0;
@@ -271,6 +207,7 @@ describe.skipIf(!hasRedis && !process.env.CI)('wrong passwords, on a real Redis'
     // A window part way through keeps its end.
     await send('EXPIRE', [key, '100']);
     for (let i = 1; i < API_AUTH_MAX_FAILURES; i++) await countTokenFailure(req);
+    expect(upstash.sent).toEqual(Array(API_AUTH_MAX_FAILURES).fill('eval'));
     expect(await send('GET', [key])).toBe(String(API_AUTH_MAX_FAILURES));
     expect(Number(await send('TTL', [key]))).toBeLessThanOrEqual(100);
     expect(await tokenFailuresExhausted(req)).toBe(true);

@@ -265,7 +265,7 @@ function RestoreFlow({ ask: send, needsPassword, onChanged, autoScan = false, re
   const start = async (loaded: Loaded, plan: Plan) => {
     setError(null);
     setPhase({ kind: 'starting', loaded, plan });
-    const answer = await asked('POST', '/api/user-restore', startBody(loaded.preview, plan, loaded.source, newUserRestoreId(), null));
+    const answer = await asked('POST', '/api/user-restore', startBody(loaded.preview, plan, loaded.source, newUserRestoreId()));
     setPassword('');
     if (!answer) return setPhase({ kind: 'preview', loaded, plan });
     if (isHint(answer)) {

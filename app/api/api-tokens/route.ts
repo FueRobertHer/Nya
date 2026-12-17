@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { dataCtx, containerUnavailable } from '@/lib/data-ctx';
 import type { Ctx } from '@/lib/containers';
 import { StoredDataUnreadableError, UnreadableEntriesError, StoreRefusedError, describeUnreadable } from '@/lib/repo';
-import { freshSignIn, PASSWORD_MAX } from '@/lib/fresh-sign-in';
+import { freshSignIn } from '@/lib/fresh-sign-in';
 import { apiTokenStore, cleanLabel, createToken, listTokens, revokeToken, TokenLimitError, MAX_TOKENS, DEMO_REFUSAL } from '@/lib/api-tokens';
 import { clerkEnabled } from '@/lib/auth-mode';
 import { isDemoUser } from '@/lib/demo';
@@ -19,7 +19,7 @@ import { flagOnCached, flagOnFresh, requestWho } from '@/lib/flag-read';
 //
 //   GET     { tokens: [{ id, label, hint, created_at, last_used_at, access }],
 //             unreadable: [id], unrecognised: [id], limit, writes }
-//   POST    { label, access?, password? }  makes one: { token, info }. The
+//   POST    { label, access? }  makes one: { token, info }. The
 //           token is in this answer and nowhere else, ever: only its hash is
 //           kept. `access` is read (also when absent), balances or write
 //           (lib/api-limits.ts ACCESS), chosen now and never changed; the last
@@ -102,7 +102,7 @@ export async function POST(req: Request) {
   }
   const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
   if (!body || typeof body !== 'object' || Array.isArray(body)) return NextResponse.json({ error: 'Send { label }.' }, { status: 400 });
-  const { label: rawLabel, password, access: rawAccess } = body;
+  const { label: rawLabel, access: rawAccess } = body;
   if (rawAccess !== undefined && !(ACCESS as readonly unknown[]).includes(rawAccess)) {
     return NextResponse.json({ error: `access is one of ${ACCESS.join(', ')}.` }, { status: 400 });
   }
@@ -113,9 +113,6 @@ export async function POST(req: Request) {
   if (typeof rawLabel === 'string' && rawLabel.length > LABEL_FIELD_MAX) return NextResponse.json({ error: 'That name is too long.' }, { status: 400 });
   const label = cleanLabel(rawLabel);
   if (typeof label !== 'string') return NextResponse.json({ error: label.error }, { status: 400 });
-  if (password !== undefined && password !== null && (typeof password !== 'string' || password.length > PASSWORD_MAX)) {
-    return NextResponse.json({ error: 'password must be text.' }, { status: 400 });
-  }
 
   // Before the sign-in, so a demo visitor isn't asked to confirm it's them for nothing.
   if (await demo()) return NextResponse.json({ error: DEMO_REFUSAL }, { status: 403 });
@@ -126,9 +123,9 @@ export async function POST(req: Request) {
     return failure(err, 'make');
   }
 
-  const signedIn = await freshSignIn(req, typeof password === 'string' ? password : null);
+  const signedIn = await freshSignIn();
   if (signedIn instanceof NextResponse) return signedIn;
-  if (signedIn.userId && isDemoUser(signedIn.userId)) return NextResponse.json({ error: DEMO_REFUSAL }, { status: 403 });
+  if (isDemoUser(signedIn.userId)) return NextResponse.json({ error: DEMO_REFUSAL }, { status: 403 });
 
   try {
     const made = new Date();
