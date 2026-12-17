@@ -178,6 +178,7 @@ describe('the dashboard as the server draws it, signed in', () => {
       expect(html).toContain('aria-label="Back to Settings"');
       expect(html).toContain('<h2 id="settings-loading-title">Sharing</h2>');
       expect(html).not.toMatch(/<ul class="card list-rows"/);
+      expect(html).toContain('<section class="card stack" aria-hidden="true">');
     }
   });
 });

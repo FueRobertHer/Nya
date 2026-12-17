@@ -209,8 +209,8 @@ describe('the reference, held to the API’s real answers', () => {
     delete process.env.CONTAINER_ID;
     await registerTestContainer(fake);
     await seedPerson(fake);
-    // Made by the signed-in account, which owns the container: with Clerk, a
-    // token made without one serves nobody (lib/api-tokens.ts).
+    // Made by the signed-in account, which owns the container: a token made
+    // without one serves nobody (lib/api-tokens.ts).
     token = (await createToken(ctx, 'Docs', new Date(), TEST_USER)).token;
   });
   afterEach(() => setSystemTime());

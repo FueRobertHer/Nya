@@ -57,7 +57,9 @@ describe('the dashboard reads them on that key', () => {
   };
 
   test("the old unkeyed snapshot, which is no one account's, goes when an account opens the dashboard", () => {
-    expect(dashboard).toContain('if (viewer) localStorage.removeItem(LOCAL_CACHE_KEY);');
+    // In the effect that paints from the snapshot as the dashboard opens, before it reads its own key.
+    const opening = between('// Paint immediately from the last-known snapshot, then revalidate.', 'const raw = localStorage.getItem(cacheKey);');
+    expect(opening).toContain('if (viewer) localStorage.removeItem(LOCAL_CACHE_KEY);');
   });
 
   test('a sign-out through the account menu clears the snapshot first, and no load still in flight saves it again', () => {
