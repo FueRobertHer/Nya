@@ -1,5 +1,5 @@
 import { describe, expect, test, mock, beforeEach, afterEach, afterAll } from 'bun:test';
-import { clerk, usePasswordMode } from './clerk-mock';
+import { clerk } from './clerk-mock';
 import { startRedis, upstashOn, type RealRedis } from './real-redis';
 import { FakeRedis, storageMock, registerTestContainer, TEST_CONTAINER, testKey } from './fake-redis';
 
@@ -10,7 +10,7 @@ const fake = new FakeRedis();
 let client: unknown = fake;
 mock.module('@/lib/storage', () => ({ ...storageMock(fake), redis: () => client, rawRedis: () => client }));
 
-const { dataCtx, deploymentCtx } = await import('@/lib/data-ctx');
+const { dataCtx, deploymentCtx, signedInCtx } = await import('@/lib/data-ctx');
 const ingest = await import('@/app/api/ingest/balance/route');
 const { ownerContainer, ownersKey } = await import('@/lib/owners');
 const { forgetDeployment } = await import('@/lib/deployment');
@@ -111,6 +111,7 @@ describe('which container a Clerk account reaches', () => {
 
   test('signed out reaches nothing', async () => {
     await expect(dataCtx()).rejects.toThrow('Not signed in');
+    await expect(signedInCtx()).rejects.toThrow('Not signed in');
   });
 });
 
@@ -137,16 +138,30 @@ describe('one read on every request', () => {
 });
 
 describe('what stays as it was', () => {
-  test('password mode uses the deployment container and never records an owner', async () => {
-    usePasswordMode();
-    clerk.signedIn = 'user_owner';
-    expect(String((await dataCtx()).container)).toBe(TEST_CONTAINER);
+  test('the balance ingest uses the deployment container', async () => {
+    expect(String((await deploymentCtx()).container)).toBe(TEST_CONTAINER);
     expect(await owners()).toEqual({});
   });
 
-  test('the balance ingest uses the deployment container even with Clerk on', async () => {
-    expect(String((await deploymentCtx()).container)).toBe(TEST_CONTAINER);
-    expect(await owners()).toEqual({});
+  // Never a guess: a deployment container that can't be used refuses the
+  // ingest with the reason, and none at all says so.
+  test('the balance ingest is refused, with the reason, when the deployment container can’t be used', async () => {
+    process.env.CONTAINER_ID = '1c7e6b63-4d2e-4f3a-9b0c-2d3e4f5a6b7c'; // not in the registry
+    forgetDeployment();
+    await expect(deploymentCtx()).rejects.toThrow('CONTAINER_ID names a container that is not in the registry.');
+    process.env.INGEST_SECRET = 'ingest';
+    const res = await ingest.POST(
+      new Request('http://x/api/ingest/balance', {
+        method: 'POST',
+        headers: { authorization: 'Bearer ingest', 'content-type': 'application/json' },
+        body: JSON.stringify({ account_id: 'manual_nope', balance: 1 }),
+      })
+    );
+    expect([res.status, await res.json()]).toEqual([503, { error: 'CONTAINER_ID names a container that is not in the registry.' }]);
+    delete process.env.CONTAINER_ID;
+    await fake.del(registryKey());
+    forgetDeployment();
+    await expect(deploymentCtx()).rejects.toThrow('No container exists yet.');
   });
 
   test('the owner map is environment-wide, not inside a container', () => {
@@ -154,7 +169,7 @@ describe('what stays as it was', () => {
   });
 });
 
-describe('the balance ingest with Clerk on', () => {
+describe('the balance ingest', () => {
   // It authenticates with its own secret and has no Clerk session: it must
   // still reach the deployment's container rather than be refused.
   test('does not ask Clerk who is signed in', async () => {

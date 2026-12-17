@@ -242,7 +242,7 @@ beforeEach(async () => {
   // sign-in would.
   await registerTestContainer(fake);
   clerk.reverified = true;
-  for (const k of ['RESEND_API_KEY', 'MAIL_FROM', 'NOTIFY_EMAIL', 'APP_URL']) delete process.env[k];
+  for (const k of ['RESEND_API_KEY', 'MAIL_FROM', 'APP_URL']) delete process.env[k];
   await seed();
 });
 afterEach(async () => {
@@ -827,34 +827,33 @@ describe('an email each time', () => {
 describe('the email, on its own', () => {
   const AT = new Date('2026-10-10T14:32:59.000Z');
 
-  test('says when in UTC, and what to do with either kind of sign-in', () => {
+  test('says when in UTC, and what to do', () => {
     expect(noticeTime(AT)).toBe('Saturday, October 10, 2026, at 14:32 UTC');
-    const clerkMail = composeAccessNotice({ kind: 'download', format: 'ofx', protected: false }, AT, { clerk: true, link: null });
-    expect(clerkMail.text).toStartWith("Your Nya data was downloaded on Saturday, October 10, 2026, at 14:32 UTC: one account's transactions, as an OFX statement.\n\n");
-    expect(clerkMail.text).toContain("open your account window in Nya (your picture or initial at the top right, then Manage account), sign out every device you don't recognize, and change your password.");
-    expect(clerkMail.text).toContain('Open Nya to do it.');
-    expect(clerkMail.text).not.toContain('protected');
+    const mail = composeAccessNotice({ kind: 'download', format: 'ofx', protected: false }, AT, { link: null });
+    expect(mail.text).toStartWith("Your Nya data was downloaded on Saturday, October 10, 2026, at 14:32 UTC: one account's transactions, as an OFX statement.\n\n");
+    expect(mail.text).toContain("open your account window in Nya (your picture or initial at the top right, then Manage account), sign out every device you don't recognize, and change your password.");
+    expect(mail.text).toContain('Open Nya to do it.');
+    expect(mail.text).not.toContain('protected');
   });
 
   test('a new API token: revoke it, since signing out doesn’t end it', () => {
-    const mail = composeAccessNotice({ kind: 'api-token' }, AT, { clerk: false, link: 'https://nya.example' });
+    const mail = composeAccessNotice({ kind: 'api-token' }, AT, { link: 'https://nya.example' });
     expect(mail.subject).toBe('An API token was made for your Nya data');
     expect(mail.text).toStartWith('An API token that can read your Nya data was made on Saturday, October 10, 2026, at 14:32 UTC.\n\n');
     expect(mail.text).toContain('revoke it now: in Nya, open Settings, Your data and privacy, and revoke it under API tokens. A token keeps working after every session ends');
-    // With the shared password (clerk: false), securing it is Sign out everywhere.
-    expect(mail.text).toContain('Someone else has also signed in as you: use Sign out everywhere in Nya (Settings > Account) to end every session');
+    expect(mail.text).toContain('Someone else has also signed in as you: open your account window in Nya (your picture or initial at the top right, then Manage account)');
     expect(mail.text).toContain('Open Nya: https://nya.example/');
   });
 
   test('a restore begun, undone, or an account emptied: what happened and what to do, never what was in it', () => {
-    const begun = composeAccessNotice({ kind: 'restore' }, AT, { clerk: false, link: 'https://nya.example' });
+    const begun = composeAccessNotice({ kind: 'restore' }, AT, { link: 'https://nya.example' });
     expect(begun.subject).toBe('A download is being brought back into your Nya account');
     expect(begun.text).toStartWith('A download of Nya data began to be brought back into your Nya account on Saturday, October 10, 2026, at 14:32 UTC: everything in it, in place of what the account had.\n\n');
-    expect(begun.text).toContain('undo it now (Settings, Your data and privacy, Bring back a download, Undo), which empties the account again, then secure it: use Sign out everywhere');
-    const undone = composeAccessNotice({ kind: 'restore-undone' }, AT, { clerk: true, link: null });
+    expect(begun.text).toContain('undo it now (Settings, Your data and privacy, Bring back a download, Undo), which empties the account again, then secure it: open your account window in Nya');
+    const undone = composeAccessNotice({ kind: 'restore-undone' }, AT, { link: null });
     expect(undone.subject).toBe('A restore into your Nya account was undone');
     expect(undone.text).toStartWith('A restore of a download into your Nya account was undone on Saturday, October 10, 2026, at 14:32 UTC: everything in it is gone, but your sign-in and API tokens.');
-    const emptied = composeAccessNotice({ kind: 'emptied' }, AT, { clerk: true, link: null });
+    const emptied = composeAccessNotice({ kind: 'emptied' }, AT, { link: null });
     expect(emptied.subject).toBe('Your Nya account was emptied');
     expect(emptied.text).toContain('A download of your data made earlier can be brought back.');
     for (const m of [begun, undone, emptied]) {
@@ -914,7 +913,7 @@ describe('the email, on its own', () => {
       expect(logs.at(-1)).toBe('Download notice: not sent (email service status 422).');
       // Nobody to write to: said, and nothing sent.
       expect(await sendAccessNotice(ctx, { kind: 'api-token' }, AT, { ...deps, recipients: async () => [] })).toBe('no-recipient');
-      expect(logs.at(-1)).toBe('API token notice: not sent, nobody to email (see NOTIFY_EMAIL in docs/deployment.md).');
+      expect(logs.at(-1)).toBe('API token notice: not sent, nobody to email (no owner of it has a verified address and may still sign in; demo accounts are never emailed).');
     } finally {
       console.log = log;
       console.error = error;

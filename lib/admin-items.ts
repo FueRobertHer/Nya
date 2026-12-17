@@ -5,13 +5,13 @@
 //
 // WHO IS THE ADMIN: whoever the deployment's own container belongs to
 // (lib/deployment.ts deploymentContainer): normally the primary container, so the
-// account that signed in first with Clerk, or the password holder without it;
-// CONTAINER_ID, if set, names a different one. Never a demo account
-// (lib/demo.ts, Preview and local development only): while one owns that
-// container, nobody is the admin, since everyone who presses its button would
-// be. Decided once, in lib/admin-gate.ts isAdminContainer, which the proxy's
-// gate asks too, so the two never answer differently. Nobody else
-// gets to list other accounts' connections, let alone remove one.
+// account that signed in first; CONTAINER_ID, if set, names a different one.
+// Never a demo account (lib/demo.ts, Preview and local development only):
+// while one owns that container, nobody is the admin, since everyone who
+// presses its button would be. Decided once, in lib/admin-gate.ts
+// isAdminContainer, which the proxy's gate asks too, so the two never answer
+// differently. Nobody else gets to list other accounts' connections, let alone
+// remove one.
 //
 // Removal is the only thing here that changes anything, and it is fenced:
 //   - only an Item the admin was shown as flagged can be named;
@@ -26,7 +26,6 @@
 import { NextResponse } from 'next/server';
 import { dataCtx } from './data-ctx';
 import { isAdminContainer } from './admin-gate';
-import { clerkEnabled } from './auth-mode';
 import { kEnv, getItems, redis } from './storage';
 import { listContainers, isContainerId, type Ctx, type ContainerId } from './containers';
 import { checkItemUsage, readFlagged, type FlagKind } from './item-usage';
@@ -65,7 +64,7 @@ export type AdminRow = {
 /** Container id -> a Clerk address for its owner, where one can be found. */
 async function ownerAddresses(containers: string[]): Promise<Map<string, string>> {
   const out = new Map<string, string>();
-  if (containers.length === 0 || !clerkEnabled()) return out;
+  if (containers.length === 0) return out;
   try {
     const owners = ((await redis().hgetall(kEnv('owners'))) ?? {}) as Record<string, unknown>;
     const { emailAddresses } = await import('./clerk-emails');

@@ -277,11 +277,16 @@ describe('checking a token', () => {
     process.env.CLERK_ALLOWED_USER_IDS = 'user_me';
     expect(await checkToken(bearer(theirs.token), NOW)).toEqual({ kind: 'refused' });
     expect((await checkToken(bearer(mine.token), NOW)).kind).toBe('ok');
-    // An account that no longer owns the container, or a token made without one, never works with Clerk.
+    // An account that no longer owns the container, or an old token record with no account (user_id null), never works.
     process.env.CLERK_ALLOWED_USER_IDS = 'user_me, user_partner';
     await fake.hset(testKey('owners'), { user_partner: OTHER.container });
     expect(await checkToken(bearer(theirs.token), NOW)).toEqual({ kind: 'refused' });
-    const unowned = await createToken(ctx, 'Password era', new Date(NOW), null);
+    // Made by an account that may use it, then written back as a record made
+    // with the old shared password: still read, never served.
+    const unowned = await createToken(ctx, 'Password era', new Date(NOW), 'user_me');
+    expect((await checkToken(bearer(unowned.token), NOW)).kind).toBe('ok');
+    await apiTokenStore.update(ctx, unowned.info.id, (t) => t && { ...t, user_id: null });
+    expect((await listTokens(ctx)).tokens.map((t) => t.label)).toContain('Password era');
     expect(await checkToken(bearer(unowned.token), NOW)).toEqual({ kind: 'refused' });
   });
 

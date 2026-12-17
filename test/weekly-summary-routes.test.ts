@@ -1,5 +1,5 @@
 import { describe, expect, test, mock, beforeEach, afterEach, setSystemTime } from 'bun:test';
-import { clerk, TEST_USER, usePasswordMode } from './clerk-mock';
+import { clerk, TEST_USER } from './clerk-mock';
 import { FakeRedis, storageMock, ctxKey, testKey, TEST_CTX, TEST_CONTAINER, registerTestContainer, unscopedDataKeys } from './fake-redis';
 import { NextRequest } from 'next/server';
 
@@ -158,12 +158,8 @@ describe('the setting', () => {
   });
 
   test('says when this copy of Nya can’t send one, and why', async () => {
-    usePasswordMode();
-    process.env.NOTIFY_EMAIL = 'owner@example.com';
     delete process.env.APP_URL;
     expect(await (await getSetting()).json()).toMatchObject({ can_send: false, why_not: expect.stringContaining('APP_URL') });
-    delete process.env.NOTIFY_EMAIL;
-    expect(await (await getSetting()).json()).toMatchObject({ can_send: false, why_not: expect.stringContaining('NOTIFY_EMAIL') });
     delete process.env.RESEND_API_KEY;
     expect(await (await getSetting()).json()).toMatchObject({ can_send: false, why_not: expect.stringContaining('isn’t set up to send email') });
   });
@@ -238,18 +234,28 @@ describe('send me one now', () => {
   });
 
   test('sends the preview’s summary to the owner, asked for, and while off with no link to turn it off', async () => {
-    // With the shared password, so sendNow finds whom to write to itself
-    // (noticeRecipients, NOTIFY_EMAIL): the one test of that lookup. Under
-    // Clerk it would ask Clerk's API, which no test can reach, and sendNow
-    // takes no RecipientDeps to stand in for it.
-    usePasswordMode();
-    process.env.NOTIFY_EMAIL = 'owner@example.com';
-    expect(await sendNow(TEST_CTX, { weekday: 1, time_zone: 'UTC' }, { fetch: resend, sleep: async () => {} })).toMatchObject({ kind: 'sent' });
+    expect(await sendNow(TEST_CTX, { weekday: 1, time_zone: 'UTC' }, { fetch: resend, recipients: toOwner, sleep: async () => {} })).toMatchObject({ kind: 'sent' });
     expect(sent).toHaveLength(1);
     expect(sent[0].to).toEqual(['owner@example.com']);
     expect(sent[0].text).toContain('You asked Nya to send this now. The weekly summary isn’t on'.replace('’', "'"));
     expect(sent[0].text).not.toContain('/unsubscribe');
     expect(sent[0].headers).toBeUndefined();
+  });
+
+  test('with nobody to write to given, it finds the container’s owners itself, and one no longer allowed in gets nothing', async () => {
+    // sendNow's own lookup (lib/notice-recipients.ts). TEST_USER owns
+    // TEST_CONTAINER. Allowed in, Clerk is asked for their address, which no
+    // test can reach, so the send fails; off the allowlist, they are refused
+    // before Clerk is asked, and there is nobody to write to.
+    try {
+      process.env.CLERK_ALLOWED_USER_IDS = TEST_USER;
+      expect(await sendNow(TEST_CTX, { weekday: 1, time_zone: 'UTC' }, { fetch: resend, sleep: async () => {} })).toEqual({ kind: 'failed' });
+      process.env.CLERK_ALLOWED_USER_IDS = 'user_someone_else';
+      expect(await sendNow(TEST_CTX, { weekday: 1, time_zone: 'UTC' }, { fetch: resend, sleep: async () => {} })).toEqual({ kind: 'no-recipient' });
+    } finally {
+      delete process.env.CLERK_ALLOWED_USER_IDS;
+    }
+    expect(sent).toEqual([]);
   });
 
   test('with the summary on, it carries its links and counts as the week’s, so the job doesn’t send it again', async () => {

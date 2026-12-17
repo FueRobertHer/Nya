@@ -28,7 +28,6 @@ import { AttachmentGoneError, AttachmentRefused, NO_OWN_KEY_MESSAGE, wellFormed 
 import { AttachmentDamagedError } from './attachment-crypto';
 import { StoreNotPrivateError, StoreTimeoutError } from './attachment-objects';
 import { NoOwnKeyError } from './crypto';
-import { clerkEnabled } from './auth-mode';
 import { isDemoUser } from './demo';
 import { CONTENT_TYPES, type AttachmentKind } from './attachment-stores';
 import { loggable } from './log-safe';
@@ -40,7 +39,6 @@ export const DEMO_REFUSAL = 'This is a demo account, shared by everyone who trie
 
 /** The signed-in Clerk account is one of Preview's demo accounts. */
 export async function isDemo(): Promise<boolean> {
-  if (!clerkEnabled()) return false;
   const { auth } = await import('@clerk/nextjs/server');
   const { userId } = await auth();
   return !!userId && isDemoUser(userId);

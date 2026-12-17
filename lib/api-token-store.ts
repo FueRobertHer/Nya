@@ -6,8 +6,8 @@
 //
 //   api-tokens    a map store, one entry per token under its id (random): its
 //                 label, the SHA-256 of its secret, the sign-in account that
-//                 made it (with Clerk), when it was made and when it was last
-//                 used. Encrypted, like every seam value. Not
+//                 made it, when it was made and when it was last used.
+//                 Encrypted, like every seam value. Not
 //                 exportable: the hashes are credential material, and the data
 //                 download lists each token's label and dates itself
 //                 (lib/user-export.ts).
@@ -47,8 +47,8 @@ export type ApiToken = {
   /** SHA-256 of the secret, hex. */
   hash: string;
   /** The Clerk account that made it, which must still own this container and
-   *  be allowed in for it to work (lib/api-tokens.ts); null with the shared
-   *  password, which has no accounts. */
+   *  be allowed in for it to work (lib/api-tokens.ts). Null on a record made
+   *  with the old shared password: still read (isApiToken), never served. */
   user_id: string | null;
   created_at: string;
   /** When it last made a request, to within a minute (lib/api-tokens.ts

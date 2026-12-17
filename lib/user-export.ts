@@ -158,8 +158,9 @@ export const EXPORT_DOCUMENTATION = 'https://github.com/FueRobertHer/Nya/blob/ma
 export const EXPORT_FORMATS = ['json', 'transactions-csv', 'balances-csv'] as const;
 export type ExportFormat = (typeof EXPORT_FORMATS)[number];
 
-/** Who the download is for. `userId` is the signed-in Clerk account, or null
- *  with the shared password, which has no people (so no sharing). */
+/** Who the download is for. `userId` is the signed-in Clerk account; null
+ *  only where nobody downloads: account deletion counts what a container
+ *  holds this way (lib/account-deletion.ts countStored). */
 export type ExportSource = { ctx: Ctx; userId: string | null };
 
 /**
@@ -511,8 +512,8 @@ export const SECTIONS: readonly ExportSection[] = [
   section({
     key: 'sharing',
     what: 'sharing settings',
-    // With the shared password there is nobody to share with: null, unless
-    // records of showings are still stored here.
+    // Without an account (account deletion's count), only this container's own
+    // records of showings: null when there are none.
     read: async ({ ctx, userId }) => mySharing(userId, ctx),
     // A record it can't give is marked where it belongs (the connection's
     // `shown_to_them_problem` and `shown_to_me_problem`, or `problem` in
@@ -580,8 +581,6 @@ export type DeclinedOffer = { earlier_account_id: string; account_id: string | n
 
 /** Everything read for one download, each store strictly. */
 export type UserData = {
-  /** The signed-in account's own download (Clerk), or the shared password's. */
-  people: boolean;
   items: { item_id: string; institution_name: string; institution_id: string | null }[];
   remembered: Record<string, RememberedAccount[]>;
   directory: Map<string, DirectoryEntry>;
@@ -718,7 +717,6 @@ export async function collectUserData(src: ExportSource): Promise<UserData> {
       Promise.all(allSections().map(async (s) => [s.key, await read(s.what, () => s.read(src))] as const)),
     ]);
   return {
-    people: src.userId !== null,
     items,
     remembered,
     directory,
@@ -929,20 +927,17 @@ export type UserExport = {
 };
 
 /** What the file leaves out, in plain words: the file says so itself. */
-export function notIncluded(people: boolean): string[] {
+export function notIncluded(): string[] {
   return [
     'Bank access tokens: the credentials Nya uses to reach your banks through Plaid. They are credentials, not your data, and they work only for Nya, so they are left out.',
     'The Access URL SimpleFIN gave Nya when you connected it: a credential, which reads your accounts there, not your data. Remove Nya at SimpleFIN to end it.',
     'The Lunch Flow API key you gave Nya when you connected it: a credential, which reads your accounts there, not your data. Delete its API destination in Lunch Flow to end it.',
     'Your API tokens themselves, and the hashes Nya keeps to check them: credentials, not your data. Each token’s name and when it was made and last used are in, under api_tokens.',
-    people
-      ? 'Your sign-in (email address, password, sign-in methods): kept by Clerk, the sign-in service, not by Nya. Your account window shows it.'
-      : 'The app password: a credential, not your data.',
+    'Your sign-in (email address, password, sign-in methods): kept by Clerk, the sign-in service, not by Nya. Your account window shows it.',
     'Internal ids and the machinery of the app: your storage container’s id, caches, locks, sync cursors, whether Plaid included transactions when each connection was linked, rate-limit counters, and the records of scheduled jobs (snapshots, backups, checks on connections and on accounts a bank stopped reporting). They are about running the app, not about you.',
     'The European Central Bank’s exchange rates: public, the same for everyone, and on the ECB’s own site. Nya’s server keeps nothing converted with them, so every amount here is in its own currency; your home currency and your own rates are in, under currency-settings.',
     'What other people share with you, what they call you and how they introduced themselves: that is their data. Their record of each time what they share was shown to you is in, under sharing: it is about you, and they see the same one.',
     'Unused invite links: they work for 72 hours and are then gone.',
-    ...(people ? [] : ['Sharing: with one shared password there are no separate people to share with.']),
   ];
 }
 
@@ -1615,7 +1610,7 @@ export function buildUserExport(data: UserData, now: Date): UserExport {
     version: EXPORT_VERSION,
     exported_at: now.toISOString(),
     documentation: EXPORT_DOCUMENTATION,
-    not_included: notIncluded(data.people),
+    not_included: notIncluded(),
     // Each part that is missing something says so in words too, after the
     // caveats (problemNotes).
     notes: [...notes, ...(data.notes ?? []), ...problemNotes(data.problems)],

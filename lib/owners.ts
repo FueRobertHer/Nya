@@ -1,7 +1,7 @@
 // lib/owners.ts
 //
-// Which container a signed-in Clerk account owns (#44), when Clerk is on
-// (lib/auth-mode.ts). One environment-wide hash: Clerk user id -> container id.
+// Which container a signed-in Clerk account owns (#44). One environment-wide
+// hash: Clerk user id -> container id.
 //
 // The first allowed account ever to sign in claims the data already here (the
 // deployment's container, the primary one). Every allowed account after that
@@ -9,8 +9,6 @@
 // one Lua step with the mapping, so a race can't give one account two
 // containers or two accounts one. The proxy has already checked the account
 // is on the allowlist; nobody else ever reaches this.
-//
-// Password mode never reads this: it keeps the deployment's container.
 
 import { redis, kEnv } from './storage';
 import {

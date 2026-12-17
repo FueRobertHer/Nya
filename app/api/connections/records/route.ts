@@ -15,7 +15,6 @@ import { timeZoneOf } from '@/lib/access-log';
 export async function GET(req: Request) {
   try {
     const me = await signedInCtx();
-    if (!me) return NextResponse.json({ error: 'Sharing needs accounts (Clerk).' }, { status: 400 });
     const params = new URL(req.url).searchParams;
     const id = params.get('id');
     const timeZone = timeZoneOf(params.get('tz'));

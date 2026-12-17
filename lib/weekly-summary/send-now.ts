@@ -32,9 +32,8 @@
 import { createHash } from 'node:crypto';
 import type { Ctx } from '../containers';
 import { appUrl } from '../app-url';
-import { clerkEnabled } from '../auth-mode';
 import { MailError, isEmailAddress, mailConfigured, sendMail, type Mail, type MailResult } from '../mail';
-import { noticeRecipients, notifyEmails } from '../notice-recipients';
+import { noticeRecipients } from '../notice-recipients';
 import { NOTICE_RECIPIENTS_TIMEOUT_MS } from '../download-notice';
 import { weeklySettingStore, weeklyStateStore, sendNowCount, SENDS_NOW_PER_DAY, type WeeklyState } from './store';
 import { WEEKLY_SETTING_VERSION, type WeeklyChoice, type WeeklySetting } from './settings';
@@ -49,11 +48,10 @@ import { newLinkKey } from './unsubscribe';
 export const DEMO_REFUSAL = 'Demo accounts can’t get the weekly summary: everyone who tries the demo shares its data, and demo accounts are never emailed.';
 
 /** Why this copy of Nya can't send a summary at all, in the person's words,
- *  or null when it can. A summary needs mail set up (lib/mail.ts), someone to
- *  write to, and APP_URL, for its link to turn it off. */
+ *  or null when it can. A summary needs mail set up (lib/mail.ts) and
+ *  APP_URL, for its link to turn it off. */
 export function cannotSend(): string | null {
   if (!mailConfigured()) return 'This copy of Nya isn’t set up to send email, so no summary is sent. You can still see what it would say.';
-  if (!clerkEnabled() && notifyEmails().length === 0) return 'This copy of Nya has nobody to email: with the shared password, whoever runs it sets NOTIFY_EMAIL.';
   if (!appUrl()) return 'This copy of Nya has no APP_URL set, which each summary needs for its link to turn it off, so no summary is sent.';
   return null;
 }

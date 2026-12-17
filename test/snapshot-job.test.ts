@@ -1,7 +1,7 @@
 import { describe, expect, test, mock, beforeEach, afterEach, beforeAll, afterAll, setSystemTime } from 'bun:test';
 import { FakeRedis, storageMock, unscopedDataKeys } from './fake-redis';
 import { startRedis, type RealRedis } from './real-redis';
-import { usePasswordMode } from './clerk-mock';
+import { TEST_USER } from './clerk-mock';
 
 process.env.PLAID_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64');
 
@@ -14,6 +14,7 @@ const { registryKey, ContainerError } = await import('@/lib/containers');
 const { kc } = await import('@/lib/storage');
 const { runSnapshots, readRegistry, readRuns, readRun, reasonOf, nothingSnapshotted, REGISTRY_RETRY_MS, LOCK_SECONDS, RELEASE_LOCK, RUNS_KEEP_DAYS } = await import('@/lib/snapshot-job');
 const { forgetDeployment } = await import('@/lib/deployment');
+const { ownersKey } = await import('@/lib/owners');
 const runsRoute = await import('@/app/api/snapshot-runs/route');
 const { withRateLimitRetry, isRateLimited, RATE_LIMIT_MAX_ELAPSED_MS } = await import('@/lib/rate-limit-retry');
 
@@ -480,7 +481,7 @@ describe('reading the registry', () => {
 });
 
 describe('the recorded outcomes', () => {
-  test('are listed newest first, skipping an unreadable entry, and served for this deployment', async () => {
+  test('are listed newest first, skipping an unreadable entry, and served for the signed-in account', async () => {
     await register([[A, 'active']]);
     const key = kc({ container: A }, 'snapshot:runs');
     await fake.hset(key, {
@@ -495,17 +496,13 @@ describe('the recorded outcomes', () => {
     expect(await readRuns({ container: A })).toEqual(want);
     expect(await readRuns({ container: A }, 1)).toEqual(want.slice(0, 1));
 
-    // Password mode, whose rule this is (lib/data-ctx.ts): with Clerk the
-    // route serves the signed-in account's own container, whatever
-    // CONTAINER_ID names.
-    usePasswordMode();
-    // This deployment's own container (lib/deployment.ts): here the single
-    // active one.
+    // The route serves the signed-in account's own container (lib/data-ctx.ts):
+    // here A, mapped to it by hand.
+    await fake.hset(ownersKey(), { [TEST_USER]: A });
     const res = await runsRoute.GET();
     expect(await res.json()).toEqual({ runs: want });
 
-    process.env.CONTAINER_ID = B; // not in the registry
-    forgetDeployment();
+    await fake.hset(ownersKey(), { [TEST_USER]: B }); // not in the registry
     const bad = await runsRoute.GET();
     expect(bad.status).toBe(503);
     expect((await bad.json()).error).toContain('not in the registry');

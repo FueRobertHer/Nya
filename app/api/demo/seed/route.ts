@@ -1,5 +1,4 @@
 import { NextResponse } from 'next/server';
-import { clerkEnabled } from '@/lib/auth-mode';
 import { appUrl } from '@/lib/app-url';
 import { storeFailure } from '@/lib/store-failure';
 import { demoUsers } from '@/lib/demo';
@@ -34,9 +33,8 @@ const HISTORY_TIMEOUT_MS = 90_000;
 const NO_STORE = { 'Cache-Control': 'no-store' };
 const json = (status: number, body: unknown, headers: Record<string, string> = {}) => NextResponse.json(body, { status, headers: { ...NO_STORE, ...headers } });
 
-/** The signed-in Clerk account, null without Clerk or a sign-in. */
+/** The signed-in Clerk account, or null signed out. */
 async function signedIn(): Promise<string | null> {
-  if (!clerkEnabled()) return null;
   const { auth } = await import('@clerk/nextjs/server');
   return (await auth()).userId ?? null;
 }

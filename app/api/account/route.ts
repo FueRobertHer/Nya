@@ -1,14 +1,12 @@
 import { NextResponse } from 'next/server';
-import { clerkEnabled } from '@/lib/auth-mode';
 import { deleteAccount, deletionCheck, ownKeyOf, DeletionRefused, DeletionIncomplete } from '@/lib/account-deletion';
 import { backupProblem, backupRetention, databaseBackupDays, vercelBlobStore } from '@/lib/backup';
 import { buildDeletionReceipt, BACKUP_DATE_MARGIN_DAYS } from '@/lib/deletion-receipt';
 import { plaidClient } from '@/lib/plaid';
 
-// The signed-in account itself (lib/account-deletion.ts). Only with Clerk on:
-// the shared password has no accounts to delete. Reads the Clerk user
-// directly rather than through dataCtx, which refuses an archived container,
-// so a deletion that stopped part way can be run again.
+// The signed-in account itself (lib/account-deletion.ts). Reads the Clerk
+// user directly rather than through dataCtx, which refuses an archived
+// container, so a deletion that stopped part way can be run again.
 //
 // A finished deletion answers with its receipt (lib/deletion-receipt.ts): what
 // was deleted, when the last backup holding it expires, what became of its
@@ -49,7 +47,6 @@ function backupDays(): number | null {
 
 
 export async function GET() {
-  if (!clerkEnabled()) return NextResponse.json({ enabled: false });
   const userId = await signedIn();
   if (!userId) return NextResponse.json({ error: 'Not signed in.' }, { status: 401 });
   const check = await deletionCheck(userId);
@@ -62,7 +59,6 @@ export async function GET() {
 
 /** { confirm: "DELETE" }: deletes this account and all its data. */
 export async function DELETE(req: Request) {
-  if (!clerkEnabled()) return NextResponse.json({ error: 'There are no accounts to delete with the shared password.' }, { status: 400 });
   const userId = await signedIn();
   if (!userId) return NextResponse.json({ error: 'Not signed in.' }, { status: 401 });
   const body = await req.json().catch(() => null);

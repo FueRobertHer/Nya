@@ -1,7 +1,6 @@
 import { Suspense } from 'react';
 import Dashboard from '@/components/Dashboard';
 import { AppLoading } from '@/components/LoadingSkeletons';
-import { clerkEnabled } from '@/lib/auth-mode';
 import { cachedFlags, clientFlags, flagWho, opsOpenCached } from '@/lib/flag-read';
 import type { OpsOpen } from '@/lib/flag-view';
 import type { ContainerId } from '@/lib/containers';
@@ -12,12 +11,11 @@ import { lawAttention, type LawAttention } from '@/lib/law-card';
 export default async function Home({ searchParams }: { searchParams: Promise<{ [key: string]: string | string[] | undefined }> }) {
   // The tab the address asks for (lib/dashboard-tab.ts), so a reload draws
   // that tab's loading view first and comes back to it; and Settings, open
-  // over it, the same way (Sharing only with Clerk, else its list; Admin only
-  // for the admin, who is the one person without Clerk and isn't known yet
-  // with it, so SignedInHome reads it again once they are).
+  // over it, the same way (Account and Admin open its list: the admin isn't
+  // known yet, so SignedInHome reads it again once they are).
   const params = await searchParams;
   const tab = parseTab(params);
-  const settings = parseSettings(params, { sharing: clerkEnabled(), account: !clerkEnabled(), admin: !clerkEnabled() });
+  const settings = parseSettings(params, { sharing: true, account: false, admin: false });
   // Who is signed in, and whether they are the admin, are read before the
   // dashboard is sent. Meanwhile the page streams the app loading
   // (components/LoadingSkeletons.tsx), the header and Net worth card the

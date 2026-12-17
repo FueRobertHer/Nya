@@ -167,8 +167,8 @@ export function flagWho(container: ContainerId | null, userId: string | null, op
     container,
     demo: userId !== null && isDemoUser(userId),
     admin() {
-      // Imported here: lib/admin-gate.ts imports lib/auth-mode.ts, which
-      // reads the sign-in list through this module.
+      // Imported here, as readOwners loads its modules: lib/admin-gate.ts is
+      // loaded only once an audience asks for the admin.
       admin ??=
         container === null
           ? Promise.resolve(false)
@@ -181,12 +181,9 @@ export function flagWho(container: ContainerId | null, userId: string | null, op
   };
 }
 
-/** Who a signed-in request is for: its container, and its Clerk account
- *  where Clerk is on (with the shared password there are no people). For a
+/** Who a signed-in request is for: its container and its Clerk account. For a
  *  route that has resolved its container (lib/data-ctx.ts). */
 export async function requestWho(ctx: Ctx): Promise<Who> {
-  const { clerkEnabled } = await import('./auth-mode');
-  if (!clerkEnabled()) return flagWho(ctx.container, null);
   const { auth } = await import('@clerk/nextjs/server');
   const { userId } = await auth();
   return flagWho(ctx.container, userId ?? null);

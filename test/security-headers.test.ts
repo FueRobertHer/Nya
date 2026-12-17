@@ -18,8 +18,11 @@ import {
 const keyFor = (host: string, live = false) => `pk_${live ? 'live' : 'test'}_${btoa(`${host}$`).replace(/=+$/, '')}`;
 const DEV_KEY = keyFor('fine-heron-12.clerk.accounts.dev');
 const LIVE_KEY = keyFor('clerk.nya.example.com', true);
+// A key whose host is no DNS name, so it names none (see "a key cannot write
+// into the policy" below).
+const NO_HOST_KEY = keyFor("evil.com; script-src 'unsafe-inline'");
 
-const base: CspOptions = { nonce: 'bm9uY2Vub25jZW5vbmNlMQ==', mode: 'enforce', dev: false, plaidEnv: 'production' };
+const base: CspOptions = { nonce: 'bm9uY2Vub25jZW5vbmNlMQ==', mode: 'enforce', dev: false, plaidEnv: 'production', clerkPublishableKey: LIVE_KEY };
 const directives = (opts: Partial<CspOptions> = {}) => cspDirectives({ ...base, ...opts });
 
 describe('CSP_MODE', () => {
@@ -120,7 +123,7 @@ describe('the policy', () => {
     expect(d['object-src']).toEqual(["'none'"]);
     expect(d['base-uri']).toEqual(["'none'"]);
     expect(d['frame-ancestors']).toEqual(["'none'"]);
-    expect(d['form-action']).toEqual(["'self'"]);
+    expect(d['form-action']).toEqual(["'self'", 'https://clerk.nya.example.com']);
   });
 
   test("frame-ancestors only when enforced: report-only ignores it, and Chrome logs an error for it", () => {
@@ -168,9 +171,19 @@ describe('the policy', () => {
     expect(d['default-src']).toEqual(["'self'"]); // covers manifest-src
   });
 
-  test('without Clerk, none of its hosts', () => {
-    const policy = buildCsp(base);
-    for (const host of ['clerk', 'challenges.cloudflare.com']) expect(policy).not.toContain(host);
+  test('a key that names no host: Clerk’s fixed hosts stay, and no Frontend API', () => {
+    const d = directives({ clerkPublishableKey: NO_HOST_KEY });
+    expect(d['script-src']).toEqual([
+      "'self'",
+      `'nonce-${base.nonce}'`,
+      "'strict-dynamic'",
+      'https://cdn.plaid.com/link/v2/stable/link-initialize.js',
+      'https://challenges.cloudflare.com',
+      'https://*.protect.clerk.com',
+    ]);
+    expect(d['img-src']).toContain('https://img.clerk.com');
+    expect(d['connect-src']).toEqual(["'self'", 'https://production.plaid.com', 'https://cdn.plaid.com', 'https://img.clerk.com', 'https://*.protect.clerk.com:*']);
+    expect(d['frame-src']).toEqual(['https://cdn.plaid.com', 'https://challenges.cloudflare.com', 'https://*.protect.clerk.com']);
   });
 
   test('with Clerk: its Frontend API, images, bot check and workers', () => {
@@ -184,7 +197,7 @@ describe('the policy', () => {
     expect(d['style-src']).toContain("'unsafe-inline'");
     // The demo sign-in's form post may be redirected through Clerk.
     expect(d['form-action']).toEqual(["'self'", 'https://clerk.nya.example.com']);
-    expect(directives()['form-action']).toEqual(["'self'"]);
+    expect(directives({ clerkPublishableKey: NO_HOST_KEY })['form-action']).toEqual(["'self'"]);
   });
 
   test("Clerk's telemetry host only for a development instance, the only kind that sends it", () => {

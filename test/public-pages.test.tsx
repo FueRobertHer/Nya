@@ -2,7 +2,6 @@ import { describe, expect, test, afterEach } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { mockForFile } from './scoped-mock';
-import { usePasswordMode } from './clerk-mock';
 import PrivacyPage from '@/app/privacy/page';
 import UnsubscribePage from '@/app/unsubscribe/page';
 import OpenDownloadPage from '@/app/open-download/page';
@@ -88,8 +87,8 @@ function backupsAre(state: 'none' | 'kept' | 'invalid', keep?: string) {
   else delete process.env.BACKUP_KEEP_DAYS;
 }
 
-/** Whether this copy sends email: with Clerk, both of Resend's settings (each
- *  account's own verified address is written to), or neither of them. */
+/** Whether this copy sends email: both of Resend's settings (each account's
+ *  own verified address is written to), or neither of them. */
 function mailIs(on: boolean) {
   if (on) {
     process.env.RESEND_API_KEY = 're_placeholder';
@@ -703,22 +702,6 @@ describe('email, on both pages, as this copy is set up (#51)', () => {
     expect(privacy()).toContain('no email provider');
   });
 
-  // Review nit: mail set up with nobody to write to sends nothing, so names
-  // nothing (lib/notice-recipients.ts sendsEmail).
-  test('with mail set up but nobody it may write to, no email provider is named either', () => {
-    usePasswordMode();
-    mailIs(true);
-    delete process.env.NOTIFY_EMAIL;
-    expect(privacy()).toContain('and no email provider, since this copy of Nya sends no email of its own.');
-    expect(privacy()).not.toContain('Resend');
-    expect(security()).not.toContain('Resend');
-    // With Clerk, each account's own verified address is written to.
-    process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY = 'pk_test_x';
-    process.env.CLERK_SECRET_KEY = 'sk_test_x';
-    expect(privacy()).toContain('Resend Sends the emails about your bank connections');
-    expect(security()).toContain('Resend, the email service');
-  });
-
   test('the record of how each connection is doing is in the retention table, and among what is encrypted', () => {
     expect(privacy()).toContain('How each bank connection is doing When it last answered, Plaid’s warnings that it is going to end');
     expect(privacy()).toContain('until the connection is removed.');
@@ -739,7 +722,7 @@ describe('API tokens, on both pages', () => {
     expect(page).toContain('Requests with tokens that don’t work are counted by the address they come from');
     expect(page).toContain('Making one needs a fresh sign-in, as downloading your data does.');
     expect(page).toContain(`A token makes at most ${REQUESTS_PER_MINUTE} requests a minute;`);
-    expect(page).toContain('A token works until you revoke it, even after Sign out everywhere or a change of the shared password');
+    expect(page).toContain('A token works until you revoke it, even after Sign out everywhere; it stops when the account that made it');
     expect(page).toContain('it stops when the account that made it is taken off the list of people allowed in.');
     expect(page).toContain('Deleting your account deletes every token with the rest of your data, and restoring a backup ends every token, since backups leave them out.');
     // Backups: the same kinds of data, but no tokens.
@@ -770,7 +753,7 @@ describe('API tokens, on both pages', () => {
     expect(page).toContain('Not built yet Writing your bank’s transactions through the API, and a license that lets anyone run their own copy of Nya.');
     expect(page).not.toContain('A public API');
     expect(page).toContain(
-      'API tokens Until you revoke them, or delete your account. Each is kept as its name, what it can do, the sign-in account that made it (with sign-in accounts), when it was made and last used, and a hash of its secret, all encrypted; the token itself is shown once and never stored. Signing out everywhere, or a change of the shared password, doesn’t end them. They are never in backups, so restoring one ends them all.'
+      'API tokens Until you revoke them, or delete your account. Each is kept as its name, what it can do, the sign-in account that made it, when it was made and last used, and a hash of its secret, all encrypted; the token itself is shown once and never stored. Signing out everywhere doesn’t end them. They are never in backups, so restoring one ends them all.'
     );
     expect(page).toContain(`Requests with API tokens, or links to turn off a weekly summary, that didn’t work, counted by IP address ${API_AUTH_WINDOW_SECONDS / 60} minutes.`);
     expect(page).toContain(

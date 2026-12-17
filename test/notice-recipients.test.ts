@@ -1,11 +1,9 @@
 import { describe, expect, test, mock, beforeEach, afterEach } from 'bun:test';
 import { FakeRedis, storageMock, TEST_CTX, testKey, unscopedDataKeys } from './fake-redis';
-import { usePasswordMode } from './clerk-mock';
 
 // Who is emailed about a container's connections (lib/notice-recipients.ts):
-// with Clerk, the owner's primary address if Clerk verified it; with the shared
-// password, NOTIFY_EMAIL, for the deployment's own container only. Never a
-// guess, and never somebody else's container.
+// the owner's primary address if Clerk verified it. Never a guess, and never
+// somebody else's container.
 
 const ctx = TEST_CTX;
 const OTHER = { container: '7c1e0f3a-9b2d-4c5e-8f6a-0b1c2d3e4f5a' } as typeof TEST_CTX;
@@ -13,13 +11,13 @@ const fake = new FakeRedis({ deserialize: true });
 afterEach(() => expect(unscopedDataKeys(fake)).toEqual([]));
 mock.module('@/lib/storage', () => storageMock(fake));
 
-const { noticeRecipients, primaryVerifiedOf, notifyEmails, sendsEmail } = await import('@/lib/notice-recipients');
+const { noticeRecipients, primaryVerifiedOf } = await import('@/lib/notice-recipients');
 const { ownersOf, ownersByContainer } = await import('@/lib/owners');
 
 const saved = { ...process.env };
 beforeEach(() => {
   fake.reset();
-  for (const k of ['CLERK_ALLOWED_USER_IDS', 'NOTIFY_EMAIL', 'CONTAINER_ID', 'DEMO_USER_IDS', 'VERCEL_ENV', 'RESEND_API_KEY', 'MAIL_FROM']) delete process.env[k];
+  for (const k of ['CLERK_ALLOWED_USER_IDS', 'CONTAINER_ID', 'DEMO_USER_IDS', 'VERCEL_ENV', 'RESEND_API_KEY', 'MAIL_FROM']) delete process.env[k];
 });
 afterEach(() => {
   process.env = { ...saved };
@@ -36,7 +34,6 @@ const primaryEmail = async (id: string) => emails[id] ?? null;
 describe('with Clerk', () => {
   test('the primary verified address of each account that owns the container, and nobody else', async () => {
     clerkOn();
-    process.env.NOTIFY_EMAIL = 'ops@example.com'; // ignored with Clerk: it would get every account's notices
     await fake.hset(testKey('owners'), { user_owner: ctx.container, user_other: OTHER.container });
     expect(await ownersOf(ctx.container)).toEqual(['user_owner']);
     expect(await noticeRecipients(ctx, { primaryEmail })).toEqual(['owner@example.com']);
@@ -100,44 +97,4 @@ describe('with Clerk', () => {
     // Another verified address is not the primary one.
     expect(primaryVerifiedOf({ ...user('verified'), primaryEmailAddressId: null })).toBeNull();
   });
-});
-
-describe('with the shared password', () => {
-  beforeEach(usePasswordMode);
-  const deployment = async () => ({ kind: 'container' as const, container: ctx.container });
-
-  test('NOTIFY_EMAIL, for the deployment’s own container', async () => {
-    process.env.NOTIFY_EMAIL = 'me@example.com';
-    expect(await noticeRecipients(ctx, { deployment })).toEqual(['me@example.com']);
-    process.env.NOTIFY_EMAIL = ' me@example.com, you@example.com ,not-an-address';
-    expect(await noticeRecipients(ctx, { deployment })).toEqual(['me@example.com', 'you@example.com']);
-  });
-
-  test('nobody for another container in the registry, or with NOTIFY_EMAIL unset', async () => {
-    process.env.NOTIFY_EMAIL = 'me@example.com';
-    expect(await noticeRecipients(OTHER, { deployment })).toEqual([]);
-    expect(await noticeRecipients(ctx, { deployment: async () => ({ kind: 'none' as const }) })).toEqual([]);
-    delete process.env.NOTIFY_EMAIL;
-    expect(await noticeRecipients(ctx, { deployment })).toEqual([]);
-    expect(notifyEmails()).toEqual([]);
-  });
-});
-
-// Review nit: with the shared password and no NOTIFY_EMAIL, mail set up sends
-// nothing, so the public pages must not name an email service for it.
-test('this copy sends email only with mail set up and someone to write to', () => {
-  usePasswordMode();
-  expect(sendsEmail()).toBe(false);
-  process.env.RESEND_API_KEY = 're_test_key';
-  process.env.MAIL_FROM = 'Nya <alerts@example.com>';
-  expect(sendsEmail()).toBe(false); // the shared password, and no NOTIFY_EMAIL
-  process.env.NOTIFY_EMAIL = 'not-an-address';
-  expect(sendsEmail()).toBe(false);
-  process.env.NOTIFY_EMAIL = 'me@example.com';
-  expect(sendsEmail()).toBe(true);
-  delete process.env.NOTIFY_EMAIL;
-  clerkOn();
-  expect(sendsEmail()).toBe(true); // each account's own address
-  delete process.env.MAIL_FROM;
-  expect(sendsEmail()).toBe(false);
 });

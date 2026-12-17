@@ -757,15 +757,15 @@ describe('everything stored, decrypted, and nothing else', () => {
     expect((await download()).sharing).toMatchObject({ connections: [{ shown_to_them: MY_RECORD.shown, shown_to_me: THEIR_RECORD.shown }] });
   });
 
-  test('with the shared password there is no sharing, and the file says so', async () => {
-    // Records of showings left from when it had accounts are still in it.
+  test('without a person, as account deletion counts, sharing holds only the records of showings kept here', async () => {
+    // No connections are read, but this container's own records of showings are.
     expect((await download(null)).sharing).toEqual({ connections: [], blocked: [], unmatched: [{ shown_to_them: MY_RECORD.shown }] });
     await fake.del(ctxKey('sharing-access-log'));
     const doc = await download(null);
     expect(doc.sharing).toBeNull();
-    expect(doc.not_included.some((s) => s.startsWith('Sharing:'))).toBe(true);
-    expect(doc.not_included.some((s) => s.startsWith('The app password'))).toBe(true);
     expect((await download()).not_included.some((s) => s.startsWith('Your sign-in'))).toBe(true);
+    // What the file leaves out is the same list, with a person or without.
+    expect(doc.not_included).toEqual((await download()).not_included);
   });
 
   test('nothing from anyone else’s container', async () => {

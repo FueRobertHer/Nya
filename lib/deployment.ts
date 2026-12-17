@@ -9,10 +9,7 @@
 //   - who may sign in while CLERK_ALLOWED_USER_IDS is unset: the deployment's
 //     owners, beside the stored list (lib/auth-mode.ts, through
 //     lib/flag-read.ts);
-//   - the container scripts/move-data.ts works on;
-//   - with the shared password, the container everything is in: every data
-//     request's (lib/data-ctx.ts dataCtx), and its API tokens and notices
-//     (lib/api-tokens.ts, lib/notice-recipients.ts).
+//   - the container scripts/move-data.ts works on.
 //
 // When there is no such container, the answer says why instead of guessing:
 // another active container is someone else's data and never stands in for it.
