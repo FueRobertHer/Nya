@@ -233,8 +233,10 @@ describe('Bring back a download asks for a fresh sign-in before it changes the a
     const key = Object.keys(input).find((k) => k.startsWith('__reactProps$'))!;
     const file = new File([DOWNLOAD], 'nya-data-2026-10-06.json', { type: 'application/json' });
     await act(async () => (input as unknown as Record<string, { onChange: (e: unknown) => void }>)[key].onChange({ target: { files: [file], value: '' } }));
-    // Read, planned and checked in the page before anything is asked.
-    for (let i = 0; i < 20 && button('Bring it back').length === 0; i++) await settle();
+    // Read, planned and checked in the page before anything is asked: up to 3
+    // seconds of real time, not a count of turns, so a slow machine still gets there.
+    const end = performance.now() + 3000;
+    while (button('Bring it back').length === 0 && performance.now() < end) await settle();
     const go = button('Bring it back');
     expect(go).toHaveLength(1);
     expect(go[0].hasAttribute('disabled')).toBe(false);
