@@ -4,8 +4,7 @@
 // keys are required. A deployment missing either signs no one in: `next build`
 // stops (next.config.js), the proxy answers every request it sees with a 503
 // (proxy.ts), and an API token is answered `unavailable` (lib/api-tokens.ts).
-// clerkConfigProblem says which key is missing. clerkEnabled, true when
-// neither is, stays for the password mode's last branches until they go.
+// clerkConfigProblem says which key is missing.
 //
 // Who may sign in is the `sign-in` feature switch (lib/flags.ts). While
 // CLERK_ALLOWED_USER_IDS is set, only people on it get in, as always. It is
@@ -50,10 +49,6 @@ export function clerkConfigProblem(): readonly ClerkKey[] | null {
   if (!process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY) missing.push('NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY');
   if (!process.env.CLERK_SECRET_KEY) missing.push('CLERK_SECRET_KEY');
   return missing.length > 0 ? missing : null;
-}
-
-export function clerkEnabled(): boolean {
-  return clerkConfigProblem() === null;
 }
 
 // Each set of missing keys this instance has logged: a deployment missing one

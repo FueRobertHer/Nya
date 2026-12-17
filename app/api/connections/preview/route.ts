@@ -14,7 +14,6 @@ import { sharedReadRefusal } from '@/lib/share-limit';
 export async function GET(req: Request) {
   try {
     const me = await signedInCtx();
-    if (!me) return NextResponse.json({ error: 'Sharing needs accounts (Clerk).' }, { status: 400 });
     const id = new URL(req.url).searchParams.get('id');
     if (!id || !/^[0-9a-f]{24}$/.test(id)) return NextResponse.json({ error: 'Expected ?id=<connection id>' }, { status: 400 });
     const refused = await sharedReadRefusal(me.ctx);

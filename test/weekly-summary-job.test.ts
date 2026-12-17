@@ -1,6 +1,5 @@
 import { describe, expect, test, mock, beforeEach, afterEach, setSystemTime } from 'bun:test';
 import { FakeRedis, storageMock, ctxKey, testKey, TEST_CTX, TEST_CONTAINER, registerTestContainer, unscopedDataKeys } from './fake-redis';
-import { usePasswordMode } from './clerk-mock';
 
 // The weekly summaries the daily job sends (lib/weekly-summary/job.ts): one
 // per container per week on its day, never twice (a catch-up run, a retry, an
@@ -124,7 +123,6 @@ beforeEach(async () => {
   process.env.MAIL_FROM = 'Nya <alerts@example.com>';
   process.env.APP_URL = 'https://nya.example.com/';
   delete process.env.CONTAINER_ID;
-  delete process.env.NOTIFY_EMAIL;
   for (const k of ['log', 'error', 'warn'] as const) console[k] = (...a: unknown[]) => void logs.push(a.map(String).join(' '));
   await registerTestContainer(fake);
 });
@@ -475,26 +473,23 @@ describe('time', () => {
 });
 
 describe('who gets it', () => {
-  test('with the shared password, NOTIFY_EMAIL, for the deployment’s own container only', async () => {
-    usePasswordMode();
-    process.env.NOTIFY_EMAIL = 'owner@example.com';
+  test('the verified owners of the container, never someone it is shared with, and nobody for one nobody owns', async () => {
+    // Alice owns this container; Bob owns another, outside the run, and may
+    // see what Alice shares. OTHER is turned on, but nobody owns it.
+    fake.hashes.delete(testKey('owners')); // these owners alone, not registerTestContainer's
+    await fake.hset(testKey('owners'), { user_alice: TEST_CONTAINER, user_bob: '2b3c4d5e-6f70-4a8b-9c0d-1e2f3a4b5c6d' });
     await turnOn();
     await turnOn(OTHER);
     await fake.hset(testKey('containers'), { [OTHER.container]: JSON.stringify({ status: 'active', primary: false, created_at: '2026-01-01T00:00:00.000Z' }) });
-    const out = await run(MONDAY, { recipients: undefined }, [TEST_CONTAINER, OTHER.container]);
+    const out = await run(
+      MONDAY,
+      {
+        recipients: undefined,
+        recipientDeps: { allowed: async () => true, primaryEmail: async (id: string) => `${id}@example.com` },
+      },
+      [TEST_CONTAINER, OTHER.container]
+    );
     expect([out.get(ME), out.get(OTHER.container)]).toEqual(['sent', 'no-recipient']);
-    expect(delivered.map((d) => d.to)).toEqual([['owner@example.com']]);
-  });
-
-  test('with Clerk, the verified owners of the container, never someone it is shared with', async () => {
-    // Alice owns this container; Bob owns another, and may see what Alice shares.
-    fake.hashes.delete(testKey('owners')); // these owners alone, not registerTestContainer's
-    await fake.hset(testKey('owners'), { user_alice: TEST_CONTAINER, user_bob: OTHER.container });
-    await turnOn();
-    await run(MONDAY, {
-      recipients: undefined,
-      recipientDeps: { allowed: async () => true, primaryEmail: async (id: string) => `${id}@example.com` },
-    });
     expect(delivered.map((d) => d.to)).toEqual([['user_alice@example.com']]);
   });
 });

@@ -117,7 +117,7 @@ async function pass(req: NextRequest, to?: string): Promise<NextResponse> {
     mode,
     dev: process.env.NODE_ENV === 'development',
     plaidEnv: process.env.PLAID_ENV,
-    clerkPublishableKey: process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY,
+    clerkPublishableKey: process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY ?? '',
   });
   const header = cspHeaderName(mode);
   headers.set('x-nonce', nonce);
@@ -141,7 +141,7 @@ const MISSING = '/__nya-no-such-page__';
 
 /** Where an admin page request goes: the page where it lives for the admin,
  *  nowhere for anyone else (see above). */
-async function adminPage(req: NextRequest, userId: string | null): Promise<NextResponse | null> {
+async function adminPage(req: NextRequest, userId: string): Promise<NextResponse | null> {
   const path = req.nextUrl.pathname;
   const asked = ADMIN_PAGES.exec(path);
   if (asked) return (await isAdminSignIn(userId)) ? await pass(req, `/admin-view${asked[1] ?? ''}${req.nextUrl.search}`) : await pass(req);

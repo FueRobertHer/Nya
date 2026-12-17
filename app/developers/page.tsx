@@ -196,9 +196,9 @@ export default function DevelopersPage() {
           </p>
           <p>
             A token made to read reads everything listed below, including transactions, for as long as it exists. Keep it secret, like a
-            password. Revoke one under API tokens: the next request with it is refused. Signing out everywhere, or changing
-            the app password, doesn’t revoke tokens. Deleting your account deletes them; with sign-in accounts, being taken
-            off the list of people allowed in stops the tokens you made working, as it stops you signing in. Backups leave
+            password. Revoke one under API tokens: the next request with it is refused. Signing out everywhere doesn’t
+            revoke tokens. Deleting your account deletes them; being taken off the list of people allowed in stops the
+            tokens you made working, as it stops you signing in. Backups leave
             tokens out, so if a backup is ever restored, every token stops: make new ones. Tokens start with{' '}
             <code>nya_</code>, so one is easy to recognize, by you or by a tool that looks for leaked secrets. The demo
             accounts can’t make tokens: everyone who tries the demo shares their data.

@@ -2,7 +2,7 @@ import { describe, expect, test, mock, beforeEach, afterEach } from 'bun:test';
 import { factsAbout } from './facts-about';
 import { FakeRedis, storageMock, TEST_CTX, ctxKey, testKey, registerTestContainer, unscopedDataKeys } from './fake-redis';
 import { seedOld, TXNS } from './restore-fixture';
-import { clerk } from './clerk-mock';
+import { clerk, TEST_USER } from './clerk-mock';
 
 // Bringing a download back through the routes (app/api/user-restore and its
 // batch route), as the page does it (lib/user-restore/file.ts collect and
@@ -815,7 +815,7 @@ describe('undo and emptying', () => {
     // A batch that passed its last look at the record as the undo began lands
     // during the pause: the second sweep takes it.
     const landed = await undoRestore(ctx, record.id, {
-      userId: null,
+      userId: TEST_USER,
       sleep: async () => {
         await fake.hset(ctxKey('txn-vendor-renames'), { late: 'x' });
         throw new Error('stopped');
@@ -828,7 +828,7 @@ describe('undo and emptying', () => {
     const refused = await sendBatches(source, c, { ...record, done: 3 }, { fetcher, plan }).catch((err) => err);
     expect(refused.status).toBe(409);
     expect(refused.problem).toBe('This restore is being undone.');
-    await undoRestore(ctx, record.id, { userId: null, sleep: async () => {} });
+    await undoRestore(ctx, record.id, { userId: TEST_USER, sleep: async () => {} });
     expect(await scanAccount(ctx)).toMatchObject({ empty: true, found: [] });
   });
 

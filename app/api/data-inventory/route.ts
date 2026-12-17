@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { dataCtx, signedInCtx, containerUnavailable } from '@/lib/data-ctx';
+import { signedInCtx, containerUnavailable } from '@/lib/data-ctx';
 import { StoredDataUnreadableError, StoreRefusedError } from '@/lib/repo';
 import { readInventory } from '@/lib/inventory-read';
 import { inventoryReadCount, INVENTORY_READS_PER_HOUR } from '@/lib/inventory-limit';
@@ -18,8 +18,7 @@ import { inventoryReadCount, INVENTORY_READS_PER_HOUR } from '@/lib/inventory-li
 export async function GET(req: Request) {
   if (new URL(req.url).search !== '') return NextResponse.json({ error: 'This takes no options.' }, { status: 400 });
   try {
-    const signed = await signedInCtx();
-    const ctx = signed ? signed.ctx : await dataCtx();
+    const { userId, ctx } = await signedInCtx();
     const counted = await inventoryReadCount.take(ctx);
     if (counted.count > INVENTORY_READS_PER_HOUR) {
       return NextResponse.json(
@@ -27,7 +26,7 @@ export async function GET(req: Request) {
         { status: 429, headers: { 'Retry-After': String(counted.secondsLeft) } }
       );
     }
-    return NextResponse.json(await readInventory(ctx, { userId: signed?.userId ?? null }), { headers: { 'Cache-Control': 'no-store' } });
+    return NextResponse.json(await readInventory(ctx, { userId }), { headers: { 'Cache-Control': 'no-store' } });
   } catch (err) {
     const unavailable = containerUnavailable(err);
     if (unavailable) return unavailable;

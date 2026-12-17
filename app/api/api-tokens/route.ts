@@ -4,7 +4,6 @@ import type { Ctx } from '@/lib/containers';
 import { StoredDataUnreadableError, UnreadableEntriesError, StoreRefusedError, describeUnreadable } from '@/lib/repo';
 import { freshSignIn } from '@/lib/fresh-sign-in';
 import { apiTokenStore, cleanLabel, createToken, listTokens, revokeToken, TokenLimitError, MAX_TOKENS, DEMO_REFUSAL } from '@/lib/api-tokens';
-import { clerkEnabled } from '@/lib/auth-mode';
 import { isDemoUser } from '@/lib/demo';
 import { loggable } from '@/lib/log-safe';
 import { sendAccessNotice } from '@/lib/download-notice';
@@ -75,7 +74,6 @@ const noStore = { 'Cache-Control': 'no-store' };
 
 /** The signed-in Clerk account is one of Preview's demo accounts. */
 async function demo(): Promise<boolean> {
-  if (!clerkEnabled()) return false;
   const { auth } = await import('@clerk/nextjs/server');
   const { userId } = await auth();
   return !!userId && isDemoUser(userId);

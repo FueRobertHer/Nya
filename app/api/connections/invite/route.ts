@@ -9,7 +9,6 @@ import { createInvite } from '@/lib/sharing';
 export async function POST(req: Request) {
   try {
     const me = await signedInCtx();
-    if (!me) return NextResponse.json({ error: 'Sharing needs accounts (Clerk).' }, { status: 400 });
     const body = (await req.json().catch(() => null)) ?? {};
     const { token, expires_at } = await createInvite(me.userId, { fromName: body.from_name, theirLabel: body.their_label });
     const url = `${new URL(req.url).origin}/connect/${token}`;

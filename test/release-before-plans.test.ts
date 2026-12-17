@@ -1,5 +1,6 @@
 import { describe, expect, test, mock, beforeEach, afterEach } from 'bun:test';
 import { FakeRedis, storageMock, TEST_CTX, ctxKey, registerTestContainer, unscopedDataKeys } from './fake-redis';
+import { TEST_USER } from './clerk-mock';
 import type { FirePlanV2 } from '@/lib/fire/plan-v2';
 import type { PlanEntry, PlanFacts } from './fixtures/release-before/fire/copies';
 import type { PlanItem } from '@/lib/fire/items';
@@ -507,7 +508,7 @@ describe('emptying an account', () => {
   test('takes both stores away, as every store', async () => {
     ok(await save(TYPED, null, DEFAULTS));
     ok(await plans('POST', { from: MAIN_ID, name: 'Stop at 52', plan: { ...TYPED, targetAge: 52 }, currency: 'USD' }));
-    await emptyAccount(ctx, { userId: null });
+    await emptyAccount(ctx, { userId: TEST_USER });
     expect([await fake.type(ctxKey('fire-plans')), await fake.type(ctxKey('plan-facts'))]).toEqual(['none', 'none']);
     expect([await firePlansStore.count(ctx), await planFactsStore.get(ctx)]).toEqual([0, null]);
   });

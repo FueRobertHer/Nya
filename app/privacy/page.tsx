@@ -6,7 +6,7 @@ import { masterKeyConfigured } from '@/lib/crypto';
 import { backupDaysAtMost, keyDeletionText, PLAID_PORTAL, type BackupRetention } from '@/lib/deletion-receipt';
 import { DOWNLOADS_PER_WINDOW } from '@/lib/download-limit';
 import { ACCESS_LOG_DAYS, SHARED_READS_WINDOW_SECONDS } from '@/lib/share-rules';
-import { sendsEmail } from '@/lib/notice-recipients';
+import { mailConfigured } from '@/lib/mail';
 import { RATE_WINDOW_SECONDS, API_AUTH_WINDOW_SECONDS, CHANGES_KEEP_DAYS, IDEMPOTENCY_HOURS } from '@/lib/api-limits';
 import { LINK_DAYS } from '@/lib/weekly-summary/unsubscribe';
 import { UNDO_DAYS } from '@/lib/user-restore/ids';
@@ -27,9 +27,8 @@ export const metadata: Metadata = {
 // it says of a data key per account, from whether a master key is set
 // (lib/crypto.ts masterKeyConfigured) and keyDeletionText
 // (lib/deletion-receipt.ts), as the security page says it; whether it names an email
-// provider, or says a download is emailed, from sendsEmail()
-// (lib/notice-recipients.ts): mail set up, and someone it may write to, which
-// is whether this copy sends email at all. Bringing a download back and
+// provider, or says a download is emailed, from mailConfigured() (lib/mail.ts),
+// which is whether this copy sends email at all. Bringing a download back and
 // letting tokens make changes are feature switches (lib/flags.ts), which can
 // be on for some accounts and not others and live in stored data, so the page
 // says each is offered where whoever runs this copy has turned it on.
@@ -215,7 +214,7 @@ const processors = (backups: BackupRetention, mail: boolean, dbDays: number | nu
   ],
   [
     'Clerk',
-    'Signs you in, when this copy of Nya uses accounts rather than a shared password. Holds your email address and sign-in activity, and your name and picture if you sign in with Google or another account, and may email you sign-in codes and invitations. Its bot check runs on Cloudflare (Turnstile), which sees your IP address and browser when it runs.',
+    'Signs you in. Holds your email address and sign-in activity, and your name and picture if you sign in with Google or another account, and may email you sign-in codes and invitations. Its bot check runs on Cloudflare (Turnstile), which sees your IP address and browser when it runs.',
   ],
   ...(mail
     ? ([
@@ -362,7 +361,7 @@ const retention = (backups: BackupRetention, mail: boolean, keys: Keys, files: A
   ['Counts that limit how often you can do something', countsRow(backups)],
   [
     'API tokens',
-    `Until you revoke them, or delete your account. Each is kept as its name, what it can do, the sign-in account that made it (with sign-in accounts), when it was made and last used, and a hash of its secret, all encrypted; the token itself is shown once and never stored. Signing out everywhere, or a change of the shared password, doesn’t end them. They are never in backups, so restoring one ends them all.`,
+    `Until you revoke them, or delete your account. Each is kept as its name, what it can do, the sign-in account that made it, when it was made and last used, and a hash of its secret, all encrypted; the token itself is shown once and never stored. Signing out everywhere doesn’t end them. They are never in backups, so restoring one ends them all.`,
   ],
   [
     'Requests counted for each API token',
@@ -431,7 +430,7 @@ const retention = (backups: BackupRetention, mail: boolean, keys: Keys, files: A
 
 export default function PrivacyPage() {
   const backups = backupRetention();
-  const mail = sendsEmail();
+  const mail = mailConfigured();
   const dbDays = databaseBackupDays();
   const keys = keyDeletionText({ envelope: masterKeyConfigured(), backups, databaseDays: dbDays });
   // Whether receipts and documents can be kept here, from the settings alone
@@ -612,7 +611,6 @@ export default function PrivacyPage() {
               Nya; to end it on Lunch Flow’s side too, delete its API destination in Lunch Flow.
             </li>
             <li>The first account on a copy of Nya, the operator’s own, cannot be deleted from the app.</li>
-            <li>With the shared password there is no delete button: ask the operator.</li>
           </ul>
         </>
       ),

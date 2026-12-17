@@ -16,7 +16,6 @@ import { damagedRecords } from '@/lib/sharing';
 export async function GET() {
   try {
     const me = await signedInCtx();
-    if (!me) return NextResponse.json({ damaged: [], maybe_connected: false });
     return NextResponse.json(await damagedRecords(me.userId, me.ctx), { headers: { 'Cache-Control': 'no-store' } });
   } catch (err) {
     const unavailable = containerUnavailable(err);
@@ -30,7 +29,6 @@ export async function GET() {
 export async function DELETE(req: Request) {
   try {
     const me = await signedInCtx();
-    if (!me) return NextResponse.json({ error: 'Sharing needs accounts (Clerk).' }, { status: 400 });
     const body = await req.json().catch(() => null);
     if (!body || typeof body.id !== 'string' || !/^[0-9a-f]{32}$/.test(body.id)) {
       return NextResponse.json({ error: 'Expected { id }' }, { status: 400 });

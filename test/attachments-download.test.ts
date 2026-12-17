@@ -381,7 +381,7 @@ describe('the route', () => {
   });
 
   test('the email names no file, and nothing from one', () => {
-    const { subject, text } = composeAccessNotice({ kind: 'download', format: 'attachments-zip', protected: false }, new Date(NOW), { clerk: false, link: null });
+    const { subject, text } = composeAccessNotice({ kind: 'download', format: 'attachments-zip', protected: false }, new Date(NOW), { link: null });
     expect(subject).toBe('Your Nya data was downloaded');
     expect(text).toContain('your receipts and documents, as ZIP files');
     expect(text).not.toMatch(/\.jpg|\.pdf|Pharmacy|Clinic/);

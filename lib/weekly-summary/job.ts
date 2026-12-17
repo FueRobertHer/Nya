@@ -65,10 +65,9 @@
 // wakes the function again. The next sync puts right one that outlives that.
 //
 // WHO GETS IT: whom the connection notices go to (lib/notice-recipients.ts):
-// the verified owners of the container, never a demo account, and with the
-// shared password NOTIFY_EMAIL for the deployment's own container only.
-// Nobody it is shared with. Without APP_URL, no summary goes at all: each
-// must carry its link to turn it off, and the log says why once a run.
+// the verified owners of the container, never a demo account, and nobody it
+// is shared with. Without APP_URL, no summary goes at all: each must carry
+// its link to turn it off, and the log says why once a run.
 //
 // NEVER A FIGURE: compose.ts writes it, and checkedSummary refuses one that
 // would carry a figure, which is then logged and not sent.
@@ -344,7 +343,7 @@ export async function sendWeeklySummaries(
       const summary = checkedSummary(composeWeekly(facts, { link, unsubscribe: stop.page, requested: false, schedule: d.setting.weekday, now }));
       const to = (await within(recipients(d.ctx), lookupTimeout, 'Finding the recipient')).filter(isEmailAddress);
       if (to.length === 0) {
-        console.warn(`Weekly summary: nobody to email for container ${c} (see NOTIFY_EMAIL in docs/deployment.md).`);
+        console.warn(`Weekly summary: nobody to email for container ${c} (no owner of it has a verified address and may still sign in; demo accounts are never emailed).`);
         outcomes.set(c, 'no-recipient');
         continue;
       }

@@ -30,7 +30,7 @@ await mockForFile('@/lib/clerk-emails', () => ({
 }));
 
 const { config, proxy } = await import('@/proxy');
-const { clerkConfigProblem, clerkEnabled, clerkUserAllowed, clerkUserAccess, forgetClerkConfigReport, forgetEmails, EMAILS_REUSE_MS, EMAILS_STALE_MS } = await import('@/lib/auth-mode');
+const { clerkConfigProblem, clerkUserAllowed, clerkUserAccess, forgetClerkConfigReport, forgetEmails, EMAILS_REUSE_MS, EMAILS_STALE_MS } = await import('@/lib/auth-mode');
 const { forgetDeployment } = await import('@/lib/deployment');
 // A route that reads stored data, for the test that a request without the keys never reaches one.
 const tagsRoute = await import('@/app/api/tags/route');
@@ -71,10 +71,10 @@ function without(keys: readonly ClerkKey[]): void {
 
 describe('Clerk’s keys', () => {
   test('which are missing: each one unset or empty, a key of blanks counting as set', () => {
-    expect([clerkConfigProblem(), clerkEnabled()]).toEqual([null, true]);
+    expect(clerkConfigProblem()).toBeNull();
     for (const keys of MISSING) {
       without(keys);
-      expect([clerkConfigProblem(), clerkEnabled()]).toEqual([keys, false]);
+      expect([keys, clerkConfigProblem()]).toEqual([keys, keys]);
     }
     without([]);
     process.env[PUBLISHABLE] = '';
@@ -83,7 +83,7 @@ describe('Clerk’s keys', () => {
     expect(clerkConfigProblem()).toEqual([PUBLISHABLE, SECRET]);
     process.env[PUBLISHABLE] = ' ';
     process.env[SECRET] = ' ';
-    expect([clerkConfigProblem(), clerkEnabled()]).toEqual([null, true]);
+    expect(clerkConfigProblem()).toBeNull();
   });
 
   // next.config.js is plain CommonJS and names them again itself.

@@ -4,7 +4,6 @@ import { devFlagsHere } from '@/lib/dev-flags';
 import { flagsStore } from '@/lib/flag-store';
 import { switchRows } from '@/lib/flag-view';
 import { demoUsers } from '@/lib/demo';
-import { clerkEnabled } from '@/lib/auth-mode';
 import { PageHeader } from '@/components/PageHeader';
 import FeatureSwitchesCard from '@/components/FeatureSwitchesCard';
 
@@ -30,7 +29,7 @@ export default async function DevFlagsPage() {
       <PageHeader />
       <h1>Feature switches</h1>
       <p className="sub">For local development: what each switch does, and who it is on for here. A switch still set in the environment follows its variable.</p>
-      <FeatureSwitchesCard rows={rows} place="dev" demos={demoUsers().length > 0} environment="local development" freshSignIn={false} clerk={clerkEnabled()} />
+      <FeatureSwitchesCard rows={rows} place="dev" demos={demoUsers().length > 0} environment="local development" freshSignIn={false} clerk />
     </main>
   );
 }
