@@ -29,7 +29,7 @@ export default async function DevFlagsPage() {
       <PageHeader />
       <h1>Feature switches</h1>
       <p className="sub">For local development: what each switch does, and who it is on for here. A switch still set in the environment follows its variable.</p>
-      <FeatureSwitchesCard rows={rows} place="dev" demos={demoUsers().length > 0} environment="local development" freshSignIn={false} clerk />
+      <FeatureSwitchesCard rows={rows} place="dev" demos={demoUsers().length > 0} environment="local development" freshSignIn={false} />
     </main>
   );
 }

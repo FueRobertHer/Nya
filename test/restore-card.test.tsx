@@ -81,7 +81,7 @@ describe('what comes back, in words', () => {
       if (none) g.window = {};
       try {
         setAmountsHidden(on);
-        return renderToStaticMarkup(<PreviewView loaded={loaded} withoutOk={false} onWithoutOk={() => {}} passwordField={null} busy={false} blocked onCancel={() => {}} onRestore={() => {}} clerk />);
+        return renderToStaticMarkup(<PreviewView loaded={loaded} withoutOk={false} onWithoutOk={() => {}} busy={false} blocked onCancel={() => {}} onRestore={() => {}} />);
       } finally {
         setAmountsHidden(false);
         if (none) delete g.window;

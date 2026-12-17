@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { mockForFile } from './scoped-mock';
+import { mockClerkClient } from './clerk-client-mock';
 import { FakeRedis, storageMock, testKey, TEST_CTX, TEST_CONTAINER } from './fake-redis';
 
 // The admin page (/admin: app/admin-view/page.tsx, lib/admin-page.ts,
@@ -17,10 +18,11 @@ await mockForFile('@/lib/admin-items', () => ({ adminCtx: async () => (admin ? T
 // App Router. notFound stays Next's own.
 const navigation = { ...(await import('next/navigation')) };
 await mockForFile('next/navigation', () => ({ ...navigation, useRouter: () => ({ refresh: () => {} }) }));
-// With Clerk on, a Production page asks Clerk's client for a fresh sign-in
+// A Production page asks Clerk's client for a fresh sign-in
 // (components/FeatureSwitchesCard.tsx WithClerk), whose hook needs the
-// provider a real page has: passed through here, as the other view tests do.
-await mockForFile('@clerk/nextjs', () => ({ useReverification: (fetcher: unknown) => fetcher }));
+// provider a real page has: passed through here (test/clerk-client-mock.ts),
+// as the other view tests do.
+await mockClerkClient();
 
 const { readAdminPage, adminFacts } = await import('@/lib/admin-page');
 const { default: AdminPage, CHANGES_SHOWN } = await import('@/components/AdminPage');

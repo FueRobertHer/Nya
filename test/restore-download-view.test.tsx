@@ -1,12 +1,15 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { installDom, trackRoots, click, type FakeElement } from './mini-dom';
+import { installDom, trackRoots, click, type, type FakeElement } from './mini-dom';
+import { mockClerkClient, reverified } from './clerk-client-mock';
 
 // Bring back a download offers Download my data first, before an undo or a
 // forget (components/RestoreCard.tsx), inside its own card: the form alone
 // (components/DownloadMyData.tsx, `embedded`), with no card and no heading of
 // its own, so the page keeps one "Download my data" heading, the Settings
 // card's. Used as a person would (react-dom/client over test/mini-dom.ts),
-// with the shared password, so Clerk's hook isn't needed. Both components are
+// with Clerk's hook for a fresh sign-in passed straight through
+// (test/clerk-client-mock.ts), which counts each request sent through it: the
+// card's undo, emptying and start each go through it. Both components are
 // imported directly, never through SettingsCardsLoader's lazy parts.
 
 const dom = installDom();
@@ -15,6 +18,7 @@ afterAll(() => {
   globalThis.fetch = realFetch;
   dom.uninstall();
 });
+await mockClerkClient();
 
 const React = await import('react');
 const { act } = React;
@@ -91,8 +95,8 @@ describe('Download my data, offered inside Bring back a download', () => {
     await act(async () =>
       root.render(
         <>
-          <DownloadMyData clerk={false} />
-          <RestoreCard clerk={false} />
+          <DownloadMyData />
+          <RestoreCard />
         </>
       )
     );
@@ -129,5 +133,123 @@ describe('Download my data, offered inside Bring back a download', () => {
 
     await act(async () => root.unmount());
     dom.document.body.removeChild(host);
+  });
+});
+
+/** The card's requests, each kept: its reads answered with `state`, what it
+ *  sends to change the account with `write`. */
+function answering(state: unknown, write: () => Response = () => Response.json({ ok: true })) {
+  const calls: { url: string; method: string; body: unknown }[] = [];
+  globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    const url = String(input);
+    const method = init?.method ?? 'GET';
+    calls.push({ url, method, body: typeof init?.body === 'string' ? JSON.parse(init.body) : null });
+    if (url.split('?')[0] !== '/api/user-restore') return Response.json({ error: 'not here' }, { status: 404 });
+    return method === 'GET' ? Response.json(state) : write();
+  }) as typeof fetch;
+  return { writes: () => calls.filter((c) => c.method !== 'GET') };
+}
+
+async function mountCard() {
+  const host = dom.document.createElement('div');
+  dom.document.body.appendChild(host);
+  const root = createRoot(host as unknown as HTMLElement);
+  await act(async () => root.render(<RestoreCard />));
+  await settle();
+  return async () => {
+    await act(async () => root.unmount());
+    dom.document.body.removeChild(host);
+  };
+}
+
+/** The field inside the label that says `words`. */
+const field = (words: string) => all((e) => e.tagName === 'LABEL' && e.textContent.includes(words))[0]?.findAll((e) => e.tagName === 'INPUT')[0];
+
+/** The smallest download that brings something back: one budget. */
+const DOWNLOAD = JSON.stringify({
+  format: 'nya-export',
+  version: 2,
+  exported_at: '2026-10-06T12:00:00.000Z',
+  documentation: 'A download from Nya.',
+  not_included: [],
+  notes: [],
+  problems: [],
+  budgets: [{ category: 'Food', monthly_amount: 400, category_id: null, group: null, rollover: null }],
+});
+
+describe('Bring back a download asks for a fresh sign-in before it changes the account', () => {
+  // Each counts the requests sent through Clerk's hook from the mount on: the
+  // card's own reads go around it, so the count is the change alone.
+  test('an undo, its body the restore and the confirm alone', async () => {
+    const net = answering(UNDO);
+    reverified.calls = 0;
+    const unmount = await mountCard();
+    expect(reverified.calls).toBe(0);
+
+    const box = field('Empty this account again')!;
+    await act(async () => {
+      box.checked = true;
+      click(box);
+    });
+    const go = button('Undo the restore');
+    expect(go).toHaveLength(1);
+    expect(go[0].hasAttribute('disabled')).toBe(false);
+    await act(async () => click(go[0]));
+    await settle();
+
+    expect(reverified.calls).toBe(1);
+    expect(net.writes()).toEqual([{ url: '/api/user-restore', method: 'DELETE', body: { restore_id: UNDO.record.id, confirm: true } }]);
+    await unmount();
+  });
+
+  test('emptying the account, its body the words typed alone', async () => {
+    const net = answering({ ...UNDO, record: null, record_unreadable: true });
+    reverified.calls = 0;
+    const unmount = await mountCard();
+    expect(reverified.calls).toBe(0);
+
+    await act(async () => type(field('Type “empty my account”')!, 'empty my account'));
+    const go = button('Empty this account');
+    expect(go).toHaveLength(1);
+    expect(go[0].hasAttribute('disabled')).toBe(false);
+    await act(async () => click(go[0]));
+    await settle();
+
+    expect(reverified.calls).toBe(1);
+    expect(net.writes()).toEqual([{ url: '/api/user-restore', method: 'POST', body: { action: 'empty', confirm: 'empty my account' } }]);
+    await unmount();
+  });
+
+  test('a start, with no password among what it sends', async () => {
+    const scan = { empty: true, record: false, found: [], unseen: false, settings: [], banks: [], credentials: { plaid: 0, connectors: 0 }, message: null };
+    const net = answering({ ...UNDO, record: null, scan }, () => Response.json({ error: 'Not started here.' }, { status: 400 }));
+    reverified.calls = 0;
+    const unmount = await mountCard();
+    expect(reverified.calls).toBe(0);
+
+    // The download chosen, as a browser hands it over.
+    expect(button('Choose a download')).toHaveLength(1);
+    const input = all((e) => e.tagName === 'INPUT' && e.getAttribute('type') === 'file')[0];
+    const key = Object.keys(input).find((k) => k.startsWith('__reactProps$'))!;
+    const file = new File([DOWNLOAD], 'nya-data-2026-10-06.json', { type: 'application/json' });
+    await act(async () => (input as unknown as Record<string, { onChange: (e: unknown) => void }>)[key].onChange({ target: { files: [file], value: '' } }));
+    // Read, planned and checked in the page before anything is asked.
+    for (let i = 0; i < 20 && button('Bring it back').length === 0; i++) await settle();
+    const go = button('Bring it back');
+    expect(go).toHaveLength(1);
+    expect(go[0].hasAttribute('disabled')).toBe(false);
+    expect(reverified.calls).toBe(0);
+    await act(async () => click(go[0]));
+    await settle();
+
+    expect(reverified.calls).toBe(1);
+    const writes = net.writes();
+    expect(writes).toHaveLength(1);
+    expect(writes[0]).toMatchObject({ url: '/api/user-restore', method: 'POST', body: { action: 'start', brought: { budgets: 1 } } });
+    expect(writes[0].body).not.toHaveProperty('password');
+    // Refused: the preview again, saying why.
+    expect(dom.document.body.textContent).toContain('Not started here.');
+    expect(button('Bring it back')).toHaveLength(1);
+    await unmount();
   });
 });

@@ -1,11 +1,8 @@
-import { describe, expect, test, mock } from 'bun:test';
-import { mockForFile } from './scoped-mock';
-// Every name the app's components take from Clerk's client, for this file
-// only (test/scoped-mock.ts).
-await mockForFile('@clerk/nextjs', () => ({
-  useClerk: () => ({ signOut: async () => {} }),
-  useReverification: (fetcher: unknown) => fetcher,
-}));
+import { describe, expect, test } from 'bun:test';
+import { mockClerkClient } from './clerk-client-mock';
+// Clerk's client, for this file only (test/clerk-client-mock.ts):
+// components/DeleteAccount.tsx takes useClerk from it.
+await mockClerkClient();
 const { renderToStaticMarkup } = await import('react-dom/server');
 const { buildDeletionReceipt, mergeCounts, receiptText, receiptSections, receiptFilename, asDeletionReceipt, PLAID_PORTAL } = await import('@/lib/deletion-receipt');
 const { DeletionReceiptView } = await import('@/components/DeletionReceipt');

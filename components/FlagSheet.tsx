@@ -20,8 +20,7 @@
 // /api/dev/flags; accounts and people are counted, never named, and set on
 // the admin page. On the admin page every change goes through
 // /api/admin/flags, with a fresh sign-in where it asks for one: Clerk's
-// useReverification wraps the request (components/FeatureSwitchesCard.tsx),
-// or, with the app password, the password field at the top is sent with each.
+// useReverification wraps the request (components/FeatureSwitchesCard.tsx).
 
 import { useState } from 'react';
 import { isReverificationCancelledError } from '@clerk/nextjs/errors';
@@ -173,8 +172,6 @@ export default function FlagSheet({
   onChanged,
   demos,
   environment,
-  clerk,
-  askPassword,
   accounts,
   changes,
   day,
@@ -189,10 +186,6 @@ export default function FlagSheet({
   demos: boolean;
   /** Where these values hold: "Production", "Preview", "local development". */
   environment: string;
-  clerk: boolean;
-  /** Whether each change carries the app password (no Clerk, and a fresh
-   *  sign-in asked for). */
-  askPassword: boolean;
   accounts: AdminAccount[];
   changes: ChangeLine[];
   day: (iso: string) => string;
@@ -204,7 +197,6 @@ export default function FlagSheet({
   const stored = row.stored !== null && row.stored !== 'unreadable' && row.stored !== 'list' ? row.stored : null;
   const shown = stored ?? row.defaultChoice;
   const [choice, setChoice] = useState(shown ?? '');
-  const [password, setPassword] = useState('');
   const [entry, setEntry] = useState('');
   const [level, setLevel] = useState<'main' | 'add-account' | { remove: string }>('main');
   const [busy, setBusy] = useState(false);
@@ -221,7 +213,7 @@ export default function FlagSheet({
     setBusy(true);
     setFailed(null);
     try {
-      const body = admin ? { key: row.key, change, ...(askPassword ? { password } : {}) } : { key: row.key, choice: change.choice };
+      const body = admin ? { key: row.key, change } : { key: row.key, choice: change.choice };
       const answer = await send(body);
       if (isHint(answer)) {
         setFailed('Nya couldn’t confirm it’s you. Sign out and in again, then try again.');
@@ -241,7 +233,6 @@ export default function FlagSheet({
     }
   };
 
-  const needsPassword = askPassword && password.length === 0;
   const known = new Map(accounts.map((a) => [a.id, a]));
   const named = row.containers ?? [];
   const failure = failed && (
@@ -264,7 +255,7 @@ export default function FlagSheet({
             <ul className="card list-rows">
               {addable.map((a) => (
                 <li key={a.id}>
-                  <button type="button" className="list-row" disabled={busy || needsPassword} onClick={async () => (await run({ op: 'add-account', container: a.id })) && setLevel('main')}>
+                  <button type="button" className="list-row" disabled={busy} onClick={async () => (await run({ op: 'add-account', container: a.id })) && setLevel('main')}>
                     <span className="list-row-text">
                       <span className="list-row-title">{a.name}</span>
                       {a.made && <span className="list-row-sub">Made {day(a.made)}</span>}
@@ -274,7 +265,6 @@ export default function FlagSheet({
               ))}
             </ul>
           )}
-          {needsPassword && <p className="helper">Type your app password on the switch’s sheet first.</p>}
           {failure}
         </div>
       </Sheet>
@@ -291,7 +281,7 @@ export default function FlagSheet({
         level="remove-person"
         footer={
           <div className="btn-row">
-            <button type="button" className="btn danger" disabled={busy || needsPassword} onClick={async () => (await run({ op: 'remove-person', entry: level.remove })) && setLevel('main')}>
+            <button type="button" className="btn danger" disabled={busy} onClick={async () => (await run({ op: 'remove-person', entry: level.remove })) && setLevel('main')}>
               {busy ? 'Removing…' : 'Remove'}
             </button>
           </div>
@@ -302,7 +292,6 @@ export default function FlagSheet({
             Remove <strong>{level.remove}</strong> from who may sign in?
           </p>
           <p className="helper">They are refused at their next request, signed in or not.</p>
-          {needsPassword && <p className="helper">Type your app password on the switch’s sheet first.</p>}
           {failure}
         </div>
       </Sheet>
@@ -316,7 +305,7 @@ export default function FlagSheet({
       <button type="button" className="btn secondary" onClick={onClose}>
         Cancel
       </button>
-      <button type="button" className="btn" disabled={busy || needsPassword || choice === shown} onClick={() => run({ op: 'choose', choice })}>
+      <button type="button" className="btn" disabled={busy || choice === shown} onClick={() => run({ op: 'choose', choice })}>
         {busy ? 'Saving…' : 'Save'}
       </button>
     </div>
@@ -362,12 +351,6 @@ export default function FlagSheet({
           </Notice>
         )}
         {unreadable && <Notice level="caution">Its stored value can’t be read, so its default applies, and it is left as it is.</Notice>}
-        {askPassword && !unreadable && (admin || choosing) && (
-          <label className="field">
-            Your app password, to confirm it’s you
-            <input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
-          </label>
-        )}
         {choosing && (
           <>
             <RadioRows
@@ -402,7 +385,7 @@ export default function FlagSheet({
                           <span className="list-row-title">{a ? a.name : 'An account that is gone'}</span>
                           {a?.made && <span className="list-row-sub">Made {day(a.made)}</span>}
                         </span>
-                        <button type="button" className="btn ghost" disabled={busy || needsPassword} onClick={() => run({ op: 'remove-account', container: id })}>
+                        <button type="button" className="btn ghost" disabled={busy} onClick={() => run({ op: 'remove-account', container: id })}>
                           Remove
                         </button>
                       </div>
@@ -430,7 +413,6 @@ export default function FlagSheet({
         )}
         {row.kind === 'list' && admin && !unreadable && (
           <>
-            {!clerk && <Notice level="info">Without Clerk, signing in is the app password, so this list isn’t used.</Notice>}
             <ul className="card list-rows">
               <li>
                 <div className="list-row">
@@ -465,7 +447,7 @@ export default function FlagSheet({
                 <input type="text" autoComplete="off" spellCheck={false} value={entry} onChange={(e) => setEntry(e.target.value)} />
               </label>
               <div className="btn-row">
-                <button type="submit" className="btn secondary" disabled={busy || needsPassword || entry.trim() === ''}>
+                <button type="submit" className="btn secondary" disabled={busy || entry.trim() === ''}>
                   {busy ? 'Adding…' : 'Add'}
                 </button>
               </div>

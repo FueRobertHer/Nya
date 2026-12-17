@@ -105,8 +105,7 @@ const errorOf = async (res: Response, fallback: string) => {
   return typeof data?.error === 'string' ? data.error : fallback;
 };
 
-/** `clerk`: whether sign-in is Clerk's, which decides whom it goes to. */
-export default function WeeklySummaryCard({ clerk }: { clerk: boolean }) {
+export default function WeeklySummaryCard() {
   const [loaded, setLoaded] = useState<Loaded>({ kind: 'loading' });
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<Draft>(() => draftOf(null, 'UTC'));
@@ -198,7 +197,7 @@ export default function WeeklySummaryCard({ clerk }: { clerk: boolean }) {
 
   return (
     <>
-      <WeeklySummaryView loaded={loaded} clerk={clerk} onOpen={openSheet} />
+      <WeeklySummaryView loaded={loaded} onOpen={openSheet} />
       <Sheet open={open} title="Weekly summary" onClose={() => !saving && setOpen(false)}>
         {loaded.kind === 'ready' && (
           <WeeklySummarySheetBody
@@ -226,7 +225,7 @@ export default function WeeklySummaryCard({ clerk }: { clerk: boolean }) {
 }
 
 /** The card itself: one line on screen, how it works behind "Why?" at its end. */
-export function WeeklySummaryView({ loaded, clerk, onOpen }: { loaded: Loaded; clerk: boolean; onOpen: () => void }) {
+export function WeeklySummaryView({ loaded, onOpen }: { loaded: Loaded; onOpen: () => void }) {
   const titleId = useId();
   return (
     <section className="card stack weekly-summary-card" aria-labelledby={titleId}>
@@ -264,8 +263,8 @@ export function WeeklySummaryView({ loaded, clerk, onOpen }: { loaded: Loaded; c
       )}
       <Why label="How it works">
         <p>
-          It never includes balances, amounts or account numbers: open Nya for those. It goes to{' '}
-          {clerk ? 'the email address you sign in with, once it is verified' : 'the address this copy of Nya sends its notices to'}.
+          It never includes balances, amounts or account numbers: open Nya for those. It goes to
+          the email address you sign in with, once it is verified.
         </p>
       </Why>
     </section>
