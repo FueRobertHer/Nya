@@ -17,7 +17,7 @@ Everything Nya stores about you can be downloaded, decrypted, in open formats: o
 
 ## Getting a copy
 
-Open **Settings** (from the account menu, or the gear in password mode), then **Download my data** under **Your data and privacy**. Pick a format:
+Open **Settings** from the account menu, then **Download my data** under **Your data and privacy**. Pick a format:
 
 | Format | File | What it holds |
 | --- | --- | --- |
@@ -30,7 +30,7 @@ Any of them can be **protected with a passphrase**: it is then saved encrypted, 
 
 **Receipts and documents** you attach to transactions are a download of their own, as ZIP files, under **Receipts and documents** on the same screen ([below](#receipts-and-documents-as-zip-files)). The JSON file lists them, under [`attachments`](#attachments), without the files themselves.
 
-**A fresh sign-in comes first.** With Clerk, the download needs a sign-in verified in the last ten minutes (Clerk's "strict" level: the second factor if the account has one, the first otherwise). If yours is older, Clerk's own window asks you to confirm it is you, and the download carries on.
+**A fresh sign-in comes first.** The download needs a sign-in verified in the last ten minutes (Clerk's "strict" level: the second factor if the account has one, the first otherwise). If yours is older, Clerk's own window asks you to confirm it is you, and the download carries on.
 
 **Five downloads an hour**, per account, whatever the format, protected or not. A sixth is refused with how long to wait. The number is `DOWNLOADS_PER_WINDOW` in `lib/download-limit.ts`, which both the limit and the card's text read.
 
@@ -1198,7 +1198,7 @@ So a protected file is 150 + 16 + the file's size + 16 for each chunk, which is 
 
 In **Settings**, **Receipts and documents**, then **Get the download ready**: every receipt and document you attached, decrypted, in ZIP files of about 50 MB each and at most 400 files, in the order you added them, named `nya-attachments-<date>-<n>-of-<count>.zip` (with `.age` after it when a passphrase protects it). The route is `app/api/attachments/download/route.ts`, the format `lib/attachment-zip.ts`, the card `components/ReceiptsCard.tsx`.
 
-- **The same rules as any download**: a fresh sign-in for each file (with Clerk, one from the last ten minutes, so a long set may ask again), the [five downloads an hour](#getting-a-copy), an email when it starts, a passphrase if you choose (the same [age](#protecting-the-file-with-a-passphrase) format), and the size said ahead (`X-Nya-Export-Bytes`), so the page saves only a whole file.
+- **The same rules as any download**: a fresh sign-in for each file (one from the last ten minutes, so a long set may ask again), the [five downloads an hour](#getting-a-copy), an email when it starts, a passphrase if you choose (the same [age](#protecting-the-file-with-a-passphrase) format), and the size said ahead (`X-Nya-Export-Bytes`), so the page saves only a whole file.
 - **One plan for the set.** Getting the download ready answers the plan (`plan`: which files go in which ZIP file, by id, signed, good for six hours), and the page sends it with every file it asks for, so each ZIP file is the one made ready, whatever happens in between: a file deleted, no longer whole in storage or unreadable since is left out and named in that ZIP file's list (`left_out`), the last ZIP file's list names every such file of the set with the ZIP file it was planned for (`set_left_out`: one deleted after its ZIP file was saved is in that one), a file moved to another transaction stays in its ZIP file, and files added since are in none, counted (`added_since`, and `X-Nya-Added`), which the card says with an offer of a new set. A plan more than six hours old is refused (409, `plan_expired`), and the card makes the download ready again: save every ZIP file of the new set, and put away any saved from the old one, since the new set is packed afresh.
 - **A set counts as one download.** The first file's answer carries a token (`X-Nya-Set`) bound to you, your account, the plan and how many files there are, for an hour, renewed with each file; the other files of the set that send it count nothing more and send no email. The number of files is in `X-Nya-Volumes`.
 - **Inside each**: the files, stored as they are (a JPEG or a PDF doesn't shrink), in a folder per year, each named by its transaction's day and merchant and the start of its id (`2026/2026-03-14 Blue Bottle 6a7b8c9d.jpg`; a file not placed on a transaction is filed under the day it was added, as `Receipt` or `Document`), names cleaned of anything a file system reads as a path or refuses, UTF-8; then, last, `nya-attachments.json`: `format` (`"nya-attachments"`), `version` (`1`), `exported_at`, `volume`, `volumes`, `left_out` (this ZIP file's planned files that aren't in it, each `{ "id", "why": "missing" | "deleted" | "unreadable" }`), in the last ZIP file only `set_left_out` (the same for the whole set, each with the `volume` it was planned for, and every file left out when the download was made ready, without one), `added_since` (files added after the download was made ready, in none of its ZIP files), and `files`, one line each, the entry the JSON file's [`attachments`](#attachments) has for it, with its name in this ZIP (`file`), its `sha256`, and `damaged`.
