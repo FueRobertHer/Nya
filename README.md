@@ -38,7 +38,7 @@ Two pages anyone can open without signing in, `/security` and `/privacy`, say in
 
 ## Screenshots
 
-Captured in Plaid `sandbox` mode, so the balances and transactions are test data. Anything named "Plaid ..." is a sandbox fixture; HealthEquity and Alliant Credit Union are manual accounts added by hand. The budget meters read $0.00 because the capture was taken on the 2nd of the month, before anything had posted against them. They date from August 2026, before the redesign, so the app looks different now: the header's Log out button is gone (Settings and signing out are in the account menu), so is the Accounts tab's Manage accounts button (an account's own sheet and each institution's **Options** hold what it did), and the Plan is a fifth tab.
+Captured in December 2026 from the live demo, signed in as the demo account Sam (a two-income household), so every account, balance and transaction is made up: the banks and brokerages, real names included, are linked through Plaid's sandbox. Activity's Spending view shows November, the last whole month.
 
 <table>
   <tr>
@@ -46,40 +46,44 @@ Captured in Plaid `sandbox` mode, so the balances and transactions are test data
     <td align="center"><b>Accounts</b></td>
     <td align="center"><b>Activity</b></td>
     <td align="center"><b>Budgets</b></td>
+    <td align="center"><b>Plan</b></td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/home.png" alt="Home tab: net worth, 30-day delta, over-time chart, and insights" width="210"></td>
-    <td><img src="docs/screenshots/accounts.png" alt="Accounts tab: per-institution balance sheet, with a manual account carrying a Manual badge and a credit card showing utilization against its limit" width="210"></td>
-    <td><img src="docs/screenshots/activity.png" alt="Activity tab: net-by-month trend columns, income vs spend chart, and month totals" width="210"></td>
-    <td><img src="docs/screenshots/budgets.png" alt="Budgets tab: category budgets with severity meters, and savings goals tracked against account balances" width="210"></td>
+    <td><img src="docs/screenshots/home.png" alt="Home tab: net worth with its 30-day change, the net worth chart over six months with a note marked on it, and Needs attention" width="165"></td>
+    <td><img src="docs/screenshots/accounts.png" alt="Accounts tab: totals for cash, credit, investments, loans and other, then each institution with its accounts and balances" width="165"></td>
+    <td><img src="docs/screenshots/activity.png" alt="Activity tab, Spending view for November: money in, out and net, and a cash flow chart from two payrolls and interest into spending groups, loan payments and what was left over" width="165"></td>
+    <td><img src="docs/screenshots/budgets.png" alt="Budgets tab, Month view: budgeted spending so far, then category budgets with meters, one marked Over" width="165"></td>
+    <td><img src="docs/screenshots/plan.png" alt="Plan tab: financial independence around age 49, progress toward the FI number, and the projected path to age 95" width="165"></td>
   </tr>
 </table>
 
-On the Accounts tab, tapping any account row opens that account's own balance history and its actions (Hide and Close, plus Delete on manual accounts), Update stays on a manual account's row, each linked institution's **Options** holds Add or remove accounts and Disconnect, hidden accounts collect in their own card, accounts that ended in another, and holdings expand with gain or loss against cost basis.
+On the Accounts tab, tapping any account row opens its sheet: the account's own balance history, an investment account's holdings with gain or loss against cost basis, and its actions (Hide and Mark as closed, plus Update balance and Add transaction on a manual account, and Delete in a manual account's **⋯** menu). Each linked institution's **⋯** menu holds Add or remove accounts and Disconnect, hidden accounts collect in their own card, accounts that ended in another, and accounts someone shares with you are listed read-only under **Shared with me**.
 
 <table>
   <tr>
-    <td align="center"><b>Hidden</b></td>
     <td align="center"><b>Holdings</b></td>
     <td align="center"><b>Per-account history</b></td>
+    <td align="center"><b>Ended, and shared with me</b></td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/accounts-hidden.png" alt="The collapsed Hidden card, expanded to show a hidden 401k with an Unhide button" width="210"></td>
-    <td><img src="docs/screenshots/accounts-holdings.png" alt="Expanded holdings table showing quantity, value, and gain or loss against cost basis per security" width="210"></td>
-    <td><img src="docs/screenshots/accounts-history.png" alt="An account row expanded to show that account's own balance history chart" width="210"></td>
+    <td><img src="docs/screenshots/accounts-holdings.png" alt="An investment account's sheet scrolled to its holdings: cash and two funds with quantity, value and gain against cost basis, then the account's buys and contributions" width="210"></td>
+    <td><img src="docs/screenshots/accounts-history.png" alt="An investment account's sheet: its balance, its change this year, and its balance history chart" width="210"></td>
+    <td><img src="docs/screenshots/accounts-ended.png" alt="Accounts that ended, expanded to show a closed card with the day it closed and its note, then Shared with me listing another person's accounts read-only" width="210"></td>
   </tr>
 </table>
 
-Activity lists transactions grouped by day with a running daily net on each date heading, and Budgets lists detected recurring bills with their estimated next charge dates.
+Activity lists transactions grouped by day with each day's net on its heading, and Budgets lists detected recurring bills with their estimated next charge dates and tracks savings goals against account balances.
 
 <table>
   <tr>
     <td align="center"><b>Transactions by day</b></td>
     <td align="center"><b>Recurring bills</b></td>
+    <td align="center"><b>Goals</b></td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/activity-transactions.png" alt="Transaction list grouped by day with a per-day net summary" width="240"></td>
-    <td><img src="docs/screenshots/budgets-recurring.png" alt="Recurring bills detected from repeating charges, each with its institution, streak length, and estimated next charge date" width="240"></td>
+    <td><img src="docs/screenshots/activity-transactions.png" alt="Transaction list grouped by day, each day with its net, and each row with the merchant's logo, category, account and amount" width="210"></td>
+    <td><img src="docs/screenshots/budgets-recurring.png" alt="Recurring bills detected from repeating charges, each with its bank and account, how often, how many times it was seen and the next expected date" width="210"></td>
+    <td><img src="docs/screenshots/budgets-goals.png" alt="Goals: an emergency fund and a college fund, each with its progress and the month it is on pace to be reached, and a debt payoff plan" width="210"></td>
   </tr>
 </table>
 
