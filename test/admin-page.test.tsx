@@ -198,9 +198,10 @@ describe('the page', () => {
     process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY = 'pk_sentinel_publishable';
     process.env.CLERK_SECRET_KEY = 'sk_sentinel_secret';
     process.env.PLAID_SECRET = 'sentinel-plaid-secret';
+    process.env.APP_PASSWORD = 'sentinel-app-password';
     process.env.PLAID_WEBHOOK_URL = 'https://nya.test/api/plaid/webhook?token=sentinel-webhook';
     const page = await html();
-    for (const secret of ['sentinel-ops-secret', 'pk_sentinel', 'sk_sentinel', 'sentinel-plaid-secret', 'sentinel-webhook']) expect([secret, page.includes(secret)]).toEqual([secret, false]);
+    for (const secret of ['sentinel-ops-secret', 'pk_sentinel', 'sk_sentinel', 'sentinel-plaid-secret', 'sentinel-app-password', 'sentinel-webhook']) expect([secret, page.includes(secret)]).toEqual([secret, false]);
     const environment = card(page, 'admin-environment-title');
     expect(text(environment)).toContain('Ops secret What the ops routes ask for while they are on. Set by OPS_SECRET. Set');
     const operations = card(page, 'admin-operations-title');
