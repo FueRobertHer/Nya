@@ -89,7 +89,9 @@ export const SCHEMA_ERA = 'containers';
 /**
  * Deliberately left out. None is data, and each would be wrong after a restore:
  *   - cache entries would show numbers from the moment of export as current;
- *   - rate-limit counters would lock out a login they were never about;
+ *   - rate-limit counters by address (demo sign-ins, and API tokens and
+ *     weekly-summary links that don't work) would turn an address away for
+ *     requests counted before the backup;
  *   - sync and account-link locks would block work that isn't running;
  *   - the snapshot cron's log and lock describe the cron that wrote them
  *     (lib/snapshot-job.ts);

@@ -218,7 +218,7 @@ describe('restoreArchive', () => {
     await seed();
     const archive = verifyArchive(await exportText());
     fake.reset();
-    await fake.set(testKey('ratelimit:login:1.2.3.4'), '2');
+    await fake.set(testKey('ratelimit:api:1.2.3.4'), '2');
 
     expect(await targetKeys(fake as any)).toEqual([]);
     await restoreArchive(fake as any, archive, { overwrite: false });
@@ -279,7 +279,7 @@ describe('restoreArchive', () => {
     await fake.set(testKey('txns:item_from_later'), 'stray');
     await fake.set(testKey('cache:net-worth'), 'stale');
     await fake.hset(testKey('history:net-worth'), { '2026-09-01': 'newer field' });
-    await fake.set(testKey('ratelimit:login:1.2.3.4'), '2');
+    await fake.set(testKey('ratelimit:api:1.2.3.4'), '2');
     await fake.set('production:budgets', 'another environment');
 
     await restoreArchive(fake as any, archive, { overwrite: true, backedUp: await targetKeys(fake as any) });
@@ -287,7 +287,7 @@ describe('restoreArchive', () => {
     expect(await fake.get<string>(testKey('txns:item_from_later'))).toBeNull();
     expect(await fake.get<string>(testKey('cache:net-worth'))).toBeNull();
     expect(await fake.hget<string>(testKey('history:net-worth'), '2026-09-01')).toBeNull();
-    expect(await fake.get<string>(testKey('ratelimit:login:1.2.3.4'))).toBe('2');
+    expect(await fake.get<string>(testKey('ratelimit:api:1.2.3.4'))).toBe('2');
     expect(await fake.get<string>('production:budgets')).toBe('another environment');
   });
 
@@ -661,7 +661,7 @@ describe('the command', () => {
     expect(await fake.hgetall(counts)).toBeNull();
     const saved = (await readdir(dir)).filter((f) => f.startsWith('nya-pre-restore-test-') && f.endsWith('.f2.ndjson'));
     expect((await keysIn(join(dir, saved[0]))).filter((k) => /api-(tokens|requests)/.test(k))).toEqual([]);
-    // The environment's own counters stay, as the login's always have.
+    // The environment's own counters stay, as they always have.
     expect(await fake.get<string>(testKey('ratelimit:api:203.0.113.5'))).toBe('12');
     expect(await fake.get<string>(testKey('budgets'))).toBe('cipher-budgets');
   });

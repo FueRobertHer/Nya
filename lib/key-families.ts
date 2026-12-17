@@ -62,7 +62,7 @@ export const PREFIXES: readonly (readonly [string, Kind])[] = [
   ['invtxns-lock:', 'plain'],
   ['txns-unsaved:', 'plain'],
   ['history:forgetting:', 'plain'],
-  ['ratelimit:', 'plain'], // by address, environment-wide: login attempts, demo sign-ins, API tokens that don't work
+  ['ratelimit:', 'plain'], // by address, environment-wide: demo sign-ins, and API tokens and weekly-summary links that don't work
   ['move:', 'plain'], // the data move's record (lib/move.ts)
   ['snapshot:', 'plain'], // the daily snapshot's outcomes and lock (lib/snapshot-job.ts)
   ['cache:', 'cipher'], // disposable, but moved too so "complete" means every value

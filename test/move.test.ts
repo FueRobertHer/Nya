@@ -82,7 +82,7 @@ describe('the first run', () => {
   test('copies nothing that is not on the list, and never a key already in a container', async () => {
     await fake.set(testKey('budgets'), 'b');
     await fake.set(testKey('cache:net-worth'), 'c');
-    await fake.set(testKey('ratelimit:login:1.2.3.4'), '2');
+    await fake.set(testKey('ratelimit:api:1.2.3.4'), '2');
     await fake.hset(testKey('crypto:keys'), { k1: 'w' });
     await fake.hset(testKey('containers'), { [TEST_CONTAINER]: '{}' });
     await fake.set(testKey('invtxns-lock:item_1'), 'tok');

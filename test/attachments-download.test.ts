@@ -249,7 +249,11 @@ describe('the route', () => {
     const made = await ready();
     expect(made.volumes.map((v) => v.files)).toEqual([2, 1]);
     clerk.reverified = false; // a sign-in that isn't fresh
-    expect((await post({ volume: 1, plan: made.plan })).status).toBe(403);
+    const stale = await post({ volume: 1, plan: made.plan });
+    expect(stale.status).toBe(403);
+    expect((await stale.json()).clerk_error).toMatchObject({ type: 'forbidden', reason: 'reverification-error' });
+    // Nothing sent, so nothing counted.
+    expect(await fake.get(ctxKey('download-count'))).toBeNull();
     clerk.reverified = true;
     const counted = async () => Number((await fake.get<string>(ctxKey('download-count'))) ?? 0);
     const first = await volume({ volume: 1, plan: made.plan });
@@ -367,7 +371,8 @@ describe('the route', () => {
   test('every field checked; making it ready counts nothing', async () => {
     await attach('t1', jpeg(3000));
     const made = await ready();
-    for (const bad of [{}, { volume: 1 }, { volume: 0, plan: made.plan }, { volume: 1.5, plan: made.plan }, { volume: 1, plan: made.plan, extra: 1 }, { volume: 1, plan: made.plan, passphrase: 'short' }, { volume: 1, plan: made.plan, set: 5 }, { volume: 1, plan: 7 }]) {
+    // A password too: the fresh sign-in is Clerk's, never a field of the body.
+    for (const bad of [{}, { volume: 1 }, { volume: 0, plan: made.plan }, { volume: 1.5, plan: made.plan }, { volume: 1, plan: made.plan, extra: 1 }, { volume: 1, plan: made.plan, passphrase: 'short' }, { volume: 1, plan: made.plan, set: 5 }, { volume: 1, plan: 7 }, { volume: 1, plan: made.plan, password: 'x' }]) {
       expect([bad, (await post(bad)).status]).toEqual([bad, 400]);
     }
     expect((await post({ volume: 2, plan: made.plan })).status).toBe(400);

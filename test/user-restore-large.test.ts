@@ -109,7 +109,7 @@ describe('a large file', () => {
     expect(sizes.get('store:manual-transactions')!.length).toBeGreaterThan(1);
 
     const plan = await makePlan(source, c, { fetcher });
-    const record = await startRestore(fetcher, startBody(p, plan, source, newUserRestoreId(), 'hunter2'));
+    const record = await startRestore(fetcher, startBody(p, plan, source, newUserRestoreId()));
     await sendBatches(source, c, record, { fetcher, plan });
     expect((await finishRestore(fetcher, record.id)).status).toBe('finished');
 

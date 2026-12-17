@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
 import { NextResponse } from 'next/server';
-import { clerk, usePasswordMode } from './clerk-mock';
+import { clerk, TEST_USER } from './clerk-mock';
 import { mockForFile } from './scoped-mock';
 import { FakeRedis, storageMock, testKey, TEST_CTX, TEST_CONTAINER } from './fake-redis';
 
@@ -103,7 +103,6 @@ describe('what may be changed', () => {
       { key: 'sign-in', change: { op: 'add-person', entry: `user_${'a'.repeat(400)}` } },
       { key: 'lunchflow', change: { op: 'add-account', container: GONE } },
       { key: 'lunchflow', change: { op: 'add-account', container: '1b2c3d4e-5f6a-4b7c-8d9e-0f1a2b3c4d5e' } }, // in no registry
-      { key: 'ops', change: { op: 'choose', choice: 'on' }, password: 42 },
     ];
     for (const body of refused) expect([body, (await put(body)).status]).toEqual([body, 400]);
     expect(values()).toBeUndefined();
@@ -139,19 +138,31 @@ describe('a fresh sign-in', () => {
     expect(stored('ops')).toMatchObject({ on: true });
   });
 
-  test('with the app password: off Vercel under next start too, the password again, every change', async () => {
-    usePasswordMode();
-    process.env.APP_PASSWORD = 'hunter2';
+  test('off Vercel under next start too, a fresh sign-in for every change', async () => {
     delete process.env.VERCEL_ENV;
     (process.env as Record<string, string>).NODE_ENV = 'production';
+    const addAccount = { key: 'lunchflow', change: { op: 'add-account', container: OTHER } };
+    // Signed out, there is no sign-in to be fresh.
+    clerk.signedIn = null;
     let res = await put(choose);
+    expect(res.status).toBe(401);
+    expect(await res.json()).toEqual({ error: 'Not signed in.' });
+    // Signed in, but not recently enough (beforeEach): Clerk's hint.
+    clerk.signedIn = TEST_USER;
+    res = await put(choose);
     expect(res.status).toBe(403);
-    expect((await res.json()).wrong_password).toBe(true);
-    expect((await put({ ...choose, password: 'nope' })).status).toBe(403);
+    expect((await res.json()).clerk_error).toMatchObject({ type: 'forbidden', reason: 'reverification-error' });
     expect(values()).toBeUndefined();
-    expect((await put({ ...choose, password: 'hunter2' })).status).toBe(200);
-    expect((await put({ key: 'lunchflow', change: { op: 'add-account', container: OTHER } })).status).toBe(403);
-    expect((await put({ key: 'lunchflow', change: { op: 'add-account', container: OTHER }, password: 'hunter2' })).status).toBe(200);
+    clerk.reverified = true;
+    expect((await put(choose)).status).toBe(200);
+    // Asked again for the next change, whatever its kind.
+    clerk.reverified = false;
+    res = await put(addAccount);
+    expect(res.status).toBe(403);
+    expect((await res.json()).clerk_error).toMatchObject({ type: 'forbidden', reason: 'reverification-error' });
+    expect(values()!.has('lunchflow')).toBe(false);
+    clerk.reverified = true;
+    expect((await put(addAccount)).status).toBe(200);
   });
 
   test('Preview needs none', async () => {

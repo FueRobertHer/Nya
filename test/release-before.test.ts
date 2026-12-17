@@ -340,7 +340,7 @@ describe('the release before, reading what this release writes', () => {
       'fx:ecb',
       'crypto:keys',
       'backups:keys-lock',
-      'ratelimit:login:1.2.3.4',
+      'ratelimit:api:1.2.3.4',
       'invites:abc',
     ];
     for (const key of keys) expect([key, oldClassifyOutside(key)]).toEqual([key, classify(key)]);

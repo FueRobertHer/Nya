@@ -3,7 +3,7 @@ import { dataCtx, containerUnavailable } from '@/lib/data-ctx';
 import type { Ctx } from '@/lib/containers';
 import { clerkEnabled } from '@/lib/auth-mode';
 import { isDemoUser } from '@/lib/demo';
-import { freshSignIn, PASSWORD_MAX } from '@/lib/fresh-sign-in';
+import { freshSignIn } from '@/lib/fresh-sign-in';
 import { storeFailure } from '@/lib/store-failure';
 import { StoredDataUnreadableError } from '@/lib/repo';
 import { background } from '@/lib/background';
@@ -68,15 +68,15 @@ import type { TokensNow, UnreadableAccount, UnrecognisedAccount } from '@/compon
 //                             stay and read it (`tokens`: how many, and how
 //                             many can write)
 //   POST { action: "start", restore_id, plan, source, brought, left_out,
-//          without, history, earlier, password? }
+//          without, history, earlier }
 //                             the record claimed, after a fresh sign-in, and
 //                             kept only if the account is empty; the same
 //                             start sent again answers the record
-//   POST { action: "empty", confirm: "empty my account", password? }
+//   POST { action: "empty", confirm: "empty my account" }
 //                             everything but the app's machinery deleted,
 //                             after a fresh sign-in: for an account that
 //                             holds data no restore brought
-//   DELETE { restore_id, confirm: true, password? }
+//   DELETE { restore_id, confirm: true }
 //                             the restore undone: the account empty again
 //
 // Off unless RESTORE_ENABLED=1 (lib/user-restore/enabled.ts): with it off,
@@ -207,11 +207,10 @@ function tooMany(retryAfterSeconds: number): NextResponse {
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const onlyKeys = (v: Record<string, unknown>, keys: readonly string[]) => Object.keys(v).every((k) => keys.includes(k));
-const passwordOf = (v: unknown): string | null | 'bad' => (v === undefined || v === null ? null : typeof v === 'string' && v.length <= PASSWORD_MAX ? v : 'bad');
 
 /** The start's body, made into the record it claims, or what is wrong. */
 async function recordOfStart(raw: Record<string, unknown>, now: Date): Promise<UserRestoreRecord | string> {
-  if (!onlyKeys(raw, ['action', 'restore_id', 'plan', 'source', 'brought', 'left_out', 'without', 'history', 'earlier', 'password'])) return 'This start has a field Nya doesn’t take.';
+  if (!onlyKeys(raw, ['action', 'restore_id', 'plan', 'source', 'brought', 'left_out', 'without', 'history', 'earlier'])) return 'This start has a field Nya doesn’t take.';
   if (!isUserRestoreId(raw.restore_id)) return 'restore_id must be the id the page made for this restore.';
   const record = {
     version: 1,
@@ -331,14 +330,12 @@ export async function POST(req: Request) {
   const action = raw.action;
   if (action !== 'start' && action !== 'empty') return NextResponse.json({ error: 'action must be start or empty.' }, { status: 400 });
   if (!(await flagOnFresh('restore', await requestWho(ctx)))) return NextResponse.json({ error: RESTORE_OFF }, { status: 403 });
-  const password = passwordOf(raw.password);
-  if (password === 'bad') return NextResponse.json({ error: 'password must be text.' }, { status: 400 });
   let candidate: UserRestoreRecord | null = null;
   if (action === 'start') {
     const made = await recordOfStart(raw, new Date());
     if (typeof made === 'string') return NextResponse.json({ error: made }, { status: 400 });
     candidate = made;
-  } else if (!onlyKeys(raw, ['action', 'confirm', 'password']) || raw.confirm !== EMPTY_WORDS) {
+  } else if (!onlyKeys(raw, ['action', 'confirm']) || raw.confirm !== EMPTY_WORDS) {
     return NextResponse.json({ error: `To empty this account, type “${EMPTY_WORDS}”.` }, { status: 400 });
   }
   // Before the sign-in, so a demo visitor isn't asked to confirm it's them for nothing.
@@ -347,9 +344,9 @@ export async function POST(req: Request) {
   try {
     const allowance = await startsCount.read(ctx);
     if (allowance.count >= STARTS_PER_DAY) return tooMany(allowance.secondsLeft);
-    const signedIn = await freshSignIn(req, password);
+    const signedIn = await freshSignIn();
     if (signedIn instanceof NextResponse) return signedIn;
-    if (signedIn.userId && isDemoUser(signedIn.userId)) return NextResponse.json({ error: DEMO_REFUSAL }, { status: 403 });
+    if (isDemoUser(signedIn.userId)) return NextResponse.json({ error: DEMO_REFUSAL }, { status: 403 });
     const taken = await startsCount.take(ctx);
     if (taken.count > STARTS_PER_DAY) return tooMany(taken.secondsLeft);
 
@@ -404,16 +401,14 @@ export async function DELETE(req: Request) {
     return containerUnavailable(err) ?? storeFailure(err, 'Couldn’t undo the restore');
   }
   const raw = await req.json().catch(() => null);
-  if (!isObject(raw) || !onlyKeys(raw, ['restore_id', 'confirm', 'password']) || !isUserRestoreId(raw.restore_id) || raw.confirm !== true) {
+  if (!isObject(raw) || !onlyKeys(raw, ['restore_id', 'confirm']) || !isUserRestoreId(raw.restore_id) || raw.confirm !== true) {
     return NextResponse.json({ error: 'Send { restore_id, confirm: true }.' }, { status: 400 });
   }
-  const password = passwordOf(raw.password);
-  if (password === 'bad') return NextResponse.json({ error: 'password must be text.' }, { status: 400 });
   if (await isDemo().catch(() => false)) return NextResponse.json({ error: DEMO_REFUSAL }, { status: 403 });
   try {
     const allowance = await startsCount.read(ctx);
     if (allowance.count >= STARTS_PER_DAY) return tooMany(allowance.secondsLeft);
-    const signedIn = await freshSignIn(req, password);
+    const signedIn = await freshSignIn();
     if (signedIn instanceof NextResponse) return signedIn;
     const taken = await startsCount.take(ctx);
     if (taken.count > STARTS_PER_DAY) return tooMany(taken.secondsLeft);

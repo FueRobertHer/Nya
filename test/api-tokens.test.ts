@@ -1,6 +1,6 @@
 import { describe, expect, test, mock, beforeEach, afterEach } from 'bun:test';
 import { createHash } from 'node:crypto';
-import { clerk, TEST_USER, usePasswordMode } from './clerk-mock';
+import { clerk, TEST_USER } from './clerk-mock';
 import { FakeRedis, storageMock, testKey, ctxKey, TEST_CTX, TEST_CONTAINER, registerTestContainer, unscopedDataKeys } from './fake-redis';
 
 // Personal API tokens (lib/api-tokens.ts): made, kept as a hash, checked,
@@ -537,17 +537,8 @@ describe('the card’s route', () => {
       })
     ) as Promise<Response>;
 
-  test('makes a token after the password again, shows it once, and lists it without it', async () => {
-    usePasswordMode();
-    process.env.APP_PASSWORD = 'hunter2';
-    let res = await call('POST', { label: 'Raycast' });
-    expect(res.status).toBe(403);
-    expect((await res.json()).wrong_password).toBe(true);
-    res = await call('POST', { label: 'Raycast', password: 'nope' });
-    expect(res.status).toBe(403);
-    expect(await apiTokenStore.count(ctx)).toBe(0);
-
-    res = await call('POST', { label: '  Raycast ', password: 'hunter2' });
+  test('makes a token after a fresh sign-in, shows it once, and lists it without it', async () => {
+    let res = await call('POST', { label: '  Raycast ' });
     expect(res.status).toBe(200);
     expect(res.headers.get('cache-control')).toBe('no-store');
     const made = await res.json();
@@ -558,11 +549,11 @@ describe('the card’s route', () => {
     const listed = await res.json();
     expect(listed).toEqual({ tokens: [made.info], unreadable: [], unrecognised: [], limit: MAX_TOKENS, writes: false });
     expect(JSON.stringify(listed)).not.toContain(parseToken(made.token)!.secret);
-    // The token shown is the one kept: its id, and the hash of its secret.
-    // Without Clerk's keys it isn't served, as no token is.
+    // The token shown is the one kept: its id, and the hash of its secret. It
+    // works, made by the account signed in.
     expect(parseToken(made.token)).toEqual({ id: made.info.id, secret: expect.any(String), container: MINE });
     expect((await apiTokenStore.get(ctx, made.info.id))!.hash).toBe(sha256(parseToken(made.token)!.secret));
-    expect(await checkToken(bearer(made.token), NOW)).toEqual({ kind: 'unavailable', why: 'Sign-in isn’t set up on this server just now.' });
+    expect(await authenticate(bearer(made.token), NOW)).not.toBeNull();
   });
 
   test('with Clerk, a sign-in from the last ten minutes, or Clerk’s hint to confirm it is you', async () => {
@@ -608,7 +599,7 @@ describe('the card’s route', () => {
     // A sign-in too old to make a token, so an answer that came after asking
     // for a fresh one would be Clerk's 403 instead.
     clerk.reverified = false;
-    for (const body of [null, [], { label: '' }, { label: 'x'.repeat(61) }, { label: 3 }, { label: 'ok', password: 5 }]) {
+    for (const body of [null, [], { label: '' }, { label: 'x'.repeat(61) }, { label: 3 }]) {
       expect([body, (await call('POST', body)).status]).toEqual([body, 400]);
     }
     for (let i = 0; i < MAX_TOKENS; i++) await createToken(ctx, `T${i}`, new Date(), TEST_USER);

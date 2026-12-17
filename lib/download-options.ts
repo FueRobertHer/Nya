@@ -38,7 +38,7 @@ export const FORMAT_LABELS: Record<DownloadFormat, string> = {
 
 /** The shortest passphrase taken, in characters. */
 export const PASSPHRASE_MIN = 12;
-/** The longest, as for a password (lib/fresh-sign-in.ts PASSWORD_MAX). */
+/** The longest passphrase taken, in characters. */
 export const PASSPHRASE_MAX = 1024;
 
 /** A passphrase's length as a person counts it: characters, not the UTF-16
