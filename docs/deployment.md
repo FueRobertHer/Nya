@@ -265,7 +265,7 @@ Nothing here is inherited from production. A preview without the Clerk keys does
 
 ### Demo access
 
-Visitors open `https://demo.nya.observer` and get in without credentials through the two demo accounts, **Alex** and **Sam**: one-click buttons on the Clerk sign-in page, on Plaid's sandbox, on every environment but Production. They are the only one-click sign-in. See [authentication.md](authentication.md#demo-accounts). Wherever they are offered, every response also carries `X-Robots-Tag: noindex` (`next.config.js`), so search engines leave the demo unlisted: Vercel sends the same on its own preview addresses, but not on a custom domain. Production never sends it.
+Visitors open `https://demo.nya.observer` and get in without credentials through the two demo accounts, **Alex** and **Sam**: one-click buttons on the Clerk sign-in page, on Plaid's sandbox, on every environment but Production. They are the only one-click sign-in. See [authentication.md](authentication.md#demo-accounts). Wherever they may be offered, every response also carries `X-Robots-Tag: noindex` (`next.config.js`), so search engines leave the demo unlisted: Vercel sends the same on its own preview addresses, but not on a custom domain. Production never sends it.
 
 To give one a year of realistic data (several banks, a card, investments, loans, budgets, goals and a Plan), sign in as it and use the Demo data card in Settings, which replaces whatever it holds with the scenario chosen; `scripts/seed-demo.ts` does the same from a terminal. Neither works on Production. See [authentication.md](authentication.md#resetting-the-demo-accounts).
 
