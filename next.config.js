@@ -31,6 +31,12 @@
 //   bank's sign-in pop-up opened from Plaid Link (or a Clerk pop-up) keeps its
 //   link back to the page that opened it, while other sites that open Nya get
 //   no handle on its window.
+// - X-Robots-Tag: noindex, the one header not on every response: only where
+//   the demo accounts may be offered (demoEnvironment, further down), so search
+//   engines leave the public demo unlisted. Vercel sends the same on its own
+//   *.vercel.app preview addresses, but not on a custom domain such as
+//   demo.nya.observer. Production never sends it, nor does a self-hosted
+//   `next start` from a normal `next build`.
 const securityHeaders = [
   { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains' },
   { key: 'X-Content-Type-Options', value: 'nosniff' },
@@ -51,6 +57,17 @@ const { PHASE_PRODUCTION_BUILD } = require('next/constants');
 // import that one (test/clerk-proxy.test.ts holds the two lists together).
 const CLERK_KEYS = ['NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY', 'CLERK_SECRET_KEY'];
 
+// Whether this deployment may offer the demo accounts: lib/demo.ts
+// demoEnvironment, written again here for the same reason
+// (test/security-headers.test.ts holds the two together). Vercel's Preview and
+// Development, or a local `next dev`. Read when the headers are built, which
+// on Vercel is the build, where VERCEL_ENV is set.
+function demoEnvironment() {
+  const vercel = process.env.VERCEL_ENV;
+  if (vercel) return vercel === 'preview' || vercel === 'development';
+  return process.env.NODE_ENV === 'development';
+}
+
 /** @type {import('next').NextConfig} */
 const config = {
   experimental: {
@@ -62,7 +79,8 @@ const config = {
     useTypeScriptCli: true,
   },
   async headers() {
-    return [{ source: '/:path*', headers: securityHeaders }];
+    const headers = demoEnvironment() ? [...securityHeaders, { key: 'X-Robots-Tag', value: 'noindex' }] : securityHeaders;
+    return [{ source: '/:path*', headers }];
   },
   async redirects() {
     return [{ source: '/login', destination: '/sign-in', permanent: true }];
