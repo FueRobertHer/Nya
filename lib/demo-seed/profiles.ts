@@ -105,8 +105,9 @@ export type DemoProfile = {
     partnerAge: number | null;
     accounts: { mask: string; owner: 'you' | 'partner'; basis: number | null }[];
     roth: { owner: 'you' | 'partner'; amount: number }[];
-    /** What working tax out from the accounts reads, said while the plan stays flat:
-     *  `socialSecurity` is the income that is Social Security, given before tax. */
+    /** What working tax out from the accounts reads, said while the plan stays flat
+     *  unless `extras.plan.detailed` turns it on: `socialSecurity` is the income
+     *  that is Social Security, given before tax. */
     detail?: { filing: Filing; state: StateCode; beforeMedicare: BeforeMedicare; socialSecurity: string };
   };
   /** The rest of what it has set up (lib/demo-seed/extras.ts). */
@@ -756,8 +757,8 @@ function sam(today: string): DemoProfile {
       plan: {
         items: [
           planItem({ id: 'maya', label: 'Maya', kind: 'child', from: atAge(38), until: { years: 14 }, yearly: 9_000 }),
-          planItem({ id: 'sam-consulting', label: 'Consulting', kind: 'part-time', owner: 'you', from: atStop(), until: { years: 5 }, yearly: 30_000, replaces: 0 }),
-          planItem({ id: 'jordan-tutoring', label: 'Tutoring', kind: 'part-time', owner: 'partner', from: atStop(1), until: { years: 5 }, yearly: 18_000, replaces: 0 }),
+          planItem({ id: 'sam-consulting', label: 'Consulting', kind: 'part-time', owner: 'you', from: atStop(), until: { years: 5 }, yearly: 30_000, replaces: 0, beforeTax: true }),
+          planItem({ id: 'jordan-tutoring', label: 'Tutoring', kind: 'part-time', owner: 'partner', from: atStop(1), until: { years: 5 }, yearly: 18_000, replaces: 0, beforeTax: true }),
           // Milestones, which move no figure: on an amount, one to watch and
           // one to time on; on the FI number, half of it and Coast FI.
           planItem({ id: 'lean-fi', label: 'Lean FI', kind: 'milestone', from: atBalance(1_500_000) }),
@@ -770,7 +771,7 @@ function sam(today: string): DemoProfile {
           {
             name: 'Jordan part-time at 48',
             drop: ['jordan-tutoring'],
-            add: [planItem({ id: 'jordan-part-time', label: 'Jordan part-time', kind: 'part-time', owner: 'partner', from: atAge(48), until: { years: 8 }, yearly: 40_000, replaces: 90_000 })],
+            add: [planItem({ id: 'jordan-part-time', label: 'Jordan part-time', kind: 'part-time', owner: 'partner', from: atAge(48), until: { years: 8 }, yearly: 40_000, replaces: 90_000, beforeTax: true })],
           },
           { name: 'A bigger home', add: [planItem({ id: 'bigger-home', label: 'A bigger home', kind: 'home', from: atAge(42), once: 150_000, yearly: 6_000 })] },
           {
@@ -779,6 +780,11 @@ function sam(today: string): DemoProfile {
           },
         ],
         dependents: [{ id: 'maya', untilAge: 52 }],
+        // Tax worked out from the accounts, as pressing Work out tax from your
+        // accounts leaves it: no conversions. Part-time pay is given before
+        // tax above: given after tax, this plan counts on Medicaid in its
+        // part-time years and cautions that a year may be over the ACA limit.
+        detailed: { conversions: { kind: 'none' }, convertUntil: null },
       },
     },
   };

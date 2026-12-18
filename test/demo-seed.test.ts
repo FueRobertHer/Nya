@@ -186,6 +186,7 @@ const { loadBudgets } = await import('@/lib/budget-store');
 const { readTaxonomy } = await import('@/lib/category-store');
 const { firePlansStore, planFactsStore, readPlanAnswer } = await import('@/lib/plan-copies');
 const { NEW_PLAN_START, parsePlanV2, planOf } = await import('@/lib/fire/plan-v2');
+const { DEFAULT_TAX_CHOICES } = await import('@/lib/fire/tax-choices');
 const { MAIN_ID, factsOf, holdsAmounts } = await import('@/lib/fire/copies');
 const { readStoredTxns } = await import('@/lib/transactions');
 const { itemTitle } = await import('@/components/plan-items');
@@ -656,7 +657,7 @@ describe('seeding', () => {
     const plan = mine!.plan;
     if (plan.version !== 2) throw new Error('expected a version 2 plan');
     expect([plan.age, plan.targetAge]).toEqual([38, 52]);
-    // What working tax out reads is said, so Preview offers it and then shows everything.
+    // What working tax out reads is said, and the plan is worked out from it.
     expect(mine!.tax).toMatchObject({ state: 'NV', stateRate: 0, health: { beforeMedicare: { kind: 'aca', adult: 11_000, quotedAge: 50, child: null } } });
     expect(plan.items.map((x) => [x.kind, x.beforeTax, x.from])[0]).toEqual(['social-security', true, { anchor: { at: 'age', age: 67 }, offset: 0 }]);
     // Then the child, the two of them working part-time after the stop, and
@@ -664,13 +665,16 @@ describe('seeding', () => {
     expect(plan.items.map((x) => x.id)).toEqual(['social-security', 'maya', 'sam-consulting', 'jordan-tutoring', 'lean-fi', 'travel-fund', 'halfway', 'coast-fi']);
     // Each title says whose once a partner is set, so no label says it again.
     expect(plan.items.slice(0, 4).map((x) => itemTitle(x, plan))).toEqual(['Social Security, you', 'Maya', 'Consulting, you', 'Tutoring, your partner']);
+    // Part-time pay is given before tax, so worked-out tax knows each year's income.
+    expect(plan.items.filter((x) => x.kind === 'part-time').map((x) => x.beforeTax)).toEqual([true, true]);
     // Version 2, with the tax facts the profile holds: a partner's Roth, a basis
     // typed for the joint brokerage, and the 529 left out, to show that group.
     expect(plan.partnerAge).toBe(37);
     const facts = await planFactsStore.get(ctx);
     expect(facts).toMatchObject({ version: 2, main: MAIN_ID, ...factsOf(plan) });
     if (facts?.version !== 2) throw new Error('expected version 2 facts');
-    expect(facts.tax.model).toBe('flat');
+    expect(facts.tax.model).toBe('detailed');
+    expect(mine!.tax!.strategy).toEqual(DEFAULT_TAX_CHOICES.strategy);
     expect(facts.tax.filing).toBe('joint');
     expect(facts.tax.owners.map((o) => o.owner)).toEqual(['partner', 'partner']);
     expect(facts.tax.basis.map((b) => b.amount)).toEqual([88_000]);

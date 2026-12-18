@@ -38,7 +38,7 @@ Two pages anyone can open without signing in, `/security` and `/privacy`, say in
 
 ## Screenshots
 
-Captured in December 2026 from the live demo, signed in as the demo account Sam (a two-income household), so every account, balance and transaction is made up: the banks and brokerages, real names included, are linked through Plaid's sandbox. Activity's Spending view shows November, the last whole month.
+Captured in December 2026 from the live demo, signed in as the demo account Sam (a two-income household), so every account, balance and transaction is made up: the banks and brokerages, real names included, are linked through Plaid's sandbox. Activity's Spending view shows November, the last whole month. The Plan image is from a local run of the same scenario, which the demo shows once it runs this version and Sam is reset.
 
 <table>
   <tr>
@@ -53,7 +53,7 @@ Captured in December 2026 from the live demo, signed in as the demo account Sam 
     <td><img src="docs/screenshots/accounts.png" alt="Accounts tab: totals for cash, credit, investments, loans and other, then each institution with its accounts and balances" width="165"></td>
     <td><img src="docs/screenshots/activity.png" alt="Activity tab, Spending view for November: money in, out and net, and a cash flow chart from two payrolls and interest into spending groups, loan payments and what was left over" width="165"></td>
     <td><img src="docs/screenshots/budgets.png" alt="Budgets tab, Month view: budgeted spending so far, then category budgets with meters, one marked Over" width="165"></td>
-    <td><img src="docs/screenshots/plan.png" alt="Plan tab: financial independence around age 49, progress toward the FI number, and the projected path to age 95" width="165"></td>
+    <td><img src="docs/screenshots/plan.png" alt="Plan tab: financial independence around age 52, progress toward the FI number, and the projected path to age 95" width="165"></td>
   </tr>
 </table>
 
