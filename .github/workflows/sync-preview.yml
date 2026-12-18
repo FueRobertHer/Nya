@@ -1,8 +1,9 @@
 name: Sync preview with main
 
 # Keeps the long-lived `preview` branch current with `main`, so the demo at
-# nya-git-preview-*.vercel.app shows shipped work without anyone remembering to
-# merge. Pushing here also triggers the Vercel preview deployment.
+# demo.nya.observer (the preview branch's domain) shows shipped work without
+# anyone remembering to merge. Pushing here also triggers the Vercel preview
+# deployment.
 #
 # This merges main INTO preview and never the other way round: preview may
 # carry a branch merged into it by hand before it reaches main, so a merge is
