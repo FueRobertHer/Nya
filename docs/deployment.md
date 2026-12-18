@@ -118,7 +118,7 @@ Vercel gives you a free HTTPS domain automatically.
 
 **Memory.** A download protected with a passphrase works out its key on the server with scrypt at age's own setting, which holds 256 MB for about a second (`lib/protected-download.ts`), on top of the decrypted data every download is made from. Downloads are few (five an hour per container), but protected ones that meet on one function instance add up, so leave the functions' memory at Vercel's default or above.
 
-**One Plaid-specific step:** in the [Plaid Dashboard](https://dashboard.plaid.com), under Team Settings > API, add your deployed URL to the allowed redirect URIs. Some bank logins use OAuth screens that redirect back to a registered domain.
+**No Plaid redirect URI to register:** the app sends Plaid no redirect URI (`app/api/create-link-token/route.ts`), so the allowed redirect URIs list in the [Plaid Dashboard](https://dashboard.plaid.com) (Team Settings > API) isn't checked, and an entry there changes nothing until the app sends one.
 
 ## 7. Install on your phone
 
@@ -236,7 +236,7 @@ There is no reporting endpoint: violations go only to the console of the browser
 
 Every branch you push gets a stable URL, `https://nya-git-<branch>-<team-slug>.vercel.app`, which repoints to that branch's newest deployment on every push (slashes in a branch name become dashes). Each individual build also keeps an immutable `https://nya-<hash>-<team-slug>.vercel.app` that never moves, which is what to send someone when you mean one exact version.
 
-This repo keeps a long-lived `preview` branch so that URL is predictable instead of changing with every feature branch. Anything on `main` lands there on its own: [`.github/workflows/sync-preview.yml`](../.github/workflows/sync-preview.yml) merges `main` into `preview` on every push to `main`, which also triggers the deployment. It merges rather than resets, so a branch you merged into `preview` by hand (below) stays until it reaches `main`, and on a conflict it aborts and fails the run, leaving `preview` untouched for you to resolve by hand.
+This repo keeps a long-lived `preview` branch so that URL is predictable instead of changing with every feature branch, and gives it a domain of its own, `https://demo.nya.observer`: the public demo. Anything on `main` lands there on its own: [`.github/workflows/sync-preview.yml`](../.github/workflows/sync-preview.yml) merges `main` into `preview` on every push to `main`, which also triggers the deployment. It merges rather than resets, so a branch you merged into `preview` by hand (below) stays until it reaches `main`, and on a conflict it aborts and fails the run, leaving `preview` untouched for you to resolve by hand.
 
 To see a branch that has *not* merged yet, merge it into `preview` yourself:
 
@@ -246,9 +246,11 @@ git merge your-feature-branch
 git push
 ```
 
+A branch merged into `preview` by hand is on the public demo too, for every visitor, until it reaches `main` or `preview` is started over.
+
 Treat `preview` as a throwaway integration target, never a merge source: real work reaches `main` by pull request. If it tangles, `git reset --hard origin/main && git push --force-with-lease` starts it over.
 
-A `?_vercel_share=` query parameter on the URL carries visitors through Deployment Protection without a Vercel account. It is a credential, so rotate it under **Settings > Deployment Protection** if the link travels further than intended.
+Deployment Protection keeps every preview behind a Vercel login except the demo's domain. `demo.nya.observer` is assigned to the `preview` branch (**Settings > Domains**) and listed under Deployment Protection Exceptions (**Settings > Deployment Protection**, available on every plan), so anyone can open it, while each `nya-git-*` and `nya-<hash>` URL still asks for a Vercel account. A `?_vercel_share=` query parameter on one of those URLs carries visitors through without one. It is a credential, so rotate it under **Settings > Deployment Protection** if the link travels further than intended.
 
 ### What preview runs against
 
@@ -263,7 +265,7 @@ Nothing here is inherited from production. A preview without the Clerk keys does
 
 ### Demo access
 
-Visitors get in without credentials through the two demo accounts, **Alex** and **Sam**: one-click buttons on the Clerk sign-in page, on Plaid's sandbox, on every environment but Production. They are the only one-click sign-in. See [authentication.md](authentication.md#demo-accounts).
+Visitors open `https://demo.nya.observer` and get in without credentials through the two demo accounts, **Alex** and **Sam**: one-click buttons on the Clerk sign-in page, on Plaid's sandbox, on every environment but Production. They are the only one-click sign-in. See [authentication.md](authentication.md#demo-accounts).
 
 To give one a year of realistic data (several banks, a card, investments, loans, budgets, goals and a Plan), sign in as it and use the Demo data card in Settings, which replaces whatever it holds with the scenario chosen; `scripts/seed-demo.ts` does the same from a terminal. Neither works on Production. See [authentication.md](authentication.md#resetting-the-demo-accounts).
 
@@ -272,4 +274,4 @@ To give one a year of realistic data (several banks, a card, investments, loans,
 - Deploys fire on a push of a *new commit*. A branch pointing at a commit that has already been deployed will not rebuild; use **Redeploy** in the dashboard to force one.
 - If no preview builds at all, check **Settings > Git > Deployment Branches**. It has to be "All Branches", or a pattern that matches the branch.
 - The crons only run on production deployments. Call a route by hand with `CRON_SECRET` as a bearer token to exercise it on a preview.
-- If you use Plaid's OAuth bank logins, add the preview URL to the allowed redirect URIs alongside the production one.
+- A preview's address needs no Plaid setting: the app sends Plaid no redirect URI ([Deploy](#6-deploy)).
