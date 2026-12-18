@@ -1,6 +1,7 @@
-import { describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, test } from 'bun:test';
 import { parsePublishableKey } from '@clerk/shared/keys';
 import nextConfig from '@/next.config.js';
+import { demoEnvironment } from '@/lib/demo';
 import { PHASE_DEVELOPMENT_SERVER, PHASE_PRODUCTION_BUILD, PHASE_PRODUCTION_SERVER } from 'next/constants';
 import {
   buildCsp,
@@ -242,6 +243,41 @@ describe('the headers on every response (next.config.js)', () => {
     expect(h['permissions-policy']).not.toContain('publickey-credentials');
     expect(h['permissions-policy']).not.toContain('clipboard');
   });
+});
+
+// The public demo (demo.nya.observer, a custom domain on Preview) asks search
+// engines not to list it; production never does. next.config.js can't import
+// lib/demo.ts, so it writes demoEnvironment again: these hold the two together.
+describe('noindex where the demo accounts are offered (next.config.js)', () => {
+  const robots = async () => {
+    const [rule] = await nextConfig(PHASE_PRODUCTION_SERVER).headers!();
+    return rule.headers.find(({ key }) => key.toLowerCase() === 'x-robots-tag')?.value;
+  };
+  const env = process.env as Record<string, string | undefined>;
+  const saved = { VERCEL_ENV: env.VERCEL_ENV, NODE_ENV: env.NODE_ENV };
+  afterEach(() => {
+    for (const [name, value] of Object.entries(saved)) {
+      if (value === undefined) delete env[name];
+      else env[name] = value;
+    }
+  });
+
+  const cases: { name: string; vercel?: string; node: string; noindex: boolean }[] = [
+    { name: 'Vercel Preview', vercel: 'preview', node: 'production', noindex: true },
+    { name: 'Vercel Development', vercel: 'development', node: 'production', noindex: true },
+    { name: 'Vercel Production', vercel: 'production', node: 'production', noindex: false },
+    { name: 'a local next dev', node: 'development', noindex: true },
+    { name: 'a self-hosted next start', node: 'production', noindex: false },
+  ];
+  for (const c of cases) {
+    test(`${c.name}: ${c.noindex ? 'noindex' : 'no header'}, as lib/demo.ts decides`, async () => {
+      if (c.vercel === undefined) delete env.VERCEL_ENV;
+      else env.VERCEL_ENV = c.vercel;
+      env.NODE_ENV = c.node;
+      expect(demoEnvironment()).toBe(c.noindex);
+      expect(await robots()).toBe(c.noindex ? 'noindex' : undefined);
+    });
+  }
 });
 
 // Nya signs in only with Clerk: a build without either of its keys stops
