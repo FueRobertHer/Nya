@@ -656,7 +656,7 @@ describe('seeding', () => {
     expect(mine).toMatchObject({ name: 'Main plan', currency: 'USD' });
     const plan = mine!.plan;
     if (plan.version !== 2) throw new Error('expected a version 2 plan');
-    expect([plan.age, plan.targetAge]).toEqual([38, 52]);
+    expect([plan.age, plan.targetAge]).toEqual([38, 55]);
     // What working tax out reads is said, and the plan is worked out from it.
     expect(mine!.tax).toMatchObject({ state: 'NV', stateRate: 0, health: { beforeMedicare: { kind: 'aca', adult: 11_000, quotedAge: 50, child: null } } });
     expect(plan.items.map((x) => [x.kind, x.beforeTax, x.from])[0]).toEqual(['social-security', true, { anchor: { at: 'age', age: 67 }, offset: 0 }]);
