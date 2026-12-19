@@ -1,5 +1,5 @@
 import { afterAll, afterEach, describe, expect, jest, test } from 'bun:test';
-import { installDom, trackRoots, click, type, outline, fakeClock, FakeElement, FakeEvent } from './mini-dom';
+import { installDom, trackRoots, click, type, outline, fakeClock, fakeTimers, FakeElement, FakeEvent } from './mini-dom';
 import { simulateOnPage } from './plan-on-page';
 
 // The Plan tab's pinned bar and segments (rollout phase 6b,
@@ -243,7 +243,7 @@ async function mount(props: Partial<PlanTabProps> = {}) {
         manual = false;
         while (runOne());
         g.IS_REACT_ACT_ENVIRONMENT = true;
-        jest.useFakeTimers();
+        fakeTimers();
       }
       await settle(400);
     },
