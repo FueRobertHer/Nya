@@ -520,12 +520,7 @@ async function drain() {
  *  from Bun 1.5 the fake timers bring their own, which waits for a 16ms
  *  frame, so a sheet would not show within a short step. */
 export function fakeClock(opts: { now?: Date } = {}): (ms: number) => Promise<void> {
-  const timers = {
-    ...(opts.now ? { now: opts.now } : {}),
-    doNotFake: ['requestAnimationFrame', 'cancelAnimationFrame'],
-  };
-  // bun-types 1.4 doesn't declare doNotFake; Bun 1.5 reads it all the same.
-  beforeEach(() => void jest.useFakeTimers(timers as Parameters<typeof jest.useFakeTimers>[0]));
+  beforeEach(() => void jest.useFakeTimers({ now: opts.now, doNotFake: ['requestAnimationFrame', 'cancelAnimationFrame'] }));
   afterEach(() => void jest.useRealTimers());
   return (ms) =>
     act(async () => {
