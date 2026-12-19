@@ -516,11 +516,10 @@ async function drain() {
  *  is waited in real time. Switching timers either way forgets
  *  setSystemTime, so a file that pins the date passes it as `now`.
  *
- *  requestAnimationFrame stays installDom's, a timeout of 0 on this clock:
- *  from Bun 1.5 the fake timers bring their own, which waits for a 16ms
- *  frame, so a sheet would not show within a short step. */
+ *  requestAnimationFrame stays installDom's, a timeout of 0 on this clock
+ *  (fakeTimers below). */
 export function fakeClock(opts: { now?: Date } = {}): (ms: number) => Promise<void> {
-  beforeEach(() => void jest.useFakeTimers({ now: opts.now, doNotFake: ['requestAnimationFrame', 'cancelAnimationFrame'] }));
+  beforeEach(() => fakeTimers(opts.now));
   afterEach(() => void jest.useRealTimers());
   return (ms) =>
     act(async () => {
@@ -531,6 +530,14 @@ export function fakeClock(opts: { now?: Date } = {}): (ms: number) => Promise<vo
       }
       await drain();
     });
+}
+
+/** Puts the fake clock on as fakeClock does, for a test that goes back to it
+ *  from real timers. requestAnimationFrame stays installDom's: from Bun 1.5
+ *  the fake timers bring their own, which waits for a 16ms frame, so a sheet
+ *  would not show within a short step. */
+export function fakeTimers(now?: Date) {
+  jest.useFakeTimers({ now, doNotFake: ['requestAnimationFrame', 'cancelAnimationFrame'] });
 }
 
 /** Typing a whole new value into a field. */
