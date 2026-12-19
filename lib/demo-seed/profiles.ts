@@ -696,7 +696,9 @@ function sam(today: string): DemoProfile {
     ],
     plan: {
       age: 38,
-      targetAge: 52,
+      // Past where the plan reaches FI, so each copy below reaches it in a year
+      // of its own, none of them after the stop.
+      targetAge: 55,
       withdrawalRate: 0.0375,
       stocksPct: 80,
       bondsPct: 20,
@@ -771,12 +773,12 @@ function sam(today: string): DemoProfile {
           {
             name: 'Jordan part-time at 48',
             drop: ['jordan-tutoring'],
-            add: [planItem({ id: 'jordan-part-time', label: 'Jordan part-time', kind: 'part-time', owner: 'partner', from: atAge(48), until: { years: 8 }, yearly: 40_000, replaces: 90_000, beforeTax: true })],
+            add: [planItem({ id: 'jordan-part-time', label: 'Jordan part-time', kind: 'part-time', owner: 'partner', from: atAge(48), until: { years: 8 }, yearly: 60_000, replaces: 90_000, beforeTax: true })],
           },
           { name: 'A bigger home', add: [planItem({ id: 'bigger-home', label: 'A bigger home', kind: 'home', from: atAge(42), once: 150_000, yearly: 6_000 })] },
           {
             name: 'Travel more at Travel fund',
-            add: [planItem({ id: 'travel-more', label: 'Travel more', kind: 'spending', from: { anchor: { at: 'item', id: 'travel-fund', edge: 'start' }, offset: 0 }, yearly: 12_000 })],
+            add: [planItem({ id: 'travel-more', label: 'Travel more', kind: 'spending', from: { anchor: { at: 'item', id: 'travel-fund', edge: 'start' }, offset: 0 }, yearly: 6_000 })],
           },
         ],
         dependents: [{ id: 'maya', untilAge: 52 }],
