@@ -280,7 +280,9 @@ describe('the drawings, as a visitor changes them', () => {
       const life = FIGURES.lives[made];
       expect(page.said()).toContain(`$${(life.enough / 1e6).toFixed(2)} million, around age ${Math.round(life.age)}`);
       expect(page.all('input').map((b) => b.checked)).toEqual(CHANGES.map((_, bit) => ((made >> bit) & 1) === 1));
-      seen.push(/That’s enough[^.]*\.|(?:About the same|A year|[A-Z][a-z]+ years)[^.]*plan now\./.exec(page.said())?.[0] ?? `nothing for ${made}`);
+      seen.push(/That’s enough[^.]*\.|(?:About the same|A year|[A-Z][a-z]+ years)[^.]*(?:plan now|later costs)\./.exec(page.said())?.[0] ?? `nothing for ${made}`);
+      // What is enough leaves out a child's years after Alex stops, and says so.
+      expect([made, page.said().includes('not counting the child’s later costs')]).toEqual([made, made >= 8]);
       // As things are, there is nothing to compare the path with.
       expect([made, page.all('i')]).toEqual([made, expect.objectContaining({ length: made ? 2 : 1 })]);
       const next = (i + 1) ^ ((i + 1) >> 1) ^ 1;
@@ -292,12 +294,16 @@ describe('the drawings, as a visitor changes them', () => {
     expect(seen.filter((x) => x.startsWith('That’s'))).toHaveLength(1);
     expect([...new Set(seen)].sort()).toEqual([
       'A year later than Alex’s plan now.',
+      'A year later, not counting the child’s later costs.',
       'A year sooner than Alex’s plan now.',
       'About the same age as Alex’s plan now.',
+      'About the same age, not counting the child’s later costs.',
       'Four years later than Alex’s plan now.',
-      'Six years later than Alex’s plan now.',
+      'Four years later, not counting the child’s later costs.',
+      'Six years later, not counting the child’s later costs.',
       'That’s enough for Alex as things are.',
       'Three years later than Alex’s plan now.',
+      'Three years later, not counting the child’s later costs.',
     ]);
   });
 
@@ -371,8 +377,12 @@ describe('the drawings, as a visitor changes them', () => {
     await page.act(() => pointer(paths, 'pointermove', at(1, best.balances[1])));
     expect(page.said()).toContain('lasted to 95');
     // Under every line there is nothing to say, and nothing on the way out.
-    await page.act(() => pointer(paths, 'pointermove', at(1, 0)));
-    expect(page.all('path')).toHaveLength(STARTS[STOPS_AT].length);
+    for (const [kind, where] of [['pointermove', at(1, 0)], ['pointerout', at(1, best.balances[1])], ['pointercancel', at(1, best.balances[1])]] as const) {
+      await page.act(() => pointer(paths, 'pointermove', at(1, best.balances[1])));
+      expect([kind, page.all('path').length]).toEqual([kind, STARTS[STOPS_AT].length + 1]);
+      await page.act(() => pointer(paths, kind, where));
+      expect([kind, page.all('path').length]).toEqual([kind, STARTS[STOPS_AT].length]);
+    }
   });
 
   test('a level says what is seen at it, one account at a time', async () => {
@@ -405,6 +415,20 @@ describe('the drawings, as a visitor changes them', () => {
     slider.getBoundingClientRect = (() => ({ left: 100, width: 1_120 })) as never;
     await page.act(() => pointer(slider, 'pointermove', { clientX: 100 + 400, clientY: 0 }));
     expect(says()).toBe('$212,450, at 31');
+    // Part of the way through a year, a key goes to the ones beside it.
+    for (const [key, to] of [['ArrowRight', '37'], ['ArrowLeft', '35']]) {
+      await page.act(() => pointer(slider, 'pointermove', { clientX: 100 + 680, clientY: 0 }));
+      expect(slider.getAttribute('aria-valuenow')).toBe('36');
+      await press(key);
+      expect([key, slider.getAttribute('aria-valuenow')]).toEqual([key, to]);
+    }
+    // What it says over the drawing goes when the pointer or the focus does.
+    for (const [comes, goes] of [['pointermove', 'pointerout'], ['pointerdown', 'pointercancel'], ['focusin', 'focusout']]) {
+      await page.act(() => pointer(slider, comes, { clientX: 100 + 400, clientY: 0 }));
+      expect([comes, page.all('p').length]).toEqual([comes, 1]);
+      await page.act(() => pointer(slider, goes, { clientX: 0, clientY: 0 }));
+      expect([goes, page.all('p').length]).toEqual([goes, 0]);
+    }
     // A narrow screen cuts the drawing off, and the ages with it.
     Object.assign(slider.parentNode!, { clientWidth: 1_087.4 });
     Object.assign(slider.parentNode!.parentNode!, { clientWidth: 1_000 });

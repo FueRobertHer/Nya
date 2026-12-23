@@ -60,6 +60,8 @@ bun run home-figures
 
 That writes two files in `app/welcome` (`scripts/home-figures.ts`). `figures.json` has Alex's path as things are and with each set of the changes the page offers, and what came of stopping at each age the page offers (`STOPS` in `alex.ts`), replayed from every month since 1871 with the years to 95 after it. `starts.json` has the lines for those: each year's hardest month. Run it after changing the engine, the market history or Alex; `test/home-figures.test.ts` fails until both files are what it makes. One part is invented and says so there: Alex's balance from 23 to 30, before the demo's own year.
 
+What is enough leaves out what a child costs after Alex stops, as the Plan tab's number does, so with that change made the sentence under the amount says it isn't counted.
+
 "What would yours be?" does its arithmetic in `enough.ts`, by the same rules as Alex's plan (3.5% a year drawn, 5% growth after inflation), so Alex's figures give Alex's answer.
 
 ## Its screens

@@ -24,7 +24,7 @@ const ACCOUNTS: { name: string; bank: string; balance: string; level: Level }[] 
 
 function Sees({ balance, level }: { balance: string; level: Level }) {
   return (
-    <p className={s.sees} aria-live="polite">
+    <p className={s.sees} aria-live="polite" aria-atomic="true">
       {level === 'none' ? 'Nothing' : balance}
       <small>{level === 'none' ? 'Not even that it exists' : level === 'balance' ? 'The balance alone' : 'And 30 days of transactions'}</small>
     </p>

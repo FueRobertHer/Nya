@@ -90,6 +90,12 @@ export function Plan() {
   const [made, setMade] = useState(AT_REST);
   const life = FIGURES.lives[made];
   const later = Math.round(life.age) - Math.round(AS_IS.age);
+  // What is enough covers a year of what Alex spends for good. A child costs
+  // for 18 years, some of them after Alex stops, and those aren't in it.
+  const child = CHANGES.some((x, i) => x.child && (made >> i) & 1);
+  const when = child
+    ? `${later === 0 ? 'About the same age' : apart(later)}, not counting the child’s later costs.`
+    : `${later === 0 ? 'About the same age as' : `${apart(later)} than`} Alex’s plan now.`;
   return (
     <section className={s.next}>
       <div className={`${s.wrap} ${s.grid}`}>
@@ -108,12 +114,12 @@ export function Plan() {
         </div>
       </div>
       <div className={s.lifeField}>
-        <p className={s.answer} aria-live="polite">
+        <p className={s.answer} aria-live="polite" aria-atomic="true">
           <b>
             {millions(life.enough)}, around{'\u00a0'}age{'\u00a0'}
             {Math.round(life.age)}
           </b>
-          <span>{made === 0 ? 'That’s enough for Alex as things are.' : `${later === 0 ? 'About the same age as' : `${apart(later)} than`} Alex’s plan now.`}</span>
+          <span>{made === 0 ? 'That’s enough for Alex as things are.' : when}</span>
         </p>
         <Ahead life={life} changed={made !== 0} />
         <p className={s.fine}>Hypothetical, not advice: what Alex has and saves, growing 5% a year after inflation, before tax.</p>

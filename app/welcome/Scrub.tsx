@@ -36,11 +36,13 @@ export function Scrub({ to, top }: { to: number; top: number }) {
     show(e.currentTarget, () => PAST_FROM + ((e.clientX - left) / width) * (to - PAST_FROM));
   };
   const press = (e: KeyboardEvent<HTMLElement>) => {
+    // From the age it says, which a pointer can have left part of a year past.
+    const said = Math.floor(age);
     const steps: Record<string, (last: number) => number> = {
-      ArrowRight: () => Math.round(age) + 1,
-      ArrowUp: () => Math.round(age) + 1,
-      ArrowLeft: () => Math.round(age) - 1,
-      ArrowDown: () => Math.round(age) - 1,
+      ArrowRight: () => said + 1,
+      ArrowUp: () => said + 1,
+      ArrowLeft: () => said - 1,
+      ArrowDown: () => said - 1,
       Home: () => PAST_FROM,
       End: (end) => Math.floor(end),
     };

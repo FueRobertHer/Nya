@@ -107,7 +107,7 @@ export function Lasted({ children }: { children: ReactNode }) {
               ))}
             </div>
           </fieldset>
-          <p className={s.verdict} aria-live="polite">
+          <p className={s.verdict} aria-live="polite" aria-atomic="true">
             <b>{verdict}</b>
             <span>{worst}</span>
           </p>

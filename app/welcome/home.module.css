@@ -365,7 +365,7 @@
   position: absolute;
   inset: 0;
   cursor: ew-resize;
-  touch-action: pan-y;
+  touch-action: pan-y pinch-zoom;
 }
 
 .scrub:focus-visible {
@@ -756,7 +756,7 @@
 .answer {
   position: relative;
   z-index: 2;
-  max-width: min(430px, 58%);
+  max-width: min(490px, 68%);
   font-size: 1.1875rem;
 }
 
@@ -770,6 +770,7 @@
 .answer span {
   display: block;
   margin-top: 10px;
+  text-wrap: balance;
 }
 
 .lifeBox {
@@ -907,7 +908,7 @@
   position: relative;
   height: 540px;
   margin-top: 20px;
-  touch-action: pan-y;
+  touch-action: pan-y pinch-zoom;
 }
 
 /* The ground. */
@@ -1533,7 +1534,7 @@
   }
 
   .lasted .verdict {
-    min-height: 6.95em;
+    min-height: 7.25em;
   }
 }
 
