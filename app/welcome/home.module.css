@@ -263,7 +263,11 @@
   border-radius: 6px;
 }
 
+/* In this page's ink, not the app's colors for it: someone who signs in on the
+   way here gets the page in the app's theme until they reload. */
 .logo svg {
+  --brand-mark: var(--ink);
+  --text-1: var(--ink);
   height: 34px;
 }
 

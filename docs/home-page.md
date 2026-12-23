@@ -24,7 +24,7 @@ Never: "retire early", a superlative, an exclamation mark, "bank-level", that Ny
 
 ## How it looks
 
-Ink and one gold on a pale paper. Gold means money and nothing else, and the page fills with it until there is enough. Headings and figures are in Besley, which only this page loads; the rest is the app's own Red Hat. The logo is the app's (`NyaLogo`), in its light theme's colors. Light alone for now: a dark version is a second set of the colors at the top of `home.module.css`, and of the screens.
+Ink and one gold on a pale paper. Gold means money and nothing else, and the page fills with it until there is enough. Headings and figures are in Besley, which only this page loads; the rest is the app's own Red Hat. The logo is the app's (`NyaLogo`), all in the page's ink. Light alone for now: a dark version is a second set of the colors at the top of `home.module.css`, and of the screens.
 
 The drawings are made on the server, where nobody knows how wide the screen is, so the page is whole without a script and nothing moves as it loads. `plot.ts` says how: each is an SVG stretched over a box that CSS sizes, with its words and dots placed over it by percent. Something that depends on the width in pixels, like how far down the line a phone hangs, has a value for each range of widths, and CSS picks.
 
