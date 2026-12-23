@@ -341,6 +341,103 @@ describe('with Clerk on', () => {
   });
 });
 
+// The site's address (SITE_URL) beside the app's own (APP_URL): a page asked for
+// at the first is answered at the second (lib/app-url.ts movedToApp).
+describe('with the app at an address of its own', () => {
+  const at = (host: string, path: string, init: { method?: string; headers?: Record<string, string> } = {}) =>
+    proxy(new NextRequest(`https://${host}${path}`, init), {} as any);
+  beforeEach(() => {
+    process.env.SITE_URL = 'https://nya.example';
+    process.env.APP_URL = 'https://app.nya.example';
+  });
+
+  test('a page at the site’s address goes to the same place at the app’s, signed in or not', async () => {
+    for (const signedIn of [null, 'user_owner', 'user_stranger']) {
+      clerk.signedIn = signedIn;
+      for (const path of ['/', '/?view=connections', '/connect/abc?x=1&y=%2F', '/security', '/sign-in?redirect_url=%2Fsettings', '/admin', '/no-such-page']) {
+        const res = await at('nya.example', path);
+        // A 307: a browser keeps a 308, and this address will show a page of its own.
+        expect([path, res.status, res.headers.get('location')]).toEqual([path, 307, `https://app.nya.example${path}`]);
+      }
+      expect((await at('nya.example', '/', { method: 'HEAD' })).status).toBe(307);
+    }
+  });
+
+  // Clerk's middleware sends a page load at an address with no session of its
+  // own to Clerk's host first, so this can't be left to its callback.
+  test('before Clerk’s middleware, which the app’s own address still runs', async () => {
+    const before = clerk.middlewareRuns;
+    await at('nya.example', '/');
+    expect(clerk.middlewareRuns).toBe(before);
+    await at('app.nya.example', '/');
+    expect(clerk.middlewareRuns).toBe(before + 1);
+  });
+
+  test('never to another site, however the path is written', async () => {
+    for (const path of ['//evil.example/x', '/\\evil.example/x', '///evil.example', '/@evil.example', '/.evil.example', '/https://evil.example']) {
+      const to = (await at('nya.example', path)).headers.get('location');
+      expect([path, new URL(to!).origin]).toEqual([path, 'https://app.nya.example']);
+    }
+  });
+
+  test('the host is the one the request names, as a server behind a proxy of its own sees it', async () => {
+    const res = await at('localhost:3000', '/security', { headers: { host: 'NYA.example' } });
+    expect(res.headers.get('location')).toBe('https://app.nya.example/security');
+    expect((await at('nya.example', '/security', { headers: { host: 'app.nya.example' } })).headers.get('location')).toBeNull();
+  });
+
+  test('API calls, and anything posted to a page, are answered at both', async () => {
+    expect((await at('nya.example', '/api/tags')).status).toBe(401);
+    expect((await at('nya.example', '/api/v1/nope')).status).toBe(404);
+    clerk.signedIn = 'user_owner';
+    for (const res of [await at('nya.example', '/api/tags'), await at('nya.example', '/', { method: 'POST' })]) {
+      expect(res.headers.get('location')).toBeNull();
+      expect(res.headers.get('x-middleware-next')).toBe('1');
+    }
+  });
+
+  test('the app’s own address, and any other, answer as they always have', async () => {
+    for (const host of ['app.nya.example', 'demo.nya.example', 'www.nya.example', 'nya.example:8443', 'nya-git-x.vercel.app']) {
+      clerk.signedIn = null;
+      expect((await at(host, '/')).headers.get('location')).toBe(`https://${host}/sign-in`);
+      expect((await at(host, '/security')).headers.get('location')).toBeNull();
+      clerk.signedIn = 'user_owner';
+      expect((await at(host, '/')).headers.get('location')).toBeNull();
+    }
+  });
+
+  test('with one address, or one that can’t be used, nothing is sent anywhere', async () => {
+    const cases: [string | undefined, string | undefined][] = [
+      ['https://nya.example', undefined],
+      [undefined, 'https://app.nya.example'],
+      ['https://nya.example', 'https://nya.example'],
+      ['https://nya.example/', 'https://NYA.example'],
+      ['https://nya.example', 'http://app.nya.example'],
+      ['http://nya.example', 'https://app.nya.example'],
+      ['nya.example', 'https://app.nya.example'],
+      ['', 'https://app.nya.example'],
+    ];
+    for (const [site, app] of cases) {
+      delete process.env.SITE_URL;
+      delete process.env.APP_URL;
+      if (site !== undefined) process.env.SITE_URL = site;
+      if (app !== undefined) process.env.APP_URL = app;
+      expect([site, app, (await at('nya.example', '/security')).headers.get('location')]).toEqual([site, app, null]);
+    }
+  });
+
+  test('without Clerk’s keys it is the 503 there too', async () => {
+    without([SECRET]);
+    const errors = console.error;
+    console.error = () => {};
+    try {
+      expect((await at('nya.example', '/')).status).toBe(503);
+    } finally {
+      console.error = errors;
+    }
+  });
+});
+
 describe('emails on the allowlist', () => {
   beforeEach(() => {
     process.env.CLERK_ALLOWED_USER_IDS = 'user_owner, Partner@Example.com';

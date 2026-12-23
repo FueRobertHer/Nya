@@ -65,6 +65,7 @@ Eight of these are a feature switch's variable (`OPS_ENABLED`, `PLAID_BROKERAGE_
 | `DEMO_USER_IDS` | optional | Every environment but Production: the two one-click demo accounts, Alex and Sam. See [authentication.md](authentication.md#demo-accounts). |
 | `RESEND_API_KEY`, `MAIL_FROM` | optional | Email notices about bank connections that need you, and about each download of someone's data, new API token, restore, undo or emptying of an account, and the weekly summary for those who turn it on, sent through Resend. Both set turns them on; without them nothing is sent and the log says so once. See [Email notices](#email-notices). |
 | `APP_URL` | optional | The app's public `https` address, for the link in a notice email (`http://localhost:3000` works locally). Unset, the email says to open Nya without a link, and no weekly summary goes: each must carry its link to turn it off. |
+| `SITE_URL` | optional | Only when the app has an address of its own beside the site's: see [The app at an address of its own](#the-app-at-an-address-of-its-own). |
 
 `APP_PASSWORD`, `SESSION_SECRET` and `NOTIFY_EMAIL` are no longer used: Nya signs in only with Clerk, and emails each account at its own verified address. Delete them from the host once you won't roll back past this release.
 
@@ -119,6 +120,19 @@ Vercel gives you a free HTTPS domain automatically.
 **Memory.** A download protected with a passphrase works out its key on the server with scrypt at age's own setting, which holds 256 MB for about a second (`lib/protected-download.ts`), on top of the decrypted data every download is made from. Downloads are few (five an hour per container), but protected ones that meet on one function instance add up, so leave the functions' memory at Vercel's default or above.
 
 **No Plaid redirect URI to register:** the app sends Plaid no redirect URI (`app/api/create-link-token/route.ts`, `app/api/create-update-link-token/route.ts`), so the allowed redirect URIs list in the [Plaid Dashboard](https://dashboard.plaid.com) isn't checked, and an entry there changes nothing until the app sends one. A bank that signs in on its own site does it in a pop-up instead.
+
+### The app at an address of its own
+
+One address is enough, and is what a copy of Nya has unless you set this up. To keep a domain's own address for a page about Nya, give the app a subdomain:
+
+1. Add both domains to the Vercel project (**Settings > Domains**), each to Production. Wait for the app's to answer.
+2. Sign in at the app's address and open a bank update there, before anything is sent to it. Clerk's production instance covers every subdomain of its domain; if its dashboard limits which ones may use it, allow this one.
+3. On each device that has used Nya at the site's address, sign out there, and delete the app if it is installed. Signing out clears the balances the device keeps for offline use ([authentication.md](authentication.md)). They belong to that address, so once its pages are sent elsewhere, signing out at the new one doesn't reach them.
+4. Set `APP_URL` to the app's address (`https://app.example.com`) and `SITE_URL` to the site's (`https://example.com`), for Production only, and redeploy. Setting `APP_URL` also starts the weekly summary for whoever turned it on, if email is set up.
+
+`SITE_URL` is the one host that serves the site: have Vercel redirect any other (`www`) to it. Behind a proxy of your own, pass the visitor's `Host` header on, which is the one read.
+
+From then on `proxy.ts` sends a page asked for at the site's address to the same place at the app's, with a 307, before Clerk runs. API calls answer at both, so Plaid's webhook and API tokens carry on. What a device keeps for itself starts over at the new address: the theme, Hide amounts (off until it is turned on again), and an installed app, added again from there (section 7). To go back, remove `SITE_URL` and redeploy.
 
 ## 7. Install on your phone
 
