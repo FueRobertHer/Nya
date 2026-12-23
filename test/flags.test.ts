@@ -45,7 +45,7 @@ const who = (container: string | null, opts: { demo?: boolean; admin?: boolean }
 });
 
 describe('the registry', () => {
-  test('names every switch by the variable it was moved from', () => {
+  test('names every switch by the variable it was moved from, or none', () => {
     const named = Object.fromEntries(flags.FLAG_KEYS.map((k) => [k, 'variable' in flags.FLAGS[k] ? (flags.FLAGS[k] as { variable: string }).variable : null]));
     expect(named).toEqual({
       restore: 'RESTORE_ENABLED',
@@ -56,6 +56,7 @@ describe('the registry', () => {
       csp: 'CSP_MODE',
       ops: 'OPS_ENABLED',
       'sign-in': 'CLERK_ALLOWED_USER_IDS',
+      'home-page': null,
     });
   });
 
@@ -344,7 +345,7 @@ describe('the cache', () => {
     await store('lunchflow', audience('nobody', [C1]));
     await store('sign-in', { ids: ['user_a'], emails: [], updatedAt: AT });
     const sent = await read.clientFlags(who(C1));
-    expect(sent).toEqual({ restore: false, 'restore-carry-on': false, lunchflow: true, 'brokerage-link': false, 'api-writes': false });
+    expect(sent).toEqual({ restore: false, 'restore-carry-on': false, lunchflow: true, 'brokerage-link': false, 'api-writes': false, 'home-page': false });
   });
 });
 

@@ -98,7 +98,7 @@ afterAll(() => {
 // What app/page.tsx sends a signed-in account that is not a demo one, every
 // feature switch off; for the admin, with the ops routes closed and no tax
 // law table due.
-const FLAGS: ClientFlags = { restore: false, 'restore-carry-on': false, lunchflow: false, 'brokerage-link': false, 'api-writes': false };
+const FLAGS: ClientFlags = { restore: false, 'restore-carry-on': false, lunchflow: false, 'brokerage-link': false, 'api-writes': false, 'home-page': false };
 
 /** The dashboard as the server sends it, with what it asked of the network
  *  and of its parts' code while drawing. */

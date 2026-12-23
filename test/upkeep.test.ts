@@ -10,8 +10,8 @@ import { FLAG_KEYS, flagDef } from '@/lib/flags';
 // (test/law-card.test.tsx), in a report for the Upkeep issue, from the
 // repository alone.
 
-// The registry has no release switch today (the Plan's last two went with
-// their cleanup), so the list is read on these, beside the registry's own.
+// The list is read on these, beside the registry's own (the home page's is its
+// only release switch today).
 const release = (key: string, removeBy: string): ListedSwitch => ({
   key,
   def: { kind: 'release', removeBy, value: 'audience', name: `Switch ${key}`, about: `What ${key} turns on.`, offMeans: 'It goes off.', defaults: { development: 'nobody', preview: 'nobody', production: 'nobody' } },
@@ -31,13 +31,15 @@ describe('what is due', () => {
 
   test('every release switch, the longest overdue first, and never an ops switch', () => {
     const items = switchesDue('9999-12-31', WITH_RELEASES);
-    expect(items.map((i) => i.key)).toEqual(['also-sooner', 'sooner', 'later']);
+    expect(items.map((i) => i.key)).toEqual(['also-sooner', 'sooner', 'home-page', 'later']);
     for (const key of ['csp', 'ops', 'sign-in']) expect(items.map((i) => i.key)).not.toContain(key);
     expect(items[0]).toEqual({ kind: 'switch', key: 'also-sooner', name: 'Switch also-sooner', about: 'What also-sooner turns on.', removeBy: '2027-04-30' });
   });
 
-  test('the registry: no switch is ever due, the Plan’s two taken away', () => {
-    expect(switchesDue('9999-12-31')).toEqual([]);
+  test('the registry: the home page’s alone, from the day after its date, the Plan’s two taken away', () => {
+    expect(switchesDue('9999-12-31').map((i) => i.key)).toEqual(['home-page']);
+    expect(switchesDue('2027-06-30')).toEqual([]);
+    expect(switchesDue('2027-07-01').map((i) => i.key)).toEqual(['home-page']);
     for (const key of ['plan-items-in-fi', 'plan-child-accounts']) expect(upkeepItems('2027-05-01').map((i) => i.key)).not.toContain(key);
   });
 

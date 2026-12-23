@@ -210,7 +210,7 @@ When a backup or clean-up fails, everyone sees it as an amber line on the Net wo
 
 ## Feature to location
 
-Every component on `origin/main` that renders on a tab or a sheet, with its new home. Pages that stand alone (`/reports`, `/your-data`, `/open-download`, `/security`, `/privacy`, `/developers`, `/connect`, `/unsubscribe`, `/admin-view`) are unchanged except for the shared look.
+Every component on `origin/main` that renders on a tab or a sheet, with its new home. Pages that stand alone (`/reports`, `/your-data`, `/open-download`, `/security`, `/privacy`, `/developers`, `/connect`, `/unsubscribe`, `/admin-view`) are unchanged except for the shared look. The home page (`/welcome`, `app/welcome`), which introduces Nya to someone who may have no account, is not a screen of the app: its parts live beside it and are not listed here.
 
 | Component | Today | New home |
 |---|---|---|
