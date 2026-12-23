@@ -32,9 +32,9 @@ jobs:
           # build run the same major.
           bun-version: 1.x
 
-      # --frozen-lockfile, not a plain install: next is pinned to a canary
-      # build, and resolving it fresh could pull a different one than the
-      # lockfile records. CI must test what Vercel will actually deploy.
+      # --frozen-lockfile, not a plain install: resolving fresh could pull
+      # different versions than the lockfile records. CI must test what Vercel
+      # will actually deploy.
       - run: bun install --frozen-lockfile
 
       - run: bun run typecheck
