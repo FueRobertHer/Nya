@@ -126,7 +126,7 @@ Vercel gives you a free HTTPS domain automatically.
 One address is enough, and is what a copy of Nya has unless you set this up. To keep a domain's own address for a page about Nya, give the app a subdomain:
 
 1. Add both domains to the Vercel project (**Settings > Domains**), each to Production. Wait for the app's to answer.
-2. Sign in at the app's address and open a bank update there, before anything is sent to it. Clerk's production instance covers every subdomain of its domain; if its dashboard limits which ones may use it, allow this one.
+2. Sign in at the app's address from a private window (one already signed in at the site's shares that session, so it would prove nothing), and open a bank update there, before anything is sent to it. Clerk's production instance covers every subdomain of its domain; if its dashboard limits which ones may use it, allow this one before step 4, while the site's address is still a way in. Its domain stays as it is: changing it in the dashboard issues new keys and signs everyone out.
 3. On each device that has used Nya at the site's address, sign out there, and delete the app if it is installed. Signing out clears the balances the device keeps for offline use ([authentication.md](authentication.md)). They belong to that address, so once its pages are sent elsewhere, signing out at the new one doesn't reach them.
 4. Set `APP_URL` to the app's address (`https://app.example.com`) and `SITE_URL` to the site's (`https://example.com`), for Production only, and redeploy. Setting `APP_URL` also starts the weekly summary for whoever turned it on, if email is set up.
 
