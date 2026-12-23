@@ -978,6 +978,15 @@ The design system artifact was checked rule by rule against the app, its tokens,
 
 **Checked again once it merged** (PR #176 against the artifact's version 21): the tokens matched, but the docs on each side still had gaps. Here, the minus in two examples, Remove and Reconnect in the guidelines' word list, Latest month in the information architecture, and the breakpoints, radii, tick color and abbreviations as the code has them. A select or textarea in a `.field` now types at `--fs-3` like its inputs. The primary button is generally one on a screen, by judgment rather than as a rule. Kept as they are: a `.field`'s 6px label gap and Card Mode's 4px focus offset. The artifact's component notes now use the app's classes.
 
+## The new logo (2026-12-23)
+
+The cat in a coin is replaced by three rising bars, the tallest with a cat's ears, and the name is drawn to match, in lowercase. It says money before it says cat. One PR, branch `fue/new-logo`.
+
+- **The header and the sign-in page** draw the whole logo (`NyaLogo`, one inline SVG, no mask): the bars in `--brand-mark`, the letters in `--text-1`. It replaces `BrandLogo` and the name set in Red Hat Display beside it, so `.brand-name` is gone. The name stays as text for a screen reader, and as the page's heading.
+- **`--brand-mark` in dark** is the logo's gold as drawn, `#d4b680` (9.80:1 on the page, from 7.82:1). Light and print keep the navy.
+- **The icons** are the bars in gold on navy: the browser tab's drawn for 16px, the installed ones inside a maskable icon's safe circle. Their file names are unchanged, so an app already installed can keep the old icon until it is added again (iOS always does).
+- **Wherever a name is text** (page titles, the manifest, emails, prose) it is still Nya.
+
 ## Left from the reviews
 
 The look and feel review (2026-10-27) and the screen review (2026-10-28) were pages of their own, now retired. What they raised that is neither built nor recorded above:

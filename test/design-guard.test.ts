@@ -156,8 +156,9 @@ describe('design guard: controls and states read without color', () => {
     ['.meter-fill.warn {', 'repeating-linear-gradient', 'a meter at caution is hatched, not only orange'],
     ['.cal-dot.planned {', 'border: 1.5px solid var(--data)', "the calendar's planned dot is a ring"],
     ['.cal-dot.due {', 'border-radius: 1px', "the calendar's payment due dot is a square"],
-    ['.brand-mark {', 'forced-color-adjust: none', "forced colors leaves the logo's mask as drawn"],
-    ['.brand-mark {', 'color: var(--brand-mark)', "the logo's ink is --brand-mark"],
+    ['.brand-logo {', 'forced-color-adjust: none', 'forced colors leaves the logo to its own rule'],
+    ['.brand-mark {', 'fill: var(--brand-mark)', "the logo's bars are --brand-mark"],
+    ['.brand-letters {', 'fill: var(--text-1)', "the logo's letters are the text color"],
     // Look and feel, step 5: the hero on the page (every hero since the
     // screen review: Home's, the Plan's and the runway's).
     ['.hero .notice:not(.critical) {', 'border-color: var(--border-subtle)', 'a notice on the page keeps an edge'],

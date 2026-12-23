@@ -49,7 +49,7 @@ Defined in `tokens.css` and copied into `app/globals.css`; Clerk's appearance an
 | Tags | `--tag-<color>`, `--tag-<color>-tint` | pastel on a solid ~19% tint | a deep step on a solid ~8% tint | A tag's chip (text on tint) and its swatch (the text step), for the nine colors in `lib/tags.ts` (since phase 7) |
 | Shadow | `--shadow` | 45% black | 16% ink | Under a sheet |
 | Logo tile | `--logo-tile` | white | white | Behind a merchant's logo, so a dark logo shows on a dark card |
-| Logo mark | `--brand-mark` | `#bfa271` (the logo gold) | `#18243d` (the logo navy) | The header logo's one ink, and nothing else |
+| Logo mark | `--brand-mark` | `#d4b680` (the logo gold) | `#18243d` (the logo navy) | The header logo's bars, and nothing else |
 
 **Contrast.** Every text token passes WCAG AA (4.5:1) on canvas, surface and elevated in both themes, every meaning color passes on its own tint, each fill's label passes on it, field borders pass 3:1 on every surface, `--data` passes 3:1 on canvas, surface, elevated and its tint (it is drawn only, as lines, fills and rings, never as text, so it is held to the graphic's 3:1, not text's 4.5:1), and each tag color passes 4.5:1 on its tint and 3:1 (its swatch) on a card. The pairings are checked by `test/design-guard.test.ts` on every test run. The ones most likely to matter:
 
@@ -69,7 +69,7 @@ Defined in `tokens.css` and copied into `app/globals.css`; Clerk's appearance an
 | `--on-accent-fill` on `--accent-fill` | 8.98 | 15.46 |
 | white on `--danger-fill` | 4.83 | 4.83 |
 | `--border-input` on `--elevated` (3:1 for UI, its weakest surface) | 3.68 | 3.69 |
-| `--brand-mark` on `--canvas` (3:1 for a graphic) | 7.82 | 14.18 |
+| `--brand-mark` on `--canvas` (3:1 for a graphic) | 9.80 | 14.18 |
 | `--accent` from `--text-1` | 1.65 | 2.00 |
 
 The primary's label is the ink in dark: white on its fill would be 2.12:1 (and 1.94:1 on `--accent`, where Clerk's primary states draw it). In light it is white: 15.46:1 on the fill and 8.89:1 on `--accent`. The accent is 1.65:1 from body text in dark (brass) and 2.00:1 in light (navy), so a link inside a sentence is underlined (`a:not([class])`, and Clerk's "Sign up"), never told by its hue alone. The logo navy itself (`#18243d`) was not taken as light's accent: it is 1.15:1 from body text and 1.00:1 from the primary's fill, which is that navy.
@@ -86,7 +86,7 @@ The primary's label is the ink in dark: white on its fill would be 2.12:1 (and 1
 
 Red Hat (since the look and feel's step 3), taken with the ink and brass direction: **Red Hat Text** (`--font-ui`) for reading, and **Red Hat Display** (`--font-display`) for titles and figures. `app/layout.tsx` loads both through `next/font/google`, which fetches the files when the app is built and serves them from the app itself, so no page asks Google for anything, and the Content-Security-Policy's `font-src 'self'` covers them. Latin is preloaded; other scripts come from their own files when a page uses them, and anything Red Hat lacks falls to the system stack after it. Each token names its family after next/font's variable, so a page that loads the font some other way (a static check page) still gets it rather than a serif.
 
-**Display** goes to `h1` (and the name beside the logo where it isn't one, `.brand-name` on the sign-in page), card titles (`.card-header` `h2` and `h3`), sheet titles, the bars' headings and the month's name, and the figures that stand alone: Home's total, In / Out / Net (and Debt payoff's summary, which shares its class), the Plan's stat figures and its answer in words ("Around age 39"), Card Mode's amount, a transaction's amount in its sheet, an account's balance, and a merchant's letter tile. A heading drawn as a label (Home's "Net worth") keeps Text. Clerk takes `var(--font-ui)`.
+**Display** goes to `h1`, card titles (`.card-header` `h2` and `h3`), sheet titles, the bars' headings and the month's name, and the figures that stand alone: Home's total, In / Out / Net (and Debt payoff's summary, which shares its class), the Plan's stat figures and its answer in words ("Around age 39"), Card Mode's amount, a transaction's amount in its sheet, an account's balance, and a merchant's letter tile. A heading drawn as a label (Home's "Net worth") keeps Text. Clerk takes `var(--font-ui)`.
 
 | Token | Size | Weight | Use |
 |---|---|---|---|
@@ -361,7 +361,7 @@ What clears the selection: ×, Escape in the list or the bar, another month, seg
 
 ### Header and tab bar
 
-- **Header**: brand, then hide amounts, refresh, and the avatar. The avatar menu leads with Settings and carries a dot when something in Settings needs attention. The brand's logo is a two-ink mark (since the look and feel's step 4): the app icon's ring and cat face in one ink, `--brand-mark` (the logo gold on dark, its navy on light and in print), with the disc and the cat's features cut away, so the page is its disc. `BrandLogo` (`components/Brand.tsx`) draws it as one inline SVG through a mask, so it follows the theme with no image to swap; in forced colors it takes the forced text color. The filled coin (`app/icon.svg`) stays the favicon and the installed icon.
+- **Header**: brand, then hide amounts, refresh, and the avatar. The avatar menu leads with Settings and carries a dot when something in Settings needs attention. The brand is the logo (since the new logo of 2026-12-23): three rising bars, the tallest with a cat's ears, and the name "nya" drawn in lowercase to match, the cat's crown level with the top of the letters. `NyaLogo` (`components/Brand.tsx`) draws it as one inline SVG, the bars in `--brand-mark` (the logo gold on dark, its navy on light and in print) and the letters in `--text-1`, so it follows the theme with no image to swap; in forced colors both take the forced text color. It is 26px high in a header and 36px on the sign-in page. The drawn name is hidden from a screen reader, and `Brand` and `PageHeader` write "Nya" beside it as `.visually-hidden` text. Only the logo is lowercase: titles, the manifest and prose say Nya. The bars alone are the icon, gold on the logo navy: `app/icon.svg` for a browser tab, drawn on a 16px grid with taller ears so they survive at that size, and `app/apple-icon.png` and `public/icons` for an installed app, kept inside a maskable icon's safe circle.
 - **Tab bar**: five tabs, icons with `--fs-1` labels (12px, up from 11px), `--glass` with a blur. The current tab (`aria-current="page"`) has a 3px `--accent` bar over it (brass in dark, navy in light) and a bold label, not only its color (`--accent` is about 1.3:1 from `--text-2` in dark and 1.2:1 in light). On a wide window the glass still spans it, but the tabs keep to the 760px content column, so they never sit far apart.
 
 ## Status and honesty
