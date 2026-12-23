@@ -1,13 +1,15 @@
-import { yours, type Given } from './enough';
+'use client';
+
+import { useState } from 'react';
+import { LIMIT, yours, type Given } from './enough';
 import s from './home.module.css';
+import { useLive } from './live';
 import { PLOT, percent } from './plot';
 import { dollars, enoughWords } from './words';
 
 // "What would yours be?": three numbers, and how far they are from enough. The
 // band is enough; the darker gold is there today and each slab is a year's
 // growth and savings.
-//
-// Drawn at rest for now, its sliders off until they do something.
 
 const AT_REST: Given = { spend: 4_000, have: 150_000, save: 2_000 };
 
@@ -17,10 +19,17 @@ const SLIDERS: { of: keyof Given; label: string; most: number; least: number; st
   { of: 'save', label: 'You save', least: 0, most: 10_000, step: 100, monthly: true },
 ];
 
+/** Under the band, "Today" stands over the edge of what is there, no nearer
+ *  the band's start than this, in pixels, nor its end than `room`. */
+const EDGE = 42;
+/** What the last year's name takes at the band's end, with room for half of
+ *  "Today" before it. A figure is 9px wide or less. */
+const room = (end: string) => (end ? end.length * 9 + 50 : EDGE);
+
 /** The years named under the band, every five, that have room beside "Today"
  *  and the last one's name on a screen this wide. */
 function named(at: number[], end: string, width: number): number[] {
-  const today = Math.max(42, at[0] * width);
+  const today = Math.max(EDGE, Math.min(width - room(end), at[0] * width));
   let right = today + 40;
   const most = width - 50 - end.length * 9;
   const out: number[] = [];
@@ -33,13 +42,21 @@ function named(at: number[], end: string, width: number): number[] {
   return out;
 }
 
-export function Yours({ given = AT_REST }: { given?: Given }) {
+export function Yours() {
+  const live = useLive();
+  const [given, setGiven] = useState(AT_REST);
   const { enough, years, away, percent: there } = yours(given);
   const at = years.map((v) => Math.min(1, v / enough));
   const end = away === null ? '' : away === 0 ? 'Today' : away === 1 ? '1 year' : `${away} years`;
   const now = given.have ? `You’re ${there}% there` : 'You’re starting from zero';
-  const far = away === 0 ? 'You’re already there.' : away === null ? `${now}. At this rate it takes more than 60 years.` : `${now}, and about ${away === 1 ? 'a year' : `${away} years`} away.`;
-  const [narrow, wide] = [320, 900].map((width) => named(at, end, width));
+  const far = away === 0 ? 'You’re already there.' : away === null ? `${now}, and more than ${LIMIT} years away.` : `${now}, and about ${away === 1 ? 'a year' : `${away} years`} away.`;
+  // Which years have room depends on the screen's width, which only CSS knows:
+  // each width's own, from its narrowest.
+  const widths = [
+    { has: named(at, end, 320), not: s.notNarrow },
+    { has: named(at, end, 900), not: s.notWide },
+    { has: named(at, end, 1200), not: s.notWidest },
+  ];
   return (
     <section className={s.mine}>
       <div className={`${s.wrap} ${s.top}`}>
@@ -62,12 +79,10 @@ export function Yours({ given = AT_REST }: { given?: Given }) {
           {at.slice(0, -1).map((x, year) => (away === null || x < 0.99) && <line key={year} x1={x * PLOT} x2={x * PLOT} y2={1} />)}
         </svg>
         {away !== 0 && (
-          <span className={s.today} style={{ '--at': percent(at[0]) } as React.CSSProperties}>
-            Today
-          </span>
+          <span style={{ left: `clamp(${EDGE}px, ${percent(at[0])}, 100% - ${room(end)}px)` }}>Today</span>
         )}
-        {named(at, end, 1200).map((year) => (
-          <span key={year} className={narrow.includes(year) ? undefined : wide.includes(year) ? s.wide : s.widest} style={{ left: percent(at[year]) }}>
+        {[...new Set(widths.flatMap((w) => w.has))].map((year) => (
+          <span key={year} className={widths.flatMap((w) => (w.has.includes(year) ? [] : [w.not])).join(' ') || undefined} style={{ left: percent(at[year]) }}>
             {year}
           </span>
         ))}
@@ -88,10 +103,14 @@ export function Yours({ given = AT_REST }: { given?: Given }) {
                 min={least}
                 max={most}
                 step={step}
-                defaultValue={given[of]}
+                value={given[of]}
+                onChange={(e) => {
+                  const to = Number(e.target.value);
+                  setGiven((was) => ({ ...was, [of]: to }));
+                }}
                 aria-valuetext={`${dollars(given[of])}${monthly ? ' a month' : ''}`}
                 style={{ '--filled': percent((given[of] - least) / (most - least)) } as React.CSSProperties}
-                disabled
+                disabled={!live}
               />
             </div>
           ))}

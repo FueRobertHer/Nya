@@ -1,80 +1,133 @@
-import { FIGURES, REPLAY_TO, STOPS_AT, type Start } from './alex';
+'use client';
+
+import { memo, useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
+import { FIGURES, REPLAY_TO, REPLAY_TOP, STOPS, STOPS_AT, type Start, type Verdict } from './alex';
 import s from './home.module.css';
-import { PLOT, percent, share } from './plot';
+import { Hint } from './Hint';
+import { Paths, trail } from './Paths';
+import { PLOT } from './plot';
 import { MONTHS, count } from './words';
 
 // "Would it have lasted?": Alex stopping work in every month on file that has
 // the years to 95 after it. A line for each year, its hardest month's.
 //
-// Drawn at rest for now, its ages off until they do something.
+// The page comes with the first age's lines (`children`, drawn by the server).
+// The rest, and what pointing at a line says, need starts.ts, which is large:
+// it is fetched as this part comes near, and the ages are off until it is
+// here, so an age is never chosen that can't be drawn.
 
-const AGES = [40, 41, 42, 43];
-/** The drawing's top, in thousands: what is over it fades out. */
-const TOP = 5_200;
+const Drawn = memo(Paths);
 
-/** A start's balance by year, as steps of one year across and thousandths of
- *  TOP up and down: a hundred lines of fifty years each, so written short. */
-function trail({ out, balances }: Start, years: number): string {
-  const shown = (out === null ? balances : balances.slice(0, out + 2)).slice(0, years + 1);
-  // Nothing further over the top than the edge of its fade is seen.
-  const ys = shown.map((v) => PLOT - Math.round((Math.min(v, TOP * 1.05) / TOP) * PLOT));
-  return `M0 ${ys[0]}l${ys.slice(1).map((y, i) => `1${y - ys[i] < 0 ? '' : ' '}${y - ys[i]}`).join(' ')}`;
+/** How near a line the pointer has to be, in pixels. */
+const NEAR = 70;
+
+/** What came of it, in two sentences. */
+function said(age: number, { total, lasted, worst }: Verdict): [string, string] {
+  if (!worst) return [`All ${count(total)} starts lasted to ${REPLAY_TO}.`, 'Even the one that began in September 1929.'];
+  const month = `${MONTHS[worst.month - 1]} ${worst.year}`;
+  return [
+    `${count(lasted)} of ${count(total)} starts lasted to ${REPLAY_TO}.`,
+    total - lasted === 1 ? `Only ${month} ran out, at ${age + worst.out}.` : `The worst began in ${month}. It ran out at ${age + worst.out}.`,
+  ];
 }
 
-export function Lasted() {
-  const { total, lasted, starts } = FIGURES.replays[STOPS_AT];
-  const years = REPLAY_TO - STOPS_AT;
-  const ranOut = starts.filter((x): x is Start & { out: number } => x.out !== null).sort((a, b) => b.out - a.out);
-  const worst = ranOut[ranOut.length - 1];
+export function Lasted({ children }: { children: ReactNode }) {
+  const section = useRef<HTMLElement>(null);
+  const [all, setAll] = useState<Record<string, Start[]> | null>(null);
+  const [age, setAge] = useState(STOPS_AT);
+  /** The start pointed at, and the year of it the pointer is over. */
+  const [at, setAt] = useState<{ start: Start; year: number } | null>(null);
+
+  useEffect(() => {
+    let here = true;
+    const near = new IntersectionObserver(
+      (seen) => {
+        if (!seen.some((x) => x.isIntersecting)) return;
+        import('./starts').then(
+          ({ STARTS }) => {
+            near.disconnect();
+            if (here) setAll(STARTS);
+          },
+          // Asked for again the next time this part comes near.
+          () => {}
+        );
+      },
+      { rootMargin: '100% 0px' }
+    );
+    near.observe(section.current!);
+    return () => {
+      here = false;
+      near.disconnect();
+    };
+  }, []);
+
+  const years = REPLAY_TO - age;
+  const [verdict, worst] = said(age, FIGURES.verdicts[age]);
+
+  const point = (e: PointerEvent<HTMLDivElement>) => {
+    if (!all) return;
+    const plot = (e.currentTarget.firstChild as Element).getBoundingClientRect();
+    const year = Math.round(Math.min(1, Math.max(0, (e.clientX - plot.left) / plot.width)) * years);
+    let start: Start | null = null;
+    let nearest = NEAR;
+    for (const x of all[age]) {
+      if (year >= x.balances.length) continue;
+      const off = Math.abs(plot.bottom - (x.balances[year] / REPLAY_TOP) * plot.height - e.clientY);
+      if (off < nearest) [start, nearest] = [x, off];
+    }
+    setAt(start && { start, year });
+  };
+  const leave = () => setAt(null);
+
   return (
-    <section className={s.lasted}>
+    <section className={s.lasted} ref={section}>
       <div className={`${s.wrap} ${s.top}`}>
         <div>
           <h2>Would it have lasted?</h2>
           <p>Nya stops the paychecks, then replays US stocks and bonds from every month since 1871 with enough years after it to reach {REPLAY_TO}. Each line here is a different start.</p>
         </div>
         <div>
-          <fieldset disabled>
+          <fieldset disabled={!all}>
             <legend>Alex stops working at</legend>
             <div className={s.ages}>
-              {AGES.map((age) => (
-                <label key={age}>
-                  <input type="radio" name="stop" value={age} defaultChecked={age === STOPS_AT} />
-                  <span>{age}</span>
+              {STOPS.map((x) => (
+                <label key={x}>
+                  <input
+                    type="radio"
+                    name="stop"
+                    value={x}
+                    checked={x === age}
+                    onChange={() => {
+                      setAge(x);
+                      leave();
+                    }}
+                  />
+                  <span>{x}</span>
                 </label>
               ))}
             </div>
           </fieldset>
-          <p className={s.verdict}>
-            <b>
-              {count(lasted)} of {count(total)} starts lasted to {REPLAY_TO}.
-            </b>
-            <span>
-              The worst began in {MONTHS[worst.month - 1]} {worst.year}. It ran out at {STOPS_AT + worst.out}.
-            </span>
+          <p className={s.verdict} aria-live="polite" aria-atomic="true">
+            <b>{verdict}</b>
+            <span>{worst}</span>
           </p>
         </div>
       </div>
-      <div className={s.paths}>
-        <div className={s.pathsPlot}>
-          <svg viewBox={`0 0 ${years} ${PLOT}`} preserveAspectRatio="none" role="img" aria-label={`${count(lasted)} of ${count(total)} starts lasted to ${REPLAY_TO}`}>
-            {starts.map((x) => x.out === null && <path key={x.year} d={trail(x, years)} />)}
-            {ranOut.map((x) => (
-              <path key={x.year} className={s.ranOut} d={trail(x, years)} />
-            ))}
-          </svg>
-          <i className={s.dot} style={{ left: percent(share(worst.out + 1, 0, years)), bottom: 0 }} />
-          {[1, 2, 3, 4].map((m) => (
-            <span key={m} className={s.sum} aria-hidden="true" style={{ bottom: percent((m * 1000) / TOP) }}>
-              ${m}M
-            </span>
-          ))}
-          {[STOPS_AT, 55, 65, 75, 85, REPLAY_TO].map((age) => (
-            <span key={age} className={age === STOPS_AT ? s.first : age === REPLAY_TO ? s.last : undefined} aria-hidden="true" style={{ left: percent(share(age, STOPS_AT, REPLAY_TO)) }}>
-              {age === STOPS_AT ? `Age ${age}` : age}
-            </span>
-          ))}
-        </div>
+      <div className={s.paths} onPointerMove={point} onPointerDown={point} onPointerLeave={leave} onPointerCancel={leave}>
+        {all ? <Drawn age={age} starts={all[age]} /> : children}
+        {at && (
+          <div className={s.pathsPlot} aria-hidden="true">
+            <svg viewBox={`0 0 ${years} ${PLOT}`} preserveAspectRatio="none">
+              <path className={s.hot} d={trail(at.start)} />
+            </svg>
+            <Hint x={at.year / years} y={at.start.balances[at.year] / REPLAY_TOP}>
+              <b>
+                {MONTHS[at.start.month - 1]} {at.start.year}
+              </b>
+              {at.start.out === null ? `lasted to ${REPLAY_TO}` : `ran out at ${age + at.start.out}`}
+            </Hint>
+          </div>
+        )}
       </div>
     </section>
   );

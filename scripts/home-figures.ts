@@ -1,7 +1,7 @@
 // scripts/home-figures.ts
 //
-// Makes the figures the home page draws (app/welcome/figures.json) for Alex,
-// its example, with the engine the Plan tab uses:
+// Makes the figures the home page draws (figures.json and starts.json in
+// app/welcome) for Alex, its example, with the engine the Plan tab uses:
 //
 //   bun run home-figures
 //
@@ -16,7 +16,7 @@
 
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { ALEX, CHANGES, PAST_FROM, REPLAY_TO, STOPS_AT, type Figures, type Life, type Replay, type Start } from '@/app/welcome/alex';
+import { ALEX, CHANGES, PAST_FROM, REPLAY_EDGE, REPLAY_TO, STOPS, STOPS_AT, type Figures, type Life, type Start, type Verdict } from '@/app/welcome/alex';
 import { atAge, planItem } from '@/lib/demo-seed/extras';
 import { makeMarket, monthLabel } from '@/lib/fire/market';
 import { planPath } from '@/lib/fire/path';
@@ -58,7 +58,7 @@ function life(mask: number): Life {
 
 /** Stopping at `age` with `balance`, spending what Alex does whatever part of
  *  it that is, replayed from every month on file with the years to 95 after it. */
-function replay(age: number, balance: number): Replay {
+function replay(age: number, balance: number): { verdict: Verdict; starts: Start[] } {
   const market = usMarket();
   const months = (REPLAY_TO - age) * 12;
   const { engine } = planned(0, { targetAge: age, start: 'fi-number' });
@@ -76,9 +76,14 @@ function replay(age: number, balance: number): Replay {
     // the starts that lasted, ending with less.
     const rank = out ?? REPLAY_TO + endBalance;
     const [year, month] = first.split('-').map(Number);
-    if (rank < (hardest.get(year)?.rank ?? Infinity)) hardest.set(year, { rank, year, month, out, balances: run.balance.p50.map((v) => Math.min(9_999, Math.round(v / 1000))) });
+    if (rank >= (hardest.get(year)?.rank ?? Infinity)) continue;
+    const lived = out === null ? run.balance.p50 : run.balance.p50.slice(0, out + 2);
+    hardest.set(year, { rank, year, month, out, balances: lived.map((v) => Math.min(REPLAY_EDGE, Math.round(v / 1000))) });
   }
-  return { total: all.paths, lasted: all.successes, starts: [...hardest.values()].map(({ rank: _, ...start }) => start) };
+  const starts = [...hardest.values()].map(({ rank: _, ...start }): Start => start);
+  let worst: Verdict['worst'] = null;
+  for (const { year, month, out } of starts) if (out !== null && out < (worst?.out ?? Infinity)) worst = { year, month, out };
+  return { verdict: { total: all.paths, lasted: all.successes, worst }, starts };
 }
 
 /** The k at which `f`, which rises with it, reaches `want`. */
@@ -123,21 +128,25 @@ function past(): number[] {
   return [...before(solve((k) => before(k)[months], yearAgo, 20_000)), ...since(solve((rate) => since(rate)[11], ALEX.invested, 0.1))];
 }
 
-export function homeFigures(): Figures {
+/** The files, by name: a line for each list, so a change reads as one. */
+export function homeFigures(): Record<'figures.json' | 'starts.json', string> {
   const lives = Array.from({ length: 1 << CHANGES.length }, (_, mask) => life(mask));
-  return { past: past(), lives, replays: { [STOPS_AT]: replay(STOPS_AT, lives[0].enough) } };
-}
-
-/** The file's text: a line for each list, so a change reads as one. */
-export function homeFiguresText(f: Figures): string {
+  // Alex stops with what there is at that age as things are: at the one there
+  // is enough at, with enough.
+  const replays = STOPS.map((age) => ({ age, ...replay(age, age === STOPS_AT ? lives[0].enough : lives[0].path[age - ALEX.age]) }));
   const list = (of: unknown[]) => of.map((x) => JSON.stringify(x)).join(',\n');
-  const replays = Object.entries(f.replays).map(([age, r]) => `"${age}": {"total": ${r.total}, "lasted": ${r.lasted}, "starts": [\n${list(r.starts)}\n]}`);
-  return `{\n"past": ${JSON.stringify(f.past)},\n"lives": [\n${list(f.lives)}\n],\n"replays": {\n${replays.join(',\n')}\n}\n}\n`;
+  const verdicts = replays.map((r) => `"${r.age}": ${JSON.stringify(r.verdict)}`);
+  const starts = replays.map((r) => `"${r.age}": [\n${list(r.starts)}\n]`);
+  return {
+    'figures.json': `{\n"past": ${JSON.stringify(past())},\n"lives": [\n${list(lives)}\n],\n"verdicts": {\n${verdicts.join(',\n')}\n}\n}\n`,
+    'starts.json': `{\n${starts.join(',\n')}\n}\n`,
+  };
 }
 
 if (import.meta.main) {
-  const out = join(import.meta.dir, '..', 'app', 'welcome', 'figures.json');
-  const text = homeFiguresText(homeFigures());
-  writeFileSync(out, text);
-  console.log(`Wrote ${out}, ${Math.round(text.length / 1024)} KB.`);
+  for (const [name, text] of Object.entries(homeFigures())) {
+    const out = join(import.meta.dir, '..', 'app', 'welcome', name);
+    writeFileSync(out, text);
+    console.log(`Wrote ${out}, ${Math.round(text.length / 1024)} KB.`);
+  }
 }

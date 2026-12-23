@@ -3,7 +3,7 @@ import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { installDom, trackRoots } from './mini-dom';
+import { FakeElement, FakeEvent, click, installDom, trackRoots, type, type FakeNode } from './mini-dom';
 import { ROOT, contrast, read } from './design-guard-metrics';
 import { mockForFile } from './scoped-mock';
 
@@ -39,7 +39,14 @@ await mockForFile('@/components/ServiceWorkerRegistration', () => ({ ServiceWork
 const { default: RootLayout, generateMetadata, generateViewport } = await import('@/app/layout');
 const { default: HomePage, metadata } = await import('@/app/welcome/page');
 const { ForgetApp, forgetApp } = await import('@/app/welcome/ForgetApp');
-const { ALEX, AS_IS } = await import('@/app/welcome/alex');
+const { ALEX, AS_IS, CHANGES, FIGURES, STOPS_AT } = await import('@/app/welcome/alex');
+const { Lasted } = await import('@/app/welcome/Lasted');
+const { Paths } = await import('@/app/welcome/Paths');
+const { Plan } = await import('@/app/welcome/Plan');
+const { Scrub } = await import('@/app/welcome/Scrub');
+const { Share } = await import('@/app/welcome/Share');
+const { STARTS } = await import('@/app/welcome/starts');
+const { Yours } = await import('@/app/welcome/Yours');
 
 const saved = { SITE_URL: process.env.SITE_URL, APP_URL: process.env.APP_URL };
 beforeEach(() => {
@@ -163,9 +170,9 @@ describe('the drawings, at rest', () => {
     expect(await html()).toContain('aria-label="$150,000 today, 11% of enough, filled in about 22 years"');
   });
 
-  // They come with what makes them move. Until then a visitor can't leave one
-  // saying something the drawing beside it doesn't.
-  test('their controls are off, and set to what is drawn', async () => {
+  // The browser turns them on. Until then, or with no script at all, a visitor
+  // can't leave one saying something the drawing beside it doesn't.
+  test('their controls come off, and set to what is drawn', async () => {
     const page = await html();
     const inputs = [...page.matchAll(/<input [^>]*>/g)].map((m) => m[0]);
     expect(inputs).toHaveLength(3 + 4 + 4 + 12);
@@ -193,6 +200,240 @@ describe('the drawings, at rest', () => {
     const color = (name: string) => new RegExp(`--${name}: (#[0-9a-f]{6});`).exec(css)![1];
     const pairs = [['ink', 'paper'], ['soft', 'paper'], ['ink', 'card'], ['soft', 'card'], ['on-gold', 'gold'], ['on-ink', 'ink'], ['on-ink', 'ink-over']];
     expect(pairs.filter(([a, b]) => contrast(color(a), color(b)) < 4.5)).toEqual([]);
+  });
+});
+
+describe('the drawings, as a visitor changes them', () => {
+  const NAMES = ['matchMedia', 'IntersectionObserver'] as const;
+  const g = globalThis as Record<string, unknown>;
+  const win = () => window as unknown as Record<string, unknown>;
+  let still = true;
+  let nears: { near: () => void; gone: boolean }[] = [];
+  beforeEach(() => {
+    still = true;
+    nears = [];
+    win().matchMedia = () => ({ matches: still });
+    g.IntersectionObserver = class {
+      gone = false;
+      constructor(seen: (entries: { isIntersecting: boolean }[]) => void) {
+        nears.push(this as never);
+        Object.assign(this, { near: () => seen([{ isIntersecting: true }]) });
+      }
+      observe() {}
+      disconnect() {
+        this.gone = true;
+      }
+    };
+  });
+  afterEach(() => {
+    for (const name of NAMES) {
+      delete win()[name];
+      delete g[name];
+    }
+  });
+
+  const spaced = (n: FakeNode): string => (n instanceof FakeElement ? ` ${n.childNodes.map(spaced).join('')} ` : n.textContent);
+  async function draw(part: ReactNode) {
+    const box = document.createElement('div') as unknown as FakeElement;
+    document.body.appendChild(box as unknown as HTMLElement);
+    const root = createRoot(box as unknown as HTMLElement);
+    await act(async () => root.render(part));
+    const all = (tag: string, within = box) => within.querySelectorAll('').filter((e) => e.tagName.toLowerCase() === tag);
+    return {
+      all,
+      /** Its text, a space after each element's. */
+      said: () => spaced(box).replace(/[ \u00a0]+/g, ' ').trim(),
+      one: (tag: string, name: string, value: string) => all(tag).find((e) => e.getAttribute(name) === value)!,
+      act: (does: () => void) => act(async () => does()),
+    };
+  }
+  const pointer = (el: FakeElement, kind: string, at: { clientX: number; clientY: number }) => el.dispatchEvent(Object.assign(new FakeEvent(kind), at));
+
+  test('the sliders: what is enough, how far, and the band', async () => {
+    const page = await draw(<Yours />);
+    const set = (id: string, value: number) => page.act(() => type(page.one('input', 'id', id), String(value)));
+    const band = () => page.all('div').find((e) => e.getAttribute('role') === 'img')!.getAttribute('aria-label');
+    expect(page.all('input').map((i) => i.disabled)).toEqual([false, false, false]);
+    expect(page.said()).toContain('$1.37 million covers $4,000 a month, drawing 3.5% a year. You’re 11% there, and about 22 years away.');
+    await set('spend', 2_500);
+    expect(page.said()).toContain('$857,000 covers $2,500 a month, drawing 3.5% a year. You’re 18% there, and about 15 years away.');
+    expect(page.one('input', 'id', 'spend').getAttribute('aria-valuetext')).toBe('$2,500 a month');
+    await set('have', 0);
+    expect(page.said()).toContain('You’re starting from zero, and about 21 years away.');
+    await set('save', 0);
+    expect(page.said()).toContain('You’re starting from zero, and more than 60 years away.');
+    expect(band()).toBe('$0 today, 0% of enough');
+    await set('have', 855_000);
+    expect(page.said()).toContain('You’re 99% there, and about a year away.');
+    expect(band()).toBe('$855,000 today, 99% of enough, filled in about 1 year');
+    await set('have', 2_000_000);
+    expect(page.said()).toContain('You’re already there.');
+    expect(band()).toBe('$2,000,000 today, 100% of enough');
+  });
+
+  test('the boxes: every set of changes says the amount, the age and how that compares', async () => {
+    const page = await draw(<Plan />);
+    const seen: string[] = [];
+    // Each box in turn, so every set comes up once.
+    let made = 1;
+    for (let i = 0; i < 1 << CHANGES.length; i++) {
+      const life = FIGURES.lives[made];
+      expect(page.said()).toContain(`$${(life.enough / 1e6).toFixed(2)} million, around age ${Math.round(life.age)}`);
+      expect(page.all('input').map((b) => b.checked)).toEqual(CHANGES.map((_, bit) => ((made >> bit) & 1) === 1));
+      seen.push(/That’s enough[^.]*\.|(?:About the same|A year|[A-Z][a-z]+ years)[^.]*(?:plan now|later costs)\./.exec(page.said())?.[0] ?? `nothing for ${made}`);
+      // What is enough leaves out a child's years after Alex stops, and says so.
+      expect([made, page.said().includes('not counting the child’s later costs')]).toEqual([made, made >= 8]);
+      // As things are, there is nothing to compare the path with.
+      expect([made, page.all('i')]).toEqual([made, expect.objectContaining({ length: made ? 2 : 1 })]);
+      const next = (i + 1) ^ ((i + 1) >> 1) ^ 1;
+      const box = Math.log2(made ^ next);
+      made = next;
+      if (Number.isInteger(box) && box < CHANGES.length) await page.act(() => click(page.all('input')[box]));
+    }
+    expect(seen).toContain('That’s enough for Alex as things are.');
+    expect(seen.filter((x) => x.startsWith('That’s'))).toHaveLength(1);
+    expect([...new Set(seen)].sort()).toEqual([
+      'A year later than Alex’s plan now.',
+      'A year later, not counting the child’s later costs.',
+      'A year sooner than Alex’s plan now.',
+      'About the same age as Alex’s plan now.',
+      'About the same age, not counting the child’s later costs.',
+      'Four years later than Alex’s plan now.',
+      'Four years later, not counting the child’s later costs.',
+      'Six years later, not counting the child’s later costs.',
+      'That’s enough for Alex as things are.',
+      'Three years later than Alex’s plan now.',
+      'Three years later, not counting the child’s later costs.',
+    ]);
+  });
+
+  test('a path moves to the new one, or is there at once for someone who asked for less motion', async () => {
+    const path = (page: { all: (tag: string) => FakeElement[] }) => page.all('path')[0].getAttribute('d')!;
+    const quiet = await draw(<Plan />);
+    await quiet.act(() => click(quiet.all('input')[1]));
+    const there = path(quiet);
+    still = false;
+    const page = await draw(<Plan />);
+    const before = path(page);
+    await page.act(() => click(page.all('input')[1]));
+    expect([before === there, path(page) === there]).toEqual([false, false]);
+    for (let i = 0; i < 100 && path(page) !== there; i++) await act(() => new Promise((r) => setTimeout(r, 20)));
+    expect(path(page) === there).toBe(true);
+  });
+
+  test('the ages: off until their lines are here, and then each says what came of it', async () => {
+    const page = await draw(
+      <Lasted>
+        <Paths age={STOPS_AT} starts={STARTS[STOPS_AT]} />
+      </Lasted>
+    );
+    const off = () => page.all('fieldset')[0].hasAttribute('disabled');
+    expect([off(), page.all('path').length]).toEqual([true, STARTS[STOPS_AT].length]);
+    await act(async () => {
+      nears[0].near();
+      await import('@/app/welcome/starts');
+    });
+    expect([off(), nears[0].gone, page.all('path').length]).toEqual([false, true, STARTS[STOPS_AT].length]);
+    const said: Record<number, string> = {
+      40: '1,069 of 1,170 starts lasted to 95. The worst began in September 1929. It ran out at 61.',
+      42: '1,193 of 1,194 starts lasted to 95. Only September 1929 ran out, at 87.',
+      43: 'All 1,206 starts lasted to 95. Even the one that began in September 1929.',
+      41: '1,157 of 1,182 starts lasted to 95. The worst began in September 1929. It ran out at 68.',
+    };
+    for (const age of [40, 42, 43, 41]) {
+      await page.act(() => click(page.all('input').find((r) => r.value === String(age))!));
+      expect(page.said()).toContain(said[age]);
+      expect(page.said()).toContain(`Age ${age}`);
+      expect(page.all('path')).toHaveLength(STARTS[age].length);
+      expect(page.all('i')).toHaveLength(age === 43 ? 0 : 1);
+    }
+  });
+
+  test('pointing at a line says when it began and what came of it', async () => {
+    const page = await draw(
+      <Lasted>
+        <Paths age={STOPS_AT} starts={STARTS[STOPS_AT]} />
+      </Lasted>
+    );
+    const plot = () => page.all('svg')[0].parentNode as FakeElement;
+    const paths = plot().parentNode as FakeElement;
+    // A pixel for each thousand up, and ten for each year.
+    const at = (year: number, balance: number) => ({ clientX: year * 10, clientY: 5_200 - balance });
+    const box = () => ({ left: 0, top: 0, right: 540, bottom: 5_200, width: 540, height: 5_200, x: 0, y: 0 });
+    plot().getBoundingClientRect = box as never;
+    // Not before the lines are here to look through.
+    await page.act(() => pointer(paths, 'pointermove', at(26, 100)));
+    expect(page.all('path')).toHaveLength(STARTS[STOPS_AT].length);
+    await act(async () => {
+      nears[0].near();
+      await import('@/app/welcome/starts');
+    });
+    plot().getBoundingClientRect = box as never;
+    const worst = STARTS[STOPS_AT].find((x) => x.year === 1929)!;
+    await page.act(() => pointer(paths, 'pointermove', at(27, worst.balances[27])));
+    expect(page.said()).toContain('September 1929 ran out at 68');
+    expect(page.all('path')).toHaveLength(STARTS[STOPS_AT].length + 1);
+    const best = STARTS[STOPS_AT].find((x) => x.out === null && x.balances[1] > 1_400)!;
+    await page.act(() => pointer(paths, 'pointermove', at(1, best.balances[1])));
+    expect(page.said()).toContain('lasted to 95');
+    // Under every line there is nothing to say, and nothing on the way out.
+    for (const [kind, where] of [['pointermove', at(1, 0)], ['pointerout', at(1, best.balances[1])], ['pointercancel', at(1, best.balances[1])]] as const) {
+      await page.act(() => pointer(paths, 'pointermove', at(1, best.balances[1])));
+      expect([kind, page.all('path').length]).toEqual([kind, STARTS[STOPS_AT].length + 1]);
+      await page.act(() => pointer(paths, kind, where));
+      expect([kind, page.all('path').length]).toEqual([kind, STARTS[STOPS_AT].length]);
+    }
+  });
+
+  test('a level says what is seen at it, one account at a time', async () => {
+    const page = await draw(<Share />);
+    const rows = () => page.all('fieldset').map((r) => page.all('p', r)[0].textContent);
+    expect(rows()).toEqual(['$5,133.25And 30 days of transactions', '$25,075.07The balance alone', 'NothingNot even that it exists', 'NothingNot even that it exists']);
+    const levels = (row: number) => page.all('input', page.all('fieldset')[row]);
+    await page.act(() => click(levels(3)[1]));
+    await page.act(() => click(levels(0)[0]));
+    expect(rows()).toEqual(['NothingNot even that it exists', '$25,075.07The balance alone', 'NothingNot even that it exists', '−$13,980.00The balance alone']);
+    expect(levels(3).map((r) => r.checked)).toEqual([false, true, false]);
+  });
+
+  test('Alex’s money at any age, by pointer and by key', async () => {
+    const page = await draw(<Scrub to={45.4} top={1_700_000} />);
+    const slider = page.one('div', 'role', 'slider');
+    const says = () => slider.getAttribute('aria-valuetext');
+    const press = (key: string) => page.act(() => slider.dispatchEvent(Object.assign(new FakeEvent('keydown'), { key })));
+    expect([says(), page.all('p').length]).toEqual(['$212,450, at 31', 0]);
+    await press('ArrowRight');
+    expect([says(), page.said()]).toEqual(['$289,350, projected at 32', '$289,350 projected at 32']);
+    await press('End');
+    expect(says()).toMatch(/projected at 45$/);
+    await press('ArrowRight');
+    expect(slider.getAttribute('aria-valuenow')).toBe('45');
+    await press('Home');
+    expect(says()).toBe('$0, at 23');
+    await press('ArrowLeft');
+    expect(slider.getAttribute('aria-valuenow')).toBe('23');
+    slider.getBoundingClientRect = (() => ({ left: 100, width: 1_120 })) as never;
+    await page.act(() => pointer(slider, 'pointermove', { clientX: 100 + 400, clientY: 0 }));
+    expect(says()).toBe('$212,450, at 31');
+    // Part of the way through a year, a key goes to the ones beside it.
+    for (const [key, to] of [['ArrowRight', '37'], ['ArrowLeft', '35']]) {
+      await page.act(() => pointer(slider, 'pointermove', { clientX: 100 + 680, clientY: 0 }));
+      expect(slider.getAttribute('aria-valuenow')).toBe('36');
+      await press(key);
+      expect([key, slider.getAttribute('aria-valuenow')]).toEqual([key, to]);
+    }
+    // What it says over the drawing goes when the pointer or the focus does.
+    for (const [comes, goes] of [['pointermove', 'pointerout'], ['pointerdown', 'pointercancel'], ['focusin', 'focusout']]) {
+      await page.act(() => pointer(slider, comes, { clientX: 100 + 400, clientY: 0 }));
+      expect([comes, page.all('p').length]).toEqual([comes, 1]);
+      await page.act(() => pointer(slider, goes, { clientX: 0, clientY: 0 }));
+      expect([goes, page.all('p').length]).toEqual([goes, 0]);
+    }
+    // A narrow screen cuts the drawing off, and the ages with it.
+    Object.assign(slider.parentNode!, { clientWidth: 1_087.4 });
+    Object.assign(slider.parentNode!.parentNode!, { clientWidth: 1_000 });
+    await press('End');
+    expect([slider.getAttribute('aria-valuenow'), slider.getAttribute('aria-valuemax')]).toEqual(['43', '43']);
   });
 });
 

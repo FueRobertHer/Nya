@@ -3,15 +3,17 @@
 // with it.
 
 import { describe, expect, test } from 'bun:test';
-import { ALEX, AS_IS, CHANGES, FIGURES, PAST_FROM, REPLAY_TO, STOPS_AT } from '@/app/welcome/alex';
+import { AHEAD, ALEX, AS_IS, CHANGES, FIGURES, PAST, PAST_FROM, REPLAY_EDGE, REPLAY_TO, STOPS, STOPS_AT } from '@/app/welcome/alex';
 import { LIMIT, yours } from '@/app/welcome/enough';
 import { heightAt, line, under, type Point } from '@/app/welcome/plot';
-import { homeFigures, homeFiguresText } from '@/scripts/home-figures';
+import { STARTS } from '@/app/welcome/starts';
+import { homeFigures } from '@/scripts/home-figures';
 import { read } from './design-guard-metrics';
 
 describe('Alex’s figures', () => {
   test('are what the engine makes: run `bun run home-figures` after changing it', () => {
-    expect(read('app/welcome/figures.json') === homeFiguresText(homeFigures())).toBe(true);
+    const stale = Object.entries(homeFigures()).filter(([name, text]) => read(`app/welcome/${name}`) !== text);
+    expect(stale.map(([name]) => name)).toEqual([]);
   });
 
   test('start today with what Alex has, every way the page draws them', () => {
@@ -19,18 +21,39 @@ describe('Alex’s figures', () => {
     expect([FIGURES.past[0], FIGURES.past[FIGURES.past.length - 1]]).toEqual([0, ALEX.invested]);
     expect(FIGURES.lives).toHaveLength(1 << CHANGES.length);
     expect(FIGURES.lives.map((l) => l.path[0])).toEqual(FIGURES.lives.map(() => ALEX.invested));
+    expect([PAST[0], PAST[PAST.length - 1], AHEAD[0]]).toEqual([[PAST_FROM, 0], [ALEX.age, ALEX.invested], [ALEX.age, ALEX.invested]]);
   });
 
-  test('stop where Alex has enough, with it', () => {
+  test('begin where Alex has enough, with it, and at the other ages with what there is by then', () => {
     expect(Math.round(AS_IS.age)).toBe(STOPS_AT);
-    const { total, lasted, starts } = FIGURES.replays[STOPS_AT];
-    expect(starts.map((s) => s.balances[0])).toEqual(starts.map(() => Math.round(AS_IS.enough / 1000)));
-    expect(starts.map((s) => s.balances.length)).toEqual(starts.map(() => REPLAY_TO - STOPS_AT + 1));
-    // Each year is drawn by its hardest month, so a year is drawn running out
-    // whenever any of its months did.
-    const out = starts.filter((s) => s.out !== null).length;
-    expect(out).toBeGreaterThan(0);
-    expect(out).toBeLessThanOrEqual(total - lasted);
+    expect(STOPS).toContain(STOPS_AT);
+    expect([Object.keys(STARTS), Object.keys(FIGURES.verdicts)]).toEqual([STOPS.map(String), STOPS.map(String)]);
+    for (const age of STOPS) {
+      const from = age === STOPS_AT ? AS_IS.enough : heightAt(AHEAD, age);
+      expect([age, new Set(STARTS[age].map((s) => s.balances[0]))]).toEqual([age, new Set([Math.round(from / 1000)])]);
+    }
+  });
+
+  test('draw each start to 95, or to the year it ran out, and none past the drawing', () => {
+    for (const age of STOPS) {
+      const odd = STARTS[age].filter(({ out, balances }) => balances.length !== (out === null ? REPLAY_TO - age + 1 : out + 2) || Math.max(...balances) > REPLAY_EDGE || (out !== null && balances[out + 1] !== 0));
+      expect([age, odd]).toEqual([age, []]);
+    }
+  });
+
+  test('say of each age what its lines show', () => {
+    for (const age of STOPS) {
+      const { total, lasted, worst } = FIGURES.verdicts[age];
+      // Each year is drawn by its hardest month, so a year is drawn running
+      // out whenever any of its months did.
+      const out = STARTS[age].flatMap((s) => (s.out === null ? [] : [s.out]));
+      expect([age, out.length > 0, out.length <= total - lasted]).toEqual([age, lasted < total, true]);
+      expect([age, worst?.out]).toEqual([age, out.length ? Math.min(...out) : undefined]);
+      if (worst) expect(STARTS[age].find((s) => s.year === worst.year)).toMatchObject(worst);
+    }
+    // The longer Alex works, the more starts last.
+    const share = STOPS.map((age) => FIGURES.verdicts[age].lasted / FIGURES.verdicts[age].total);
+    expect(share).toEqual([...share].sort((a, b) => a - b));
   });
 });
 
