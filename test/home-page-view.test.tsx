@@ -116,6 +116,11 @@ describe('what the page says', () => {
     expect(headings.filter((h) => h.split(' ').length > 8)).toEqual([]);
   });
 
+  test('the logo is the app’s, and says its name once', () => {
+    expect(page.match(/<svg class="brand-logo"/g)).toHaveLength(1);
+    expect(page).toMatch(/ href="#top"><svg class="brand-logo".*?<\/svg><span class="visually-hidden">Nya<\/span><\/a>/);
+  });
+
   test('Security and Privacy are linked once each, and every link goes somewhere', () => {
     const all = links(page);
     expect(all.filter(([, href]) => /\/(?:security|privacy)$/.test(href))).toEqual([

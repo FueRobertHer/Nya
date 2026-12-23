@@ -258,19 +258,13 @@
 .logo {
   display: flex;
   align-items: center;
-  gap: 10px;
   min-height: 44px;
   margin-right: auto;
   border-radius: 6px;
-  color: inherit;
-  font: 700 1.5625rem/1 var(--font-display);
-  text-decoration: none;
 }
 
 .logo svg {
-  width: 38px;
-  height: 38px;
-  color: var(--ink);
+  height: 34px;
 }
 
 .bar nav {
@@ -1154,6 +1148,10 @@
     height: 68px;
   }
 
+  .logo svg {
+    height: 30px;
+  }
+
   .bar nav {
     gap: 18px;
   }
@@ -1455,14 +1453,8 @@
     gap: 12px;
   }
 
-  .logo {
-    gap: 7px;
-    font-size: 1.3125rem;
-  }
-
   .logo svg {
-    width: 32px;
-    height: 32px;
+    height: 26px;
   }
 
   .bar .btn {
@@ -1499,11 +1491,6 @@
   /* Under the band, on the theme's own ground. */
   .band span {
     forced-color-adjust: auto;
-    color: CanvasText;
-  }
-
-  /* The app's .brand-mark keeps the color it is given. */
-  .logo svg {
     color: CanvasText;
   }
 
