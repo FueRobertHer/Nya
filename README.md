@@ -38,7 +38,7 @@ Two pages anyone can open without signing in, `/security` and `/privacy`, say in
 
 ## Screenshots
 
-Captured in December 2026 from the live demo, signed in as the demo account Sam (a two-income household), so every account, balance and transaction is made up: the banks and brokerages, real names included, are linked through Plaid's sandbox. Activity's Spending view shows November, the last whole month. The Plan image is from a local run of the same scenario, which the demo shows once it runs this version and Sam is reset.
+Captured in December 2026 as the demo account Sam (a two-income household), some from the live demo and some from a local run, so every account, balance and transaction is made up: the banks and brokerages, real names included, are linked through Plaid's sandbox. Activity's Spending view shows November, the last whole month.
 
 <table>
   <tr>
@@ -83,7 +83,7 @@ Activity lists transactions grouped by day with each day's net on its heading, a
   <tr>
     <td><img src="docs/screenshots/activity-transactions.png" alt="Transaction list grouped by day, each day with its net, and each row with the merchant's logo, category, account and amount" width="210"></td>
     <td><img src="docs/screenshots/budgets-recurring.png" alt="Recurring bills detected from repeating charges, each with its bank and account, how often, how many times it was seen and the next expected date" width="210"></td>
-    <td><img src="docs/screenshots/budgets-goals.png" alt="Goals: an emergency fund and a college fund, each with its progress and the month it is on pace to be reached, and a debt payoff plan" width="210"></td>
+    <td><img src="docs/screenshots/budgets-goals.png" alt="Goals: an emergency fund with its progress and the month it is on pace to be reached, a college fund too slow to reach its target within 50 years, and a debt payoff plan" width="210"></td>
   </tr>
 </table>
 

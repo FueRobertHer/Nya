@@ -90,7 +90,7 @@ describe('the app loading, as a page', () => {
 
   test('the dashboard header, with no line under the name, and Home loading', () => {
     expect(page).toContain('<main class="wrap"><div class="top-row"><div class="brand">');
-    expect(page).toContain('<h1>Nya</h1>');
+    expect(page).toContain('<h1 class="visually-hidden">Nya</h1>');
     expect(page).not.toContain('class="sub"');
     expect(page).toContain(renderToStaticMarkup(<HomeSkeleton />));
   });

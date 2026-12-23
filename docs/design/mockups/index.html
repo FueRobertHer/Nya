@@ -66,7 +66,7 @@ footer.doc-foot { color: var(--pg-muted); font-size: 13px; border-top: 1px solid
   --accent: #d4b680; --pos: #4ade9b; --neg: #f7857a; --warn: #fb9a4b;
   --accent-tint: #2a2a24; --pos-tint: #15302c; --neg-tint: #352229; --warn-tint: #35281e; --caveat-surface: #182031;
   --data: #d4b680; --data-tint: #2a2a24;
-  --accent-fill: #cdae74; --on-accent-fill: #0b1019; --danger-fill: #dc2626; --on-fill: #ffffff; --glass: rgba(19, 26, 39, 0.96); --scrim: rgba(0, 0, 0, 0.55);
+  --brand-mark: #d4b680; --accent-fill: #cdae74; --on-accent-fill: #0b1019; --danger-fill: #dc2626; --on-fill: #ffffff; --glass: rgba(19, 26, 39, 0.96); --scrim: rgba(0, 0, 0, 0.55);
   color-scheme: dark;
 }
 .app[data-t="light"] {
@@ -76,7 +76,7 @@ footer.doc-foot { color: var(--pg-muted); font-size: 13px; border-top: 1px solid
   --accent: #22488a; --pos: #047857; --neg: #b91c1c; --warn: #a3410b;
   --accent-tint: #dde4f1; --pos-tint: #e8f5ef; --neg-tint: #fbecec; --warn-tint: #fcefe6; --caveat-surface: #f1f3f7;
   --data: #96732c; --data-tint: #f5eedf;
-  --accent-fill: #18243d; --on-accent-fill: #ffffff; --danger-fill: #dc2626; --on-fill: #ffffff; --glass: rgba(255, 255, 255, 0.96); --scrim: rgba(17, 24, 38, 0.4);
+  --brand-mark: #18243d; --accent-fill: #18243d; --on-accent-fill: #ffffff; --danger-fill: #dc2626; --on-fill: #ffffff; --glass: rgba(255, 255, 255, 0.96); --scrim: rgba(17, 24, 38, 0.4);
   color-scheme: light;
 }
 
@@ -86,7 +86,8 @@ footer.doc-foot { color: var(--pg-muted); font-size: 13px; border-top: 1px solid
 .app .scroll { position: absolute; inset: 0 0 58px 0; overflow: hidden; padding: 0 12px; display: flex; flex-direction: column; gap: 10px; }
 .app .topbar { display: flex; align-items: center; gap: 8px; padding: 14px 2px 2px; }
 .app .brand { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 17px; flex: 1; }
-.app .logo { width: 26px; height: 26px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #f2c879, #b07a2c); display: inline-block; }
+.app .logo { width: 96px; height: 26px; flex: none; }
+.app.old .logo { width: 26px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #f2c879, #b07a2c); display: inline-block; }
 .app .ibtn { width: 34px; height: 34px; border-radius: 10px; border: 0; display: grid; place-items: center; color: var(--text-2); background: transparent; position: relative; }
 .app .ibtn svg, .app .row-ico svg, .app .tab svg { width: 18px; height: 18px; }
 .app .avatar { width: 32px; height: 32px; border-radius: 50%; background: linear-gradient(135deg, #6d5dfc, #a77bf3); position: relative; }
@@ -260,6 +261,7 @@ footer.doc-foot { color: var(--pg-muted); font-size: 13px; border-top: 1px solid
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
+    <symbol id="nya-logo" viewBox="0 0 2382.4 644.4"><path fill="var(--brand-mark)" fill-rule="evenodd" d="M13.33 644.44A13.33 13.33 0 0 1 0 631.11L0 491.11A13.33 13.33 0 0 1 13.33 477.78L153.33 477.78A13.33 13.33 0 0 1 166.67 491.11L166.67 631.11A13.33 13.33 0 0 1 153.33 644.44ZM235.56 644.44A13.33 13.33 0 0 1 222.22 631.11L222.22 324.44A13.33 13.33 0 0 1 235.56 311.11L375.56 311.11A13.33 13.33 0 0 1 388.89 324.44L388.89 631.11A13.33 13.33 0 0 1 375.56 644.44ZM457.78 644.44A13.33 13.33 0 0 1 444.44 631.11L444.44 33.37A9.44 9.44 0 0 1 461.93 28.42L530.08 139.16A11.11 11.11 0 0 0 539.54 144.44L599.35 144.44A11.11 11.11 0 0 0 608.81 139.16L676.96 28.42A9.44 9.44 0 0 1 694.44 33.37L694.44 631.11A13.33 13.33 0 0 1 681.11 644.44Z"/><path fill="var(--text-1)" fill-rule="evenodd" d="M842.44 644.44A12 12 0 0 1 830.44 632.44L830.44 156.44A12 12 0 0 1 842.44 144.44L1075.44 144.44A235 235 0 0 1 1310.44 379.44L1310.44 632.44A12 12 0 0 1 1298.44 644.44L1206.44 644.44A12 12 0 0 1 1194.44 632.44L1194.44 367.44A119 119 0 0 0 1075.44 248.44L1016.44 248.44A70 70 0 0 0 946.44 318.44L946.44 632.44A12 12 0 0 1 934.44 644.44ZM1366.44 156.44A12 12 0 0 1 1378.44 144.44L1470.44 144.44A12 12 0 0 1 1482.44 156.44L1482.44 274.44A70 70 0 0 0 1552.44 344.44L1700.44 344.44A30 30 0 0 0 1730.44 314.44L1730.44 156.44A12 12 0 0 1 1742.44 144.44L1834.44 144.44A12 12 0 0 1 1846.44 156.44L1846.44 429.44A215 215 0 0 1 1631.44 644.44L1378.44 644.44A12 12 0 0 1 1366.44 632.44L1366.44 556.44A12 12 0 0 1 1378.44 544.44L1633.44 544.44A97 97 0 0 0 1730.44 447.44L1730.44 447.44A3 3 0 0 0 1727.44 444.44L1516.44 444.44A150 150 0 0 1 1366.44 294.44ZM2370.44 644.44A12 12 0 0 0 2382.44 632.44L2382.44 379.44A235 235 0 0 0 2147.44 144.44L1914.44 144.44A12 12 0 0 0 1902.44 156.44L1902.44 232.44A12 12 0 0 0 1914.44 244.44L2169.44 244.44A97 97 0 0 1 2266.44 341.44L2266.44 341.44A3 3 0 0 1 2263.44 344.44L2051.44 344.44A149 149 0 0 0 1902.44 493.44L1902.44 495.44A149 149 0 0 0 2051.44 644.44ZM2067.44 544.44A49 49 0 0 1 2018.44 495.44L2018.44 493.44A49 49 0 0 1 2067.44 444.44L2260.44 444.44A6 6 0 0 1 2266.44 450.44L2266.44 538.44A6 6 0 0 1 2260.44 544.44Z"/></symbol>
     <symbol id="i-home" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5M5 9.5V21h14V9.5"/></symbol>
     <symbol id="i-acct" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5.5" width="19" height="13" rx="2"/><path d="M2.5 10h19"/></symbol>
     <symbol id="i-act" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></symbol>
@@ -349,7 +351,7 @@ footer.doc-foot { color: var(--pg-muted); font-size: 13px; border-top: 1px solid
       <figure class="shot">
         <div class="phone"><div class="app screen" data-app aria-label="Home after">
           <div class="scroll">
-            <div class="topbar"><span class="brand"><span class="logo"></span>Nya</span><span class="ibtn"><svg><use href="#i-eye"/></svg></span><span class="ibtn"><svg><use href="#i-ref"/></svg></span><span class="avatar"><span class="dot"></span></span></div>
+            <div class="topbar"><span class="brand"><svg class="logo" role="img" aria-label="Nya"><use href="#nya-logo"/></svg></span><span class="ibtn"><svg><use href="#i-eye"/></svg></span><span class="ibtn"><svg><use href="#i-ref"/></svg></span><span class="avatar"><span class="dot"></span></span></div>
             <div class="hero-page">
               <div class="hero-label">Net worth</div>
               <div class="hero money">$1,275,289.77</div>
@@ -393,7 +395,7 @@ footer.doc-foot { color: var(--pg-muted); font-size: 13px; border-top: 1px solid
       <figure class="shot">
         <div class="phone"><div class="app screen" data-app>
           <div class="scroll">
-            <div class="topbar"><span class="brand"><span class="logo"></span>Nya</span><span class="ibtn"><svg><use href="#i-eye"/></svg></span><span class="ibtn"><svg><use href="#i-ref"/></svg></span><span class="avatar"></span></div>
+            <div class="topbar"><span class="brand"><svg class="logo" role="img" aria-label="Nya"><use href="#nya-logo"/></svg></span><span class="ibtn"><svg><use href="#i-eye"/></svg></span><span class="ibtn"><svg><use href="#i-ref"/></svg></span><span class="avatar"></span></div>
             <div class="card">
               <div class="hero-label">Net worth</div>
               <div class="hero money">$1,282,914.40</div>
@@ -420,7 +422,7 @@ footer.doc-foot { color: var(--pg-muted); font-size: 13px; border-top: 1px solid
       <figure class="shot">
         <div class="phone"><div class="app screen" data-app>
           <div class="scroll">
-            <div class="topbar"><span class="brand"><span class="logo"></span>Nya</span><span class="ibtn"><svg><use href="#i-eye"/></svg></span><span class="ibtn"><svg><use href="#i-ref"/></svg></span><span class="avatar"><span class="dot"></span></span></div>
+            <div class="topbar"><span class="brand"><svg class="logo" role="img" aria-label="Nya"><use href="#nya-logo"/></svg></span><span class="ibtn"><svg><use href="#i-eye"/></svg></span><span class="ibtn"><svg><use href="#i-ref"/></svg></span><span class="avatar"><span class="dot"></span></span></div>
             <div class="card flush">
               <div class="card-header"><h2>Needs attention</h2><span class="meta">5</span></div>
               <div class="row"><span class="row-ico crit"><svg><use href="#i-alert"/></svg></span><div class="main"><span class="title">Reconnect Chase</span><span class="sub">Balances are from Oct 21</span></div><svg class="chev"><use href="#i-chev"/></svg></div>
@@ -456,7 +458,7 @@ footer.doc-foot { color: var(--pg-muted); font-size: 13px; border-top: 1px solid
       <figure class="shot">
         <div class="phone"><div class="app screen" data-app>
           <div class="scroll">
-            <div class="topbar"><span class="brand"><span class="logo"></span>Nya</span><span class="ibtn"><svg><use href="#i-eye"/></svg></span><span class="ibtn"><svg><use href="#i-ref"/></svg></span><span class="avatar"></span></div>
+            <div class="topbar"><span class="brand"><svg class="logo" role="img" aria-label="Nya"><use href="#nya-logo"/></svg></span><span class="ibtn"><svg><use href="#i-eye"/></svg></span><span class="ibtn"><svg><use href="#i-ref"/></svg></span><span class="avatar"></span></div>
             <div class="btn-row" style="align-items:center"><h1 class="screen-title" style="flex:1;margin:0">Accounts</h1><span class="pill crit">1 problem<svg width="14" height="14"><use href="#i-chev"/></svg></span><span class="btn primary sm"><svg width="14" height="14"><use href="#i-plus"/></svg>Add</span></div>
             <div class="summary-line"><span>Cash <b class="money">$24,309.95</b></span><span>Credit <b class="money">-$1,420.18</b></span><span>Investments <b class="money">$1,209,400.00</b></span><span>Other <b class="money">$43,000.00</b></span></div>
             <div class="card flush">
@@ -485,7 +487,7 @@ footer.doc-foot { color: var(--pg-muted); font-size: 13px; border-top: 1px solid
       <figure class="shot">
         <div class="phone"><div class="app screen" data-app>
           <div class="scroll">
-            <div class="topbar"><span class="brand"><span class="logo"></span>Nya</span><span class="ibtn"><svg><use href="#i-eye"/></svg></span><span class="ibtn"><svg><use href="#i-ref"/></svg></span><span class="avatar"></span></div>
+            <div class="topbar"><span class="brand"><svg class="logo" role="img" aria-label="Nya"><use href="#nya-logo"/></svg></span><span class="ibtn"><svg><use href="#i-eye"/></svg></span><span class="ibtn"><svg><use href="#i-ref"/></svg></span><span class="avatar"></span></div>
             <div class="btn-row" style="align-items:center"><h1 class="screen-title" style="flex:1;margin:0">Accounts</h1><span class="pill crit">1 problem<svg width="14" height="14"><use href="#i-chev"/></svg></span><span class="btn primary sm"><svg width="14" height="14"><use href="#i-plus"/></svg>Add</span></div>
             <div class="summary-line"><span>Cash <b class="money">$24,309.95</b></span><span>Credit <b class="money">-$1,420.18</b></span></div>
             <div class="card flush" style="opacity:.6"><div class="card-header"><h2>Chase</h2><span class="meta money">$6,794.37</span></div><div class="row"><div class="main"><span class="title">Total Checking ••4421</span></div></div></div>
@@ -510,7 +512,7 @@ footer.doc-foot { color: var(--pg-muted); font-size: 13px; border-top: 1px solid
       <figure class="shot">
         <div class="phone"><div class="app screen" data-app>
           <div class="scroll">
-            <div class="topbar"><span class="brand"><span class="logo"></span>Nya</span><span class="ibtn"><svg><use href="#i-eye"/></svg></span><span class="ibtn"><svg><use href="#i-ref"/></svg></span><span class="avatar"></span></div>
+            <div class="topbar"><span class="brand"><svg class="logo" role="img" aria-label="Nya"><use href="#nya-logo"/></svg></span><span class="ibtn"><svg><use href="#i-eye"/></svg></span><span class="ibtn"><svg><use href="#i-ref"/></svg></span><span class="avatar"></span></div>
             <div class="btn-row" style="align-items:center"><h1 class="screen-title" style="flex:1;margin:0">Accounts</h1></div>
           </div>
           <div class="scrim"></div>
@@ -536,7 +538,7 @@ footer.doc-foot { color: var(--pg-muted); font-size: 13px; border-top: 1px solid
       <figure class="shot">
         <div class="phone"><div class="app screen" data-app>
           <div class="scroll">
-            <div class="topbar"><span class="brand"><span class="logo"></span>Nya</span><span class="ibtn"><svg><use href="#i-eye"/></svg></span><span class="ibtn"><svg><use href="#i-ref"/></svg></span><span class="avatar"></span></div>
+            <div class="topbar"><span class="brand"><svg class="logo" role="img" aria-label="Nya"><use href="#nya-logo"/></svg></span><span class="ibtn"><svg><use href="#i-eye"/></svg></span><span class="ibtn"><svg><use href="#i-ref"/></svg></span><span class="avatar"></span></div>
             <div class="btn-row" style="align-items:center"><h1 class="screen-title" style="flex:1;margin:0">Accounts</h1><span class="btn primary sm"><svg width="14" height="14"><use href="#i-plus"/></svg>Add</span></div>
             <div class="summary-line"><span>Cash <b class="money">$24,309.95</b></span><span>Investments <b class="money">$1,209,400.00</b></span></div>
             <div class="card flush">
@@ -1192,7 +1194,7 @@ footer.doc-foot { color: var(--pg-muted); font-size: 13px; border-top: 1px solid
       <figure class="shot">
         <div class="phone"><div class="app screen" data-app>
           <div class="scroll">
-            <div class="topbar"><span class="brand"><span class="logo"></span>Nya</span></div>
+            <div class="topbar"><span class="brand"><svg class="logo" role="img" aria-label="Nya"><use href="#nya-logo"/></svg></span></div>
             <h1 class="screen-title">Admin</h1>
             <div class="xs muted">Production. Only you see this page.</div>
             <div class="card flush">
@@ -1237,7 +1239,7 @@ footer.doc-foot { color: var(--pg-muted); font-size: 13px; border-top: 1px solid
       <figure class="shot">
         <div class="phone"><div class="app screen" data-app>
           <div class="scroll">
-            <div class="topbar"><span class="brand"><span class="logo"></span>Nya</span></div>
+            <div class="topbar"><span class="brand"><svg class="logo" role="img" aria-label="Nya"><use href="#nya-logo"/></svg></span></div>
             <h1 class="screen-title">Admin</h1>
           </div>
           <div class="scrim"></div>
@@ -1334,7 +1336,7 @@ footer.doc-foot { color: var(--pg-muted); font-size: 13px; border-top: 1px solid
       <figure class="shot">
         <div class="phone"><div class="app screen" data-app>
           <div class="auth">
-            <span class="brand" style="flex:none"><span class="logo"></span>Nya</span>
+            <span class="brand" style="flex:none"><svg class="logo" role="img" aria-label="Nya"><use href="#nya-logo"/></svg></span>
             <span class="small muted" style="text-align:center">Your net worth, spending and budgets, across every account.</span>
             <div class="card">
               <div class="card-header"><h2>Try the demo</h2></div>
@@ -1360,7 +1362,7 @@ footer.doc-foot { color: var(--pg-muted); font-size: 13px; border-top: 1px solid
       <figure class="shot">
         <div class="phone"><div class="app screen" data-app>
           <div class="scroll">
-            <div class="topbar"><span class="brand"><span class="logo"></span>Nya</span><span class="ibtn"><svg><use href="#i-eye"/></svg></span><span class="ibtn" style="opacity:.6"><svg><use href="#i-ref"/></svg></span><span class="sk avatar"></span></div>
+            <div class="topbar"><span class="brand"><svg class="logo" role="img" aria-label="Nya"><use href="#nya-logo"/></svg></span><span class="ibtn"><svg><use href="#i-eye"/></svg></span><span class="ibtn" style="opacity:.6"><svg><use href="#i-ref"/></svg></span><span class="sk avatar"></span></div>
             <div class="card" aria-label="Net worth loading">
               <div class="hero-label">Net worth</div>
               <span class="sk hero-sk"></span>

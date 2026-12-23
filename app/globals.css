@@ -104,7 +104,7 @@
   --danger-fill: #dc2626;
   --on-fill: #ffffff;
   --logo-tile: #ffffff;
-  --brand-mark: #bfa271; /* the header logo's one ink: the logo gold */
+  --brand-mark: #d4b680; /* the header logo's bars: the logo gold */
 
   --focus: #d4b680;
   --scrim: rgba(0, 0, 0, 0.55);
@@ -343,7 +343,6 @@ h2 {
    reads in Red Hat Text. A heading drawn as a label (Home's "Net worth")
    keeps Text. */
 h1,
-.brand-name,
 .card-header > :is(h2, h3),
 .empty-state > :is(h2, h3, h4),
 .sheet-header h2,
@@ -1520,7 +1519,7 @@ button:active:not(:disabled):not([aria-disabled="true"]):not([class*="cl-"]) {
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat;
   transition: transform var(--dur-fast) var(--ease);
-  /* Kept in the summary's text color under forced colors, as .brand-mark is,
+  /* Kept in the summary's text color under forced colors, as .brand-logo is,
      where a forced background would hide it. */
   forced-color-adjust: none;
 }
@@ -3162,31 +3161,32 @@ span.meter-fill {
   gap: 10px;
 }
 
-/* The logo as a two-ink mark (components/Brand.tsx BrandLogo): one ink,
-   --brand-mark, which each theme and print set, through a mask whose white
-   and black must stay as drawn, so forced colors leaves it alone; there it
-   takes the forced text color, readable on the forced page. */
-.brand-mark {
-  width: 34px;
-  height: 34px;
+/* The logo (components/Brand.tsx NyaLogo): the bars in --brand-mark, which
+   each theme and print set, and the letters in the text color. Forced colors
+   leaves an SVG's fills alone, so there both take the forced text color,
+   readable on the forced page. At 26px high the letters stand 20px, with the
+   cat's ears above them. */
+.brand-logo {
+  width: auto;
+  height: 26px;
   flex-shrink: 0;
   display: block;
-  color: var(--brand-mark);
   forced-color-adjust: none;
 }
 
-@media (forced-colors: active) {
-  .brand-mark {
-    color: CanvasText;
-  }
+.brand-mark {
+  fill: var(--brand-mark);
 }
 
-/* The name, a heading or not (components/Brand.tsx), drawn the same. */
-.brand :is(h1, .brand-name) {
-  margin: 0;
-  font-size: var(--fs-5);
-  font-weight: 600;
-  letter-spacing: -0.01em;
+.brand-letters {
+  fill: var(--text-1);
+}
+
+@media (forced-colors: active) {
+  .brand-mark,
+  .brand-letters {
+    fill: CanvasText;
+  }
 }
 
 .top-actions {
@@ -3768,8 +3768,8 @@ button.danger-outline {
   fill: var(--elevated);
 }
 
-.auth-wrap .brand :is(h1, .brand-name) {
-  font-size: var(--fs-6);
+.auth-wrap .brand-logo {
+  height: 36px;
 }
 
 /* What Nya is, in one line under the name (lib/tagline.ts). */
@@ -4521,9 +4521,9 @@ button.danger-outline {
    the public pages as prose (components/InfoPage.tsx), the links between
    them and the bank coverage note (TrustLinks.tsx) --- */
 
-/* The one header of every page outside the tabs: the logo and name, a 44px
-   link back into the app (only they are the link, not the whole row), and
-   a control at the row's other end on Reports. */
+/* The one header of every page outside the tabs: the logo, a 44px
+   link back into the app (only it is the link, not the whole row), and a
+   control at the row's other end on Reports. */
 .page-header {
   display: flex;
   align-items: center;
@@ -4535,9 +4535,6 @@ button.danger-outline {
 .page-brand {
   display: inline-flex;
   min-height: var(--tap);
-  color: var(--text-1);
-  font-size: var(--fs-5);
-  font-weight: var(--fw-semibold);
   text-decoration: none;
 }
 
