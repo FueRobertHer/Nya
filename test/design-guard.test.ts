@@ -185,6 +185,12 @@ describe('design guard: controls and states read without color', () => {
     expect(missing).toEqual([]);
   });
 
+  // The logo opts out of forced colors (its rule above), so it has to take the
+  // system's text color itself, or navy bars land on a black page.
+  test('forced colors draws the whole logo in the text color', () => {
+    expect(css).toMatch(/@media \(forced-colors: active\) \{\s*\.brand-mark,\s*\.brand-letters \{\s*fill: CanvasText;\s*\}\s*\}/);
+  });
+
   // The screen review: the sheet moved on its own duration and easing, over a
   // blurred page. It takes the motion tokens, and comes off the page (its
   // CLOSE_MS) as its slide finishes.

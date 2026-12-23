@@ -4522,8 +4522,8 @@ button.danger-outline {
    them and the bank coverage note (TrustLinks.tsx) --- */
 
 /* The one header of every page outside the tabs: the logo, a 44px
-   link back into the app (only they are the link, not the whole row), and
-   a control at the row's other end on Reports. */
+   link back into the app (only it is the link, not the whole row), and a
+   control at the row's other end on Reports. */
 .page-header {
   display: flex;
   align-items: center;
