@@ -438,6 +438,181 @@ describe('with the app at an address of its own', () => {
   });
 });
 
+// The home page (app/welcome): who it is shown to is the `home-page` switch
+// (lib/home-gate.ts), and proxy.ts tells the page and the layout where it is
+// shown in x-nya-home (lib/home-page.ts).
+describe('the home page', () => {
+  const NAMED = '5d1c7e2a-9b3f-4c6d-8e1a-2b3c4d5e6f70';
+  const at = (host: string, path: string, init: { method?: string; headers?: Record<string, string> } = {}) =>
+    proxy(new NextRequest(`https://${host}${path}`, init), {} as any);
+  const set = async (on: string, containers: string[] = []) => {
+    await fake.hset(testKey('flags:values'), { 'home-page': JSON.stringify({ on, containers, updatedAt: '2026-12-01T12:00:00.000Z' }) });
+    (await import('@/lib/flag-cache')).flagCache.forget();
+  };
+  /** What a request came to: where it was sent or what was shown in its
+   *  place, and what the page was told. */
+  const outcome = (res: Response) => ({
+    to: res.headers.get('location'),
+    shows: res.headers.get('x-middleware-rewrite'),
+    home: res.headers.get('x-middleware-request-x-nya-home'),
+  });
+  const THROUGH = { to: null, shows: null, home: null };
+  const errors = console.error;
+  beforeEach(async () => {
+    process.env.CLERK_ALLOWED_USER_IDS = 'user_owner, user_partner, user_demo';
+    process.env.SITE_URL = 'https://nya.example';
+    process.env.APP_URL = 'https://app.nya.example';
+    await registerTestContainer(fake);
+    await fake.hset(testKey('owners'), { user_owner: TEST_CONTAINER, user_partner: NAMED });
+    forgetDeployment();
+  });
+  afterEach(() => {
+    console.error = errors;
+  });
+
+  describe('at the site’s address', () => {
+    test('its bare / is the page once the switch is on for everyone, and goes to the app until then', async () => {
+      for (const signedIn of [null, 'user_owner']) {
+        clerk.signedIn = signedIn;
+        for (const on of ['nobody', 'admin', 'admin-and-demo']) {
+          await set(on, [TEST_CONTAINER]);
+          expect([on, outcome(await at('nya.example', '/'))]).toEqual([on, { to: 'https://app.nya.example/', shows: null, home: null }]);
+        }
+        await set('everyone');
+        for (const path of ['/', '/?utm_source=x']) {
+          const res = await at('nya.example', path);
+          expect([path, res.status, outcome(res)]).toEqual([path, 200, { to: null, shows: 'https://nya.example/welcome', home: 'site' }]);
+          // A page as any other: with the policy, and the nonce it is drawn with.
+          expect(res.headers.get('content-security-policy-report-only')).toContain(`'nonce-${res.headers.get('x-middleware-request-x-nonce')}'`);
+        }
+        expect(outcome(await at('nya.example', '/', { method: 'HEAD' })).home).toBe('site');
+      }
+    });
+
+    test('before Clerk’s middleware, which would send a first visit to Clerk’s host and back', async () => {
+      await set('everyone');
+      const before = clerk.middlewareRuns;
+      await at('nya.example', '/');
+      expect(clerk.middlewareRuns).toBe(before);
+    });
+
+    test('every other page still goes to the app, /welcome too, and a post to / is left alone', async () => {
+      await set('everyone');
+      for (const path of ['/welcome', '/settings', '/security', '//']) {
+        expect([path, outcome(await at('nya.example', path))]).toEqual([path, { to: `https://app.nya.example${path}`, shows: null, home: null }]);
+      }
+      clerk.signedIn = 'user_owner';
+      expect(outcome(await at('nya.example', '/', { method: 'POST' }))).toEqual(THROUGH);
+    });
+  });
+
+  test('anywhere else, / is the app’s, whatever the switch says, and the switches aren’t asked', async () => {
+    process.env.CSP_MODE = 'report-only'; // read from the switches otherwise
+    for (const on of ['nobody', 'everyone']) {
+      await set(on);
+      for (const host of ['app.nya.example', 'demo.nya.example']) {
+        const reads = fake.ops;
+        clerk.signedIn = null;
+        expect(outcome(await at(host, '/'))).toEqual({ to: `https://${host}/sign-in`, shows: null, home: null });
+        expect(fake.ops).toBe(reads);
+        clerk.signedIn = 'user_owner';
+        expect(outcome(await at(host, '/'))).toEqual(THROUGH);
+      }
+      delete process.env.SITE_URL; // one address, the app's
+      expect(outcome(await at('app.nya.example', '/'))).toEqual(THROUGH);
+      process.env.SITE_URL = 'https://nya.example';
+    }
+  });
+
+  describe('in the app, at /welcome', () => {
+    const OPEN = { to: null, shows: null, home: 'app' };
+    const MISSING_PAGE = { to: null, shows: 'https://app.nya.example/__nya-no-such-page__', home: null };
+    const SIGN_IN = { to: 'https://app.nya.example/sign-in?redirect_url=%2Fwelcome', shows: null, home: null };
+    const REFUSED = { to: 'https://app.nya.example/not-allowed', shows: null, home: null };
+    const as = async (userId: string | null) => {
+      clerk.signedIn = userId;
+      return outcome(await at('app.nya.example', '/welcome'));
+    };
+    const cases: [on: string, named: string[], who: string | null, comes: ReturnType<typeof outcome>][] = [
+      ['nobody', [], null, SIGN_IN],
+      ['nobody', [], 'user_owner', MISSING_PAGE],
+      ['nobody', [NAMED], 'user_partner', OPEN],
+      ['nobody', [NAMED], 'user_owner', MISSING_PAGE],
+      ['admin', [], null, SIGN_IN],
+      ['admin', [], 'user_owner', OPEN],
+      ['admin', [], 'user_partner', MISSING_PAGE],
+      ['admin', [], 'user_stranger', REFUSED],
+      ['admin-and-demo', [], 'user_owner', OPEN],
+      ['admin-and-demo', [], 'user_partner', MISSING_PAGE],
+      ['everyone', [], null, OPEN],
+      ['everyone', [], 'user_owner', OPEN],
+      ['everyone', [], 'user_partner', OPEN],
+      ['everyone', [], 'user_stranger', OPEN],
+    ];
+    test('for whoever the switch is on for', async () => {
+      for (const [on, named, who, comes] of cases) {
+        await set(on, named);
+        expect([on, named, who, await as(who)]).toEqual([on, named, who, comes]);
+      }
+    });
+
+    test('a demo account, where there are any, once it is on for them', async () => {
+      process.env.VERCEL_ENV = 'preview';
+      process.env.DEMO_USER_IDS = 'user_demo:Sam';
+      await set('admin');
+      expect(await as('user_demo')).toEqual(MISSING_PAGE);
+      await set('admin-and-demo');
+      expect(await as('user_demo')).toEqual(OPEN);
+    });
+
+    test('only at exactly that path', async () => {
+      await set('everyone');
+      clerk.signedIn = 'user_owner';
+      for (const path of ['/welcome/', '/welcome/x', '/Welcome', '/welcomes']) expect([path, outcome(await at('app.nya.example', path)).home]).toEqual([path, null]);
+    });
+
+    test('whose account it is can’t be read: not on for them', async () => {
+      await set('admin');
+      await as('user_partner'); // the switches are read, and kept
+      fake.failNext('hget', 5);
+      console.error = () => {};
+      expect(await as('user_owner')).toEqual(MISSING_PAGE);
+    });
+  });
+
+  test('the switches can’t be read: closed with none read yet, else as last read', async () => {
+    console.error = () => {};
+    await set('everyone');
+    fake.failNext('hgetall');
+    expect(outcome(await at('nya.example', '/')).to).toBe('https://app.nya.example/');
+    (await import('@/lib/flag-cache')).flagCache.forget();
+    expect(outcome(await at('nya.example', '/')).home).toBe('site');
+    // The copy kept, once it is old enough to be read again.
+    const { flagCache } = await import('@/lib/flag-cache');
+    flagCache.flags.triedAt -= 31_000;
+    fake.failNext('hgetall');
+    expect(outcome(await at('nya.example', '/')).home).toBe('site');
+    expect(flagCache.flags.ok).toBe(false);
+  });
+
+  // x-middleware-override-headers names every header the request goes on
+  // with: one not named there is dropped, and with no list at all, none is.
+  test('a visitor’s own x-nya-home is dropped, on a page and an API call', async () => {
+    await set('nobody');
+    clerk.signedIn = 'user_owner';
+    for (const path of ['/', '/welcome', '/security', '/api/net-worth']) {
+      for (const sent of ['site', 'app']) {
+        const res = await at('app.nya.example', path, { headers: { 'x-nya-home': sent, 'x-kept': '1' } });
+        const names = res.headers.get('x-middleware-override-headers')?.split(',') ?? [];
+        expect([path, names.includes('x-kept'), names.includes('x-nya-home'), outcome(res).home]).toEqual([path, true, false, null]);
+      }
+    }
+    // Where the page is shown, it is the proxy's word.
+    await set('everyone');
+    expect(outcome(await at('app.nya.example', '/welcome', { headers: { 'x-nya-home': 'site' } })).home).toBe('app');
+  });
+});
+
 describe('emails on the allowlist', () => {
   beforeEach(() => {
     process.env.CLERK_ALLOWED_USER_IDS = 'user_owner, Partner@Example.com';

@@ -95,23 +95,32 @@ describe('client imports', () => {
 // both, but bring those modules with them. One page is left out:
 // /open-download still reaches HideAmounts through DownloadOptions and
 // AccountLifecycle.
+/** Every module `page` reaches, each with the one that first imported it, and
+ *  every package. */
+function reachedFrom(page: string): { via: Map<string, string | null>; packages: Set<string> } {
+  const start = join(ROOT, 'app', page, 'page.tsx');
+  const via = new Map<string, string | null>([[start, null]]);
+  const packages = new Set<string>();
+  const queue = [start];
+  while (queue.length) {
+    const file = queue.shift()!;
+    for (const spec of importsOf(file)) {
+      const target = resolveLocal(file, spec);
+      if (!target) packages.add(spec);
+      if (!target || via.has(target)) continue;
+      via.set(target, file);
+      queue.push(target);
+    }
+  }
+  return { via, packages };
+}
+
 describe('the public pages stay light', () => {
-  const PUBLIC_PAGES = ['privacy', 'security', 'developers', 'unsubscribe'];
+  const PUBLIC_PAGES = ['privacy', 'security', 'developers', 'unsubscribe', 'welcome'];
   const HEAVY = ['components/ConnectionStatus.tsx', 'components/HideAmounts.tsx'];
 
   test.each(PUBLIC_PAGES)('/%s reaches neither ConnectionStatus nor HideAmounts', (page) => {
-    const start = join(ROOT, 'app', page, 'page.tsx');
-    const via = new Map<string, string | null>([[start, null]]);
-    const queue = [start];
-    while (queue.length) {
-      const file = queue.shift()!;
-      for (const spec of importsOf(file)) {
-        const target = resolveLocal(file, spec);
-        if (!target || via.has(target)) continue;
-        via.set(target, file);
-        queue.push(target);
-      }
-    }
+    const { via } = reachedFrom(page);
     const chains = [...via.keys()]
       .filter((f) => HEAVY.includes(rel(f)))
       .map((f) => {
@@ -120,5 +129,18 @@ describe('the public pages stay light', () => {
         return parts.join(' -> ');
       });
     expect(chains).toEqual([]);
+  });
+});
+
+// The home page is drawn without Clerk (app/layout.tsx), and the app needs it.
+// Next's own navigation would keep that layout around the app, so every link
+// there is a plain <a>.
+describe('the home page leaves by whole page loads', () => {
+  test('/welcome reaches neither next/link nor the router', () => {
+    const { via, packages } = reachedFrom('welcome');
+    expect(packages.has('next/navigation')).toBe(true); // notFound: the walk sees packages
+    expect(packages.has('next/link')).toBe(false);
+    const routed = [...via.keys()].filter((f) => /\buseRouter\b/.test(transpilers[f.endsWith('.tsx') ? 'tsx' : 'ts'].transformSync(readFileSync(f, 'utf8'))));
+    expect(routed.map(rel)).toEqual([]);
   });
 });

@@ -155,6 +155,8 @@ describe('the rows and the record', () => {
     expect(admin['sign-in']).toMatchObject({ stored: 'list', people: 2, ids: ['user_a'], emails: ['pat@example.com'] });
     expect(admin.restore.stored).toBe('unreadable');
     expect(admin['api-writes']).toMatchObject({ stored: null, removeBy: null, offMeans: expect.stringContaining('reads only') });
+    // Everyone is every account, but for the home page, which visitors see.
+    expect([admin.lunchflow.everyone, admin['home-page'].everyone]).toEqual([null, 'Every visitor, signed in or not.']);
     const dev = switchRows(report, 'dev');
     const text = JSON.stringify(dev);
     for (const secret of [C1, C2, 'user_a', 'pat@example.com']) expect(text).not.toContain(secret);

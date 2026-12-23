@@ -129,10 +129,11 @@ One address is enough, and is what a copy of Nya has unless you set this up. To 
 2. Sign in at the app's address from a private window (one already signed in at the site's shares that session, so it would prove nothing), and open a bank update there, before anything is sent to it. Clerk's production instance covers every subdomain of its domain; if its dashboard limits which ones may use it, allow this one before step 4, while the site's address is still a way in. Its domain stays as it is: changing it in the dashboard issues new keys and signs everyone out.
 3. On each device that has used Nya at the site's address, sign out there, and delete the app if it is installed. Signing out clears the balances the device keeps for offline use ([authentication.md](authentication.md)). They belong to that address, so once its pages are sent elsewhere, signing out at the new one doesn't reach them.
 4. Set `APP_URL` to the app's address (`https://app.example.com`) and `SITE_URL` to the site's (`https://example.com`), for Production only, and redeploy. Setting `APP_URL` also starts the weekly summary for whoever turned it on, if email is set up.
+5. When the page about Nya is ready to be seen, turn its feature switch, `home-page`, on for everyone ([operations.md](operations.md#feature-switches)). Until then the site's address goes to the app.
 
 `SITE_URL` is the one host that serves the site: have Vercel redirect any other (`www`) to it. Behind a proxy of your own, pass the visitor's `Host` header on, which is the one read.
 
-From then on `proxy.ts` sends a page asked for at the site's address to the same place at the app's, with a 307, before Clerk runs. API calls answer at both, so Plaid's webhook and API tokens carry on. What a device keeps for itself starts over at the new address: the theme, Hide amounts (off until it is turned on again), and an installed app, added again from there (section 7). To go back, remove `SITE_URL` and redeploy.
+From then on `proxy.ts` sends a page asked for at the site's address to the same place at the app's, with a 307, before Clerk runs (its bare `/` shows the home page instead, once that is on for everyone). API calls answer at both, so Plaid's webhook and API tokens carry on. What a device keeps for itself starts over at the new address: the theme, Hide amounts (off until it is turned on again), and an installed app, added again from there (section 7). To go back, remove `SITE_URL` and redeploy.
 
 ## 7. Install on your phone
 

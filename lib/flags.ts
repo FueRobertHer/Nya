@@ -60,7 +60,13 @@ type Common = {
 type Release = { kind: 'release'; /** The day it should be gone by (YYYY-MM-DD). */ removeBy: string };
 type Ops = { kind: 'ops' };
 
-export type AudienceFlag = Common & (Release | Ops) & { value: 'audience'; defaults: Record<Environment, AudienceOn>; variable?: string };
+export type AudienceFlag = Common & (Release | Ops) & {
+  value: 'audience';
+  defaults: Record<Environment, AudienceOn>;
+  variable?: string;
+  /** Who Everyone is, where it is more than every account on this copy. */
+  everyone?: string;
+};
 export type ModeFlag = Common & Ops & { value: 'mode'; defaults: Record<Environment, CspMode>; variable: string };
 export type SwitchFlag = Common & Ops & { value: 'switch'; defaults: Record<Environment, boolean>; variable: string };
 export type ListFlag = Common & Ops & { value: 'list'; variable: string };
@@ -139,6 +145,16 @@ export const FLAGS = {
     value: 'list',
     variable: 'CLERK_ALLOWED_USER_IDS',
     offMeans: 'Someone taken off the list is refused at the next request; the deployment’s owners can never be refused.',
+  },
+  'home-page': {
+    name: 'Home page',
+    about: 'The page that introduces Nya. On for everyone, any visitor sees it at the site’s own address, where there is one, and at /welcome. Until then, only those it is on for do, at /welcome.',
+    kind: 'release',
+    removeBy: '2027-06-30',
+    value: 'audience',
+    defaults: NOBODY,
+    everyone: 'Every visitor, signed in or not.',
+    offMeans: 'A visit to the site’s address goes to the app, as before. Nothing is stored.',
   },
 } as const satisfies Record<string, FlagDef>;
 
