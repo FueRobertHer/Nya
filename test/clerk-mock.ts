@@ -5,14 +5,15 @@
 //
 // `reverified` answers Clerk's has({ reverification }) check, a sign-in
 // recent enough for a sensitive action (app/api/my-data). True unless a test
-// says otherwise. reverificationError is Clerk's own, so the hint a route
+// says otherwise. `middlewareRuns` counts the requests Clerk's middleware was
+// given, for what must be answered before it. reverificationError is Clerk's own, so the hint a route
 // sends is exactly the one the client's useReverification hook looks for.
 
 import { mock } from 'bun:test';
 import { reverificationError } from '@clerk/backend/internal';
 
-const g = globalThis as { __nyaClerk?: { signedIn: string | null; reverified: boolean } };
-export const clerk = (g.__nyaClerk ??= { signedIn: null, reverified: true });
+const g = globalThis as { __nyaClerk?: { signedIn: string | null; reverified: boolean; middlewareRuns: number } };
+export const clerk = (g.__nyaClerk ??= { signedIn: null, reverified: true, middlewareRuns: 0 });
 
 // Who every test is signed in as unless it says otherwise: test/preload.ts
 // signs this account in before each test, and registerTestContainer
@@ -31,7 +32,10 @@ const auth = async () => ({
 // reachable from a test, so every call to it fails, the same in any order.
 mock.module('@clerk/nextjs/server', () => ({
   auth,
-  clerkMiddleware: (handler: any) => (req: any, event: any) => handler(auth, req, event),
+  clerkMiddleware: (handler: any) => (req: any, event: any) => {
+    clerk.middlewareRuns++;
+    return handler(auth, req, event);
+  },
   reverificationError,
   clerkClient: async () => {
     throw new Error('Clerk’s API is not reachable from a test');

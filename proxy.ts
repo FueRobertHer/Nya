@@ -4,6 +4,7 @@ import { clerkConfigProblem, clerkUserAllowed, reportClerkConfigProblem } from '
 import { buildCsp, cspHeaderName, CSP_MODE_HEADER, newNonce } from '@/lib/security-headers';
 import { cspModeCached } from '@/lib/flag-read';
 import { isAdminSignIn } from '@/lib/admin-gate';
+import { movedToApp } from '@/lib/app-url';
 
 // Everything is protected EXCEPT: the public pages (PUBLIC_PAGES below); static
 // PWA assets (they must be publicly fetchable for install/offline to work); and
@@ -212,6 +213,23 @@ function notSetUp(req: NextRequest): NextResponse {
   });
 }
 
+// A page asked for at the site's address when the app has one of its own
+// (lib/app-url.ts movedToApp): sent to the same place there. Before Clerk,
+// whose sign-in cookies cover the whole domain: at an address with no session
+// of its own, they send each page load to Clerk's host and back first. A 307,
+// never a 308, which a browser keeps: the site's address will show a page of
+// its own. No Clear-Site-Data with it, though the balances the device keeps for
+// the old address stay there: the app's own service worker carries this
+// redirect, and clearing it away under one leaves the page loading for good in
+// Chromium (tried in Edge, December 2026). API calls are answered at both, so
+// Plaid's webhooks and API tokens carry on, and so is anything posted to a page.
+function moved(req: NextRequest): NextResponse | null {
+  const { pathname, search } = req.nextUrl;
+  if ((req.method !== 'GET' && req.method !== 'HEAD') || pathname.startsWith('/api/')) return null;
+  const to = movedToApp(req.headers.get('host') ?? req.nextUrl.host, `${pathname}${search}`);
+  return to ? NextResponse.redirect(to, 307) : null;
+}
+
 // Next always passes the event; tests need not.
 export async function proxy(req: NextRequest, event?: NextFetchEvent) {
   if (API_V1.test(req.nextUrl.pathname)) {
@@ -225,6 +243,8 @@ export async function proxy(req: NextRequest, event?: NextFetchEvent) {
     reportClerkConfigProblem(missing);
     return notSetUp(req);
   }
+  const elsewhere = moved(req);
+  if (elsewhere) return elsewhere;
   const res = await (clerkProxy ??= makeClerkProxy())(req, event as NextFetchEvent);
   return res ?? NextResponse.next();
 }
