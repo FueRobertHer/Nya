@@ -11,6 +11,8 @@ How Nya stays easy to use: less on each screen, everything in one obvious place,
 | [Rollout](rollout.md) | Seven pull-request-sized phases, effort and risks for each. |
 | [Mockups](mockups/index.html) | Phone screens of every surface, in dark and light, and the two visual directions side by side. |
 
+The [home page](../home-page.md), which introduces Nya to someone who may have no account, has its own look and rules on purpose: none of these documents apply to it.
+
 ## Why
 
 Every tab is a long column of cards of equal weight, so nothing says what matters. On a phone, Activity's transaction list starts two screens down, Budgets and Plan are over four screens each, and Accounts opens on two paragraphs about sync services before the first account. The Manage button on Accounts is a hidden Settings page: it adds Disconnect, Hide, Close and Delete to every row and thirteen unrelated cards below the list, roughly tripling the controls on the tab. The theme has eleven color tokens and nothing else, 26 font sizes, about fifty kinds of note, and primary and danger buttons that fail contrast.
