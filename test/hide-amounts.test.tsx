@@ -1866,7 +1866,10 @@ describe('every module a page can load writes its amounts through the switch (a 
   // builds it, and several times that on a loaded one; which goes first
   // changes with --randomize. So each has its own time, past bun's 5 s.
   const SCAN_MS = 30_000;
-  const modules = clientModules(ROOT);
+  // All but the home page's (docs/home-page.md): its figures are an example's
+  // and whatever a visitor moves a slider to, never a person's own, and it
+  // stands outside the app, so the switch has nothing to hide there.
+  const modules = clientModules(ROOT).filter((m) => !m.startsWith('app/welcome/'));
   // Past the formatters by design, each named with why: lib/format.ts is
   // them; lib/shared-expenses/links.ts writes the amounts a payment app's
   // link and the message to copy carry to the other person, whatever this
