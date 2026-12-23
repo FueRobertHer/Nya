@@ -69,7 +69,7 @@ export function Plan() {
             ))}
           </div>
         </div>
-        <p className={s.fine}>Hypothetical, not advice: what Alex saves grows 5% a year after inflation, before tax.</p>
+        <p className={s.fine}>Hypothetical, not advice: what Alex has and saves, growing 5% a year after inflation, before tax.</p>
       </div>
     </section>
   );

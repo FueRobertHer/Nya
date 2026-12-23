@@ -1439,6 +1439,13 @@
   }
 }
 
+/* The plan's fine print takes a third line, under the ages. */
+@media (max-width: 374px) {
+  .lifePlot {
+    bottom: 130px;
+  }
+}
+
 @media (max-width: 359px) {
   .bar {
     gap: 8px;
@@ -1505,6 +1512,11 @@
   .levels span {
     outline: 2px solid;
     outline-offset: -2px;
+  }
+
+  /* One of them stands on a drawing. */
+  .quiet {
+    background: Canvas;
   }
 
   .ages input:checked + span,
