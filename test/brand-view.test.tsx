@@ -1,46 +1,45 @@
 import { describe, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { Brand, BrandLogo } from '@/components/Brand';
+import { Brand } from '@/components/Brand';
+import { PageHeader } from '@/components/PageHeader';
 
-// The header logo as a two-ink mark (look and feel, step 4): one inline SVG,
-// its one ink the theme's --brand-mark (through .brand-mark's color), cut by
-// a mask so the page is its disc. No image to swap by theme.
+// The header logo: one inline SVG, its bars and its letters each colored by
+// the theme (.brand-mark, .brand-letters), with the name beside it as text.
 
-describe('the logo mark', () => {
-  test('one inline SVG in the current color, hidden from screen readers, no image', () => {
+const read = (path: string) => readFileSync(join(import.meta.dir, '..', path));
+
+describe('the logo', () => {
+  test('one inline SVG the theme colors, hidden from screen readers, no image', () => {
     const html = renderToStaticMarkup(<Brand />);
     expect(html).not.toContain('<img');
     expect(html.match(/<svg/g)).toHaveLength(1);
-    expect(html).toContain('class="brand-mark"');
-    expect(html).toContain('aria-hidden="true"');
-    expect(html).toMatch(/<rect [^>]*fill="currentColor"/);
-    expect(html).toContain('<h1>Nya</h1>');
+    expect(html).toContain('<svg class="brand-logo" viewBox="0 0 2382.4 644.4" aria-hidden="true"');
+    expect([...html.matchAll(/<path class="([^"]+)"/g)].map((m) => m[1])).toEqual(['brand-mark', 'brand-letters']);
+    expect(html).not.toMatch(/fill="/);
   });
 
-  test('the name is the heading unless the page has its own, and then is styled text', () => {
+  test('the name is read as the heading unless the page has its own', () => {
+    expect(renderToStaticMarkup(<Brand />)).toContain('<h1 class="visually-hidden">Nya</h1>');
     const html = renderToStaticMarkup(<Brand heading={false} />);
     expect(html).not.toContain('<h1');
-    expect(html).toContain('<p class="brand-name">Nya</p>');
-    expect(html).toContain('class="brand-mark"');
+    expect(html).toContain('<p class="visually-hidden">Nya</p>');
   });
 
-  test('the mask keeps the ring and the face, and cuts the disc and the features', () => {
-    const html = renderToStaticMarkup(<BrandLogo />);
-    const fills = [...html.matchAll(/<path fill="(white|black)"/g)].map((m) => m[1]);
-    // The ring, the disc inside it, the face, then its eleven features.
-    expect(fills).toEqual(['white', 'black', 'white', ...Array(11).fill('black')]);
+  test('a page outside the tabs draws it too, its name in the link', () => {
+    const html = renderToStaticMarkup(<PageHeader />);
+    expect(html).toContain('<svg class="brand-logo"');
+    expect(html).toContain('<span class="visually-hidden">Nya</span></a>');
   });
+});
 
-  test('two marks on one page each use their own mask', () => {
-    const html = renderToStaticMarkup(
-      <>
-        <BrandLogo />
-        <BrandLogo />
-      </>,
-    );
-    const ids = [...html.matchAll(/<mask id="([^"]+)"/g)].map((m) => m[1]);
-    expect(ids).toHaveLength(2);
-    expect(new Set(ids).size).toBe(2);
-    for (const id of ids) expect(html).toContain(`mask="url(#${id})"`);
+describe('the icons', () => {
+  test('each PNG is the size its use declares', () => {
+    const size = (path: string) => [read(path).readUInt32BE(16), read(path).readUInt32BE(20)];
+    const { icons } = JSON.parse(read('public/manifest.json').toString()) as { icons: { src: string; sizes: string }[] };
+    expect(icons).toHaveLength(2);
+    for (const { src, sizes } of icons) expect(size(`public${src}`).join('x')).toBe(sizes);
+    expect(size('app/apple-icon.png')).toEqual([180, 180]);
   });
 });

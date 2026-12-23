@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
-import { BrandLogo } from '@/components/Brand';
+import { NyaLogo } from '@/components/Brand';
 import { movedToApp } from '@/lib/app-url';
 import { homePlace } from '@/lib/home-page';
 import { ForgetApp } from './ForgetApp';
@@ -59,8 +59,8 @@ export default async function HomePage() {
       {place === 'site' && <ForgetApp />}
       <header className={`${s.wrap} ${s.bar}`}>
         <a className={s.logo} href="#top">
-          <BrandLogo />
-          Nya
+          <NyaLogo />
+          <span className="visually-hidden">Nya</span>
         </a>
         <nav aria-label="Main">
           {HEADER.map(link)}
