@@ -42,6 +42,8 @@ function resolveLocal(from: string, spec: string): string | null {
 /** What a module loads at run time: its imports (type-only ones are gone once
  *  transpiled, as in the bundle) and the workers it starts. */
 function importsOf(file: string): string[] {
+  // A style sheet, an image or JSON brings no code with it.
+  if (!/\.tsx?$/.test(file)) return [];
   const code = readFileSync(file, 'utf8');
   const specs = transpilers[file.endsWith('.tsx') ? 'tsx' : 'ts'].scanImports(code).map((i) => i.path);
   for (const m of code.matchAll(/new URL\(\s*['"]([^'"]+)['"]\s*,\s*import\.meta\.url\s*\)/g)) specs.push(m[1]);
@@ -140,7 +142,7 @@ describe('the home page leaves by whole page loads', () => {
     const { via, packages } = reachedFrom('welcome');
     expect(packages.has('next/navigation')).toBe(true); // notFound: the walk sees packages
     expect(packages.has('next/link')).toBe(false);
-    const routed = [...via.keys()].filter((f) => /\buseRouter\b/.test(transpilers[f.endsWith('.tsx') ? 'tsx' : 'ts'].transformSync(readFileSync(f, 'utf8'))));
+    const routed = [...via.keys()].filter((f) => /\.tsx?$/.test(f) && /\buseRouter\b/.test(transpilers[f.endsWith('.tsx') ? 'tsx' : 'ts'].transformSync(readFileSync(f, 'utf8'))));
     expect(routed.map(rel)).toEqual([]);
   });
 });
