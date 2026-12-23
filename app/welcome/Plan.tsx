@@ -63,13 +63,13 @@ export function Plan() {
             <i className={`${s.dot} ${s.hollow}`} style={{ left: percent(wasX), bottom: percent(wasY) }} />
             <i className={`${s.dot} ${s.onGold}`} style={{ left: percent(x), bottom: percent(y) }} />
             {AGES.map((age) => (
-              <span key={age} className={age === AGES[AGES.length - 1] ? s.wide : undefined} style={{ left: percent(share(age, ALEX.age, TO)) }}>
+              <span key={age} className={age === AGES[AGES.length - 1] ? s.wide : undefined} aria-hidden="true" style={{ left: percent(share(age, ALEX.age, TO)) }}>
                 {age}
               </span>
             ))}
           </div>
         </div>
-        <p className={s.fine}>Hypothetical, not advice: what Alex saves now, growing 5% a year after inflation, before tax.</p>
+        <p className={s.fine}>Hypothetical, not advice: what Alex saves grows 5% a year after inflation, before tax.</p>
       </div>
     </section>
   );

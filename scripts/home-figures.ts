@@ -12,7 +12,7 @@
 // The seven years before the last are the one invented part. The last year is
 // the demo's: its Investment returns screen gives the balance a year ago and
 // what was put in since. Before that, savings that rise steadily, on what US
-// stocks and bonds really did in the last eight years on file.
+// stocks and bonds really did in the seven years before the last on file.
 
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -56,13 +56,14 @@ function life(mask: number): Life {
   return { enough: Math.round(fiNumber), age: Number(fiAge.toFixed(3)), path: path.points.map((p) => Math.round(p.balance)) };
 }
 
-/** Stopping at `age` with `balance`, replayed from every month on file. */
+/** Stopping at `age` with `balance`, spending what Alex does whatever part of
+ *  it that is, replayed from every month on file with the years to 95 after it. */
 function replay(age: number, balance: number): Replay {
   const market = usMarket();
   const months = (REPLAY_TO - age) * 12;
   const { engine } = planned(0, { targetAge: age, start: 'fi-number' });
   if ('missing' in engine) throw new Error(`Nothing to replay from ${age}: ${JSON.stringify(engine.missing)}`);
-  const sim: SimPlan = { ...engine.sim, startBalance: balance };
+  const sim: SimPlan = { ...engine.sim, startBalance: balance, rule: { kind: 'constant', rate: ALEX.spending / balance } };
   const all = historicalCycles(sim, market);
   // A market of one start's months alone, so its median is that start's path.
   const hardest = new Map<number, Start & { rank: number }>();

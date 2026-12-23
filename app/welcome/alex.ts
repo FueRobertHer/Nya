@@ -29,8 +29,8 @@ export type Life = { enough: number; age: number; path: number[] };
  *  when it was still there at 95), and each year's balance, in thousands. */
 export type Start = { year: number; month: number; out: number | null; balances: number[] };
 
-/** Every month on file to stop in: how many there are, how many lasted to 95,
- *  and a line for each year. */
+/** Every month on file with the years to 95 after it, as one to stop in: how
+ *  many there are, how many lasted, and a line for each year. */
 export type Replay = { total: number; lasted: number; starts: Start[] };
 
 export type Figures = {

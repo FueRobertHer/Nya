@@ -56,8 +56,9 @@ describe('what would yours be', () => {
     expect(yours({ spend: 15_000, have: 0, save: 0 }).years).toHaveLength(LIMIT + 1);
   });
 
-  test('never says all of it while some is missing', () => {
+  test('never says all of it while some is missing, or none while there is some', () => {
     expect(ask(3_500, 1_199_999, 0)).toEqual([1_200_000, 99, 1]);
+    expect(ask(4_000, 5_000, 2_000)).toEqual([1_371_429, 1, 27]);
   });
 
   test('says of Alex’s figures what the page says of Alex', () => {

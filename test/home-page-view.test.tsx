@@ -165,7 +165,8 @@ describe('the drawings, at rest', () => {
     const inputs = [...page.matchAll(/<input [^>]*>/g)].map((m) => m[0]);
     expect(inputs).toHaveLength(3 + 4 + 4 + 12);
     expect(inputs.filter((i) => i.includes('type="range"')).map((i) => [/value="(\d+)"/.exec(i)?.[1], i.includes('disabled')])).toEqual([['4000', true], ['150000', true], ['2000', true]]);
-    expect(page.match(/<fieldset[^>]*>/g)!.filter((f) => !f.includes('disabled'))).toEqual([]);
+    // The rest are off through the group each is in.
+    expect(page.replace(/<fieldset[^>]* disabled=""[^>]*>.*?<\/fieldset>/gs, '').match(/type="(?:checkbox|radio)"/g)).toBeNull();
     expect(inputs.filter((i) => i.includes('type="checkbox"')).map((i) => i.includes('checked=""'))).toEqual([true, false, false, false]);
     expect(inputs.filter((i) => i.includes('name="stop"') && i.includes('checked=""')).map((i) => /value="(\d+)"/.exec(i)?.[1])).toEqual(['41']);
     expect(inputs.filter((i) => i.includes('type="radio"') && !i.includes('name="stop"') && i.includes('checked=""')).map((i) => /value="(\w+)"/.exec(i)?.[1])).toEqual(['transactions', 'balance', 'none', 'none']);

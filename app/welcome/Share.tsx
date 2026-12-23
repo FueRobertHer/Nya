@@ -24,7 +24,7 @@ function Sees({ balance, level }: { balance: string; level: Level }) {
   return (
     <p className={s.sees}>
       {level === 'none' ? 'Nothing' : balance}
-      <small>{level === 'none' ? 'Not even that it exists' : level === 'balance' ? 'The balance alone' : 'And its transactions'}</small>
+      <small>{level === 'none' ? 'Not even that it exists' : level === 'balance' ? 'The balance alone' : 'And 30 days of transactions'}</small>
     </p>
   );
 }
@@ -33,12 +33,12 @@ export function Share() {
   return (
     <div className={s.sheet}>
       {ACCOUNTS.map(({ name, bank, balance, level }) => (
-        <fieldset key={name} className={s.row} disabled>
+        <fieldset key={name} className={s.row} aria-label={`${name}: what they see`} disabled>
           <div className={s.who}>
             <b>{name}</b>
             <span>{bank}</span>
           </div>
-          <div className={s.levels} role="radiogroup" aria-label={`${name}: what they see`}>
+          <div className={s.levels}>
             {LEVELS.map((x) => (
               <label key={x.level}>
                 <input type="radio" name={name} value={x.level} defaultChecked={x.level === level} />

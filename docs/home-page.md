@@ -38,7 +38,7 @@ Alex is the demo's single account (`lib/demo-seed/profiles.ts`), and every pictu
 bun run home-figures
 ```
 
-That writes `app/welcome/figures.json` (`scripts/home-figures.ts`): Alex's path as things are and with each set of the changes the page offers, and the replay of every month on file since 1871 from the age Alex has enough. Run it after changing the engine, the market history or Alex; `test/home-figures.test.ts` fails until the file is what it makes. One part is invented and says so there: Alex's balance from 23 to 30, before the demo's own year.
+That writes `app/welcome/figures.json` (`scripts/home-figures.ts`): Alex's path as things are and with each set of the changes the page offers, and the replay from the age Alex has enough, of every month since 1871 with the years to 95 after it. Run it after changing the engine, the market history or Alex; `test/home-figures.test.ts` fails until the file is what it makes. One part is invented and says so there: Alex's balance from 23 to 30, before the demo's own year.
 
 "What would yours be?" does its arithmetic in `enough.ts`, by the same rules as Alex's plan (3.5% a year drawn, 5% growth after inflation), so Alex's figures give Alex's answer.
 

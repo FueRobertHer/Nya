@@ -20,7 +20,7 @@ export type Yours = {
    *  null when it takes more than LIMIT. */
   away: number | null;
   /** How much of enough is there today, as a whole percent: 100 only once it
-   *  all is. */
+   *  all is, and 0 only while nothing is. */
   percent: number;
 };
 
@@ -29,7 +29,7 @@ export function yours({ spend, have, save }: Given): Yours {
   const years = [have];
   while (years[years.length - 1] < enough && years.length <= LIMIT) years.push(years[years.length - 1] * (1 + GROWTH) + save * 12);
   const last = years.length - 1;
-  const percent = have >= enough ? 100 : Math.min(99, Math.round((have / enough) * 100));
+  const percent = have >= enough ? 100 : Math.min(99, Math.max(have > 0 ? 1 : 0, Math.round((have / enough) * 100)));
   if (years[last] < enough) return { enough, years, away: null, percent };
   if (last === 0) return { enough, years, away: 0, percent };
   // Within the last year by a straight line, and never "about 0 years" while

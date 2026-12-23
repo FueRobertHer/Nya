@@ -1,8 +1,8 @@
 /* The home page's own look (docs/home-page.md), apart from the app's design
    system: ink and one gold on a pale paper, Besley for headings and figures,
-   Red Hat for the rest. app/globals.css is loaded too, so every rule here
-   starts from .home and every link has a class, which its a:not([class])
-   leaves alone.
+   Red Hat for the rest. app/globals.css is loaded too, before this or after
+   it, so what is set here by element starts from .home, to outrank it, and
+   every link has a class, which its a:not([class]) leaves alone.
 
    Light alone for now. A dark version is a second set of these colors, and of
    the screens. --on-gold is the ink on gold, which stays gold in both. */
@@ -85,7 +85,16 @@
 .home :focus-visible {
   outline: 3px solid var(--ink);
   outline-offset: 3px;
-  border-radius: 6px;
+}
+
+/* Over the ring the app gives an input, whichever way it was focused. */
+.home input:focus:not(:focus-visible) {
+  outline: 0;
+}
+
+.home input:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
 }
 
 .wrap {
@@ -126,6 +135,7 @@
   display: inline-flex;
   align-items: center;
   min-height: 44px;
+  border-radius: 6px;
   color: inherit;
   font-weight: 500;
   text-decoration: none;
@@ -150,6 +160,10 @@
 .fine {
   font-size: 0.9375rem;
   line-height: 1.45;
+}
+
+.home .fine,
+.home .then {
   text-wrap: balance;
 }
 
@@ -247,6 +261,7 @@
   gap: 10px;
   min-height: 44px;
   margin-right: auto;
+  border-radius: 6px;
   color: inherit;
   font: 700 1.5625rem/1 var(--font-display);
   text-decoration: none;
@@ -450,7 +465,7 @@
   white-space: nowrap;
 }
 
-/* Two lines whatever the sliders say, so nothing under it moves. */
+/* Never less than two lines, so less under it moves. */
 .mine .verdict span {
   max-width: 460px;
   min-height: 3em;
@@ -555,7 +570,6 @@
   margin-top: 72px;
   font: 600 clamp(1.375rem, 2.1cqw, 1.75rem)/1.3 var(--head);
   letter-spacing: -0.015em;
-  text-wrap: balance;
 }
 
 /* ---------- See where your money is ----------
@@ -1064,6 +1078,7 @@
   gap: 20px;
   min-height: 68px;
   padding: 12px 0;
+  border-radius: 6px;
   cursor: pointer;
   list-style: none;
   font-size: 1.25rem;
@@ -1450,5 +1465,60 @@
 
   .pitch h1 {
     font-size: 3rem;
+  }
+}
+
+/* A contrast theme puts its own few colors on the page and drops backgrounds
+   and shadows. The drawings keep theirs, on the grounds they are drawn for;
+   what a visitor uses takes the theme's, with an outline for an edge, which takes no room. */
+@media (forced-colors: active) {
+  .run,
+  .band,
+  .lifeField,
+  .paths {
+    forced-color-adjust: none;
+    background: var(--paper);
+    color: var(--ink);
+  }
+
+  .band {
+    background: var(--empty);
+  }
+
+  .paths {
+    background: var(--gold);
+  }
+
+  /* Under the band, on the theme's own ground. */
+  .band span {
+    forced-color-adjust: auto;
+    color: CanvasText;
+  }
+
+  /* The app's .brand-mark keeps the color it is given. */
+  .logo svg {
+    color: CanvasText;
+  }
+
+  .btn,
+  .ages span,
+  .levels span {
+    outline: 2px solid;
+    outline-offset: -2px;
+  }
+
+  .ages input:checked + span,
+  .levels input:checked + span {
+    forced-color-adjust: none;
+    outline-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  .dials input {
+    --ink: CanvasText;
+    --rule: GrayText;
+    --paper: Canvas;
+    forced-color-adjust: none;
   }
 }

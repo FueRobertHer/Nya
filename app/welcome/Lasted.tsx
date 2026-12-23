@@ -3,8 +3,8 @@ import s from './home.module.css';
 import { PLOT, percent, share } from './plot';
 import { MONTHS, count } from './words';
 
-// "Would it have lasted?": Alex stopping work in every month on file. A line
-// for each year, its hardest month's.
+// "Would it have lasted?": Alex stopping work in every month on file that has
+// the years to 95 after it. A line for each year, its hardest month's.
 //
 // Drawn at rest for now, its ages off until they do something.
 
@@ -31,7 +31,7 @@ export function Lasted() {
       <div className={`${s.wrap} ${s.top}`}>
         <div>
           <h2>Would it have lasted?</h2>
-          <p>Nya stops the paychecks, then replays US stocks and bonds from every month since 1871. Each line here is a different start.</p>
+          <p>Nya stops the paychecks, then replays US stocks and bonds from every month since 1871 with enough years after it to reach {REPLAY_TO}. Each line here is a different start.</p>
         </div>
         <div>
           <fieldset disabled>
@@ -65,12 +65,12 @@ export function Lasted() {
           </svg>
           <i className={s.dot} style={{ left: percent(share(worst.out + 1, 0, years)), bottom: 0 }} />
           {[1, 2, 3, 4].map((m) => (
-            <span key={m} className={s.sum} style={{ bottom: percent((m * 1000) / TOP) }}>
+            <span key={m} className={s.sum} aria-hidden="true" style={{ bottom: percent((m * 1000) / TOP) }}>
               ${m}M
             </span>
           ))}
           {[STOPS_AT, 55, 65, 75, 85, REPLAY_TO].map((age) => (
-            <span key={age} className={age === STOPS_AT ? s.first : age === REPLAY_TO ? s.last : undefined} style={{ left: percent(share(age, STOPS_AT, REPLAY_TO)) }}>
+            <span key={age} className={age === STOPS_AT ? s.first : age === REPLAY_TO ? s.last : undefined} aria-hidden="true" style={{ left: percent(share(age, STOPS_AT, REPLAY_TO)) }}>
               {age === STOPS_AT ? `Age ${age}` : age}
             </span>
           ))}

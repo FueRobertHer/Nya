@@ -23,7 +23,7 @@ const [enoughX, enoughY] = put([AS_IS.age, AS_IS.enough]);
 /** The two phones hang under the line, so each one's top is the line's height
  *  over its left edge. Where that edge is depends on the screen's width, which
  *  only CSS knows: a height for each range of widths (home.module.css picks),
- *  each over the middle of where the edge is in it. */
+ *  taken where the edge is at one width in it. */
 const hang = (edges: number[]) =>
   Object.fromEntries(edges.map((x, i) => [`--hang-${i}`, percent(1 - heightAt([...past, ...next], x))])) as React.CSSProperties;
 /** What part of the drawing a narrow screen shows. */
