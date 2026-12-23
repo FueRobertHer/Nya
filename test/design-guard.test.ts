@@ -156,8 +156,9 @@ describe('design guard: controls and states read without color', () => {
     ['.meter-fill.warn {', 'repeating-linear-gradient', 'a meter at caution is hatched, not only orange'],
     ['.cal-dot.planned {', 'border: 1.5px solid var(--data)', "the calendar's planned dot is a ring"],
     ['.cal-dot.due {', 'border-radius: 1px', "the calendar's payment due dot is a square"],
-    ['.brand-mark {', 'forced-color-adjust: none', "forced colors leaves the logo's mask as drawn"],
-    ['.brand-mark {', 'color: var(--brand-mark)', "the logo's ink is --brand-mark"],
+    ['.brand-logo {', 'forced-color-adjust: none', 'forced colors leaves the logo to its own rule'],
+    ['.brand-mark {', 'fill: var(--brand-mark)', "the logo's bars are --brand-mark"],
+    ['.brand-letters {', 'fill: var(--text-1)', "the logo's letters are the text color"],
     // Look and feel, step 5: the hero on the page (every hero since the
     // screen review: Home's, the Plan's and the runway's).
     ['.hero .notice:not(.critical) {', 'border-color: var(--border-subtle)', 'a notice on the page keeps an edge'],
@@ -182,6 +183,12 @@ describe('design guard: controls and states read without color', () => {
   test('each control has its edge and each state more than a color', () => {
     const missing = NEEDS.filter(([start, needs]) => !rules(start).some((body) => body.includes(needs))).map(([, , what]) => what);
     expect(missing).toEqual([]);
+  });
+
+  // The logo opts out of forced colors (its rule above), so it has to take the
+  // system's text color itself, or navy bars land on a black page.
+  test('forced colors draws the whole logo in the text color', () => {
+    expect(css).toMatch(/@media \(forced-colors: active\) \{\s*\.brand-mark,\s*\.brand-letters \{\s*fill: CanvasText;\s*\}\s*\}/);
   });
 
   // The screen review: the sheet moved on its own duration and easing, over a

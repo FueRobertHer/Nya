@@ -269,7 +269,7 @@ export function contrastPairs(): [string, string, number][] {
   pairs.push(['on-accent-fill', 'accent-fill', TEXT], ['on-fill', 'danger-fill', TEXT]);
   // Clerk's primary-colored states put the primary's label on --accent.
   pairs.push(['on-accent-fill', 'accent', TEXT]);
-  // The header logo's one ink, on the page and on a card.
+  // The header logo's bars, on the page and on a card.
   pairs.push(['brand-mark', 'canvas', UI], ['brand-mark', 'surface', UI]);
   pairs.push(['focus', 'surface', UI], ['focus', 'canvas', UI]);
   // Gold for what Nya measures (the light accent review): drawn only, as a
