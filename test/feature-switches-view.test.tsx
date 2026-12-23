@@ -59,6 +59,7 @@ const row = (over: Partial<SwitchRow> & Pick<SwitchRow, 'key' | 'name'>): Switch
   offMeans: `What turning ${over.key} off does.`,
   kind: 'audience',
   removeBy: null,
+  everyone: null,
   choices: ['nobody', 'admin', 'admin-and-demo', 'everyone'],
   stored: null,
   defaultChoice: 'nobody',
@@ -75,8 +76,8 @@ const row = (over: Partial<SwitchRow> & Pick<SwitchRow, 'key' | 'name'>): Switch
 const ROWS: SwitchRow[] = [
   row({ key: 'restore', name: 'Bring back a download', variable: 'RESTORE_ENABLED', variableSet: true, variableChoice: 'everyone' }),
   row({ key: 'lunchflow', name: 'Lunch Flow', stored: 'admin', accounts: 2, containers: [C1, GONE] }),
-  // A release switch, as the registry would have one (it has none today).
-  row({ key: 'new-feature', name: 'A new feature', removeBy: '2027-04-30', stored: 'admin', accounts: 0, containers: [] }),
+  // A release switch, whose Everyone is more than every account.
+  row({ key: 'new-feature', name: 'A new feature', removeBy: '2027-04-30', everyone: 'Every visitor.', stored: 'admin', accounts: 0, containers: [] }),
   row({ key: 'brokerage-link', name: 'Brokerage and retirement accounts', stored: 'unreadable' }),
   row({ key: 'csp', name: 'Content security policy', kind: 'mode', choices: ['off', 'report-only', 'enforce'], defaultChoice: 'report-only', variable: 'CSP_MODE' }),
   row({ key: 'sign-in', name: 'Who may sign in', kind: 'list', choices: [], defaultChoice: null, stored: 'list', people: 2, ids: ['user_a'], emails: ['pat@example.com'], variable: 'CLERK_ALLOWED_USER_IDS' }),
@@ -271,8 +272,14 @@ describe('a choice', () => {
     expect(page.legend()).toBe('On for');
     expect(page.radios()[0]).toBe('Off What turning new-feature off does. Accounts added below still have it.');
     expect(page.radios()[1]).toBe('You The deployment’s owner.');
+    expect(page.radios().at(-1)).toBe('Everyone Every visitor.');
     expect(page.sheetText()).toContain('No other accounts.');
     page.unmount();
+    // Any other switch's is every account.
+    const other = await mount();
+    await other.open('Lunch Flow');
+    expect(other.radios().at(-1)).toBe('Everyone Every account on this copy of Nya.');
+    other.unmount();
   });
 
   test('saved by Save alone, quiet until the choice changes, to the admin’s route; the row shows the answer and the page reads again', async () => {

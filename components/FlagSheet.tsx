@@ -155,6 +155,7 @@ function options(row: SwitchRow, place: Place, demos: boolean, shown: string | n
     .map((c) => {
       let note = NOTES[c] ?? '';
       if (c === 'nobody') note = place === 'admin' ? `${row.offMeans} Accounts added below still have it.` : row.offMeans;
+      if (c === 'everyone' && row.everyone) note = row.everyone;
       if (row.kind === 'mode' && c === 'off') note = row.offMeans;
       if (row.kind === 'switch') note = c === 'on' ? 'The ops routes answer a request signed with OPS_SECRET.' : 'The ops routes answer as missing.';
       return { value: c, name: choiceWord(row, place, c), ...(note ? { note } : {}) };

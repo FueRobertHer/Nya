@@ -5,6 +5,8 @@ import { buildCsp, cspHeaderName, CSP_MODE_HEADER, newNonce } from '@/lib/securi
 import { cspModeCached } from '@/lib/flag-read';
 import { isAdminSignIn } from '@/lib/admin-gate';
 import { movedToApp } from '@/lib/app-url';
+import { homeOpen } from '@/lib/home-gate';
+import { HOME_HEADER, HOME_PAGE, type HomePlace } from '@/lib/home-page';
 
 // Everything is protected EXCEPT: the public pages (PUBLIC_PAGES below); static
 // PWA assets (they must be publicly fetchable for install/offline to work); and
@@ -63,7 +65,9 @@ export const config = {
 // link's token to the route above. Exact paths.
 // None of them reads stored data or has a server action of its own (Clerk's,
 // on every page, only clears a cache cookie); a page that does must never be
-// listed here.
+// listed here. The home page (HOME_PAGE) is held to the same rule: it is one
+// of them once its switch is on for everyone (lib/home-gate.ts), and until
+// then a page of the app's, for those it is on for.
 const PUBLIC_PAGES: ReadonlySet<string> = new Set(['/security', '/privacy', '/developers', '/open-download', '/unsubscribe']);
 
 // Request headers a nonce could be read from (by Next.js, and by Clerk for its
@@ -100,15 +104,19 @@ function returnPath(req: NextRequest): string | null {
 // would stop a browser's own viewer, so its route sends a policy of its own
 // (lib/attachment-http.ts fileHeaders), stricter for what it is. Every page,
 // off included, is told the mode in CSP_MODE_HEADER, for the Security page to
-// say which this copy uses without reading stored data itself.
+// say which this copy uses without reading stored data itself. `home`, given
+// only for the home page, tells it and the root layout where it is being
+// shown (HOME_HEADER). One a visitor sends is dropped from every request.
 const ATTACHMENT_FILE = /^\/api\/attachments\/[0-9a-f-]{36}\/(file|thumb)$/;
-async function pass(req: NextRequest, to?: string): Promise<NextResponse> {
+async function pass(req: NextRequest, to?: string, home?: HomePlace): Promise<NextResponse> {
   const go = (init?: { request: { headers: Headers } }) => (to ? NextResponse.rewrite(new URL(to, req.url), init) : NextResponse.next(init));
   const path = req.nextUrl.pathname;
   const document = !ATTACHMENT_FILE.test(path) && (!path.startsWith('/api/') || (req.headers.get('accept') ?? '').includes('text/html'));
-  if (!document) return go();
   const headers = new Headers(req.headers);
+  headers.delete(HOME_HEADER);
+  if (!document) return req.headers.has(HOME_HEADER) ? go({ request: { headers } }) : go();
   for (const name of NONCE_CARRIERS) headers.delete(name);
+  if (home) headers.set(HOME_HEADER, home);
   const mode = await cspModeCached();
   headers.set(CSP_MODE_HEADER, mode);
   if (mode === 'off') return go({ request: { headers } });
@@ -135,7 +143,8 @@ async function pass(req: NextRequest, to?: string): Promise<NextResponse> {
 // one any missing path gets, header for header: not a rewrite, and none of the
 // page's title, description or segments. Asked for where they live, by
 // anyone but the admin, they are rewritten to a path no route matches
-// (MISSING). The pages and their routes check again for themselves.
+// (MISSING), as is anyone at the home page it is not on for. The pages and
+// their routes check again for themselves.
 const ADMIN_PAGES = /^\/admin(\/.*)?$/;
 const ADMIN_VIEW = /^\/admin-view(\/|$)/;
 const MISSING = '/__nya-no-such-page__';
@@ -161,6 +170,7 @@ let clerkProxy: NextMiddleware | null = null;
 const makeClerkProxy = (): NextMiddleware => clerkMiddleware(async (auth, req) => {
   const path = req.nextUrl.pathname;
   if (path.startsWith('/sign-in') || path === '/not-allowed' || PUBLIC_PAGES.has(path)) return await pass(req);
+  if (path === HOME_PAGE && (await homeOpen(null))) return await pass(req, undefined, 'app');
   const { userId } = await auth();
   if (!userId) {
     if (path.startsWith('/api/')) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -175,6 +185,7 @@ const makeClerkProxy = (): NextMiddleware => clerkMiddleware(async (auth, req) =
     if (path.startsWith('/api/')) return NextResponse.json({ error: 'This account is not allowed here yet.' }, { status: 403 });
     return NextResponse.redirect(new URL('/not-allowed', req.url));
   }
+  if (path === HOME_PAGE) return (await homeOpen(userId)) ? await pass(req, undefined, 'app') : await pass(req, MISSING);
   return (await adminPage(req, userId)) ?? (await pass(req));
 });
 
@@ -217,17 +228,21 @@ function notSetUp(req: NextRequest): NextResponse {
 // (lib/app-url.ts movedToApp): sent to the same place there. Before Clerk,
 // whose sign-in cookies cover the whole domain: at an address with no session
 // of its own, they send each page load to Clerk's host and back first. A 307,
-// never a 308, which a browser keeps: the site's address will show a page of
-// its own. No Clear-Site-Data with it, though the balances the device keeps for
-// the old address stay there: the app's own service worker carries this
-// redirect, and clearing it away under one leaves the page loading for good in
-// Chromium (tried in Edge, December 2026). API calls are answered at both, so
+// never a 308, which a browser keeps: the site's address shows a page of its
+// own, the home page, at its bare `/` once that is on for everyone
+// (lib/home-gate.ts), whatever its query. No Clear-Site-Data with it, though
+// the balances the device keeps for the old address stay there until the home
+// page clears them (app/welcome/ForgetApp.tsx): the app's own service worker
+// carries this redirect, and clearing it away under one leaves the page
+// loading for good in Chromium (tried in Edge, December 2026). API calls are answered at both, so
 // Plaid's webhooks and API tokens carry on, and so is anything posted to a page.
-function moved(req: NextRequest): NextResponse | null {
+async function moved(req: NextRequest): Promise<NextResponse | null> {
   const { pathname, search } = req.nextUrl;
   if ((req.method !== 'GET' && req.method !== 'HEAD') || pathname.startsWith('/api/')) return null;
   const to = movedToApp(req.headers.get('host') ?? req.nextUrl.host, `${pathname}${search}`);
-  return to ? NextResponse.redirect(to, 307) : null;
+  if (!to) return null;
+  if (pathname === '/' && (await homeOpen(null))) return await pass(req, HOME_PAGE, 'site');
+  return NextResponse.redirect(to, 307);
 }
 
 // Next always passes the event; tests need not.
@@ -243,7 +258,7 @@ export async function proxy(req: NextRequest, event?: NextFetchEvent) {
     reportClerkConfigProblem(missing);
     return notSetUp(req);
   }
-  const elsewhere = moved(req);
+  const elsewhere = await moved(req);
   if (elsewhere) return elsewhere;
   const res = await (clerkProxy ??= makeClerkProxy())(req, event as NextFetchEvent);
   return res ?? NextResponse.next();

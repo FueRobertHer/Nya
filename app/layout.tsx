@@ -1,10 +1,11 @@
 import type { Metadata, Viewport } from 'next';
 import { connection } from 'next/server';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { ClerkProvider } from '@clerk/nextjs';
 import { Red_Hat_Display, Red_Hat_Text } from 'next/font/google';
 import './globals.css';
 import { CLERK_APPEARANCE, THEME_COOKIE, colorScheme, statusBarStyle, themeChoice, themeColors } from '@/lib/theme';
+import { homePlace } from '@/lib/home-page';
 import { ServiceWorkerRegistration } from '@/components/ServiceWorkerRegistration';
 
 // Nya's type (look and feel, step 3): Red Hat Text for reading, Red Hat
@@ -23,19 +24,30 @@ const display = Red_Hat_Display({ subsets: ['latin'], display: 'swap', variable:
 const METADATA: Metadata = {
   title: 'Nya',
   description: 'Combined balance sheet across all your connected accounts',
-  manifest: '/manifest.json',
 };
+
+// The home page (app/welcome) is drawn apart from the app: a visitor who may
+// have no account gets a page and nothing more. No Clerk provider, so the page
+// asks nothing of another site; no service worker, manifest or web app tags,
+// or it would install itself as the app; and always light, whatever theme the
+// app keeps on this device.
+async function isHome() {
+  return homePlace(await headers()) !== null;
+}
 
 // The theme chosen on this device (components/theme.ts keeps it in a cookie),
 // or none to follow the system: the page, its chrome color and iOS's status
 // bar are sent in it, so nothing flashes and no script runs before paint.
 async function chosenTheme() {
+  if (await isHome()) return 'light';
   return themeChoice((await cookies()).get(THEME_COOKIE)?.value);
 }
 
 export async function generateMetadata(): Promise<Metadata> {
+  if (await isHome()) return METADATA;
   return {
     ...METADATA,
+    manifest: '/manifest.json',
     appleWebApp: {
       capable: true,
       statusBarStyle: statusBarStyle(await chosenTheme()),
@@ -59,16 +71,19 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // Rendered per request, never at build, which is what lets every page carry
   // its own nonce (lib/security-headers.ts).
   await connection();
+  const home = await isHome();
   const page = (
     <html lang="en" className={`${text.variable} ${display.variable}`} data-theme={(await chosenTheme()) ?? undefined}>
       <body>
         {children}
-        <ServiceWorkerRegistration />
+        {!home && <ServiceWorkerRegistration />}
       </body>
     </html>
   );
-  // Always Clerk, whose provider needs both its keys (lib/auth-mode.ts): the
-  // build stops without them, and the proxy answers 503 while one is missing.
+  if (home) return page;
+  // Otherwise always Clerk, whose provider needs both its keys
+  // (lib/auth-mode.ts): the build stops without them, and the proxy answers
+  // 503 while one is missing.
   // `dynamic`: Clerk renders its script tags on the server, with the nonce
   // proxy.ts made for this request, as the policy requires. That is Clerk's
   // documented way to work under a nonce-based policy.

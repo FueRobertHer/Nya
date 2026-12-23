@@ -36,7 +36,7 @@ describe('the session gate', () => {
   // They are let through inside (below), but still pass through the proxy:
   // that is what gives a page its Content-Security-Policy.
   test('covers the public pages too', () => {
-    for (const path of ['/security', '/privacy', '/developers', '/open-download', '/unsubscribe']) expect(gated(path)).toBe(true);
+    for (const path of ['/security', '/privacy', '/developers', '/open-download', '/unsubscribe', '/welcome']) expect(gated(path)).toBe(true);
   });
 });
 

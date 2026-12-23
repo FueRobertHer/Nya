@@ -44,6 +44,8 @@ export type SwitchRow = {
   kind: 'audience' | 'mode' | 'switch' | 'list';
   removeBy: string | null;
   choices: string[];
+  /** Who Everyone is, for a switch where it is more than every account. */
+  everyone: string | null;
   /** The choice stored ('list' for a stored list), null when none is (its
    *  default applies), or 'unreadable'. */
   stored: string | null | 'unreadable';
@@ -100,6 +102,7 @@ export function switchRow(key: FlagKey, value: FlagValue | null | 'unreadable', 
     kind: def.value,
     removeBy: def.kind === 'release' ? def.removeBy : null,
     choices: [...choicesFor(key)],
+    everyone: 'everyone' in def && def.everyone ? def.everyone : null,
     stored: value === 'unreadable' ? 'unreadable' : def.value === 'list' ? (stored ? 'list' : null) : choiceOf(key, stored),
     defaultChoice: defaultChoice(key),
     variable: 'variable' in def && def.variable ? def.variable : null,
