@@ -4,6 +4,7 @@
 // test/home-figures.test.ts holds the two together).
 
 import figures from './figures.json';
+import type { Point } from './plot';
 
 /** What the demo shows for Alex on the day the page's screens were taken: a
  *  year's spending and saving, and what is invested. */
@@ -26,12 +27,14 @@ export const CHANGES: { label: string; spending?: number; yearOff?: number; chil
 export type Life = { enough: number; age: number; path: number[] };
 
 /** One year's hardest month to stop in: how many years the money lasted (null
- *  when it was still there at 95), and each year's balance, in thousands. */
+ *  when it was still there at 95), and each year's balance, in thousands: up
+ *  to the year it ran out, and none over REPLAY_EDGE. */
 export type Start = { year: number; month: number; out: number | null; balances: number[] };
 
 /** Every month on file with the years to 95 after it, as one to stop in: how
- *  many there are, how many lasted, and a line for each year. */
-export type Replay = { total: number; lasted: number; starts: Start[] };
+ *  many there are, how many lasted, and the one that ran out soonest. A line
+ *  for each year is in starts.json (starts.ts), which is large. */
+export type Verdict = { total: number; lasted: number; worst: { year: number; month: number; out: number } | null };
 
 export type Figures = {
   /** What was invested each month from PAST_FROM to today. */
@@ -39,7 +42,7 @@ export type Figures = {
   /** By mask of CHANGES. */
   lives: Life[];
   /** By the age Alex stops at. */
-  replays: Record<string, Replay>;
+  verdicts: Record<string, Verdict>;
 };
 
 export const FIGURES: Figures = figures;
@@ -47,7 +50,17 @@ export const FIGURES: Figures = figures;
 /** Alex as things are. */
 export const AS_IS = FIGURES.lives[0];
 
-/** The age the replay on the page stops at: the one Alex has enough at. */
+/** What is invested by age, up to today and from today on. */
+export const PAST = FIGURES.past.map((v, i): Point => [PAST_FROM + (i * (ALEX.age - PAST_FROM)) / (FIGURES.past.length - 1), v]);
+export const AHEAD = AS_IS.path.map((v, i): Point => [ALEX.age + i, v]);
+
+/** The ages a visitor can stop Alex's work at, and the one it stops at to
+ *  begin with: the one Alex has enough at. */
+export const STOPS = [40, 41, 42, 43];
 export const STOPS_AT = 41;
 /** Where every replay ends. */
 export const REPLAY_TO = 95;
+/** The top of the drawing of them, in thousands, and how far over it a line
+ *  is drawn: what is higher has faded out. */
+export const REPLAY_TOP = 5_200;
+export const REPLAY_EDGE = 5_460;

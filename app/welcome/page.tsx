@@ -4,9 +4,11 @@ import { notFound } from 'next/navigation';
 import { NyaLogo } from '@/components/Brand';
 import { movedToApp } from '@/lib/app-url';
 import { homePlace } from '@/lib/home-page';
+import { STOPS_AT } from './alex';
 import { ForgetApp } from './ForgetApp';
 import { Hero } from './Hero';
 import { Lasted } from './Lasted';
+import { Paths } from './Paths';
 import { Plan } from './Plan';
 import { Screen } from './Screen';
 import { Share } from './Share';
@@ -15,6 +17,7 @@ import { besley } from './font';
 import s from './home.module.css';
 import { DEMO, FOOTER, HEADER, SIGN_IN, type Link } from './links';
 import { QUESTIONS } from './questions';
+import { STARTS } from './starts';
 
 export const metadata: Metadata = {
   title: 'Nya: how much is enough?',
@@ -120,7 +123,9 @@ export default async function HomePage() {
           </div>
         </section>
 
-        <Lasted />
+        <Lasted>
+          <Paths age={STOPS_AT} starts={STARTS[STOPS_AT]} />
+        </Lasted>
 
         <section className={`${s.wrap} ${s.start}`}>
           <h2>Start with what you have.</h2>

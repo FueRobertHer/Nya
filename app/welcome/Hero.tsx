@@ -1,7 +1,8 @@
-import { ALEX, AS_IS, FIGURES, PAST_FROM } from './alex';
+import { AHEAD, ALEX, AS_IS, PAST, PAST_FROM } from './alex';
 import s from './home.module.css';
 import { PLOT, heightAt, line, percent, share, under, type Point } from './plot';
 import { Screen } from './Screen';
+import { Scrub } from './Scrub';
 import { dollars, millions } from './words';
 
 // The first screen's drawing: Alex's money from 23, over today's dot, to what
@@ -11,12 +12,11 @@ import { dollars, millions } from './words';
  *  (.heroPlot is wider than the screen there). */
 const TO = 45.4;
 
-const ahead: Point[] = AS_IS.path.map((v, i) => [ALEX.age + i, v]);
-const TOP = heightAt(ahead, TO);
+const TOP = heightAt(AHEAD, TO);
 const put = ([age, v]: Point): Point => [share(age, PAST_FROM, TO), v / TOP];
 
-const past = FIGURES.past.map((v, i): Point => put([PAST_FROM + (i * (ALEX.age - PAST_FROM)) / (FIGURES.past.length - 1), v]));
-const next = ahead.map(put);
+const past = PAST.map(put);
+const next = AHEAD.map(put);
 const [todayX, todayY] = put([ALEX.age, ALEX.invested]);
 const [enoughX, enoughY] = put([AS_IS.age, AS_IS.enough]);
 
@@ -64,6 +64,7 @@ export function Hero() {
           <br />
           {dollars(ALEX.invested)} invested
         </p>
+        <Scrub to={TO} top={TOP} />
         <Screen of="spending" className={s.phoneTwo} style={hang([0, 0, 0, 0.48, 0.515, 0.515, 0.505])} soon />
         <Screen of="home" className={s.phoneOne} style={hang([0.385 * NARROW, 0.44 * NARROW, 0.575 * NARROW, 0.735, 0.72, 0.68, 0.622])} soon />
       </div>

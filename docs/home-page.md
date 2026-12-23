@@ -2,7 +2,7 @@
 
 The page that introduces Nya to someone who may have no account: at the site's bare `/` once the `home-page` switch is on for everyone, and at `/welcome` in the app before that ([operations.md](operations.md#feature-switches) says who sees it, [architecture.md](architecture.md) how it is served). It sells the app; it is not a screen of it. So it has a look and rules of its own, and the [design guidelines](design/guidelines.md) don't apply to it.
 
-It lives in `app/welcome`. `page.tsx` has the words and the order of the sections, `questions.ts` the questions, `links.ts` the links, `home.module.css` the look, and a file each has the drawn parts: `Hero.tsx`, `Yours.tsx` ("What would yours be?"), `Plan.tsx`, `Lasted.tsx` and `Share.tsx`.
+It lives in `app/welcome`. `page.tsx` has the words and the order of the sections, `questions.ts` the questions, `links.ts` the links, `home.module.css` the look, and a file each has the drawn parts: `Hero.tsx` (with `Scrub.tsx` over it), `Yours.tsx` ("What would yours be?"), `Plan.tsx`, `Lasted.tsx` (its lines in `Paths.tsx`) and `Share.tsx`.
 
 ## What it says
 
@@ -26,9 +26,29 @@ Never: "retire early", a superlative, an exclamation mark, "bank-level", that Ny
 
 Ink and one gold on a pale paper. Gold means money and nothing else, and the page fills with it until there is enough. Headings and figures are in Besley, which only this page loads; the rest is the app's own Red Hat. The logo is the app's (`NyaLogo`), all in the page's ink. Light alone for now: a dark version is a second set of the colors at the top of `home.module.css`, and of the screens.
 
-The drawings are made on the server, where nobody knows how wide the screen is, so the page is whole without a script and nothing moves as it loads. `plot.ts` says how: each is an SVG stretched over a box that CSS sizes, with its words and dots placed over it by percent. Something that depends on the width in pixels, like how far down the line a phone hangs, has a value for each range of widths, and CSS picks.
+The drawings are made on the server, where nobody knows how wide the screen is, so the page is whole without a script and nothing is laid out again as it loads. `plot.ts` says how: each is an SVG stretched over a box that CSS sizes, with its words and dots placed over it by percent. Something that depends on the width in pixels, like how far down the line a phone hangs, has a value for each range of widths, and CSS picks.
+
+It moves in three places: the first screen's path is drawn once as the page opens, Alex's path goes from one life to another when a box is pressed, and the page scrolls to a link within it. Nothing appears because someone scrolled. All three are off for someone who asked their device for less motion.
 
 Check a change to it at 320, 390, 768, 1024, 1280, 1440 and 1920 pixels at least: nothing past the screen's edge, nothing over anything else, and targets of 44px.
+
+## What a visitor can change
+
+| Where | What | Kept |
+| --- | --- | --- |
+| The first screen | Point along the path, or use the arrow keys, for Alex's money at that age | While it is pointed at |
+| "What would yours be?" | Three sliders | Until the page is left |
+| "Planning without the homework." | Four changes to Alex's life, in any set | Until the page is left |
+| "Would it have lasted?" | The age Alex stops at, and any line pointed at | The age, until the page is left |
+| "Share some of it. Keep the rest." | A level for each account | Until the page is left |
+
+Nothing of it is sent or stored.
+
+- **At rest it is already an answer.** Each part comes from the server with one drawn, so the page says the same to someone who touches nothing.
+- **Off until the page's code runs** (`live.ts`), so a control never says something its drawing doesn't. Without a script they stay off.
+- **Nothing under an answer moves when it changes.** Its box has room for the longest words at each width (`home.module.css`). Check that after changing the words, along with the sliders' ends and all sixteen sets of changes.
+- **The lines come late.** `starts.json` is most of what the page knows (120 KB, 38 KB on the wire), so the browser fetches it as "Would it have lasted?" comes near, and the ages are off until then. The server draws the first age's.
+- The amounts here are an example's or a visitor's guess, never someone's own, so they don't go through `lib/format.ts` and hide amounts has no part in them (`test/hide-amounts.test.tsx` leaves `app/welcome` out).
 
 ## Its figures
 
@@ -38,7 +58,7 @@ Alex is the demo's single account (`lib/demo-seed/profiles.ts`), and every pictu
 bun run home-figures
 ```
 
-That writes `app/welcome/figures.json` (`scripts/home-figures.ts`): Alex's path as things are and with each set of the changes the page offers, and the replay from the age Alex has enough, of every month since 1871 with the years to 95 after it. Run it after changing the engine, the market history or Alex; `test/home-figures.test.ts` fails until the file is what it makes. One part is invented and says so there: Alex's balance from 23 to 30, before the demo's own year.
+That writes two files in `app/welcome` (`scripts/home-figures.ts`). `figures.json` has Alex's path as things are and with each set of the changes the page offers, and what came of stopping at each age the page offers (`STOPS` in `alex.ts`), replayed from every month since 1871 with the years to 95 after it. `starts.json` has the lines for those: each year's hardest month. Run it after changing the engine, the market history or Alex; `test/home-figures.test.ts` fails until both files are what it makes. One part is invented and says so there: Alex's balance from 23 to 30, before the demo's own year.
 
 "What would yours be?" does its arithmetic in `enough.ts`, by the same rules as Alex's plan (3.5% a year drawn, 5% growth after inflation), so Alex's figures give Alex's answer.
 
