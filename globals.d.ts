@@ -11,3 +11,11 @@
 // here. Required since the native TypeScript 7 compiler errors (TS2882) on
 // side-effect imports it can't resolve to a module.
 declare module '*.css';
+
+// Images imported by a page (app/welcome/Screen.tsx), for the same reason:
+// Next's types for them come with next-env.d.ts, which is not in the repo. The
+// bundler gives an object, and `bun test` the file's path.
+declare module '*.webp' {
+  const image: string | { src: string; height: number; width: number };
+  export default image;
+}

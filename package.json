@@ -12,6 +12,7 @@
     "restore": "bun scripts/restore.ts",
     "move-data": "bun scripts/move-data.ts",
     "fire-data": "bun scripts/fire-data.ts",
+    "home-figures": "bun scripts/home-figures.ts",
     "law:check": "bun scripts/law-check.ts",
     "upkeep": "bun scripts/upkeep.ts"
   },

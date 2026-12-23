@@ -1963,9 +1963,10 @@ describe('every module a page can load writes its amounts through the switch (a 
   });
 });
 
-/** View suites the backstop leaves out: this one (it would run itself), and
- *  the developers page's, whose API samples are figures by design. */
-const NOT_VIEWS = new Set(['hide-amounts.test.tsx', 'developers.test.tsx']);
+/** View suites the backstop leaves out: this one (it would run itself), the
+ *  developers page's, whose API samples are figures by design, and the home
+ *  page's, whose figures are an example's. */
+const NOT_VIEWS = new Set(['hide-amounts.test.tsx', 'developers.test.tsx', 'home-page-view.test.tsx']);
 
 /** Whether a suite renders through react-dom/server, in its own file or a
  *  module it loads (an import, import() or require, followed through the
