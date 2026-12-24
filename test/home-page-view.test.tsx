@@ -197,9 +197,19 @@ describe('the drawings, at rest', () => {
 
   test('its words read on every ground they are set on', () => {
     const css = read('app/welcome/home.module.css');
-    const color = (name: string) => new RegExp(`--${name}: (#[0-9a-f]{6});`).exec(css)![1];
-    const pairs = [['ink', 'paper'], ['soft', 'paper'], ['ink', 'card'], ['soft', 'card'], ['on-gold', 'gold'], ['on-ink', 'ink'], ['on-ink', 'ink-over']];
-    expect(pairs.filter(([a, b]) => contrast(color(a), color(b)) < 4.5)).toEqual([]);
+    const colors = (block: string) => new Map([...block.matchAll(/--([\w-]+): (#[0-9a-f]{6});/g)].map((m) => [m[1], m[2]]));
+    const page = colors(/\n\.home \{[^}]*\}/.exec(css)![0]);
+    const opening = new Map([...page, ...colors(/\n  \.open \{[^}]*\}/.exec(css)![0])]);
+    // The lightest of the opening's glow, the hardest ground for its pale words.
+    opening.set('glow', /\.hero \{\s*background: radial-gradient\([^#]*(#[0-9a-f]{6})/.exec(css)![1]);
+    const short = (on: Map<string, string>, pairs: string[][], least = 4.5) => pairs.filter(([a, b]) => contrast(on.get(a)!, on.get(b)!) < least);
+    const acts = [['on-act', 'act'], ['on-act', 'act-over']];
+    expect(short(page, [['ink', 'paper'], ['soft', 'paper'], ['ink', 'card'], ['soft', 'card'], ['on-gold', 'gold'], ['on-ink', 'ink'], ['on-ink', 'ink-over'], ...acts])).toEqual([]);
+    expect(short(opening, [['ink', 'paper'], ['soft', 'paper'], ['ink', 'glow'], ['soft', 'glow'], ['on-ink', 'ink'], ...acts])).toEqual([]);
+    // What marks a control, and the logo. The opening's button is under 3:1 on
+    // the glow: its label, checked above, is what marks it.
+    expect(short(page, [['act', 'paper'], ['act', 'card'], ['ink', 'gold']], 3)).toEqual([]);
+    expect(short(opening, [['gold', 'glow'], ['gold', 'paper']], 3)).toEqual([]);
   });
 });
 
@@ -448,9 +458,9 @@ describe('the layout', () => {
         expect(await html()).toBe('<html lang="en" class="text display" data-theme="light"><head></head><body><p>page</p></body></html>');
         const viewport = await generateViewport();
         expect(viewport.colorScheme).toBe('light');
-        // Its chrome is its own paper, not the app's navy band.
-        expect(viewport.themeColor).toBe('#f3f5fa');
-        expect(readFileSync(join(import.meta.dir, '..', 'app/welcome/home.module.css'), 'utf8')).toContain(`--paper: ${viewport.themeColor};`);
+        // Its chrome is the navy of its top edge, whatever the theme.
+        expect(viewport.themeColor).toBe('#1a2f63');
+        expect(readFileSync(join(import.meta.dir, '..', 'app/welcome/home.module.css'), 'utf8')).toMatch(new RegExp(`\\.open \\{[^}]*--top: ${viewport.themeColor};`));
       }
       // Nothing to install.
       expect(Object.keys(await generateMetadata()).sort()).toEqual(['description', 'title']);

@@ -60,7 +60,7 @@ export default async function HomePage() {
   return (
     <div className={`${besley.variable} ${s.home}`} id="top">
       {place === 'site' && <ForgetApp />}
-      <header className={`${s.wrap} ${s.bar}`}>
+      <header className={`${s.wrap} ${s.bar} ${s.open}`}>
         <a className={s.logo} href="#top">
           <NyaLogo />
           <span className="visually-hidden">Nya</span>
@@ -74,7 +74,7 @@ export default async function HomePage() {
         </nav>
       </header>
       <main>
-        <section className={s.hero}>
+        <section className={`${s.hero} ${s.open}`}>
           <div className={s.wrap}>
             <div className={s.pitch}>
               <h1>How much is enough?</h1>

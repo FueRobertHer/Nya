@@ -1,11 +1,13 @@
 /* The home page's own look (docs/home-page.md), apart from the app's design
-   system: ink and one gold on a pale paper, Besley for headings and figures,
-   Red Hat for the rest. app/globals.css is loaded too, before this or after
+   system: ink and one gold on a pale paper, opening on navy, with blue for
+   what a visitor presses. Besley for headings and figures, Red Hat for the
+   rest. app/globals.css is loaded too, before this or after
    it, so what is set here by element starts from .home, to outrank it, and
    every link has a class, which its a:not([class]) leaves alone.
 
    Light alone for now. A dark version is a second set of these colors, and of
-   the screens. --on-gold is the ink on gold, which stays gold in both. */
+   the screens. --on-gold is the ink on gold, which stays gold in both.
+   --act is what is pressed, moved or chosen. */
 .home {
   --paper: #f3f5fa;
   --ink: #14213d;
@@ -20,6 +22,11 @@
   --rule: #c5cddd;
   --empty: #e3e8f2;
   --wash: rgba(20, 33, 61, 0.08);
+  --act: #2353b0;
+  --act-over: #1c4596;
+  --on-act: #ffffff;
+  --frame: #14213d;
+  --mark: #14213d;
 
   --head: var(--font-besley, "Besley"), Georgia, serif;
   --text: var(--font-ui);
@@ -30,6 +37,8 @@
   --edge: max(clamp(20px, 5cqw, 72px), env(safe-area-inset-left), env(safe-area-inset-right));
   --inset-all: calc(var(--edge) + max(0px, (100cqw - 1440px) / 2));
 
+  --bar: 84px;
+
   container-type: inline-size;
   overflow-x: clip;
   background: var(--paper);
@@ -39,6 +48,49 @@
 
 .home * {
   margin: 0;
+}
+
+/* The opening, the bar and the first screen, is on the app's navy, where the
+   logo is its own gold. Not on paper or in a contrast theme: both drop the
+   navy, and would leave pale words on white. */
+@media screen and (forced-colors: none) {
+  .open {
+    --paper: #14244a;
+    --top: #1a2f63;
+    --ink: #f3f5fa;
+    --soft: #b3bfd9;
+    --on-ink: #14213d;
+    --wash: rgba(243, 245, 250, 0.12);
+    --act: #3a6fd8;
+    --act-over: #2f62c8;
+    --frame: #0b1019;
+    --mark: var(--gold);
+    color: var(--ink);
+  }
+
+  .hero {
+    background: radial-gradient(75% 100% at 62% 0, #1d3570, var(--top) 45%, var(--paper));
+  }
+
+  /* More of it above the page, where Safari shows what is there when the page
+     is pulled down past its top. */
+  .bar::before {
+    content: "";
+    position: absolute;
+    bottom: 100%;
+    left: 50%;
+    width: 100cqw;
+    height: 100vh;
+    margin-left: -50cqw;
+    background: var(--top);
+  }
+}
+
+/* On gold, ink acts instead of blue. */
+.lasted,
+.close {
+  --act: var(--ink);
+  --act-over: var(--ink-over);
 }
 
 .home h1,
@@ -116,8 +168,8 @@
 }
 
 .main {
-  background: var(--ink);
-  color: var(--on-ink);
+  background: var(--act);
+  color: var(--on-act);
 }
 
 .quiet {
@@ -143,7 +195,7 @@
 
 @media (hover: hover) {
   .main:hover {
-    background: var(--ink-over);
+    background: var(--act-over);
   }
 
   .quiet:hover {
@@ -173,7 +225,7 @@
   overflow: hidden;
   border-radius: 22px;
   background: var(--paper);
-  box-shadow: 0 0 0 6px var(--ink);
+  box-shadow: 0 0 0 6px var(--frame);
 }
 
 .win img {
@@ -286,7 +338,7 @@
   display: flex;
   align-items: center;
   gap: 32px;
-  height: 84px;
+  height: var(--bar);
 }
 
 .logo {
@@ -297,10 +349,10 @@
   border-radius: 6px;
 }
 
-/* In this page's ink, not the app's colors for it: someone who signs in on the
-   way here gets the page in the app's theme until they reload. */
+/* In this page's colors, not the app's for it: someone who signs in on the way
+   here gets the page in the app's theme until they reload. */
 .logo svg {
-  --brand-mark: var(--ink);
+  --brand-mark: var(--mark);
   --text-1: var(--ink);
   height: 34px;
 }
@@ -317,10 +369,13 @@
   font-size: 1rem;
 }
 
-/* ---------- The first screen ---------- */
+/* ---------- The first screen ----------
+   It starts at the page's top, under the bar, so the two are one ground. */
 .hero {
   position: relative;
-  height: clamp(716px, calc(100svh - 84px), 900px);
+  height: calc(var(--bar) + clamp(716px, 100svh - var(--bar), 900px));
+  margin-top: calc(-1 * var(--bar));
+  padding-top: var(--bar);
   overflow: clip;
 }
 
@@ -350,7 +405,7 @@
 
 .run {
   position: absolute;
-  inset: 0;
+  inset: var(--bar) 0 0;
   z-index: 1;
 }
 
@@ -368,8 +423,11 @@
   touch-action: pan-y pinch-zoom;
 }
 
+/* The ring crosses both the ground and the gold, so it has an edge of the
+   ground's color, which shows on the gold. */
 .scrub:focus-visible {
   outline-offset: -6px;
+  box-shadow: inset 0 0 0 3px var(--paper);
 }
 
 .scrubbed {
@@ -389,7 +447,7 @@
   width: 16px;
   height: 16px;
   border: 4px solid var(--ink);
-  background: var(--card);
+  background: var(--paper);
   box-shadow: none;
 }
 
@@ -600,13 +658,13 @@
 .dials input::-webkit-slider-runnable-track {
   height: 8px;
   border-radius: 4px;
-  background: linear-gradient(to right, var(--ink) var(--filled), var(--rule) var(--filled));
+  background: linear-gradient(to right, var(--act) var(--filled), var(--rule) var(--filled));
 }
 
 .dials input::-moz-range-track {
   height: 8px;
   border-radius: 4px;
-  background: linear-gradient(to right, var(--ink) var(--filled), var(--rule) var(--filled));
+  background: linear-gradient(to right, var(--act) var(--filled), var(--rule) var(--filled));
 }
 
 .dials input::-webkit-slider-thumb {
@@ -616,7 +674,7 @@
   appearance: none;
   border: 0;
   border-radius: 50%;
-  background: var(--ink);
+  background: var(--act);
   box-shadow: 0 0 0 4px var(--paper);
 }
 
@@ -625,7 +683,7 @@
   height: 28px;
   border: 0;
   border-radius: 50%;
-  background: var(--ink);
+  background: var(--act);
   box-shadow: 0 0 0 4px var(--paper);
 }
 
@@ -736,14 +794,15 @@
 }
 
 .next input:checked {
-  background: var(--ink);
+  border-color: var(--act);
+  background: var(--act);
 }
 
 .next input:checked::after {
   content: "";
   width: 7px;
   height: 13px;
-  border: solid var(--on-ink);
+  border: solid var(--on-act);
   border-width: 0 3px 3px 0;
   transform: translateY(-2px) rotate(45deg);
 }
@@ -894,8 +953,8 @@
 
 .ages input:checked + span,
 .levels input:checked + span {
-  background: var(--ink);
-  color: var(--on-ink);
+  background: var(--act);
+  color: var(--on-act);
 }
 
 .ages input:focus-visible + span,
@@ -1222,9 +1281,12 @@
     display: block;
   }
 
+  .home {
+    --bar: 68px;
+  }
+
   .bar {
     gap: 16px;
-    height: 68px;
   }
 
   .logo svg {
@@ -1675,7 +1737,7 @@
   }
 
   .dials input {
-    --ink: CanvasText;
+    --act: CanvasText;
     --rule: GrayText;
     --paper: Canvas;
     forced-color-adjust: none;
