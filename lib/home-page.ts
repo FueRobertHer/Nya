@@ -15,9 +15,9 @@ export const HOME_PAGE = '/welcome';
  *  them a 404 without Clerk.) */
 export const HOME_HEADER = 'x-nya-home';
 
-/** The navy the page opens on (.open in app/welcome/home.module.css), for the
- *  browser's chrome color. */
-export const HOME_TOP = '#14244a';
+/** The browser's chrome color: about what the glow the page opens on comes to
+ *  along its top edge (--top in app/welcome/home.module.css). */
+export const HOME_TOP = '#1a2f63';
 
 /** Where the page is being shown: at the site's address (SITE_URL), or in the
  *  app, at HOME_PAGE. */

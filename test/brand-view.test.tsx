@@ -48,6 +48,7 @@ describe('the icons', () => {
     const token = (name: string) => [...css.matchAll(new RegExp(`--${name}: (#[0-9a-f]{6})`, 'g'))].map((m) => m[1]);
     const [ground, bars] = [...read('app/icon.svg').toString().matchAll(/fill="(#[0-9a-f]{6})"/g)].map((m) => m[1]);
     expect(token('band')).toContain(ground);
-    expect(token('brand-mark')[0]).toBe(bars);
+    const band = [...css.matchAll(/ \.band \{\s+color-scheme: dark;[^}]*--brand-mark: (#[0-9a-f]{6})/g)].map((m) => m[1]);
+    expect(band).toEqual([bars, bars]);
   });
 });

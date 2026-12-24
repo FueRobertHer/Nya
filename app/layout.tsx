@@ -59,7 +59,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export async function generateViewport(): Promise<Viewport> {
   const choice = await chosenTheme();
   return {
-    // The home page's chrome is the navy it opens on, whatever the theme.
+    // The home page's chrome is the navy of its top edge, whatever the theme.
     themeColor: (await isHome()) ? HOME_TOP : themeColors(choice),
     colorScheme: colorScheme(choice),
     width: 'device-width',

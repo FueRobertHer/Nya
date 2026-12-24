@@ -56,6 +56,7 @@
 @media screen and (forced-colors: none) {
   .open {
     --paper: #14244a;
+    --top: #1a2f63;
     --ink: #f3f5fa;
     --soft: #b3bfd9;
     --on-ink: #14213d;
@@ -68,7 +69,20 @@
   }
 
   .hero {
-    background: radial-gradient(75% 100% at 62% 0, #1d3570, #1a2f63 45%, var(--paper));
+    background: radial-gradient(75% 100% at 62% 0, #1d3570, var(--top) 45%, var(--paper));
+  }
+
+  /* More of it above the page, where Safari shows what is there when the page
+     is pulled down past its top. */
+  .bar::before {
+    content: "";
+    position: absolute;
+    bottom: 100%;
+    left: 50%;
+    width: 100cqw;
+    height: 100vh;
+    margin-left: -50cqw;
+    background: var(--top);
   }
 }
 
@@ -409,8 +423,11 @@
   touch-action: pan-y pinch-zoom;
 }
 
+/* The ring crosses both the ground and the gold, so it has an edge of the
+   ground's color, which shows on the gold. */
 .scrub:focus-visible {
   outline-offset: -6px;
+  box-shadow: inset 0 0 0 3px var(--paper);
 }
 
 .scrubbed {

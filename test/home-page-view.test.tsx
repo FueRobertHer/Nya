@@ -206,7 +206,8 @@ describe('the drawings, at rest', () => {
     const acts = [['on-act', 'act'], ['on-act', 'act-over']];
     expect(short(page, [['ink', 'paper'], ['soft', 'paper'], ['ink', 'card'], ['soft', 'card'], ['on-gold', 'gold'], ['on-ink', 'ink'], ['on-ink', 'ink-over'], ...acts])).toEqual([]);
     expect(short(opening, [['ink', 'paper'], ['soft', 'paper'], ['ink', 'glow'], ['soft', 'glow'], ['on-ink', 'ink'], ...acts])).toEqual([]);
-    // What marks a control, and the logo.
+    // What marks a control, and the logo. The opening's button is under 3:1 on
+    // the glow: its label, checked above, is what marks it.
     expect(short(page, [['act', 'paper'], ['act', 'card'], ['ink', 'gold']], 3)).toEqual([]);
     expect(short(opening, [['gold', 'glow'], ['gold', 'paper']], 3)).toEqual([]);
   });
@@ -457,9 +458,9 @@ describe('the layout', () => {
         expect(await html()).toBe('<html lang="en" class="text display" data-theme="light"><head></head><body><p>page</p></body></html>');
         const viewport = await generateViewport();
         expect(viewport.colorScheme).toBe('light');
-        // Its chrome is the navy it opens on, whatever the theme.
-        expect(viewport.themeColor).toBe('#14244a');
-        expect(readFileSync(join(import.meta.dir, '..', 'app/welcome/home.module.css'), 'utf8')).toMatch(new RegExp(`\\.open \\{\\s*--paper: ${viewport.themeColor};`));
+        // Its chrome is the navy of its top edge, whatever the theme.
+        expect(viewport.themeColor).toBe('#1a2f63');
+        expect(readFileSync(join(import.meta.dir, '..', 'app/welcome/home.module.css'), 'utf8')).toMatch(new RegExp(`\\.open \\{[^}]*--top: ${viewport.themeColor};`));
       }
       // Nothing to install.
       expect(Object.keys(await generateMetadata()).sort()).toEqual(['description', 'title']);

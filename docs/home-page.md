@@ -26,7 +26,7 @@ Never: "retire early", a superlative, an exclamation mark, "bank-level", that Ny
 
 Ink and one gold on a pale paper, opening on the app's navy. Three colors, a job each: gold is money and the logo, and nothing else, and the page fills with it until there is enough; blue is what a visitor presses, moves or chooses; ink is everything said. On gold, ink does blue's job too ("Would it have lasted?" and the close). Headings and figures are in Besley, which only this page loads; the rest is the app's own Red Hat.
 
-The opening is the bar and the first screen as one ground (`.open` in `home.module.css`, a second set of the colors), navy with a soft glow behind the line, so the logo is its own gold there (`NyaLogo`, the app's). The navy is the browser's chrome color too (`HOME_TOP` in `lib/home-page.ts`). In print and in a contrast theme there is no navy: the opening is ink on paper, and so is the logo.
+The opening is the bar and the first screen as one ground (`.open` in `home.module.css`, a second set of the colors), navy with a soft glow behind the line, so the logo is its own gold there (`NyaLogo`, the app's). The browser's chrome takes the glow's color along the top edge (`HOME_TOP` in `lib/home-page.ts`). In print and in a contrast theme there is no navy: the opening is ink on paper, and so is the logo.
 
 Light alone for now: a dark version is a second set of the colors at the top of `home.module.css`, and of the screens.
 
