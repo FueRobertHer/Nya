@@ -42,4 +42,12 @@ describe('the icons', () => {
     for (const { src, sizes } of icons) expect(size(`public${src}`).join('x')).toBe(sizes);
     expect(size('app/apple-icon.png')).toEqual([180, 180]);
   });
+
+  test('the browser tab’s is the logo gold on light’s navy, as the header draws it', () => {
+    const css = read('app/globals.css').toString();
+    const token = (name: string) => [...css.matchAll(new RegExp(`--${name}: (#[0-9a-f]{6})`, 'g'))].map((m) => m[1]);
+    const [ground, bars] = [...read('app/icon.svg').toString().matchAll(/fill="(#[0-9a-f]{6})"/g)].map((m) => m[1]);
+    expect(token('band')).toContain(ground);
+    expect(token('brand-mark')[0]).toBe(bars);
+  });
 });

@@ -5,7 +5,7 @@ import { ClerkProvider } from '@clerk/nextjs';
 import { Red_Hat_Display, Red_Hat_Text } from 'next/font/google';
 import './globals.css';
 import { CLERK_APPEARANCE, STATUS_BAR_STYLE, THEME_COOKIE, colorScheme, themeChoice, themeColors } from '@/lib/theme';
-import { HOME_PAPER, homePlace } from '@/lib/home-page';
+import { HOME_TOP, homePlace } from '@/lib/home-page';
 import { ServiceWorkerRegistration } from '@/components/ServiceWorkerRegistration';
 
 // Nya's type (look and feel, step 3): Red Hat Text for reading, Red Hat
@@ -59,8 +59,8 @@ export async function generateMetadata(): Promise<Metadata> {
 export async function generateViewport(): Promise<Viewport> {
   const choice = await chosenTheme();
   return {
-    // The home page has no navy band: its chrome is its own paper.
-    themeColor: (await isHome()) ? HOME_PAPER : themeColors(choice),
+    // The home page's chrome is the navy it opens on, whatever the theme.
+    themeColor: (await isHome()) ? HOME_TOP : themeColors(choice),
     colorScheme: colorScheme(choice),
     width: 'device-width',
     initialScale: 1,
