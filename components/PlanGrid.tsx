@@ -4,8 +4,8 @@
 // lengths (columns). A table first, since the numbers are the point, with a
 // neutral shade behind each cell (more success, darker in light and lighter
 // in dark, from --elevated to --border-strong) as a heatmap cue; the
-// figures, not the shade, carry the value. Brass is never behind a figure
-// (the screen review): it only outlines the plan's own cell. Each cell's
+// figures, not the shade, carry the value. Gold is never behind a figure
+// (the screen review), and the accent only outlines the plan's own cell. Each cell's
 // title spells it out for a pointer or screen reader.
 //
 // A flexible rule (guardrails, percent of portfolio, VPW, floor and ceiling)

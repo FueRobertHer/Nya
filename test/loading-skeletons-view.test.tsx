@@ -40,7 +40,7 @@ describe('Home while it loads', () => {
   const html = renderToStaticMarkup(<HomeSkeleton />);
 
   test('the Net worth card, busy, its title in words and its figures as placeholders', () => {
-    expect(html).toContain('<section class="stack hero net-worth-hero" aria-busy="true" aria-labelledby="net-worth-loading">');
+    expect(html).toContain('<section class="stack hero net-worth-hero band" aria-busy="true" aria-labelledby="net-worth-loading">');
     expect(html).toContain('<h2 id="net-worth-loading" class="total-label">Net worth</h2>');
     expect(html).toContain('<p class="visually-hidden" role="status">Loading</p>');
     // No figure, and nothing a screen reader reads but the title and the status.
@@ -89,7 +89,7 @@ describe('the app loading, as a page', () => {
   const actions = (html: string) => html.slice(html.indexOf('<div class="top-actions">'), html.indexOf('<section'));
 
   test('the dashboard header, with no line under the name, and Home loading', () => {
-    expect(page).toContain('<main class="wrap"><div class="top-row"><div class="brand">');
+    expect(page).toContain('<main class="wrap"><div class="top-row band"><div class="brand">');
     expect(page).toContain('<h1 class="visually-hidden">Nya</h1>');
     expect(page).not.toContain('class="sub"');
     expect(page).toContain(renderToStaticMarkup(<HomeSkeleton />));

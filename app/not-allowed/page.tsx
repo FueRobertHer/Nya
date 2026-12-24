@@ -12,7 +12,7 @@ export default async function NotAllowedPage() {
   if (!userId) redirect('/sign-in');
   return (
     <main className="auth-wrap">
-      <Brand />
+      <Brand band />
       <div className="card not-allowed-card">
         <div className="card-header">
           <h2>Not allowed yet</h2>

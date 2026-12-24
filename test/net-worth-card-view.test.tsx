@@ -44,7 +44,7 @@ describe('the card', () => {
   // it holds, and in what order, is as it was.
   test('on the page, not in a card: the total, its change line, what qualifies it, the chart, the foot', () => {
     const html = render({ caveats: [caveat('rates', 'info', 'Converted at old rates')], delta: <div className="hero-delta up">past 30 days</div> });
-    expect(html).toContain('<section class="stack hero net-worth-hero" aria-labelledby="net-worth-title">');
+    expect(html).toContain('<section class="stack hero net-worth-hero band" aria-labelledby="net-worth-title">');
     expect(html).not.toMatch(/class="[^"]*\bcard\b/);
     const order = ['net-worth-title', 'total-value', 'class="hero-line"', 'past 30 days', 'Converted at old rates', 'chart-placeholder', 'net-worth-foot'].map((s) => html.indexOf(s));
     expect(order.every((at) => at >= 0)).toBe(true);
@@ -188,7 +188,7 @@ describe('the change line', () => {
 describe('the hero', () => {
   test('Home draws the shell as it drew its own: the same markup, with the shared class', () => {
     const html = render({ worth: -5, delta: <div className="hero-delta down">past 30 days</div> });
-    expect(html.startsWith('<section class="stack hero net-worth-hero" aria-labelledby="net-worth-title"><div><h2 id="net-worth-title" class="total-label" tabindex="-1">Net worth</h2><div class="total-value negative">')).toBe(true);
+    expect(html.startsWith('<section class="stack hero net-worth-hero band" aria-labelledby="net-worth-title"><div><h2 id="net-worth-title" class="total-label" tabindex="-1">Net worth</h2><div class="total-value negative">')).toBe(true);
     expect(html).toContain('</div><div class="hero-line"><div class="hero-delta down">past 30 days</div></div></div>');
   });
 

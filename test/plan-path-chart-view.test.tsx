@@ -69,12 +69,12 @@ describe('the path chart', () => {
     expect(html).toContain('At a steady 5% a year after inflation. Real markets don’t move steadily; Drawdown shows how much that matters.');
   });
 
-  // The light accent review: the wash is the solid --data-tint, so it is
-  // drawn first and the axis, the FI line and its label go over it (the
-  // label sits inside the wash once the path has crossed the FI number).
-  test('the solid wash is drawn under the axis, the FI line and its label', () => {
+  // The wash (ChartWash) is drawn first, and the axis, the FI line and its
+  // label go over it (the label sits inside the wash once the path has
+  // crossed the FI number).
+  test('the wash is drawn under the axis, the FI line and its label', () => {
     const html = draw(props());
-    const wash = html.indexOf('fill="var(--data-tint)"');
+    const wash = html.indexOf('fill="url(#');
     expect(wash).toBeGreaterThanOrEqual(0);
     expect(html.indexOf('stroke="var(--border-subtle)"')).toBeGreaterThan(wash);
     expect(html.indexOf('stroke-dasharray="4 4"')).toBeGreaterThan(wash);
@@ -394,7 +394,7 @@ describe('Whole path', () => {
     const [x2] = dashed(html);
     near(x2, stopX);
     // The wash ends at the stop.
-    const area = /<path d="M[^"]+L([\d.]+),\d+L2\.0,\d+Z" fill="var\(--data-tint\)"/.exec(html)!;
+    const area = /<path d="M[^"]+L([\d.]+),\d+L2\.0,\d+Z" fill="url\(#[^)]+\)"/.exec(html)!;
     near(Number(area[1]), stopX);
     // The stop's rule, and no marker: FI comes after the stop.
     expect(html).toContain(`<line x1="${stopX}" x2="${stopX}" y1="16" y2="98" stroke="var(--text-3)"`);
@@ -651,7 +651,7 @@ describe('Whole path', () => {
     expect(path.points).toHaveLength(1);
     expect(html).not.toContain('radiogroup');
     expect(html).not.toContain('stroke-dasharray');
-    expect(html).not.toContain('var(--data-tint)');
+    expect(html).not.toContain('var(--data-wash)');
     expect(ages(html)).toEqual(['60', '95']);
     expect(label(html)).toBe(`Invested assets go from ${c(2_000_000)} at 60, drawing your spending, to about ${c(path.after!.points.at(-1)!.balance)} at 95, at a steady 5% a year after inflation.`);
     // Asked for the stop's range, there is none to show: still the drawdown.

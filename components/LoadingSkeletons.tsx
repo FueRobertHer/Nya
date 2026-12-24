@@ -53,7 +53,7 @@ function useInStep() {
 export function HomeSkeleton() {
   useInStep();
   return (
-    <section className="stack hero net-worth-hero" aria-busy="true" aria-labelledby="net-worth-loading">
+    <section className="stack hero net-worth-hero band" aria-busy="true" aria-labelledby="net-worth-loading">
       <div>
         <h2 id="net-worth-loading" className="total-label">
           Net worth
@@ -787,7 +787,7 @@ export function TabSkeleton({
 export function AppLoading({ tab = 'home', settings = null }: { tab?: Tab; settings?: SettingsView | null }) {
   return (
     <main className="wrap">
-      <div className="top-row">
+      <div className="top-row band">
         <Brand />
         <div className="top-actions">
           <HideAmountsToggle />

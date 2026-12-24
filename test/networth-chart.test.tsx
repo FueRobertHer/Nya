@@ -595,10 +595,11 @@ describe('NetWorthChart as the hero', () => {
     expect(html).toContain('viewBox="0 0 352 140"');
     expect(html).not.toContain('chart-tick');
     expect(html).not.toContain('stroke="var(--border-subtle)"');
-    // Its wash, solid (gold drawn see-through over the light canvas turns a
-    // grey beige: the light accent review), and the today dot ringed in the
-    // page it stands on.
-    expect(html).toMatch(/<path d="[^"]*" fill="var\(--data-tint\)"><\/path>/);
+    // Its wash, from --data-wash at the line's height to nothing at the
+    // plot's floor (ChartWash), drawn with its own gradient, and the today dot
+    // ringed in the page it stands on.
+    const wash = /<linearGradient id="([^"]+)" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var\(--data-wash\)"><\/stop><stop offset="1" stop-color="var\(--data-wash\)" stop-opacity="0"><\/stop><\/linearGradient><path d="[^"]*" fill="url\(#([^)"]+)\)"><\/path>/.exec(html)!;
+    expect(wash[1]).toBe(wash[2]);
     expect(html).not.toContain('opacity="0.12"');
     expect(html).toMatch(/<circle [^>]*fill="var\(--data\)"[^>]*stroke="var\(--canvas\)"/);
   });

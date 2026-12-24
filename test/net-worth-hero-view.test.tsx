@@ -214,11 +214,10 @@ describe('the hero, scrubbed', () => {
     expect(v.day()).toBeNull();
     expect(v.host.textContent).toContain('Oct 2 to Oct 7');
     // The light accent review: the measured stretch deepens the gold under
-    // the line, drawn over the solid wash (not under it, where it would be
-    // hidden, nor over the page above the line).
+    // the line, drawn over the wash (not under it, nor over the page above the line).
     const plot = v.host.findAll((e) => e.tagName.toLowerCase() === 'svg' && e.getAttribute('role') === 'slider')[0];
     const paths = plot.findAll((e) => e.tagName.toLowerCase() === 'path');
-    const wash = paths.findIndex((e) => e.getAttribute('fill') === 'var(--data-tint)');
+    const wash = paths.findIndex((e) => e.getAttribute('fill') ?.startsWith('url(#'));
     const slice = paths.findIndex((e) => e.getAttribute('fill') === 'var(--data)' && e.getAttribute('opacity') === '0.16');
     expect(wash).toBeGreaterThanOrEqual(0);
     expect(slice).toBeGreaterThan(wash);

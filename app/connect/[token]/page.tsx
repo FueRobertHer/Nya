@@ -24,7 +24,7 @@ export default async function ConnectPage({ params }: { params: Promise<{ token:
   });
   return (
     <main className="auth-wrap">
-      <Brand />
+      <Brand band />
       <div className="card connect-card">
         <div className="card-header">
           <h2>Connect</h2>

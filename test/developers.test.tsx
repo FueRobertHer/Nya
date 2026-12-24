@@ -123,7 +123,7 @@ describe('the page', () => {
       process.env.API_WRITES_ENABLED = on;
       const html = renderToStaticMarkup(<DevelopersPage />);
       expect(html).not.toContain('class="card');
-      expect(html).toContain('<header class="page-header"><nav aria-label="Back to Nya"><a class="brand page-brand" href="/">');
+      expect(html).toContain('<header class="page-header band"><nav aria-label="Back to Nya"><a class="brand page-brand" href="/">');
       const nav = html.slice(html.indexOf('<nav class="info-contents"'), html.indexOf('</nav>', html.indexOf('<nav class="info-contents"')));
       const contents = [...nav.matchAll(/href="#([^"]+)"/g)].map((m) => m[1]);
       const sections = [...html.matchAll(/<section class="info-section info-prose" id="([^"]+)"/g)].map((m) => m[1]);

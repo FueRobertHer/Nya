@@ -167,7 +167,7 @@ export default function NetWorthCard({
       id="net-worth-title"
       label="Net worth"
       focusable
-      className="net-worth-hero"
+      className="net-worth-hero band"
       figure={<HeroFigure worth={shown} currency={currency} />}
       figureClass={shown < 0 ? 'negative' : undefined}
       line={

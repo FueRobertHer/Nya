@@ -17,6 +17,7 @@ import baselineJson from './design-guard-baseline.json';
 import {
   ROOT,
   appTheme,
+  bandPairs,
   contrast,
   contrastPairs,
   cssCaseTransforms,
@@ -26,6 +27,7 @@ import {
   referenceVars,
   sourceFiles,
   themes,
+  washOver,
   type Counts,
 } from './design-guard-metrics';
 
@@ -153,6 +155,11 @@ describe('design guard: controls and states read without color', () => {
     // Look and feel, step 4: the accent sits close to body text, and gold
     // (--data) close to orange and coral.
     ['a:not([class]) {', 'text-decoration: underline', 'a link inside a sentence is underlined'],
+    // The new theme (2026-12-23): on white the bright gold is under 3:1, so a
+    // bar has the deeper gold's edge.
+    ['.cat-bar {', 'box-shadow: inset 0 0 0 1px var(--data)', "a category's bar is edged in --data"],
+    ['.meter-fill {', 'box-shadow: inset 0 0 0 1px var(--data)', "a meter's gold fill is edged in --data"],
+    ['.restore-banner {', 'position: relative', "the restore banner stays over the band Home's hero paints behind it"],
     ['.meter-fill.warn {', 'repeating-linear-gradient', 'a meter at caution is hatched, not only orange'],
     ['.cal-dot.planned {', 'border: 1.5px solid var(--data)', "the calendar's planned dot is a ring"],
     ['.cal-dot.due {', 'border-radius: 1px', "the calendar's payment due dot is a square"],
@@ -166,8 +173,8 @@ describe('design guard: controls and states read without color', () => {
     ['.chart-svg.hero-chart {', 'margin-inline: calc(-1 * var(--sp-4))', "the hero's chart bleeds through the gutter"],
     ['.chart-svg.hero-chart {', 'touch-action: pan-y', "the hero's chart still lets the page scroll"],
     ['.plan-table-view summary {', 'line-height: var(--tap)', 'Show as a table is a 44px target'],
-    // The screen review: brass behind a figure is ruled out.
-    ['.plan-grid td.plan-grid-cell.scored {', 'var(--border-strong) var(--shade), var(--elevated)', "the Plan grid's shade is neutral, never brass behind a figure"],
+    // The screen review: gold behind a figure is ruled out.
+    ['.plan-grid td.plan-grid-cell.scored {', 'var(--border-strong) var(--shade), var(--elevated)', "the Plan grid's shade is neutral, never gold behind a figure"],
     // The screen review: every field 42px, the review queue's radios 13px.
     [':where(input:not(', 'min-height: var(--tap)', 'a plain field is a 44px target'],
     ['.text-input {', 'min-height: var(--tap)', 'a .text-input is a 44px target'],
@@ -186,7 +193,7 @@ describe('design guard: controls and states read without color', () => {
   });
 
   // The logo opts out of forced colors (its rule above), so it has to take the
-  // system's text color itself, or navy bars land on a black page.
+  // system's text color itself, or dark letters land on a black page.
   test('forced colors draws the whole logo in the text color', () => {
     expect(css).toMatch(/@media \(forced-colors: active\) \{\s*\.brand-mark,\s*\.brand-letters \{\s*fill: CanvasText;\s*\}\s*\}/);
   });
@@ -239,8 +246,8 @@ describe('design guard: controls and states read without color', () => {
     expect(unnamed).toEqual([]);
   });
 
-  // The primary's fill is brass in dark, where a white label is 2.12:1, so
-  // every rule that draws the fill names its own label.
+  // Every rule that draws the primary's fill names its label, so the two are
+  // the pair the contrast check holds.
   test('every rule that fills with --accent-fill labels it --on-accent-fill', () => {
     const filled = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => /background:\s*var\(--accent-fill\)/.test(m[2]));
     expect(filled.length).toBeGreaterThanOrEqual(2);
@@ -286,6 +293,21 @@ describe('design guard: the tokens (app/globals.css and docs/design/tokens.css)'
     expect(app.scales).toEqual(ref.scales);
     expect(app.darkVars).toEqual(ref.darkVars);
     expect(app.lightVars).toEqual(ref.lightVars);
+    expect(app.bandVars).toEqual(ref.bandVars);
+  });
+
+  // The band is a set of its own: a token light declares and it doesn't would
+  // draw in light's color on navy.
+  test("light's navy band is the same whichever selects it, and names every token light does", () => {
+    expect(app.bandBySystemVars).toEqual(app.bandVars);
+    const own = ['band', 'band-mid', 'band-glow'];
+    expect(Object.keys(app.bandVars)).toEqual(Object.keys(app.lightVars).filter((k) => !own.includes(k)));
+    // Dark's page is the band already, so there it draws nothing.
+    expect(own.map((k) => app.darkVars[k])).toEqual(own.map(() => 'transparent'));
+  });
+
+  test('the aliases are declared again in the band and in a menu over it, or they keep the page\'s colors', () => {
+    for (const file of ['app/globals.css', 'docs/design/tokens.css']) expect(read(file)).toMatch(/:root,\s*\.band,\s*\.band \.menu \{\s*--bg: var\(--canvas\);/);
   });
 
   test("the app's light theme is the same whether the system, a choice or print selects it", () => {
@@ -303,8 +325,8 @@ describe('design guard: the tokens (app/globals.css and docs/design/tokens.css)'
     }
     // Clerk reads the app's own font token, so it can't drift from it.
     if (CLERK_APPEARANCE.variables.fontFamily !== 'var(--font-ui)') drift.push(`lib/theme.ts Clerk's fontFamily is ${CLERK_APPEARANCE.variables.fontFamily}, not var(--font-ui)`);
-    // Its primary states carry the primary's label, ink on brass in dark.
-    if (CLERK_APPEARANCE.variables.colorPrimaryForeground !== 'var(--on-accent-fill)') drift.push(`lib/theme.ts Clerk's colorPrimaryForeground is ${CLERK_APPEARANCE.variables.colorPrimaryForeground}, not var(--on-accent-fill)`);
+    // Its primary states are drawn on --accent, so they carry its label.
+    if (CLERK_APPEARANCE.variables.colorPrimaryForeground !== 'var(--on-accent)') drift.push(`lib/theme.ts Clerk's colorPrimaryForeground is ${CLERK_APPEARANCE.variables.colorPrimaryForeground}, not var(--on-accent)`);
     const manifest = JSON.parse(read('public/manifest.json'));
     for (const k of ['background_color', 'theme_color']) {
       if (manifest[k] !== app.dark.canvas) drift.push(`public/manifest.json ${k} is ${manifest[k]}, --canvas is ${app.dark.canvas}`);
@@ -378,8 +400,36 @@ describe('design guard: the tokens (app/globals.css and docs/design/tokens.css)'
     });
   }
 
+  test("everything on light's navy band passes AA, on its glow too", () => {
+    const band: Record<string, string> = { ...app.band, band: app.light.band, 'band-mid': app.light['band-mid'], 'band-glow': app.light['band-glow'] };
+    const failing: string[] = [];
+    for (const [fg, bg, min] of bandPairs()) {
+      const ratio = contrast(band[fg], band[bg]);
+      if (!(ratio >= min)) failing.push(`--${fg} on --${bg} is ${ratio.toFixed(2)}:1, needs ${min}:1`);
+    }
+    expect(failing).toEqual([]);
+  });
+
+  // The wash is strongest at the line, where it meets it (ChartWash).
+  test('a chart line passes 3:1 on the strongest of the wash under it', () => {
+    const at: [string, Record<string, string>, string[]][] = [
+      ['dark', app.darkVars, [app.dark.canvas, app.dark.surface]],
+      ['light', app.lightVars, [app.light.canvas, app.light.surface]],
+      ['band', app.bandVars, [app.light.band, app.light['band-mid'], app.light['band-glow']]],
+    ];
+    const failing: string[] = [];
+    for (const [name, vars, behind] of at) {
+      for (const bg of behind) {
+        const ratio = contrast(vars.data, washOver(vars, bg));
+        if (!(ratio >= 3)) failing.push(`${name} over ${bg} is ${ratio.toFixed(2)}:1`);
+      }
+    }
+    expect(failing).toEqual([]);
+  });
+
   test('the light theme is the same whether the system or a choice selects it', () => {
     expect(t.lightBySystem).toEqual(t.light);
+    expect(t.bandBySystem).toEqual(t.band);
   });
 
   // The allocation views draw each class and tax bucket in one color
