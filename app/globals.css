@@ -564,8 +564,8 @@ h1,
   margin-bottom: 24px;
 }
 
-/* The edge sets a card apart: --surface is about 1.07:1 from --canvas in both
-   themes. Its padding is --inset, --sp-4 on a phone and --sp-5 from 720px;
+/* The edge sets a card apart: --surface is 1.15:1 from --canvas in dark and
+   1.08:1 in light. Its padding is --inset, --sp-4 on a phone and --sp-5 from 720px;
    rows that run to its edges are set in by the same, so they line up. */
 .card {
   --inset: var(--sp-4);
@@ -1198,7 +1198,7 @@ button:active:not(:disabled):not([aria-disabled="true"]):not([class*="cl-"]) {
 }
 
 /* Set apart by a 3px --accent bar and weight, not only by color (--accent is
-   7.7:1 or more on canvas, surface and elevated). A border, not a shadow, and
+   6.2:1 or more on canvas, surface and elevated). A border, not a shadow, and
    on the current item alone, so forced colors draw it there and nowhere
    else. */
 .segmented > button:is([aria-selected="true"], [aria-checked="true"]) {
@@ -2397,7 +2397,7 @@ button:is(:disabled, [aria-disabled="true"]):where(:not([class*="cl-"])) {
 }
 
 /* The current tab: a bar over it and a heavier label as well as the color
-   (--accent is 1.29:1 from --text-2 in dark, 1.24:1 in light). */
+   (--accent is 1.19:1 from --text-2 in dark, 1.00:1 in light). */
 .tab-bar button.active {
   color: var(--accent);
   font-weight: var(--fw-bold);
@@ -5323,7 +5323,7 @@ button.plan-edit:disabled {
 /* A flexible rule's second figure in a cell: the lowest year's spending,
    "low 85%", which wraps after "low" where a cell is narrower than its
    46px (a 320px phone). */
-/* --text-1, the cell's own figure's color, which is 10:1 or more on the
+/* --text-1, the cell's own figure's color, which is 9.4:1 or more on the
    strongest cell (--border-strong) in both themes; its size and weight keep
    it secondary. */
 .plan-grid-low {
