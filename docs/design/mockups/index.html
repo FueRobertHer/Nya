@@ -80,7 +80,7 @@ footer.doc-foot { color: var(--pg-muted); font-size: 13px; border-top: 1px solid
   color-scheme: light;
 }
 /* Light's navy band: the header, and Home's hero with it. */
-.app[data-t="light"]:not(.old) :is(.topbar, .hero-page) {
+.app[data-t="light"]:not(.old) :is(.topbar, .topbar + .hero-page) {
   --canvas: #14244a; --surface: #14244a; --elevated: #22345e;
   --border-subtle: #33456f; --border-strong: #3d5080; --border-input: #8593b5;
   --text-1: #f3f5fa; --text-2: #b3bfd9; --text-3: #b3bfd9;
@@ -92,7 +92,7 @@ footer.doc-foot { color: var(--pg-muted); font-size: 13px; border-top: 1px solid
   color: var(--text-1);
   border-image: linear-gradient(#1a2f63, #14244a) fill 0 / 0 / 0 40px 8px;
 }
-.app[data-t="light"]:not(.old) .hero-page { border-image: linear-gradient(#14244a, #14244a) fill 0 / 0 / 10px 40px 4px; margin-bottom: 4px; }
+.app[data-t="light"]:not(.old) .topbar + .hero-page { border-image: linear-gradient(#14244a, #14244a) fill 0 / 0 / 10px 40px 4px; margin-bottom: 4px; }
 
 /* Phone frame */
 .phone { width: 100%; border-radius: 34px; padding: 8px; background: #05060a; box-shadow: 0 1px 0 rgba(255,255,255,0.06) inset, 0 12px 28px rgba(0,0,0,0.18); }
