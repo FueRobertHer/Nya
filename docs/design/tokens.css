@@ -76,14 +76,14 @@
   color-scheme: dark;
 
   /* Surfaces */
-  --canvas: #0b1019;
-  --surface: #131e38;
-  --elevated: #1c2947;
-  --glass: rgba(19, 30, 56, 0.96); /* the tab bar, over a blur */
+  --canvas: #0e0f12;
+  --surface: #191b20;
+  --elevated: #24272d;
+  --glass: rgba(25, 27, 32, 0.96); /* the tab bar, over a blur */
 
   /* Lines */
-  --border-subtle: #23304f; /* dividers between rows */
-  --border-strong: #2e3d61; /* card and sheet edges */
+  --border-subtle: #2a2d34; /* dividers between rows */
+  --border-strong: #383c45; /* card and sheet edges */
   --border-input: #7583a3; /* a control's edge (fields, chips, a secondary button on a fill of its own): 3:1 on canvas, surface and elevated */
 
   /* Text */
@@ -100,14 +100,14 @@
   /* Meaning, as a background tint (text in the matching color sits on it) */
   --accent-tint: #1a2745;
   --data: #f6b521; /* what Nya measures: chart lines, rings and thin marks (gold) */
-  --data-tint: #35301f;
+  --data-tint: #383120;
   --data-fill: #f6b521; /* the same as a filled bar: category bars, a meter's fill, edged in --data */
-  --data-track: #2a3859; /* a meter's empty part */
+  --data-track: #33373f; /* a meter's empty part */
   --data-wash: color-mix(in srgb, var(--data) 34%, transparent); /* the top of the wash under a chart's line, which fades to nothing (ChartWash) */
-  --pos-tint: #15373f;
-  --neg-tint: #382a41;
-  --warn-tint: #382d35;
-  --caveat-surface: #18243f; /* neutral information notices */
+  --pos-tint: #203631;
+  --neg-tint: #42242c;
+  --warn-tint: #3a2c1e;
+  --caveat-surface: #22252b; /* neutral information notices */
 
   /* Fills, each with its label: --on-accent-fill on the primary, --on-fill on danger */
   --accent-fill: #3a6fd8;

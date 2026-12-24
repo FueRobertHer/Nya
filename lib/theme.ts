@@ -5,7 +5,7 @@
 // if a value here, or the manifest's, differs from the token it names.
 
 export const DARK = {
-  canvas: '#0b1019',
+  canvas: '#0e0f12',
 } as const;
 
 export const LIGHT = {
