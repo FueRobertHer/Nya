@@ -187,18 +187,29 @@ export function contrast(a: string, b: string): number {
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 }
 
+/** Where a block's declarations start: after the last brace its opener
+ *  matches, so an opener can hold the @media around it. */
+function opening(css: string, start: number, opener: RegExp): number {
+  return start + css.slice(start).match(opener)![0].lastIndexOf('{') + 1;
+}
+
 function tokenBlock(css: string, opener: RegExp): Record<string, string> {
   const start = css.search(opener);
   if (start < 0) throw new Error(`tokens.css: no block matching ${opener}`);
-  const body = css.slice(css.indexOf('{', start) + 1, css.indexOf('}', start));
+  const open = opening(css, start, opener);
+  const body = css.slice(open, css.indexOf('}', open));
   const vars: Record<string, string> = {};
   for (const [, k, v] of body.matchAll(/--([a-z0-9-]+):\s*(#[0-9a-fA-F]{6})\b/g)) vars[k] = v.toLowerCase();
   return vars;
 }
 
 const DARK_BLOCK = /:root,\s*:root\[data-theme="dark"\]\s*\{/;
-const LIGHT_BLOCK = /^:root\[data-theme="light"\]\s*\{/m;
-const LIGHT_BY_SYSTEM = /:root:not\(\[data-theme="dark"\]\)\s*\{/;
+// Light's two copies also reset a menu the navy band opens (.band .menu).
+const LIGHT_BLOCK = /^:root\[data-theme="light"\],\s*:root\[data-theme="light"\] \.band \.menu\s*\{/m;
+const LIGHT_BY_SYSTEM = /:root:not\(\[data-theme="dark"\]\),\s*:root:not\(\[data-theme="dark"\]\) \.band \.menu\s*\{/;
+// What light draws on its navy band.
+const BAND_BLOCK = /@media screen and \(forced-colors: none\) \{\s*:root\[data-theme="light"\] \.band\s*\{/;
+const BAND_BY_SYSTEM = /@media screen and \(forced-colors: none\) and \(prefers-color-scheme: light\) \{\s*:root:not\(\[data-theme="dark"\]\) \.band\s*\{/;
 // Print's copy of the light theme: the first of its two blocks (the second
 // is black and white over it).
 const PRINT_BLOCK = /:root:not\(\[data-theme\]\),\s*:root\[data-theme\]\s*\{/;
@@ -209,8 +220,9 @@ const SCALES_BLOCK = /:root\s*\{\s*\/\*\s*Type\./;
 export function declaredVars(css: string, opener: RegExp): Record<string, string> {
   const start = css.search(opener);
   if (start < 0) throw new Error(`no block matching ${opener}`);
+  const open = opening(css, start, opener);
   const body = css
-    .slice(css.indexOf('{', start) + 1, css.indexOf('}', start))
+    .slice(open, css.indexOf('}', open))
     .replace(/\/\*[\s\S]*?\*\//g, '');
   const vars: Record<string, string> = {};
   for (const [, k, v] of body.matchAll(/--([a-z0-9-]+):\s*([^;]+);/g)) vars[k] = v.trim().replace(/\s+/g, ' ');
@@ -226,8 +238,11 @@ export function appTheme(css: string) {
   return {
     dark: tokenBlock(css, DARK_BLOCK),
     light: tokenBlock(css, LIGHT_BLOCK),
+    band: tokenBlock(css, BAND_BLOCK),
     darkVars: declaredVars(css, DARK_BLOCK),
     lightVars: declaredVars(css, LIGHT_BLOCK),
+    bandVars: declaredVars(css, BAND_BLOCK),
+    bandBySystemVars: declaredVars(css, BAND_BY_SYSTEM),
     lightBySystemVars: declaredVars(css, LIGHT_BY_SYSTEM),
     printVars: declaredVars(css, PRINT_BLOCK),
     scales: declaredVars(css, SCALES_BLOCK),
@@ -236,7 +251,7 @@ export function appTheme(css: string) {
 
 /** The same blocks in docs/design/tokens.css. */
 export function referenceVars(css: string) {
-  return { darkVars: declaredVars(css, DARK_BLOCK), lightVars: declaredVars(css, LIGHT_BLOCK), scales: declaredVars(css, SCALES_BLOCK) };
+  return { darkVars: declaredVars(css, DARK_BLOCK), lightVars: declaredVars(css, LIGHT_BLOCK), bandVars: declaredVars(css, BAND_BLOCK), scales: declaredVars(css, SCALES_BLOCK) };
 }
 
 /** The two themes' colors, plus the light block the system setting selects (it must match the explicit one). */
@@ -245,6 +260,8 @@ export function themes(css: string) {
     dark: tokenBlock(css, DARK_BLOCK),
     light: tokenBlock(css, LIGHT_BLOCK),
     lightBySystem: tokenBlock(css, LIGHT_BY_SYSTEM),
+    band: tokenBlock(css, BAND_BLOCK),
+    bandBySystem: tokenBlock(css, BAND_BY_SYSTEM),
   };
 }
 
@@ -267,19 +284,51 @@ export function contrastPairs(): [string, string, number][] {
   // .txn-select-row.on .txn-amount.inflow: its "+" still says money in.
   pairs.push(['text-2', 'accent-tint', TEXT], ['accent-fill', 'accent-tint', UI], ['focus', 'accent-tint', UI]);
   pairs.push(['on-accent-fill', 'accent-fill', TEXT], ['on-fill', 'danger-fill', TEXT]);
-  // Clerk's primary-colored states put the primary's label on --accent.
-  pairs.push(['on-accent-fill', 'accent', TEXT]);
+  // Clerk's primary-colored states draw on --accent, with its own label:
+  // white on dark's light blue would be 1.89:1.
+  pairs.push(['on-accent', 'accent', TEXT]);
+  // The primary's fill, seen as a button on every surface.
+  for (const bg of ['canvas', 'surface', 'elevated']) pairs.push(['accent-fill', bg, UI]);
   // The header logo's bars, on the page and on a card.
   pairs.push(['brand-mark', 'canvas', UI], ['brand-mark', 'surface', UI]);
   pairs.push(['focus', 'surface', UI], ['focus', 'canvas', UI]);
   // Gold for what Nya measures (the light accent review): drawn only, as a
   // line, a fill or a ring, never text, so 3:1 on every surface and on its
-  // own tint (a meter's track, the wash under a line).
-  for (const bg of ['canvas', 'surface', 'elevated', 'data-tint']) pairs.push(['data', bg, UI]);
+  // own tint and a meter's track. A bar's bright fill (--data-fill) is under
+  // that on light's white, so --data is its edge, and holds it there.
+  for (const bg of ['canvas', 'surface', 'elevated', 'data-tint', 'data-track']) pairs.push(['data', bg, UI]);
   // The Plan grid's strongest cell (a neutral ramp to --border-strong, since
   // the screen review): its figures, and the plan's own accent outline.
   pairs.push(['text-1', 'border-strong', TEXT], ['text-2', 'border-strong', TEXT], ['accent', 'border-strong', UI]);
   // A tag's text on its tint, and its swatch (the text step) on a card.
   for (const tag of TAG_COLORS) pairs.push([`tag-${tag}`, `tag-${tag}-tint`, TEXT], [`tag-${tag}`, 'surface', UI]);
   return pairs;
+}
+
+/** What light's navy band draws: the header (the logo, its buttons, the way
+ *  back) and Home's hero (its figure and change, notices, the chart, its
+ *  range switch and table). On the navy and on the two lighter steps of its
+ *  glow, which `band` gives as its own tokens. No filled button, tag or Plan
+ *  grid sits there. */
+export function bandPairs(): [string, string, number][] {
+  const pairs: [string, string, number][] = [];
+  for (const bg of ['band', 'band-mid', 'band-glow', 'canvas', 'surface', 'elevated']) {
+    for (const fg of ['text-1', 'text-2', 'text-3', 'accent', 'pos', 'neg', 'warn']) pairs.push([fg, bg, TEXT]);
+    for (const fg of ['border-input', 'focus', 'brand-mark', 'data']) pairs.push([fg, bg, UI]);
+  }
+  for (const bg of ['caveat-surface', 'warn-tint', 'neg-tint', 'pos-tint', 'accent-tint']) pairs.push(['text-1', bg, TEXT], ['text-2', bg, TEXT]);
+  for (const k of ['accent', 'pos', 'neg', 'warn']) pairs.push([k, `${k}-tint`, TEXT]);
+  return pairs;
+}
+
+/** A theme's --data-wash over a solid color, as the solid color seen: --data
+ *  at a share of itself, or the solid --data-tint. */
+export function washOver(vars: Record<string, string>, bg: string): string {
+  const wash = vars['data-wash'];
+  if (wash === 'var(--data-tint)') return vars['data-tint'];
+  const m = wash.match(/^color-mix\(in srgb, var\(--data\) (\d+)%, transparent\)$/);
+  if (!m) throw new Error(`--data-wash is written another way: ${wash}`);
+  const a = Number(m[1]) / 100;
+  const at = (hex: string, i: number) => parseInt(hex.slice(i, i + 2), 16);
+  return `#${[1, 3, 5].map((i) => Math.round(at(vars.data, i) * a + at(bg, i) * (1 - a)).toString(16).padStart(2, '0')).join('')}`;
 }

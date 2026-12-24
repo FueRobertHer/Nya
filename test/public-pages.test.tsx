@@ -1030,7 +1030,7 @@ describe('the public pages as documents', () => {
 
   test('one shared header, the way back into the app, and no “Open Nya” at the foot', () => {
     for (const html of [securityHtml(), privacyHtml(), renderToStaticMarkup(<UnsubscribePage />), renderToStaticMarkup(<OpenDownloadPage />)]) {
-      expect(html).toContain('<header class="page-header"><nav aria-label="Back to Nya"><a class="brand page-brand" href="/">');
+      expect(html).toContain('<header class="page-header band"><nav aria-label="Back to Nya"><a class="brand page-brand" href="/">');
       expect(html).not.toContain('Open Nya');
     }
   });

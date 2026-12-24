@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
-import { readdirSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -448,7 +448,9 @@ describe('the layout', () => {
         expect(await html()).toBe('<html lang="en" class="text display" data-theme="light"><head></head><body><p>page</p></body></html>');
         const viewport = await generateViewport();
         expect(viewport.colorScheme).toBe('light');
-        expect((viewport.themeColor as { color: string }[]).map((c) => c.color)).toEqual(['#f4f5f8', '#f4f5f8', '#f4f5f8']);
+        // Its chrome is its own paper, not the app's navy band.
+        expect(viewport.themeColor).toBe('#f3f5fa');
+        expect(readFileSync(join(import.meta.dir, '..', 'app/welcome/home.module.css'), 'utf8')).toContain(`--paper: ${viewport.themeColor};`);
       }
       // Nothing to install.
       expect(Object.keys(await generateMetadata()).sort()).toEqual(['description', 'title']);

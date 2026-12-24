@@ -7,7 +7,7 @@
 // (lib/allocation/classes.ts ASSET_CLASSES). They are the tag colors
 // (--tag-<color> in app/globals.css), so they follow the theme and pass 3:1
 // on a card in both, and never the meaning colors: green and red say money
-// in and out, orange says something needs you, brass is for actions. The
+// in and out, orange says something needs you, blue is for actions. The
 // tag palette's green and orange are close to those in both themes, so they
 // go to the two classes least likely to be read as money moving, Real estate
 // and Crypto, a trade-off nine tags for eight classes can't avoid; its red

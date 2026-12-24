@@ -833,8 +833,8 @@ describe('the grid', () => {
 
   // The screen review: brass washed behind each figure. The shade is neutral
   // now (its colors in .plan-grid-cell.scored), each scored cell carrying its
-  // share; brass is only the plan's own outline.
-  test('cells are shaded by success on a neutral ramp, never brass behind a figure', () => {
+  // share; the accent is only the plan's own outline.
+  test('cells are shaded by success on a neutral ramp, never gold behind a figure', () => {
     const html = renderToStaticMarkup(
       <PlanGrid
         cells={[cell(0.04, 30, 1), cell(0.05, 30, 0.75), cell(0.06, 30, 0.4)]}

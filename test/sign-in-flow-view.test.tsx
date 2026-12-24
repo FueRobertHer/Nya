@@ -21,7 +21,7 @@ describe('the sign-in page as the server draws it', () => {
     const html = renderToStaticMarkup(<SignInFlow demoTicket>{page}</SignInFlow>);
     expect(html).toContain('<main class="auth-wrap" hidden=""><p class="page-body">Clerk&#x27;s form</p></main>');
     expect(html.indexOf('<main class="wrap">')).toBeGreaterThan(html.indexOf('<main class="auth-wrap" hidden="">'));
-    expect(html).toContain('<main class="wrap"><div class="top-row"><div class="brand">');
+    expect(html).toContain('<main class="wrap"><div class="top-row band"><div class="brand">');
     expect(html).toContain('aria-busy="true"');
   });
 
@@ -38,8 +38,8 @@ describe('the sign-in page as the server draws it', () => {
   // the page, the placeholder's until the form replaces it.
   test('the page’s name is not a heading, so Clerk’s title is its one h1', () => {
     const source = readFileSync(new URL('../app/sign-in/[[...sign-in]]/page.tsx', import.meta.url), 'utf8');
-    expect(source).toContain('<Brand heading={false} />');
-    expect(source).not.toContain('<Brand />');
+    expect(source).toContain('<Brand heading={false} band />');
+    expect(source).not.toMatch(/<Brand (band )?\/>/);
     expect(source).not.toContain('<h1');
   });
 });

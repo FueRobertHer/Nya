@@ -4,8 +4,8 @@ import { cookies, headers } from 'next/headers';
 import { ClerkProvider } from '@clerk/nextjs';
 import { Red_Hat_Display, Red_Hat_Text } from 'next/font/google';
 import './globals.css';
-import { CLERK_APPEARANCE, THEME_COOKIE, colorScheme, statusBarStyle, themeChoice, themeColors } from '@/lib/theme';
-import { homePlace } from '@/lib/home-page';
+import { CLERK_APPEARANCE, STATUS_BAR_STYLE, THEME_COOKIE, colorScheme, themeChoice, themeColors } from '@/lib/theme';
+import { HOME_PAPER, homePlace } from '@/lib/home-page';
 import { ServiceWorkerRegistration } from '@/components/ServiceWorkerRegistration';
 
 // Nya's type (look and feel, step 3): Red Hat Text for reading, Red Hat
@@ -36,8 +36,8 @@ async function isHome() {
 }
 
 // The theme chosen on this device (components/theme.ts keeps it in a cookie),
-// or none to follow the system: the page, its chrome color and iOS's status
-// bar are sent in it, so nothing flashes and no script runs before paint.
+// or none to follow the system: the page and its chrome color are
+// sent in it, so nothing flashes and no script runs before paint.
 async function chosenTheme() {
   if (await isHome()) return 'light';
   return themeChoice((await cookies()).get(THEME_COOKIE)?.value);
@@ -50,7 +50,7 @@ export async function generateMetadata(): Promise<Metadata> {
     manifest: '/manifest.json',
     appleWebApp: {
       capable: true,
-      statusBarStyle: statusBarStyle(await chosenTheme()),
+      statusBarStyle: STATUS_BAR_STYLE,
       title: 'Nya',
     },
   };
@@ -59,7 +59,8 @@ export async function generateMetadata(): Promise<Metadata> {
 export async function generateViewport(): Promise<Viewport> {
   const choice = await chosenTheme();
   return {
-    themeColor: themeColors(choice),
+    // The home page has no navy band: its chrome is its own paper.
+    themeColor: (await isHome()) ? HOME_PAPER : themeColors(choice),
     colorScheme: colorScheme(choice),
     width: 'device-width',
     initialScale: 1,

@@ -987,6 +987,18 @@ The cat in a coin is replaced by three rising bars, the tallest with a cat's ear
 - **The icons** are the bars in gold on navy: the browser tab's drawn for 16px, the installed ones inside a maskable icon's safe circle. Their file names are unchanged, so an app already installed can keep the old icon until it is added again (iOS always does).
 - **Wherever a name is text** (page titles, the manifest, emails, prose) it is still Nya.
 
+## The new theme (2026-12-23)
+
+Once the logo was gold bars, its navy version on light read as black, and brass read as sand beside it. So the whole palette was drawn again around the logo, on boards of the main screens in both themes, and approved. Blue acts and gold measures in both themes, which ends dark's brass accent (ink and brass, step 4). One PR for the app, branch `fue/blue-gold-theme`; the icons, the logo files and the home page follow in another.
+
+- **Dark** keeps its canvas. Its cards are bluer (`#131e38`), its accent a light blue, its primary blue under white, and its gold the logo's `#f6b521`. A meter's empty part is navy: a gold tint read as olive.
+- **Light** opens on a navy band (`.band`): the header on every page, and on Home the net worth and its chart, with a token set of its own. Its accent and primary are one blue, `#2353b0`.
+- **Bars and meters** are the bright gold in both themes (`--data-fill`), edged in light with the deeper `#a67c2a` its lines keep.
+- **Two gradients:** a glow at the top of the band, and the wash under a chart's one line, which fades (`ChartWash`). The plan fan's bands stay flat, since they are data.
+- **iOS's status bar** is white text over the page in both themes, on navy in light even as the page scrolls. That also settles the note under phase 7: with System on a light device, the clock now reads. This needs checking on a device.
+- **Clerk's** labels on the accent have a token of their own, `--on-accent` (ink in dark).
+- **The guard** holds the band's two copies to `tokens.css`, and checks everything on it over all three of its colors, the line on the strongest of its wash, a meter's track, and the primary's fill as a button on every surface.
+
 ## Left from the reviews
 
 The look and feel review (2026-10-27) and the screen review (2026-10-28) were pages of their own, now retired. What they raised that is neither built nor recorded above:

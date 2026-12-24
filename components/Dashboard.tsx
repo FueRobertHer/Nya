@@ -2336,7 +2336,7 @@ export default function Dashboard({
         {/* Everything above the links, taking the room the page has left, so
             the links sit at its foot on a short tab (.app-page). */}
         <div className="app-page-body">
-          <div className="top-row">
+          <div className="top-row band">
             <Brand />
             <div className="top-actions">
               <HideAmountsToggle />

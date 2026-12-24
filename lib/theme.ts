@@ -9,7 +9,9 @@ export const DARK = {
 } as const;
 
 export const LIGHT = {
-  canvas: '#f4f5f8',
+  canvas: '#f4f6fb',
+  // The navy at the page's top (.band), about what its glow comes to across it.
+  'band-mid': '#1a2f63',
 } as const;
 
 /** A theme chosen in Settings > Preferences. None follows the system: dark
@@ -26,14 +28,14 @@ export function themeChoice(value: string | null | undefined): ThemeChoice | nul
 }
 
 /** The browser's chrome color, as three entries whatever the choice, so a
- *  change can rewrite them in place: each theme's canvas by the system's
- *  setting, then dark's for a browser that states none (the first that
+ *  change can rewrite them in place: the top of each theme's page (dark's
+ *  canvas, light's navy band) by the system's setting, then dark's for a browser that states none (the first that
  *  matches applies); or the chosen one's for all three. */
 export function themeColors(choice: ThemeChoice | null): { media?: string; color: string }[] {
-  const canvas = (t: ThemeChoice) => (t === 'light' ? LIGHT : DARK).canvas;
+  const top = (t: ThemeChoice) => (t === 'light' ? LIGHT['band-mid'] : DARK.canvas);
   return [
-    ...(['light', 'dark'] as const).map((t) => ({ media: `(prefers-color-scheme: ${t})`, color: canvas(choice ?? t) })),
-    { color: canvas(choice ?? 'dark') },
+    ...(['light', 'dark'] as const).map((t) => ({ media: `(prefers-color-scheme: ${t})`, color: top(choice ?? t) })),
+    { color: top(choice ?? 'dark') },
   ];
 }
 
@@ -43,12 +45,10 @@ export function colorScheme(choice: ThemeChoice | null): 'light' | 'dark' | 'dar
   return choice ?? 'dark light';
 }
 
-/** iOS home-screen apps: white status text over the page, which only reads
- *  on dark, or the light bar with dark text. With no choice the system's
- *  setting isn't known here, so dark's, as before (docs/features.md). */
-export function statusBarStyle(choice: ThemeChoice | null): 'default' | 'black-translucent' {
-  return choice === 'light' ? 'default' : 'black-translucent';
-}
+/** iOS home-screen apps: white status text over the page, whichever theme is
+ *  on. Dark's page is dark, and light's navy band stays under the status bar
+ *  as the page scrolls (body::before in app/globals.css). */
+export const STATUS_BAR_STYLE = 'black-translucent';
 
 // A finger's target, as Nya's own controls (--tap, 44px).
 const TAP = { minHeight: 'var(--tap)' };
@@ -57,8 +57,8 @@ const TAP_SQUARE = { minWidth: 'var(--tap)', minHeight: 'var(--tap)' };
 // A row of Nya's own menus (.menu-item in app/globals.css), for Clerk's.
 const MENU_ROW = { ...TAP, padding: 'var(--sp-2) var(--sp-3)', fontSize: 'var(--fs-3)' };
 // A link inside a sentence ("Don't have an account? Sign up", a field's
-// "Forgot password?"): underlined, as Nya's own are, since the accent (brass
-// in dark, navy in light) is close to body text in lightness. It keeps its
+// "Forgot password?"): underlined, as Nya's own are, since the accent (blue in
+// both themes) is close to body text in lightness. It keeps its
 // line's height, so it stays on the sentence's baseline, and reaches a
 // finger's target through a box over it, as Nya's own small targets do.
 const SENTENCE_LINK = {
@@ -74,7 +74,7 @@ const SENTENCE_LINK = {
 export const CLERK_APPEARANCE = {
   variables: {
     colorPrimary: 'var(--accent)',
-    colorPrimaryForeground: 'var(--on-accent-fill)',
+    colorPrimaryForeground: 'var(--on-accent)',
     colorBackground: 'var(--surface)',
     colorForeground: 'var(--text-1)',
     colorMutedForeground: 'var(--text-2)',
@@ -103,15 +103,16 @@ export const CLERK_APPEARANCE = {
   },
   elements: {
     // Clerk takes one color for its buttons and its links (colorPrimary), so
-    // that stays --accent, which passes as link text, with --on-accent-fill on
-    // it (ink on brass, 9.80:1, in dark; white on navy, 8.89:1, in light).
-    // Its primary button alone takes --accent-fill, as Nya's own primary does
-    // (ink on brass, 8.98:1; white on navy, 15.46:1).
+    // that stays --accent, which passes as link text, with --on-accent on it
+    // (ink on dark's light blue, 10.07:1; white on light's blue, 7.15:1).
+    // Its primary button alone takes --accent-fill and its white label, as
+    // Nya's own primary does (4.72:1 in dark, 7.15:1 in light).
     // It keeps its fill on hover, as Nya's own primary does.
     formButtonPrimary: {
       ...TAP,
       backgroundColor: 'var(--accent-fill)',
-      '&:hover, &:active': { backgroundColor: 'var(--accent-fill)' },
+      color: 'var(--on-accent-fill)',
+      '&:hover, &:active': { backgroundColor: 'var(--accent-fill)', color: 'var(--on-accent-fill)' },
     },
     // A field's edge is what shows it is a field: --border-input, 3:1, as
     // Nya's own fields (colorBorder stays --border-strong for Clerk's cards
