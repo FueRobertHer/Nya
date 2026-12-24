@@ -2,7 +2,7 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { installDom, trackRoots, click, FakeEvent, type FakeElement } from './mini-dom';
-import { CLERK_APPEARANCE, colorScheme, statusBarStyle, themeChoice, themeColors } from '@/lib/theme';
+import { CLERK_APPEARANCE, STATUS_BAR_STYLE, colorScheme, themeChoice, themeColors } from '@/lib/theme';
 
 // The theme (rollout phase 7): System, Dark or Light for this device, kept in
 // a cookie the root layout reads (lib/theme.ts, app/layout.tsx), chosen on
@@ -17,22 +17,24 @@ describe('what the layout sends for a choice (lib/theme.ts)', () => {
     for (const v of [undefined, null, '', 'Light', 'system', 'blue']) expect(themeChoice(v)).toBeNull();
   });
 
-  test("the chrome color: each theme's canvas by the system's setting, then dark's where it states none; or the choice's for all", () => {
+  test("the chrome color: the top of each theme's page (dark's canvas, light's navy band) by the system's setting, then dark's where it states none; or the choice's for all", () => {
     expect(themeColors(null)).toEqual([
-      { media: '(prefers-color-scheme: light)', color: '#f4f5f8' },
+      { media: '(prefers-color-scheme: light)', color: '#1a2f63' },
       { media: '(prefers-color-scheme: dark)', color: '#0b1019' },
       { color: '#0b1019' },
     ]);
-    expect(themeColors('light').map((t) => t.color)).toEqual(['#f4f5f8', '#f4f5f8', '#f4f5f8']);
+    expect(themeColors('light').map((t) => t.color)).toEqual(['#1a2f63', '#1a2f63', '#1a2f63']);
     expect(themeColors('dark').map((t) => t.color)).toEqual(['#0b1019', '#0b1019', '#0b1019']);
   });
 
-  test("color-scheme and iOS's status bar follow a choice; with none, both themes and dark's bar", () => {
+  test("color-scheme follows a choice, or is both; iOS's status text is white in either, over light's navy band too", () => {
     expect(colorScheme(null)).toBe('dark light');
     expect(colorScheme('light')).toBe('light');
-    expect(statusBarStyle(null)).toBe('black-translucent');
-    expect(statusBarStyle('dark')).toBe('black-translucent');
-    expect(statusBarStyle('light')).toBe('default');
+    expect(STATUS_BAR_STYLE).toBe('black-translucent');
+    // The navy stays under it as the page scrolls.
+    const css = readFileSync(join(import.meta.dir, '..', 'app', 'globals.css'), 'utf8');
+    const strip = css.match(/\n\s*body::before \{([^}]*)\}/)![1];
+    for (const d of ['position: fixed', 'height: env(safe-area-inset-top, 0px)', 'var(--band)']) expect(strip).toContain(d);
   });
 
   test("Clerk's colors are the tokens, so it follows whichever theme is on", () => {
@@ -41,10 +43,10 @@ describe('what the layout sends for a choice (lib/theme.ts)', () => {
     }
   });
 
-  test("Clerk's primary button takes the primary's fill and its label (ink on brass in dark); its links keep the accent", () => {
+  test("Clerk's primary button takes the primary's fill and its label; its links keep the accent, and what sits on the accent has its own label (ink in dark)", () => {
     expect(CLERK_APPEARANCE.variables.colorPrimary).toBe('var(--accent)');
-    expect(CLERK_APPEARANCE.variables.colorPrimaryForeground).toBe('var(--on-accent-fill)');
-    expect(CLERK_APPEARANCE.elements.formButtonPrimary.backgroundColor).toBe('var(--accent-fill)');
+    expect(CLERK_APPEARANCE.variables.colorPrimaryForeground).toBe('var(--on-accent)');
+    expect(CLERK_APPEARANCE.elements.formButtonPrimary).toMatchObject({ backgroundColor: 'var(--accent-fill)', color: 'var(--on-accent-fill)' });
   });
 
   // Look and feel step 2c: Clerk's corners and its account menu as Nya's own.
@@ -82,7 +84,7 @@ const meta = (attrs: Record<string, string>) => {
   dom.document.head.appendChild(m);
   return m;
 };
-const lightColor = meta({ name: 'theme-color', media: '(prefers-color-scheme: light)', content: '#f4f5f8' });
+const lightColor = meta({ name: 'theme-color', media: '(prefers-color-scheme: light)', content: '#1a2f63' });
 const darkColor = meta({ name: 'theme-color', media: '(prefers-color-scheme: dark)', content: '#0b1019' });
 const anyColor = meta({ name: 'theme-color', content: '#0b1019' });
 const scheme = meta({ name: 'color-scheme', content: 'dark light' });
@@ -155,9 +157,9 @@ describe('the Theme card', () => {
     expect(dom.document.documentElement.dataset.theme).toBe('light');
     expect(v.checked()).toBe('Light');
     expect(changed).toBe(1);
-    expect(lightColor.getAttribute('content')).toBe('#f4f5f8');
-    expect(darkColor.getAttribute('content')).toBe('#f4f5f8');
-    expect(anyColor.getAttribute('content')).toBe('#f4f5f8');
+    expect(lightColor.getAttribute('content')).toBe('#1a2f63');
+    expect(darkColor.getAttribute('content')).toBe('#1a2f63');
+    expect(anyColor.getAttribute('content')).toBe('#1a2f63');
     expect(scheme.getAttribute('content')).toBe('light');
     v.unmount();
   });
@@ -170,7 +172,7 @@ describe('the Theme card', () => {
     expect(written).toEqual(['nya-theme=; Path=/; Max-Age=0; SameSite=Lax']);
     expect(dom.document.documentElement.dataset.theme).toBeUndefined();
     expect(v.checked()).toBe('System');
-    expect(lightColor.getAttribute('content')).toBe('#f4f5f8');
+    expect(lightColor.getAttribute('content')).toBe('#1a2f63');
     expect(darkColor.getAttribute('content')).toBe('#0b1019');
     expect(anyColor.getAttribute('content')).toBe('#0b1019');
     expect(scheme.getAttribute('content')).toBe('dark light');

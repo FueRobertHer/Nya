@@ -36,6 +36,7 @@ import type { PathAfter, PathPoint, PathRange } from '@/lib/fire/path';
 import { onDay, spoken } from '@/lib/format';
 import { dayLabel, dayName, leftOutText, pct, wholeMoney } from './plan-text';
 import type { DrawdownMark } from './DrawdownChart';
+import { ChartWash } from './ChartWash';
 import { Masked } from './HideAmounts';
 import type { ProgressOverlay } from './PlanProgress';
 import { Segmented } from './Segmented';
@@ -387,10 +388,8 @@ export default function PlanPathChart(props: PathChartProps) {
   return (
     <div className="plan-path">
       <svg ref={drawnRef} className="chart-svg at-width" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={spoken(summary(props, stopped, after))}>
-        {/* The wash first: it is solid (gold drawn see-through over the
-            light canvas turns a grey beige), so the axis, the FI line and
-            its label go over it. */}
-        {geo.area && <path d={geo.area} fill="var(--data-tint)" />}
+        {/* The wash first, so the axis, the FI line and its label go over it. */}
+        {geo.area && <ChartWash d={geo.area} />}
         <line x1={PAD_X} x2={W - PAD_X} y1={geo.baseY} y2={geo.baseY} stroke="var(--border-subtle)" strokeWidth={1} />
         {geo.fiY !== null && (
           <>

@@ -58,8 +58,8 @@ describe("the dashboard's header", () => {
   });
 
   test('the markup is the one the rules are written for: the brand first, then the buttons', () => {
-    const row = dashboard.slice(dashboard.indexOf('<div className="top-row">'));
-    expect(row).toMatch(/^<div className="top-row">\s*<Brand \/>\s*<div className="top-actions">/);
+    const row = dashboard.slice(dashboard.indexOf('<div className="top-row band">'));
+    expect(row).toMatch(/^<div className="top-row band">\s*<Brand \/>\s*<div className="top-actions">/);
   });
 });
 

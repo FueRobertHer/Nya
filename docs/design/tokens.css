@@ -77,44 +77,51 @@
 
   /* Surfaces */
   --canvas: #0b1019;
-  --surface: #131a27;
-  --elevated: #1b2333;
-  --glass: rgba(19, 26, 39, 0.96); /* the tab bar, over a blur */
+  --surface: #131e38;
+  --elevated: #1c2947;
+  --glass: rgba(19, 30, 56, 0.96); /* the tab bar, over a blur */
 
   /* Lines */
-  --border-subtle: #222b3c; /* dividers between rows */
-  --border-strong: #2e384c; /* card and sheet edges */
-  --border-input: #6f7b91; /* a control's edge (fields, chips, a secondary button on a fill of its own): 3:1 on canvas, surface and elevated */
+  --border-subtle: #23304f; /* dividers between rows */
+  --border-strong: #2e3d61; /* card and sheet edges */
+  --border-input: #7583a3; /* a control's edge (fields, chips, a secondary button on a fill of its own): 3:1 on canvas, surface and elevated */
 
   /* Text */
-  --text-1: #eeece7;
-  --text-2: #9ba4b5;
-  --text-3: #8b94a6;
+  --text-1: #eef0f5;
+  --text-2: #a2adc4;
+  --text-3: #939fb8;
 
   /* Meaning, as text or icon color */
-  --accent: #d4b680; /* links, selected states, focus */
+  --accent: #9dbdfb; /* links, selected states, focus */
   --pos: #4ade9b;
   --neg: #f7857a;
   --warn: #fb9a4b;
 
   /* Meaning, as a background tint (text in the matching color sits on it) */
-  --accent-tint: #2a2a24;
-  --data: #d4b680; /* what Nya measures: chart series, meters, bars (gold) */
-  --data-tint: #2a2a24;
-  --pos-tint: #15302c;
-  --neg-tint: #352229;
-  --warn-tint: #35281e;
-  --caveat-surface: #182031; /* neutral information notices */
+  --accent-tint: #1a2745;
+  --data: #f6b521; /* what Nya measures: chart lines, rings and thin marks (gold) */
+  --data-tint: #35301f;
+  --data-fill: #f6b521; /* the same as a filled bar: category bars, a meter's fill, edged in --data */
+  --data-track: #2a3859; /* a meter's empty part */
+  --data-wash: color-mix(in srgb, var(--data) 34%, transparent); /* the top of the wash under a chart's line, which fades to nothing (ChartWash) */
+  --pos-tint: #15373f;
+  --neg-tint: #382a41;
+  --warn-tint: #382d35;
+  --caveat-surface: #18243f; /* neutral information notices */
 
   /* Fills, each with its label: --on-accent-fill on the primary, --on-fill on danger */
-  --accent-fill: #cdae74;
-  --on-accent-fill: #0b1019; /* the primary button's label: ink on brass */
+  --accent-fill: #3a6fd8;
+  --on-accent-fill: #ffffff; /* the primary button's label: white on blue */
+  --on-accent: #0b1019; /* a label on --accent (Clerk's primary states) */
   --danger-fill: #dc2626;
   --on-fill: #ffffff;
   --logo-tile: #ffffff;
-  --brand-mark: #d4b680; /* the header logo's bars: the logo gold */
+  --brand-mark: #f6b521; /* the header logo's bars: the logo gold */
+  --band: transparent; /* light's navy band behind the header and Home's hero (.band): none in dark */
+  --band-mid: transparent;
+  --band-glow: transparent;
 
-  --focus: #d4b680;
+  --focus: #9dbdfb;
   --scrim: rgba(0, 0, 0, 0.55);
   --shadow: rgba(0, 0, 0, 0.45); /* under a sheet */
 
@@ -141,38 +148,46 @@
 
 /* ---------- Light ---------- */
 @media (prefers-color-scheme: light) {
-  :root:not([data-theme="dark"]) {
+  :root:not([data-theme="dark"]),
+  :root:not([data-theme="dark"]) .band .menu {
     color-scheme: light;
-    --canvas: #f4f5f8;
+    --canvas: #f4f6fb;
     --surface: #ffffff;
-    --elevated: #eef0f4;
+    --elevated: #ebeff7;
     --glass: rgba(255, 255, 255, 0.96);
-    --border-subtle: #e3e6ec;
-    --border-strong: #d3d8e1;
-    --border-input: #737c8c;
-    --text-1: #111826;
-    --text-2: #4f5869;
-    --text-3: #5e6777;
-    --accent: #22488a;
+    --border-subtle: #e0e5ef;
+    --border-strong: #cfd6e4;
+    --border-input: #6f7a90;
+    --text-1: #121b30;
+    --text-2: #4d5870;
+    --text-3: #5b657c;
+    --accent: #2353b0;
     --pos: #047857;
     --neg: #b91c1c;
     --warn: #a3410b;
-    --accent-tint: #dde4f1;
-    --data: #96732c;
-    --data-tint: #f5eedf;
+    --accent-tint: #dfe8f8;
+    --data: #a67c2a;
+    --data-tint: #f7eed9;
+    --data-fill: #f6b521;
+    --data-track: #f7eed9;
+    --data-wash: var(--data-tint);
     --pos-tint: #e8f5ef;
     --neg-tint: #fbecec;
     --warn-tint: #fcefe6;
-    --caveat-surface: #f1f3f7;
-    --accent-fill: #18243d;
+    --caveat-surface: #eff3fa;
+    --accent-fill: #2353b0;
     --on-accent-fill: #ffffff;
+    --on-accent: #ffffff;
     --danger-fill: #dc2626;
     --on-fill: #ffffff;
     --logo-tile: #ffffff;
-    --brand-mark: #18243d;
-    --focus: #22488a;
-    --scrim: rgba(17, 24, 38, 0.4);
-    --shadow: rgba(17, 24, 38, 0.16);
+    --brand-mark: #a67c2a;
+    --band: #14244a;
+    --band-mid: #1a2f63;
+    --band-glow: #1d3570;
+    --focus: #2353b0;
+    --scrim: rgba(18, 27, 48, 0.4);
+    --shadow: rgba(18, 27, 48, 0.16);
     --tag-gray: #4b5262;
     --tag-gray-tint: #eef0f3;
     --tag-red: #b42323;
@@ -194,38 +209,46 @@
   }
 }
 
-:root[data-theme="light"] {
+:root[data-theme="light"],
+:root[data-theme="light"] .band .menu {
   color-scheme: light;
-  --canvas: #f4f5f8;
+  --canvas: #f4f6fb;
   --surface: #ffffff;
-  --elevated: #eef0f4;
+  --elevated: #ebeff7;
   --glass: rgba(255, 255, 255, 0.96);
-  --border-subtle: #e3e6ec;
-  --border-strong: #d3d8e1;
-  --border-input: #737c8c;
-  --text-1: #111826;
-  --text-2: #4f5869;
-  --text-3: #5e6777;
-  --accent: #22488a;
+  --border-subtle: #e0e5ef;
+  --border-strong: #cfd6e4;
+  --border-input: #6f7a90;
+  --text-1: #121b30;
+  --text-2: #4d5870;
+  --text-3: #5b657c;
+  --accent: #2353b0;
   --pos: #047857;
   --neg: #b91c1c;
   --warn: #a3410b;
-  --accent-tint: #dde4f1;
-  --data: #96732c;
-  --data-tint: #f5eedf;
+  --accent-tint: #dfe8f8;
+  --data: #a67c2a;
+  --data-tint: #f7eed9;
+  --data-fill: #f6b521;
+  --data-track: #f7eed9;
+  --data-wash: var(--data-tint);
   --pos-tint: #e8f5ef;
   --neg-tint: #fbecec;
   --warn-tint: #fcefe6;
-  --caveat-surface: #f1f3f7;
-  --accent-fill: #18243d;
+  --caveat-surface: #eff3fa;
+  --accent-fill: #2353b0;
   --on-accent-fill: #ffffff;
+  --on-accent: #ffffff;
   --danger-fill: #dc2626;
   --on-fill: #ffffff;
   --logo-tile: #ffffff;
-  --brand-mark: #18243d;
-  --focus: #22488a;
-  --scrim: rgba(17, 24, 38, 0.4);
-  --shadow: rgba(17, 24, 38, 0.16);
+  --brand-mark: #a67c2a;
+  --band: #14244a;
+  --band-mid: #1a2f63;
+  --band-glow: #1d3570;
+  --focus: #2353b0;
+  --scrim: rgba(18, 27, 48, 0.4);
+  --shadow: rgba(18, 27, 48, 0.16);
   --tag-gray: #4b5262;
   --tag-gray-tint: #eef0f3;
   --tag-red: #b42323;
@@ -246,11 +269,135 @@
   --tag-pink-tint: #fbeaf2;
 }
 
+/* ---------- Light's navy band ----------
+ * What light draws on navy: the header on every page, and on Home the net
+ * worth and its chart with it (.band). A dark set of its own, so the logo
+ * and the line there are the bright gold. Not in print, nor where forced
+ * colors take the band away. In dark the band is the page.
+ */
+@media screen and (forced-colors: none) and (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) .band {
+    color-scheme: dark;
+    --canvas: #14244a;
+    --surface: #14244a;
+    --elevated: #22345e;
+    --glass: rgba(20, 36, 74, 0.96);
+    --border-subtle: #33456f;
+    --border-strong: #3d5080;
+    --border-input: #8593b5;
+    --text-1: #f3f5fa;
+    --text-2: #b3bfd9;
+    --text-3: #b3bfd9;
+    --accent: #a9c5fc;
+    --pos: #5fe3a8;
+    --neg: #ff9d93;
+    --warn: #ffa468;
+    --accent-tint: #263c70;
+    --data: #f6b521;
+    --data-tint: #3a3845;
+    --data-fill: #f6b521;
+    --data-track: #33456f;
+    --data-wash: color-mix(in srgb, var(--data) 36%, transparent);
+    --pos-tint: #1d4358;
+    --neg-tint: #3a3256;
+    --warn-tint: #3a354f;
+    --caveat-surface: #1d2e57;
+    --accent-fill: #3a6fd8;
+    --on-accent-fill: #ffffff;
+    --on-accent: #0b1019;
+    --danger-fill: #dc2626;
+    --on-fill: #ffffff;
+    --logo-tile: #ffffff;
+    --brand-mark: #f6b521;
+    --focus: #a9c5fc;
+    --scrim: rgba(0, 0, 0, 0.55);
+    --shadow: rgba(0, 0, 0, 0.45);
+    --tag-gray: #c3c6cd;
+    --tag-gray-tint: #2a2d36;
+    --tag-red: #f49a9a;
+    --tag-red-tint: #3c242b;
+    --tag-orange: #f5b27c;
+    --tag-orange-tint: #3c2d26;
+    --tag-yellow: #ead77f;
+    --tag-yellow-tint: #3a3726;
+    --tag-green: #8ae2b9;
+    --tag-green-tint: #1c3935;
+    --tag-teal: #86dede;
+    --tag-teal-tint: #1a373e;
+    --tag-blue: #a3bff6;
+    --tag-blue-tint: #232f4a;
+    --tag-purple: #c8aaf4;
+    --tag-purple-tint: #312949;
+    --tag-pink: #f0a6cd;
+    --tag-pink-tint: #3b263a;
+  }
+}
+
+@media screen and (forced-colors: none) {
+  :root[data-theme="light"] .band {
+    color-scheme: dark;
+    --canvas: #14244a;
+    --surface: #14244a;
+    --elevated: #22345e;
+    --glass: rgba(20, 36, 74, 0.96);
+    --border-subtle: #33456f;
+    --border-strong: #3d5080;
+    --border-input: #8593b5;
+    --text-1: #f3f5fa;
+    --text-2: #b3bfd9;
+    --text-3: #b3bfd9;
+    --accent: #a9c5fc;
+    --pos: #5fe3a8;
+    --neg: #ff9d93;
+    --warn: #ffa468;
+    --accent-tint: #263c70;
+    --data: #f6b521;
+    --data-tint: #3a3845;
+    --data-fill: #f6b521;
+    --data-track: #33456f;
+    --data-wash: color-mix(in srgb, var(--data) 36%, transparent);
+    --pos-tint: #1d4358;
+    --neg-tint: #3a3256;
+    --warn-tint: #3a354f;
+    --caveat-surface: #1d2e57;
+    --accent-fill: #3a6fd8;
+    --on-accent-fill: #ffffff;
+    --on-accent: #0b1019;
+    --danger-fill: #dc2626;
+    --on-fill: #ffffff;
+    --logo-tile: #ffffff;
+    --brand-mark: #f6b521;
+    --focus: #a9c5fc;
+    --scrim: rgba(0, 0, 0, 0.55);
+    --shadow: rgba(0, 0, 0, 0.45);
+    --tag-gray: #c3c6cd;
+    --tag-gray-tint: #2a2d36;
+    --tag-red: #f49a9a;
+    --tag-red-tint: #3c242b;
+    --tag-orange: #f5b27c;
+    --tag-orange-tint: #3c2d26;
+    --tag-yellow: #ead77f;
+    --tag-yellow-tint: #3a3726;
+    --tag-green: #8ae2b9;
+    --tag-green-tint: #1c3935;
+    --tag-teal: #86dede;
+    --tag-teal-tint: #1a373e;
+    --tag-blue: #a3bff6;
+    --tag-blue-tint: #232f4a;
+    --tag-purple: #c8aaf4;
+    --tag-purple-tint: #312949;
+    --tag-pink: #f0a6cd;
+    --tag-pink-tint: #3b263a;
+  }
+}
+
 /* ---------- Aliases for today's names ----------
  * Let globals.css move to the new tokens a component at a time. Each alias
  * goes once nothing reads it (rollout.md).
  */
-:root {
+:root,
+.band,
+.band .menu {
   --bg: var(--canvas);
   --card: var(--surface);
   --raised: var(--elevated);

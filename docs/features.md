@@ -191,7 +191,7 @@ Nya follows the device: dark when the device is set to dark or says nothing, lig
 
 It is this device's choice, like hiding amounts: a phone and a laptop can differ, and nothing is stored with the account. It is kept in a cookie the browser sends with each page, so a page opens in it with nothing drawn in the other theme first. Other tabs already open on the device change on their next load, and so does a page the app shows from its offline copy. Where cookies are blocked, a choice lasts as long as the page is open, and Nya follows the device after.
 
-Clerk's sign-in and account windows follow the theme, since they are drawn in the app's own colors. Printing is always black on white, whichever theme is on. On an iPhone or iPad with Nya added to the home screen, the status bar's clock and battery stay white with **System**, as before, which is hard to read when the device is light; choosing **Light** gives the light status bar. The app's icon and its install splash stay dark.
+Clerk's sign-in and account windows follow the theme, since they are drawn in the app's own colors. Printing is always black on white, whichever theme is on. On an iPhone or iPad with Nya added to the home screen, the status bar's clock and battery are always white: they sit on the dark page, or in light on the navy at its top, which stays there as you scroll. The app's icon and its install splash stay dark.
 
 ## A home currency
 

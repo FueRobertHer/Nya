@@ -9,7 +9,8 @@ import { NyaLogo } from './Brand';
 // target named for where it goes; `back` is where that is (Reports goes back
 // to Activity, and Your data to Settings > Your data, where each is opened
 // from), and `end` holds a control at the
-// row's other end (Reports' hide amounts). No state or effects, so it renders
+// row's other end (Reports' hide amounts). It is light's navy band, as the
+// app's own header is (.band). No state or effects, so it renders
 // on the server and inside client components alike.
 function backLabel(back: string): string {
   if (back.includes('tab=activity')) return 'Back to Activity';
@@ -22,7 +23,7 @@ export function PageHeader({ back = '/', end }: { back?: string; end?: ReactNode
   const label = backLabel(back);
   const inApp = back !== '/';
   return (
-    <header className="page-header">
+    <header className="page-header band">
       <nav aria-label={label}>
         <a className="brand page-brand" href={back}>
           {inApp && (

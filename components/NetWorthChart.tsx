@@ -3,7 +3,7 @@
 // Single-series net-worth-over-time line chart. Dependency-free inline SVG.
 //
 // Follows the house dataviz specs: 2px round-capped line in --data (gold),
-// a solid --data-tint wash under it, >=8px end-dot with a 2px surface ring, muted
+// a wash under it that fades to nothing (ChartWash), >=8px end-dot with a 2px surface ring, muted
 // text tokens for all labels (never the series color), no legend for a
 // single series. Every net worth chart (Home's hero, an account's sheet, a
 // shared net worth) is drawn at its own width (components/drawn-width.ts),
@@ -99,6 +99,7 @@ import { useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, us
 import { createPortal } from 'react-dom';
 import { formatDay, formatMoney, MINUS, onDay, roundsToNothing, signedPercent, spoken } from '@/lib/format';
 import { totalReturn } from '@/lib/returns-rate';
+import { ChartWash } from './ChartWash';
 import { Masked } from './HideAmounts';
 import { Segmented } from './Segmented';
 import { MIN_LABEL_GAP as LABEL_GAP, labelWidth, useDrawnWidth } from './drawn-width';
@@ -1108,11 +1109,9 @@ export default function NetWorthChart({
       >
         {/* No gridlines and no money on the plot: the scale is in the
             readout, the label and the table. */}
-        {/* The wash is solid: gold drawn see-through over the light canvas
-            turns a grey beige. */}
-        <path d={area} fill="var(--data-tint)" />
+        <ChartWash d={area} />
         {/* the measured stretch: the wash between its two days, in a deeper
-            gold, over the tint rather than over the page */}
+            gold over the wash */}
         {measure && (
           <path
             d={`M${xs[measure[0]].toFixed(1)},${baseY}${xs

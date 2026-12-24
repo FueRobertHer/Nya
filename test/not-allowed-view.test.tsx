@@ -22,7 +22,7 @@ beforeEach(() => {
 describe('Not allowed yet', () => {
   test('one card on the primitives: its title in the card header, its words in a stack, nothing styled inline', async () => {
     const html = renderToStaticMarkup(await NotAllowedPage());
-    expect(html).toStartWith('<main class="auth-wrap"><div class="brand">');
+    expect(html).toStartWith('<main class="auth-wrap"><div class="brand band">');
     expect(html).toContain('<div class="card not-allowed-card"><div class="card-header"><h2>Not allowed yet</h2></div><div class="stack">');
     expect(html).not.toContain('style=');
   });
