@@ -989,7 +989,7 @@ The cat in a coin is replaced by three rising bars, the tallest with a cat's ear
 
 ## The new theme (2026-12-23)
 
-Once the logo was gold bars, its navy version on light read as black, and brass read as sand beside it. So the whole palette was drawn again around the logo, on boards of the main screens in both themes, and approved. Blue acts and gold measures in both themes, which ends dark's brass accent (ink and brass, step 4). One PR for the app, branch `fue/blue-gold-theme`; the icons, the logo files and the home page follow in another.
+Once the logo was gold bars, its navy version on light read as black, and brass read as sand beside it. So the whole palette was drawn again around the logo, on boards of the main screens in both themes, and approved. Blue acts and gold measures in both themes, which ends dark's brass accent (ink and brass, step 4). One PR for the app, branch `fue/blue-gold-theme` (#390); one for the icons, the home page and the README's screenshots, branch `fue/bright-gold-logo-and-home`.
 
 - **Dark** keeps its canvas. Its cards are bluer (`#131e38`), its accent a light blue, its primary blue under white, and its gold the logo's `#f6b521`. A meter's empty part is navy: a gold tint read as olive.
 - **Light** opens on a navy band (`.band`): the header on every page, and on Home the net worth and its chart, with a token set of its own. Its accent and primary are one blue, `#2353b0`.
@@ -997,6 +997,8 @@ Once the logo was gold bars, its navy version on light read as black, and brass 
 - **Two gradients:** a glow at the top of the band, and the wash under a chart's one line, which fades (`ChartWash`). The plan fan's bands stay flat, since they are data.
 - **iOS's status bar** is white text over the page in both themes, on navy in light even as the page scrolls. That also settles the note under phase 7: with System on a light device, the clock now reads. This needs checking on a device.
 - **Clerk's** labels on the accent have a token of their own, `--on-accent` (ink in dark).
+- **The icons** are the logo's gold on the band's navy, so the installed app, the browser tab and the header are the same two colors. An app already installed can keep the old icon until it is added again.
+- **The home page** opens on the same navy ([home-page.md](../home-page.md)).
 - **The guard** holds the band's two copies to `tokens.css`, and checks everything on it over all three of its colors, the line on the strongest of its wash, a meter's track, and the primary's fill as a button on every surface.
 
 ## Left from the reviews

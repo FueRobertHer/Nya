@@ -11,7 +11,7 @@ import s from './home.module.css';
 // served from /_next/image, which the proxy sends a signed-out visitor away
 // from, and these are already the size they are shown at.
 const SCREENS = {
-  home: { image: home, width: 660, height: 1232, alt: 'Nya’s Home tab: net worth of $227,443.94, up 62.3% over the past year.' },
+  home: { image: home, width: 660, height: 1232, alt: 'Nya’s Home tab: net worth of $227,443.94, up 62.5% over the past year.' },
   spending: { image: spending, width: 660, height: 766, alt: 'November’s spending in Nya: housing $2,138.45, food $492.92, and four smaller groups.' },
   returns: { image: returns, width: 1125, height: 1188, alt: 'Investment returns in Nya: $20,915.67 this year, a 13.6% rate of return, charted against the balance without returns.' },
   flow: { image: flow, width: 1125, height: 1389, alt: 'November in Nya: $6,862.22 in, $2,946.81 out and $3,915.41 kept, drawn as a flow from paycheck to housing, food and what was left over.' },
