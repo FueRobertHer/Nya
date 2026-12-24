@@ -1001,6 +1001,14 @@ Once the logo was gold bars, its navy version on light read as black, and brass 
 - **The home page** opens on the same navy ([home-page.md](../home-page.md)).
 - **The guard** holds the band's two copies to `tokens.css`, and checks everything on it over all three of its colors, the line on the strongest of its wash, a meter's track, and the primary's fill as a button on every surface.
 
+## Graphite in dark (2026-12-24)
+
+Dark's page, cards and tab bar go from navy to neutral greys, after a comparison of three card colors on the mockups ([taste.md](taste.md)). One PR, branch `fue/graphite-dark`. It is a current choice and can be reversed: only token values changed.
+
+- **What moved:** `--canvas`, `--surface`, `--elevated`, `--glass`, the two borders, `--caveat-surface`, a meter's empty part, and the green, red, orange and gold tints, which were mixed for navy and looked purple or olive on grey. The page's color is also the browser's chrome and the install splash (`lib/theme.ts`, the web manifest).
+- **What stayed:** text, every meaning color, the blue buttons, a selected item's navy tint, the tags, and all of light with its navy band and print. The icons keep the band's navy.
+- **Left for a pull request of its own:** the README's screenshots and the home page's six screens still show the navy cards.
+
 ## Left from the reviews
 
 The look and feel review (2026-10-27) and the screen review (2026-10-28) were pages of their own, now retired. What they raised that is neither built nor recorded above:

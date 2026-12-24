@@ -20,11 +20,11 @@ describe('what the layout sends for a choice (lib/theme.ts)', () => {
   test("the chrome color: the top of each theme's page (dark's canvas, light's navy band) by the system's setting, then dark's where it states none; or the choice's for all", () => {
     expect(themeColors(null)).toEqual([
       { media: '(prefers-color-scheme: light)', color: '#1a2f63' },
-      { media: '(prefers-color-scheme: dark)', color: '#0b1019' },
-      { color: '#0b1019' },
+      { media: '(prefers-color-scheme: dark)', color: '#0e0f12' },
+      { color: '#0e0f12' },
     ]);
     expect(themeColors('light').map((t) => t.color)).toEqual(['#1a2f63', '#1a2f63', '#1a2f63']);
-    expect(themeColors('dark').map((t) => t.color)).toEqual(['#0b1019', '#0b1019', '#0b1019']);
+    expect(themeColors('dark').map((t) => t.color)).toEqual(['#0e0f12', '#0e0f12', '#0e0f12']);
   });
 
   test("color-scheme follows a choice, or is both; iOS's status text is white in either, over light's navy band too", () => {
@@ -85,8 +85,8 @@ const meta = (attrs: Record<string, string>) => {
   return m;
 };
 const lightColor = meta({ name: 'theme-color', media: '(prefers-color-scheme: light)', content: '#1a2f63' });
-const darkColor = meta({ name: 'theme-color', media: '(prefers-color-scheme: dark)', content: '#0b1019' });
-const anyColor = meta({ name: 'theme-color', content: '#0b1019' });
+const darkColor = meta({ name: 'theme-color', media: '(prefers-color-scheme: dark)', content: '#0e0f12' });
+const anyColor = meta({ name: 'theme-color', content: '#0e0f12' });
 const scheme = meta({ name: 'color-scheme', content: 'dark light' });
 
 // Each choice applied, the dashboard is told (it refreshes the page's server parts).
@@ -173,8 +173,8 @@ describe('the Theme card', () => {
     expect(dom.document.documentElement.dataset.theme).toBeUndefined();
     expect(v.checked()).toBe('System');
     expect(lightColor.getAttribute('content')).toBe('#1a2f63');
-    expect(darkColor.getAttribute('content')).toBe('#0b1019');
-    expect(anyColor.getAttribute('content')).toBe('#0b1019');
+    expect(darkColor.getAttribute('content')).toBe('#0e0f12');
+    expect(anyColor.getAttribute('content')).toBe('#0e0f12');
     expect(scheme.getAttribute('content')).toBe('dark light');
     v.unmount();
   });
@@ -187,8 +187,8 @@ describe('the Theme card', () => {
     expect(v.checked()).toBe('Dark');
     expect(changed).toBe(1);
     expect(dom.document.documentElement.dataset.theme).toBe('dark');
-    expect(darkColor.getAttribute('content')).toBe('#0b1019');
-    expect(lightColor.getAttribute('content')).toBe('#0b1019');
+    expect(darkColor.getAttribute('content')).toBe('#0e0f12');
+    expect(lightColor.getAttribute('content')).toBe('#0e0f12');
     key(group, 'ArrowDown');
     expect(v.checked()).toBe('Light');
     key(group, 'ArrowRight');
