@@ -62,7 +62,7 @@ export function Yours() {
       <div className={`${s.wrap} ${s.top}`}>
         <div>
           <h2>What would yours be?</h2>
-          <p>Move the three sliders. The gold is your money, growing 5% a year after inflation and before tax. Each new band is a year.</p>
+          <p>Try your own numbers. Darker gold is today, and each slice after it adds a year of saving and 5% growth after inflation, before tax.</p>
         </div>
         <output className={s.verdict} htmlFor="spend have save">
           <b>{enoughWords(enough)}</b>
@@ -115,7 +115,7 @@ export function Yours() {
             </div>
           ))}
         </div>
-        <p className={s.then}>That was a guess from three sliders. Nya works it out from what you really own, spend and save.</p>
+        <p className={s.then}>Three sliders can only guess. Nya works it out from what you really own, spend and save.</p>
       </div>
     </section>
   );
