@@ -1,6 +1,6 @@
 import { AHEAD, ALEX, AS_IS, PAST, PAST_FROM } from './alex';
 import s from './home.module.css';
-import { PLOT, heightAt, line, percent, share, under, type Point } from './plot';
+import { PLOT, fadeFrom, heightAt, line, percent, share, under, type Point } from './plot';
 import { Screen } from './Screen';
 import { Scrub } from './Scrub';
 import { dollars, millions } from './words';
@@ -20,6 +20,17 @@ const next = AHEAD.map(put);
 const [todayX, todayY] = put([ALEX.age, ALEX.invested]);
 const [enoughX, enoughY] = put([AS_IS.age, AS_IS.enough]);
 
+/** The gold is at its strongest along the path ahead and fades away from it,
+ *  so it glows on the navy and the dots keep its edge. */
+const FADE = 'hero-fade';
+const seen: Point[] = [...next.filter(([x]) => x < 1), [1, heightAt(next, 1)]];
+const STOPS: [offset: number, opacity: number][] = [
+  [0, 1],
+  [0.12, 0.72],
+  [0.4, 0.3],
+  [1, 0],
+];
+
 /** The two phones hang under the line, so each one's top is the line's height
  *  over its left edge. Where that edge is depends on the screen's width, which
  *  only CSS knows: a height for each range of widths (home.module.css picks),
@@ -34,7 +45,12 @@ export function Hero() {
     <div className={s.run}>
       <div className={s.heroPlot}>
         <svg viewBox={`0 0 ${PLOT} ${PLOT}`} preserveAspectRatio="none" aria-hidden="true">
-          <path className={s.mass} d={under([...past, ...next.slice(1)])} />
+          <linearGradient id={FADE} gradientUnits="userSpaceOnUse" {...fadeFrom(seen, 620)}>
+            {STOPS.map(([offset, opacity]) => (
+              <stop key={offset} className={s.glow} offset={offset} stopOpacity={opacity} />
+            ))}
+          </linearGradient>
+          <path fill={`url(#${FADE})`} d={under([...past, ...next.slice(1)])} />
           <path className={s.was} d={under(past)} />
           <path className={s.track} d={line(past)} />
           <path className={`${s.track} ${s.ahead}`} d={line(next)} />
