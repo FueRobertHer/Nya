@@ -1147,13 +1147,14 @@ export default function NetWorthChart({
         ))}
 
         {/* notes: a dotted rule on each marked day, and a small marker at
-            its foot; the chosen one's in full. The line itself is untouched. */}
+            its foot; the chosen one's in full. Neutral, not --warn: a note
+            asks for nothing. The line itself is untouched. */}
         {marked.map((m) => {
           const on = active === m.index;
           return (
             <g key={m.date} className="chart-note-mark" opacity={on ? 1 : 0.6}>
-              <line x1={xs[m.index]} x2={xs[m.index]} y1={frame.top} y2={baseY} stroke="var(--warn)" strokeWidth={1} strokeDasharray="1 3" />
-              <path d={`M${xs[m.index].toFixed(1)},${baseY - 7}l3.5,3.5l-3.5,3.5l-3.5,-3.5Z`} fill="var(--warn)" />
+              <line x1={xs[m.index]} x2={xs[m.index]} y1={frame.top} y2={baseY} stroke="var(--text-2)" strokeWidth={1} strokeDasharray="1 3" />
+              <path d={`M${xs[m.index].toFixed(1)},${baseY - 7}l3.5,3.5l-3.5,3.5l-3.5,-3.5Z`} fill="var(--text-2)" />
             </g>
           );
         })}

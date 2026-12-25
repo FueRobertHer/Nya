@@ -4,9 +4,11 @@
 // age you'd like to stop, growing a steady amount after inflation, with the
 // FI number as a flat dashed line, a marker where the line reaches it (on a
 // plan that answers with the earliest stop that lasts, D9, that stop, on the
-// line at its age), and the stop age. No band (Drawdown keeps it) and no
-// event pins. Its points are lib/fire/path.ts planPath's, the same figures as
-// the FI card's rows, so the point at the stop age is the At age row's.
+// line at its age), and the stop age. The path is all projection, so its
+// line is dashed, as the cash forecast's is; what was recorded (below) is
+// solid. No band (Drawdown keeps it) and no event pins. Its points
+// are lib/fire/path.ts planPath's, the same figures as the FI card's rows, so
+// the point at the stop age is the At age row's.
 //
 // Whole path (the tax plan's P, D13): the same line on past the stop to the
 // plan's end, drawing the plan's spending at the same steady return
@@ -58,6 +60,9 @@ const RULE_LABEL_HEIGHT = 12;
 // the card's color, then a gap), so no word sits on it.
 const MARKER_R = 4;
 const MARKER_CLEAR = MARKER_R + 3;
+// The path's dash: what the net worth charts draw an estimate in, and the
+// cash forecast its line.
+const PROJECTED_DASH = '5 4';
 // "stop 50" this far from its rule on Whole path.
 const STOP_GAP = 4;
 // A mark's tick, up from the axis.
@@ -403,7 +408,7 @@ export default function PlanPathChart(props: PathChartProps) {
             )}
           </>
         )}
-        <path d={geo.line} fill="none" stroke="var(--data)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+        <path d={geo.line} fill="none" stroke="var(--data)" strokeWidth={2} strokeDasharray={PROJECTED_DASH} strokeLinejoin="round" strokeLinecap="round" />
         {geo.stopX !== null && <line x1={geo.stopX} x2={geo.stopX} y1={PAD_TOP} y2={geo.baseY} stroke="var(--text-3)" strokeWidth={1} />}
         {geo.todayX !== null && <line x1={geo.todayX} x2={geo.todayX} y1={PAD_TOP} y2={geo.baseY} stroke="var(--border-subtle)" strokeWidth={1} />}
         {geo.plannedLine && <path d={geo.plannedLine} fill="none" stroke="var(--text-2)" strokeWidth={2} strokeDasharray="2 4" strokeLinecap="round" />}

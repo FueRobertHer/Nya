@@ -69,6 +69,11 @@ describe('the path chart', () => {
     expect(html).toContain('At a steady 5% a year after inflation. Real markets don’t move steadily; Drawdown shows how much that matters.');
   });
 
+  // All of the line is an estimate, as the cash forecast's is, so it is dashed.
+  test('the path is dashed, as a projection', () => {
+    expect(draw(props())).toMatch(/<path d="[^"]*" fill="none" stroke="var\(--data\)" stroke-width="2" stroke-dasharray="5 4"/);
+  });
+
   // The wash (ChartWash) is drawn first, and the axis, the FI line and its
   // label go over it (the label sits inside the wash once the path has
   // crossed the FI number).
@@ -106,7 +111,7 @@ describe('the path chart', () => {
 
   test('no FI number (no spending): the line alone, no FI line, label or marker', () => {
     const html = draw(props({ fiNumber: null, fiAge: null }));
-    expect(html).not.toContain('stroke-dasharray');
+    expect(html).not.toContain('stroke-dasharray="4 4"');
     expect(markers(html)).toBe(0);
     expect(ages(html)).toEqual(['40', 'stop 65']);
     expect(label(html)).toBe(`Invested assets grow from ${c(250_000)} at 40, and are about ${c(projectBalance(250_000, 30_000, 0.05, 25))} at 65, growing a steady 5% a year after inflation.`);
@@ -545,7 +550,8 @@ describe('Whole path', () => {
       days: ['2024-11-01', '2026-11-01'],
     };
     const { html } = whole({ ...base, targetAge: 65 }, { recorded });
-    expect(html).toContain('stroke="var(--text-1)"');
+    // What was recorded is solid, beside the projected path's dashes.
+    expect(/<path [^>]*stroke="var\(--text-1\)"[^>]*>/.exec(html)![0]).not.toContain('stroke-dasharray');
     expect(html).toContain('stroke-dasharray="2 4"');
     // The start's age stays, as To 50's does; today is too close to it.
     expect(ages(html)).toEqual(['39', '50', 'stop 65', '95']);
@@ -650,7 +656,7 @@ describe('Whole path', () => {
     const { html, path } = whole({ ...base, age: 60, assets: 2_000_000 });
     expect(path.points).toHaveLength(1);
     expect(html).not.toContain('radiogroup');
-    expect(html).not.toContain('stroke-dasharray');
+    expect(html).not.toContain('stroke-dasharray="4 4"');
     expect(html).not.toContain('var(--data-wash)');
     expect(ages(html)).toEqual(['60', '95']);
     expect(label(html)).toBe(`Invested assets go from ${c(2_000_000)} at 60, drawing your spending, to about ${c(path.after!.points.at(-1)!.balance)} at 95, at a steady 5% a year after inflation.`);

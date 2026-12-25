@@ -354,6 +354,8 @@ describe('NetWorthChart notes on the timeline', () => {
   test('a noted day gets one marker, and a button under the chart that a keyboard reaches', () => {
     const html = renderToStaticMarkup(<NetWorthChart points={pts} notes={notes} />);
     expect(html.match(/class="chart-note-mark"/g)).toHaveLength(1);
+    // Neutral: orange means something needs you, and a note doesn't.
+    expect(html).not.toContain('var(--warn)');
     expect(html).toContain('aria-label="Notes on this chart"');
     expect(html).toMatch(/<button type="button" class="chart-note-btn" aria-pressed="false"><span class="chart-note-day">Sep 3<\/span> Ally Savings closed: moved to Chase; Bought the house<\/button>/);
     // Only the notes in the range shown.
