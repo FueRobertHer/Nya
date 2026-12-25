@@ -1007,7 +1007,7 @@ Dark's page, cards and tab bar go from navy to neutral greys, after a comparison
 
 - **What moved:** `--canvas`, `--surface`, `--elevated`, `--glass`, the two borders, `--caveat-surface`, a meter's empty part, and the green, red, orange and gold tints, which were mixed for navy and looked purple or olive on grey. The page's color is also the browser's chrome and the install splash (`lib/theme.ts`, the web manifest).
 - **What stayed:** text, every meaning color, the blue buttons, a selected item's navy tint, the tags, and all of light with its navy band and print. The icons keep the band's navy.
-- **Left for a pull request of its own:** the README's screenshots and the home page's six screens still show the navy cards.
+- **Taken again (2026-12-25):** the README's screenshots, which showed the navy cards.
 
 ## Light: a neutral page and clearer colors (2026-12-24)
 
@@ -1020,7 +1020,7 @@ Light had no review of its own when dark went graphite, so its screens were judg
 - **The page is neutral:** `--canvas`, `--elevated`, the two borders and `--caveat-surface` lose their blue tint. Chosen from three ([taste.md](taste.md)).
 - **What stayed:** the navy band and everything on it, text, green, tags, and all of dark.
 - **Seen in the review, not changed (both themes):** Upcoming and Goals keep a blank month row at the top, the Plan has a gap over its tabs, and a card's title is no stronger than its rows' titles.
-- **Left for a pull request of its own:** the README's screenshots and the home page's six screens.
+- **Taken again (2026-12-25):** the home page's six screens, with Alex's figures there brought up to that day's.
 
 ## Left from the reviews
 

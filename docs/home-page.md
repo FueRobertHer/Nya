@@ -81,9 +81,9 @@ They are the real app, as the demo shows it for Alex: never drawn, never edited,
 | `returns.webp` | Accounts > Investments, this year | 0 | 240 | 396 | 1125 |
 | `flow.webp` | Activity > Spending, November | 0 | 246 | 463 | 1125 |
 | `accounts.webp` | Accounts | 0 | 196 | 640 | 1125 |
-| `working.webp` | Plan, Your figures | 0 | 1228 | 666 | 1125 |
+| `working.webp` | Plan, Your figures | 0 | 1245 | 666 | 1125 |
 
-Take them again together, on one day: the figures on them agree with each other, with `alex.ts` and with their `alt` text, which has to change with them. They are plain `<img>`s, not `next/image`, whose address the proxy keeps from a signed-out visitor.
+Take them again together, on one day: the figures on them agree with each other, with `alex.ts` (then run `bun run home-figures`), with the past year in `scripts/home-figures.ts`, with the balances in `Share.tsx` and with their `alt` text, which all have to change with them. A distance from the top moves when a screen's layout does: `working.webp` starts at the top of its card, `spending.webp` is its whole card. They are plain `<img>`s, not `next/image`, whose address the proxy keeps from a signed-out visitor.
 
 ## Before showing a change
 

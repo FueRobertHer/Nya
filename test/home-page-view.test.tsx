@@ -153,7 +153,7 @@ describe('what the page says', () => {
     const usd = (n: number) => `$${Math.round(n).toLocaleString('en-US')}`;
     const working = /alt="(How Nya worked out[^"]*)"/.exec(page)![1];
     for (const n of [AS_IS.enough, ALEX.spending, ALEX.invested, ALEX.saving]) expect(working).toContain(usd(n));
-    expect(said).toContain('$1.18 million covers the $3,430 a month Alex spends, taxes aside, from around age 41');
+    expect(said).toContain('$1.20 million covers the $3,500 a month Alex spends, taxes aside, from around age 41');
   });
 });
 
@@ -165,7 +165,7 @@ describe('the drawings, at rest', () => {
   test('say what they show in words', async () => {
     const said = words(await html());
     expect(said).toContain('$1.37 million covers $4,000 a month, drawing 3.5% a year. You’re 11% there, and about 22 years away.');
-    expect(said).toContain('$1.07 million, around age 40 A year sooner than Alex’s plan now.');
+    expect(said).toContain('$1.10 million, around age 40 A year sooner than Alex’s plan now.');
     expect(said).toContain('1,157 of 1,182 starts lasted to 95. The worst began in September 1929. It ran out at 68.');
     expect(await html()).toContain('aria-label="$150,000 today, 11% of enough, filled in about 22 years"');
   });
@@ -334,12 +334,12 @@ describe('the drawings, as a visitor changes them', () => {
       'A year sooner than Alex’s plan now.',
       'About the same age as Alex’s plan now.',
       'About the same age, not counting the child’s later costs.',
+      'Five years later, not counting the child’s later costs.',
       'Four years later than Alex’s plan now.',
       'Four years later, not counting the child’s later costs.',
-      'Six years later, not counting the child’s later costs.',
       'That’s enough for Alex as things are.',
-      'Three years later than Alex’s plan now.',
-      'Three years later, not counting the child’s later costs.',
+      'Two years later than Alex’s plan now.',
+      'Two years later, not counting the child’s later costs.',
     ]);
   });
 
@@ -371,8 +371,8 @@ describe('the drawings, as a visitor changes them', () => {
     });
     expect([off(), nears[0].gone, page.all('path').length]).toEqual([false, true, STARTS[STOPS_AT].length]);
     const said: Record<number, string> = {
-      40: '1,069 of 1,170 starts lasted to 95. The worst began in September 1929. It ran out at 61.',
-      42: '1,193 of 1,194 starts lasted to 95. Only September 1929 ran out, at 87.',
+      40: '1,082 of 1,170 starts lasted to 95. The worst began in September 1929. It ran out at 61.',
+      42: '1,193 of 1,194 starts lasted to 95. Only September 1929 ran out, at 90.',
       43: 'All 1,206 starts lasted to 95. Even the one that began in September 1929.',
       41: '1,157 of 1,182 starts lasted to 95. The worst began in September 1929. It ran out at 68.',
     };
@@ -424,11 +424,11 @@ describe('the drawings, as a visitor changes them', () => {
   test('a level says what is seen at it, one account at a time', async () => {
     const page = await draw(<Share />);
     const rows = () => page.all('fieldset').map((r) => page.all('p', r)[0].textContent);
-    expect(rows()).toEqual(['$5,133.25And 30 days of transactions', '$25,075.07The balance alone', 'NothingNot even that it exists', 'NothingNot even that it exists']);
+    expect(rows()).toEqual(['$5,002.31And 30 days of transactions', '$25,875.07The balance alone', 'NothingNot even that it exists', 'NothingNot even that it exists']);
     const levels = (row: number) => page.all('input', page.all('fieldset')[row]);
     await page.act(() => click(levels(3)[1]));
     await page.act(() => click(levels(0)[0]));
-    expect(rows()).toEqual(['NothingNot even that it exists', '$25,075.07The balance alone', 'NothingNot even that it exists', '−$13,980.00The balance alone']);
+    expect(rows()).toEqual(['NothingNot even that it exists', '$25,875.07The balance alone', 'NothingNot even that it exists', '−$13,560.00The balance alone']);
     expect(levels(3).map((r) => r.checked)).toEqual([false, true, false]);
   });
 
@@ -439,7 +439,7 @@ describe('the drawings, as a visitor changes them', () => {
     const press = (key: string) => page.act(() => slider.dispatchEvent(Object.assign(new FakeEvent('keydown'), { key })));
     expect([says(), page.all('p').length]).toEqual(['$212,450, at 31', 0]);
     await press('ArrowRight');
-    expect([says(), page.said()]).toEqual(['$289,350, projected at 32', '$289,350 projected at 32']);
+    expect([says(), page.said()]).toEqual(['$292,650, projected at 32', '$292,650 projected at 32']);
     await press('End');
     expect(says()).toMatch(/projected at 45$/);
     await press('ArrowRight');

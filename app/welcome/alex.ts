@@ -8,7 +8,7 @@ import type { Point } from './plot';
 
 /** What the demo shows for Alex on the day the page's screens were taken: a
  *  year's spending and saving, and what is invested. */
-export const ALEX = { age: 31, spending: 41_175.37, saving: 66_263, invested: 212_450 };
+export const ALEX = { age: 31, spending: 42_018.13, saving: 69_558, invested: 212_450 };
 
 /** Where the drawing of Alex's past starts, with nothing invested. */
 export const PAST_FROM = 23;
