@@ -16,10 +16,10 @@ const LEVELS = [
 type Level = (typeof LEVELS)[number]['level'];
 
 const ACCOUNTS: { name: string; bank: string; balance: string; level: Level }[] = [
-  { name: 'Everyday Checking', bank: 'First Platypus Bank', balance: '$5,133.25', level: 'transactions' },
-  { name: 'High-Yield Savings', bank: 'First Platypus Bank', balance: '$25,075.07', level: 'balance' },
+  { name: 'Everyday Checking', bank: 'First Platypus Bank', balance: '$5,002.31', level: 'transactions' },
+  { name: 'High-Yield Savings', bank: 'First Platypus Bank', balance: '$25,875.07', level: 'balance' },
   { name: 'Individual Brokerage', bank: 'Wealthfront', balance: '$64,300.00', level: 'none' },
-  { name: 'Graduate Student Loan', bank: 'First Gingham Credit Union', balance: '−$13,980.00', level: 'none' },
+  { name: 'Graduate Student Loan', bank: 'First Gingham Credit Union', balance: '−$13,560.00', level: 'none' },
 ];
 
 function Sees({ balance, level }: { balance: string; level: Level }) {

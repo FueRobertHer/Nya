@@ -8,7 +8,7 @@ export const dollars = (n: number) => `$${Math.round(n).toLocaleString('en-US')}
 /** A count: "1,157" */
 export const count = (n: number) => n.toLocaleString('en-US');
 
-/** "$1.18 million", kept on one line. */
+/** "$1.20 million", kept on one line. */
 export const millions = (n: number) => `$${(n / 1e6).toFixed(2)}\u00a0million`;
 
 /** What is enough, rounded to be read: "$1.37 million", "$857,000". */
