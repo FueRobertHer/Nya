@@ -30,6 +30,8 @@ The opening is the bar and the first screen as one ground (`.open` in `home.modu
 
 Light alone for now: a dark version is a second set of the colors at the top of `home.module.css`, and of the screens.
 
+The first screen's gold is strongest along the path ahead and fades away from it (`fadeFrom` in `plot.ts`), and its line is solid for the past and dotted for what is ahead. "Planning without the homework." keeps flat gold and a solid line, on purpose: all of it is ahead, which its words say, and a solid line reads clearly over the dashed one for the plan before a change. Elsewhere, where a chart has both, the line has to tell what is recorded from what is projected.
+
 The drawings are made on the server, where nobody knows how wide the screen is, so the page is whole without a script and nothing is laid out again as it loads. `plot.ts` says how: each is an SVG stretched over a box that CSS sizes, with its words and dots placed over it by percent. Something that depends on the width in pixels, like how far down the line a phone hangs, has a value for each range of widths, and CSS picks.
 
 It moves in three places: the first screen's path is drawn once as the page opens, Alex's path goes from one life to another when a box is pressed, and the page scrolls to a link within it. Nothing appears because someone scrolled. All three are off for someone who asked their device for less motion.

@@ -2,17 +2,20 @@
 
 // Your path's chart (rollout phase 8b): invested assets from today to the
 // age you'd like to stop, growing a steady amount after inflation, with the
-// FI number as a flat dashed line, a marker where the line reaches it (on a
+// FI number as a flat thin line, a marker where the line reaches it (on a
 // plan that answers with the earliest stop that lasts, D9, that stop, on the
-// line at its age), and the stop age. No band (Drawdown keeps it) and no
-// event pins. Its points are lib/fire/path.ts planPath's, the same figures as
-// the FI card's rows, so the point at the stop age is the At age row's.
+// line at its age), and the stop age. The path is all projection, so it is
+// round dots from a solid dot at today, as the home page's first screen draws
+// it (app/welcome/Hero.tsx); what was recorded (below) is solid. No band
+// (Drawdown keeps it) and no event pins. Its points are lib/fire/path.ts
+// planPath's, the same figures as the FI card's rows, so the point at the
+// stop age is the At age row's.
 //
 // Whole path (the tax plan's P, D13): the same line on past the stop to the
 // plan's end, drawing the plan's spending at the same steady return
 // (planPath's `after`), with a switch under the plot between the two ranges.
-// The wash and the FI number's dashed line cover the saving years only; the
-// FI number's name goes at its line's end, or, where the line is too short
+// The wash is under all of it, and the FI number's line covers the saving
+// years only; the FI number's name goes at its line's end, or, where the line is too short
 // for it or the lines there would cross it, at its left end over the lines
 // (.chart-rule-label, haloed in the page's color). Once the stop
 // has come there are no saving years: the chart is the drawdown from today,
@@ -21,7 +24,7 @@
 // Before today, once a plan is saved as your plan (rollout 8e,
 // components/PlanProgress.tsx progressOverlay): invested assets as recorded
 // since its start, a solid line, and where that plan had them on the same
-// days, a dotted one, said in words under the chart, in the summary and in a
+// days, a dashed one, said in words under the chart, in the summary and in a
 // table of their own. Both in each day's money, which is today's dollars on
 // today, where the path starts.
 //
@@ -55,9 +58,14 @@ const FI_NAME = 'FI number';
 const RULE_LABEL_GAP = 4;
 const RULE_LABEL_HEIGHT = 12;
 // The marker's dot; a name keeps this far from its center (its 2px ring in
-// the card's color, then a gap), so no word sits on it.
+// the page's color, then a gap), so no word sits on it.
 const MARKER_R = 4;
 const MARKER_CLEAR = MARKER_R + 3;
+// The path's round dots (a dash of no length with round caps), 3px across and
+// 6.5px from center to center: larger and further apart than a what-if's
+// ('0 4' at 2px), since these carry the chart.
+const DOT_SIZE = 3;
+const DOT_GAP = '0 6.5';
 // "stop 50" this far from its rule on Whole path.
 const STOP_GAP = 4;
 // A mark's tick, up from the axis.
@@ -208,9 +216,8 @@ function geometry(p: Pick<PathChartProps, 'points' | 'today' | 'stopAge' | 'fiNu
   const line = lineOf(all);
   const recordedLine = recorded ? lineOf(recorded.recorded) : null;
   const plannedLine = recorded ? lineOf(recorded.planned) : null;
-  // The wash under the saving years only.
+  const area = `${line}L${x(all[all.length - 1].age).toFixed(1)},${baseY}L${x(all[0].age).toFixed(1)},${baseY}Z`;
   const end = points[points.length - 1];
-  const area = saving || !after ? `${lineOf(points)}L${x(end.age).toFixed(1)},${baseY}L${x(points[0].age).toFixed(1)},${baseY}Z` : null;
   // The marker: where the line reaches the FI number, on the line, by the
   // stop; today's balance when it is there already. On a plan that answers
   // with the earliest stop that lasts, that stop, on the line at its age: it
@@ -223,6 +230,10 @@ function geometry(p: Pick<PathChartProps, 'points' | 'today' | 'stopAge' | 'fiNu
     // Today's balance below the FI number with money in today: on its step.
     marker = fiAge <= points[0].age && points[0].balance >= fiNumber ? { x: x(points[0].age), y: y(points[0].balance) } : { x: x(Math.max(fiAge, points[0].age)), y: y(fiNumber) };
   }
+  // Today's balance, where the path starts, unless the marker is there.
+  const now0 = { x: x(points[0].age), y: y(points[0].balance) };
+  const startDot = marker && Math.hypot(marker.x - now0.x, marker.y - now0.y) < MARKER_CLEAR ? null : now0;
+  const dots = [marker, startDot].filter((d) => d !== null);
   // On Whole path, inside the axis; the stop has its own line.
   const tickXs = after ? (p.ticks ?? []).filter((t) => t.age > first && t.age < last && t.age !== stopAge).map((t) => ({ x: x(t.age), short: t.short, label: t.label, spelled: t.spelled })) : [];
   const span = (t: XLabel) => {
@@ -285,9 +296,9 @@ function geometry(p: Pick<PathChartProps, 'points' | 'today' | 'stopAge' | 'fiNu
     const under = over && fiY + 14 <= baseY - 4;
     const nameW = labelWidth(FI_NAME);
     const lines = recorded ? [points, recorded.recorded, recorded.planned] : [points];
-    // Off the marker: the name keeps its own place where that is clear of
-    // the dot. Else the first of these that fits the plot and is clear: its
-    // side of the line moved off the dot (never more than two gaps from the
+    // Off the dots (the marker, and today's): the name keeps its own place
+    // where that is clear of both. Else the first of these that fits the plot and is clear: its
+    // side of the line moved off a dot (never more than two gaps from the
     // line), the other side (moved too), then each again past the dot,
     // toward the line's other end. A place at the line's end other than its
     // own keeps off the lines too, as its own does on Whole path. Where none
@@ -296,15 +307,16 @@ function geometry(p: Pick<PathChartProps, 'points' | 'today' | 'stopAge' | 'fiNu
     // `at` anchors the name: its left edge, or its right with `end`.
     const place = (ats: number[], end: boolean, pref: boolean, baseline: (under: boolean) => number, offLines: (x0: number, under: boolean) => boolean) => {
       const box = (at: number) => (end ? at - nameW : at);
-      const clear = (at: number, y: number) => !marker || clearOf(marker, box(at), box(at) + nameW, y - RULE_LABEL_HEIGHT, y);
+      const clear = (at: number, y: number) => dots.every((d) => clearOf(d, box(at), box(at) + nameW, y - RULE_LABEL_HEIGHT, y));
       const own = { at: ats[0], y: baseline(pref) };
-      if (!marker || clear(own.at, own.y)) return own;
+      if (clear(own.at, own.y)) return own;
       for (const at of ats)
         for (const u of [pref, !pref]) {
           const y0 = baseline(u);
-          const moved = u ? Math.max(y0, marker.y + MARKER_CLEAR + RULE_LABEL_HEIGHT) : Math.min(y0, marker.y - MARKER_CLEAR);
-          const fromLine = u ? moved - RULE_LABEL_HEIGHT - fiY : fiY - moved;
-          for (const y of moved !== y0 && fromLine <= 2 * RULE_LABEL_GAP ? [y0, moved] : [y0]) {
+          const off = dots
+            .map((d) => (u ? Math.max(y0, d.y + MARKER_CLEAR + RULE_LABEL_HEIGHT) : Math.min(y0, d.y - MARKER_CLEAR)))
+            .filter((v) => v !== y0 && (u ? v - RULE_LABEL_HEIGHT - fiY : fiY - v) <= 2 * RULE_LABEL_GAP);
+          for (const y of [y0, ...off]) {
             const x0 = box(at);
             const inPlot = x0 >= PAD_X && x0 + nameW <= W - PAD_X && y - RULE_LABEL_HEIGHT >= 0 && y <= baseY - 4;
             if (inPlot && clear(at, y) && offLines(x0, u)) return { at, y };
@@ -314,22 +326,22 @@ function geometry(p: Pick<PathChartProps, 'points' | 'today' | 'stopAge' | 'fiNu
     };
     const endBaseline = (u: boolean) => (u ? fiY + 14 : fiY - 5);
     const atEnd = fiX2 - PAD_X >= nameW && (!after || keepsTo(lines, x, fiX2 - nameW, fiX2, fiNumber, under));
-    const end = atEnd ? place(marker ? [fiX2, Math.min(fiX2, marker.x - MARKER_CLEAR)] : [fiX2], true, under, endBaseline, (x0, u) => keepsTo(lines, x, x0, x0 + nameW, fiNumber, u)) : null;
+    const end = atEnd ? place([fiX2, ...dots.map((d) => Math.min(fiX2, d.x - MARKER_CLEAR))], true, under, endBaseline, (x0, u) => keepsTo(lines, x, x0, x0 + nameW, fiNumber, u)) : null;
     if (end) fiName = { x: end.at, y: end.y, rule: false };
     else {
-      // Over the lines, haloed, so only the dot is kept clear of.
+      // Over the lines, haloed, so only the dots are kept clear of.
       const above = fiY - RULE_LABEL_GAP - RULE_LABEL_HEIGHT >= 0;
       const ruleBaseline = (u: boolean) => (u ? fiY + RULE_LABEL_GAP + RULE_LABEL_HEIGHT : fiY - RULE_LABEL_GAP);
-      const left = place(marker ? [PAD_X, Math.max(PAD_X, marker.x + MARKER_CLEAR)] : [PAD_X], false, !above, ruleBaseline, () => true);
+      const left = place([PAD_X, ...dots.map((d) => Math.max(PAD_X, d.x + MARKER_CLEAR))], false, !above, ruleBaseline, () => true);
       if (left) fiName = { x: left.at, y: left.y, rule: true };
-      // Clear of the dot nowhere: its own place.
+      // Clear of the dots nowhere: its own place.
       else fiName = atEnd ? { x: fiX2, y: endBaseline(under), rule: false } : { x: PAD_X, y: ruleBaseline(!above), rule: true };
     }
   }
   // A mark whose age had no room: all of them are named under the chart, so none goes unsaid.
   const unnamed = after ? tickXs.some((t) => !labels.some((l) => l.label === t.short)) : false;
   const named = unnamed ? tickXs.map((t) => t.spelled ?? t.label) : [];
-  return { x, y, baseY, line, area, marker, labels, named, ticks: tickXs, fiY, fiX2, fiName, stopX: stopAge > first ? x(stopAge) : null, recordedLine, plannedLine, todayX: recorded ? x(today) : null };
+  return { x, y, baseY, line, area, marker, startDot, labels, named, ticks: tickXs, fiY, fiX2, fiName, stopX: stopAge > first ? x(stopAge) : null, recordedLine, plannedLine, todayX: recorded ? x(today) : null };
 }
 
 /** What the chart shows, in words, for a screen reader: built when drawn,
@@ -389,11 +401,11 @@ export default function PlanPathChart(props: PathChartProps) {
     <div className="plan-path">
       <svg ref={drawnRef} className="chart-svg at-width" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={spoken(summary(props, stopped, after))}>
         {/* The wash first, so the axis, the FI line and its label go over it. */}
-        {geo.area && <ChartWash d={geo.area} />}
+        <ChartWash d={geo.area} />
         <line x1={PAD_X} x2={W - PAD_X} y1={geo.baseY} y2={geo.baseY} stroke="var(--border-subtle)" strokeWidth={1} />
         {geo.fiY !== null && (
           <>
-            <line x1={PAD_X} x2={geo.fiX2} y1={geo.fiY} y2={geo.fiY} stroke="var(--text-3)" strokeWidth={1} strokeDasharray="4 4" />
+            <line x1={PAD_X} x2={geo.fiX2} y1={geo.fiY} y2={geo.fiY} stroke="var(--text-3)" strokeWidth={1} />
             {/* Under the line where the path has crossed it (it runs above
                 there) and there is room above the axis, over it otherwise. */}
             {geo.fiName && !geo.fiName.rule && (
@@ -403,14 +415,15 @@ export default function PlanPathChart(props: PathChartProps) {
             )}
           </>
         )}
-        <path d={geo.line} fill="none" stroke="var(--data)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+        <path d={geo.line} fill="none" stroke="var(--data)" strokeWidth={DOT_SIZE} strokeDasharray={DOT_GAP} strokeLinejoin="round" strokeLinecap="round" />
         {geo.stopX !== null && <line x1={geo.stopX} x2={geo.stopX} y1={PAD_TOP} y2={geo.baseY} stroke="var(--text-3)" strokeWidth={1} />}
         {geo.todayX !== null && <line x1={geo.todayX} x2={geo.todayX} y1={PAD_TOP} y2={geo.baseY} stroke="var(--border-subtle)" strokeWidth={1} />}
-        {geo.plannedLine && <path d={geo.plannedLine} fill="none" stroke="var(--text-2)" strokeWidth={2} strokeDasharray="2 4" strokeLinecap="round" />}
+        {geo.plannedLine && <path d={geo.plannedLine} fill="none" stroke="var(--text-2)" strokeWidth={2} strokeDasharray="5 4" strokeLinejoin="round" strokeLinecap="round" />}
         {geo.recordedLine && <path d={geo.recordedLine} fill="none" stroke="var(--text-1)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />}
-        {geo.marker && <circle cx={geo.marker.x} cy={geo.marker.y} r={MARKER_R} fill="var(--pos)" stroke="var(--surface)" strokeWidth={2} />}
+        {geo.startDot && <circle cx={geo.startDot.x} cy={geo.startDot.y} r={MARKER_R} fill="var(--data)" stroke="var(--canvas)" strokeWidth={2} />}
+        {geo.marker && <circle cx={geo.marker.x} cy={geo.marker.y} r={MARKER_R} fill="var(--pos)" stroke="var(--canvas)" strokeWidth={2} />}
         {/* A short line's name, at its left end: over everything, haloed in
-            the card's color, so no line crossing it hides the word. */}
+            the page's color, so no line crossing it hides the word. */}
         {geo.fiName?.rule && (
           <text className="chart-rule-label" x={geo.fiName.x} y={geo.fiName.y}>
             {FI_NAME}
@@ -449,7 +462,7 @@ export default function PlanPathChart(props: PathChartProps) {
       {leftOut && <div className="as-of">{leftOut}</div>}
       {after && after.runsOutAt !== null && <div className="as-of">{`On this steady path your invested assets run out at ${after.runsOutAt}.`}</div>}
       {recorded && (
-        <div className="as-of">{`Before today: your invested assets as recorded since ${dayName(recorded.from)} (the solid line), and where your plan from ${dayName(recorded.savedDay)} had them (the dotted line), in each day’s money. Progress, below, says more.`}</div>
+        <div className="as-of">{`Before today: your invested assets as recorded since ${dayName(recorded.from)} (the thick solid line), and where your plan from ${dayName(recorded.savedDay)} had them (the dashed line), in each day’s money. Progress, below, says more.`}</div>
       )}
       <details className="plan-table-view">
         <summary>Show as a table</summary>

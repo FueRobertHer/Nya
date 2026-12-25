@@ -23,3 +23,32 @@ None yet. One choice is not a pattern.
 - **Why, in their words:** "2 is better". No reason given.
 - **Supports:** in light, on these two screens, they prefer the navy header to a graphite one, and a neutral page to a bluish one.
 - **Doesn't show:** why, or that they chose the corrected colors, which every option had. The suggestion they were given was the graphite header, so this went against it. It also limits the choice above: graphite in dark didn't carry over to light's header.
+
+### 2026-12-24: what could make the app look more like Nya
+
+Mockups of the demo's real screens, each beside the screen as it was. One sitting, so one piece of evidence, however many rows.
+
+| Shown | Chose | Why, in their words |
+|---|---|---|
+| The logo's bars filling as a progress meter | Not now, maybe later | "a cute idea but not now" |
+| The home page's slab serif on each screen's one big figure | No serifs in the app. Open to a sans of Nya's own for figures | "on screens they read less easily" |
+| Solid gold under the Plan path | The fading wash it has, with the projected line dashed | "I prefer the gradient of the current design"; dashed "to indicate it's an estimate" |
+| The Timeline drawn as a line with its events on it | Yes in principle, needs more exploration | "the idea is sound" |
+| Accounts merged into one card, grouped by kind | No. Keep a card per institution, and say less on it while all is well | "significantly harder to parse different accounts"; "generic isn't bad if the alternative is a worse experience" |
+| A navy top in dark | No | "do not do this" |
+| Blue kept out of every chart | No: the rule was too strict | "unnecessarily strict" |
+
+- **Supports:** being easy to use comes before looking distinctive, and a rule needs a reason someone using the app would notice.
+- **Doesn't show:** that they'd turn down every new typeface.
+
+### 2026-12-24: how to draw money that is only projected
+
+Two rounds, each a mockup beside the page as it was.
+
+- **Options, home page:** the flat gold of the time; a faint fade from the top down (as the app's charts); a strong one; the faint one on navy with the strong one on white; and one fade strongest along the line.
+- **Chose:** the fade along the line for the first screen. Flat gold and a solid line kept for "Planning without the homework."
+- **Why, in their words:** "for the splash page I prefer 2 but in the projection section, the solid looks better as it is currently". They saw that this gives up some consistency, asked for the case for each, and kept their pick.
+- **Options, app (the Plan path):** solid, dashed, dotted, and drawn as the home page's first screen is (dots from a dot at today, a solid line at the FI number, the wash under all of it).
+- **Chose:** the last. "the change to the dashed line isn't great", dots look "better in the home page but i can go either way in the app".
+- **Supports:** they want the app and the home page to feel like one product, and will let that go where a drawing looks better without it.
+- **Doesn't show:** that dots should replace dashes on the net worth and forecast charts, which weren't changed.

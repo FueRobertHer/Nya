@@ -186,6 +186,32 @@ describe('the drawings, at rest', () => {
 
   // A style sheet's names have no types here (globals.d.ts), so a misspelt one
   // would only show as a part drawn wrong.
+  test('the first screen: solid for the past, dots ahead, and gold at full strength all along the path', async () => {
+    const page = await html();
+    const css = read('app/welcome/home.module.css');
+    expect(page).toMatch(/<path class="[^"]*track[^"]*" d="[^"]*"\/?><\/path><path class="[^"]*track[^"]* [^"]*ahead/);
+    expect(/\.ahead \{([^}]*)\}/.exec(css)![1]).toContain('stroke-dasharray: 0.1 11');
+    const [, x1, y1, x2, y2] = /<linearGradient id="hero-fade" gradientUnits="userSpaceOnUse" x1="([-\d.]+)" y1="([-\d.]+)" x2="([-\d.]+)" y2="([-\d.]+)"/.exec(page)!.map(Number);
+    expect(page).toContain('fill="url(#hero-fade)"');
+    // How far into the fade a point is: 0 or less is full strength.
+    const into = (x: number, y: number) => ((x - x1) * (x2 - x1) + (y - y1) * (y2 - y1)) / Math.hypot(x2 - x1, y2 - y1);
+    const ahead = /class="[^"]*ahead[^"]*" d="([^"]*)"/.exec(page)![1];
+    const points = [...ahead.matchAll(/[ML]([-\d.]+) ([-\d.]+)/g)].map((m) => [Number(m[1]), Number(m[2])]).filter(([x]) => x <= 1000);
+    expect(points.length).toBeGreaterThan(5);
+    for (const [x, y] of points) expect(into(x, y)).toBeLessThanOrEqual(0.2);
+    // And under it, a fade: weaker with each stop, and gone by its end,
+    // further from the line.
+    const stops = [...page.matchAll(/<stop class="[^"]*glow[^"]*" offset="([\d.]+)" stop-opacity="([\d.]+)"/g)].map((m) => [Number(m[1]), Number(m[2])]);
+    expect(stops[0]).toEqual([0, 1]);
+    expect(stops.at(-1)).toEqual([1, 0]);
+    for (let i = 1; i < stops.length; i++) {
+      expect(stops[i][0]).toBeGreaterThan(stops[i - 1][0]);
+      expect(stops[i][1]).toBeLessThan(stops[i - 1][1]);
+    }
+    expect(x2).toBeGreaterThan(x1);
+    expect(y2).toBeGreaterThan(y1);
+  });
+
   test('every class it names is in its style sheet, and none is left over', () => {
     const files = readdirSync(join(ROOT, 'app/welcome')).filter((f) => f.endsWith('.tsx'));
     const used = new Set(files.flatMap((f) => [...read(`app/welcome/${f}`).matchAll(/\bs\.(\w+)/g)].map((m) => m[1])));

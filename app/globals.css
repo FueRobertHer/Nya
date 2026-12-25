@@ -2520,6 +2520,13 @@ button:is(:disabled, [aria-disabled="true"]):where(:not([class*="cl-"])) {
   -webkit-user-select: none;
 }
 
+/* Your path starts at the plot's edge: the dot there, today's or where FI is
+   reached, is drawn whole, into the page's gutter. (Drawdown's chart has the same
+   wrapper, and keeps inside its plot.) */
+.plan-path .chart-svg {
+  overflow: visible;
+}
+
 /* Home's hero chart (NetWorthChart's `hero`) runs to the screen's edges,
    through the page's gutter (.wrap's --sp-4), drawn at that width. Across
    the whole screen it leaves no gutter to scroll from, so a vertical drag
@@ -7203,7 +7210,7 @@ button.tag-color.chosen {
 }
 
 .chart-note-day {
-  color: var(--warn);
+  color: var(--text-1);
   font-weight: 600;
 }
 

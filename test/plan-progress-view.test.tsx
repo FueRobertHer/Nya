@@ -276,7 +276,7 @@ describe('the lines before today on Your path’s chart', () => {
     expect(progressOverlay(SAVED, early, 35, '2024-01-26')).toBeNull();
   });
 
-  test('drawn before today: a solid line and a dotted one, said in words, in the summary and in a table', () => {
+  test('drawn before today: a solid line and a dashed one, said in words, in the summary and in a table', () => {
     const recorded = progressOverlay(SAVED, answer(190_000), 39, '2028-01-01')!;
     const points = Array.from({ length: 17 }, (_, k) => ({ age: 39 + k, balance: 190_000 + k * 20_000 }));
     const html = renderToStaticMarkup(
@@ -285,9 +285,9 @@ describe('the lines before today on Your path’s chart', () => {
       </DrawnWidth.Provider>
     );
     expect(html).toContain('stroke="var(--text-1)"');
-    expect(html).toContain('stroke-dasharray="2 4"');
+    expect(html).toContain('stroke-dasharray="5 4"');
     const t = text(html);
-    expect(t).toContain('Before today: your invested assets as recorded since Jan 1, 2024 (the solid line), and where your plan from Jan 1, 2024 had them (the dotted line), in each day’s money.');
+    expect(t).toContain('Before today: your invested assets as recorded since Jan 1, 2024 (the thick solid line), and where your plan from Jan 1, 2024 had them (the dashed line), in each day’s money.');
     expect(t).toContain('Since your plan Recorded Your plan Jan 1, 2024 $100,000 $100,000 Jan 31, 2024 $101,000');
     expect(t).toContain('Jan 1, 2028 $190,000 $185,317');
     const label = /role="img" aria-label="([^"]*)"/.exec(html)![1].replace(/&#x27;/g, "'");
