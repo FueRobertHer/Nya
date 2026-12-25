@@ -9,7 +9,7 @@ export const DARK = {
 } as const;
 
 export const LIGHT = {
-  canvas: '#f4f6fb',
+  canvas: '#f6f6f7',
   // The navy at the page's top (.band), about what its glow comes to across it.
   'band-mid': '#1a2f63',
 } as const;
@@ -104,9 +104,9 @@ export const CLERK_APPEARANCE = {
   elements: {
     // Clerk takes one color for its buttons and its links (colorPrimary), so
     // that stays --accent, which passes as link text, with --on-accent on it
-    // (ink on dark's light blue, 10.07:1; white on light's blue, 7.15:1).
+    // (ink on dark's light blue, 10.07:1; white on light's blue, 5.79:1).
     // Its primary button alone takes --accent-fill and its white label, as
-    // Nya's own primary does (4.72:1 in dark, 7.15:1 in light).
+    // Nya's own primary does (4.72:1 in dark, 5.79:1 in light).
     // It keeps its fill on hover, as Nya's own primary does.
     formButtonPrimary: {
       ...TAP,

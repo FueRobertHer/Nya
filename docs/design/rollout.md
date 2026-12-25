@@ -1009,6 +1009,18 @@ Dark's page, cards and tab bar go from navy to neutral greys, after a comparison
 - **What stayed:** text, every meaning color, the blue buttons, a selected item's navy tint, the tags, and all of light with its navy band and print. The icons keep the band's navy.
 - **Left for a pull request of its own:** the README's screenshots and the home page's six screens still show the navy cards.
 
+## Light: a neutral page and clearer colors (2026-12-24)
+
+Light had no review of its own when dark went graphite, so its screens were judged on the demo, at phone width. One PR, branch `fue/light-neutral`: only token values changed.
+
+- **Red and orange told apart:** `--neg` goes from `#b91c1c` to a crimson `#a50f35` and `--warn` from `#a3410b` to a brighter `#b04a00`, with their tints. They were 6.6 apart (OKLab distance times 100) to typical sight and 0.8 to red-green color blindness (deuteranopia); now 11.4 and 8.6. Shape still tells critical from caution, as before.
+- **A brighter blue:** `--accent`, `--accent-fill` and `--focus` go from `#2353b0` to `#1d5be0`, with `--accent-tint`, since a link was close to body text (2.40:1 from it, now 2.96:1).
+- **Gold:** lines and edges, and the logo's bars in print, are `#b07600`, a little less brown on white, and a meter's empty part is grey as in dark, not cream, so the gold is the only gold in it.
+- **The page is neutral:** `--canvas`, `--elevated`, the two borders and `--caveat-surface` lose their blue tint. Chosen from three ([taste.md](taste.md)).
+- **What stayed:** the navy band and everything on it, text, green, tags, and all of dark.
+- **Seen in the review, not changed (both themes):** Upcoming and Goals keep a blank month row at the top, the Plan has a gap over its tabs, and a card's title is no stronger than its rows' titles.
+- **Left for a pull request of its own:** the README's screenshots and the home page's six screens.
+
 ## Left from the reviews
 
 The look and feel review (2026-10-27) and the screen review (2026-10-28) were pages of their own, now retired. What they raised that is neither built nor recorded above:
