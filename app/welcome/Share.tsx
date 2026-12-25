@@ -4,7 +4,7 @@ import { useState } from 'react';
 import s from './home.module.css';
 import { useLive } from './live';
 
-// "Share some of it. Keep the rest.": what Alex shares of four accounts, and
+// "Share finances on your terms.": what Alex shares of four accounts, and
 // what that lets someone see. Three of the app's four levels, in its words
 // (components/Sharing.tsx).
 

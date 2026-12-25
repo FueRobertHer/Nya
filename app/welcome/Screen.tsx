@@ -14,7 +14,7 @@ const SCREENS = {
   home: { image: home, width: 660, height: 1232, alt: 'Nya’s Home tab: net worth of $228,697.85, up 66.2% over the past year.' },
   spending: { image: spending, width: 660, height: 766, alt: 'November’s spending in Nya: housing $2,138.45, food $492.92, and four smaller groups.' },
   returns: { image: returns, width: 1125, height: 1188, alt: 'Investment returns in Nya: $20,128.58 this year, a 13.2% rate of return, charted against the balance without returns.' },
-  flow: { image: flow, width: 1125, height: 1389, alt: 'November in Nya: $6,862.22 in, $2,926.81 out and $3,935.41 kept, drawn as a flow from paycheck to housing, food and what was left over.' },
+  flow: { image: flow, width: 1125, height: 1389, alt: 'November in Nya: $6,862.22 in, $2,926.81 out and $3,935.41 net, drawn as a flow from paycheck to housing, food and what was left over.' },
   accounts: { image: accounts, width: 1125, height: 1920, alt: 'Alex’s accounts in Nya: $30,997.38 in cash, $1,189.53 owed on a card, $212,450.00 invested and $13,560.00 in loans, then each account.' },
   working: { image: working, width: 1125, height: 1998, alt: 'How Nya worked out Alex’s number: $1,200,518, from $42,018 of spending a year at 3.5%, with $212,450 invested and $69,558 saved a year, and notes on what each figure leaves out.' },
 };

@@ -707,7 +707,7 @@
   letter-spacing: -0.015em;
 }
 
-/* ---------- See where your money is ----------
+/* ---------- Know where your money stands ----------
    Three windows standing on one line that runs the width of the screen. */
 .record {
   position: relative;
@@ -752,7 +752,7 @@
   border-radius: 22px 22px 0 0;
 }
 
-/* ---------- Planning without the homework ---------- */
+/* ---------- Planning made simple ---------- */
 .next {
   --words: min(460px, 36cqw);
   position: relative;
@@ -901,7 +901,7 @@
   color: var(--on-gold);
 }
 
-/* ---------- It shows its work ---------- */
+/* ---------- No black-box math ---------- */
 .honest {
   display: grid;
   grid-template-columns: minmax(0, 460px) minmax(0, 560px);
@@ -1055,7 +1055,7 @@
     0 0 3px var(--gold);
 }
 
-/* ---------- Start with what you have ---------- */
+/* ---------- Bring your accounts your way ---------- */
 .start {
   display: grid;
   grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
@@ -1080,7 +1080,7 @@
   font-size: 1.1875rem;
 }
 
-/* ---------- Share some of it ---------- */
+/* ---------- Share finances on your terms ---------- */
 .share {
   padding-top: 136px;
 }
