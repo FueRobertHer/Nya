@@ -280,7 +280,7 @@ export function contrastPairs(): [string, string, number][] {
   pairs.push(['text-2', 'warn-tint', TEXT], ['text-2', 'neg-tint', TEXT]);
   // A selected transaction on Activity's list (.txn-select-row.on): its
   // subtitle, its checked box and the focus ring on it. An inflow's amount
-  // there is --text-1, not --pos (4.29:1 on the tint in light), by the rule
+  // there is --text-1, not --pos (4.58:1 on the tint in light, barely over), by the rule
   // .txn-select-row.on .txn-amount.inflow: its "+" still says money in.
   pairs.push(['text-2', 'accent-tint', TEXT], ['accent-fill', 'accent-tint', UI], ['focus', 'accent-tint', UI]);
   pairs.push(['on-accent-fill', 'accent-fill', TEXT], ['on-fill', 'danger-fill', TEXT]);

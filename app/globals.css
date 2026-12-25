@@ -143,41 +143,41 @@
   :root:not([data-theme="dark"]),
   :root:not([data-theme="dark"]) .band .menu {
     color-scheme: light;
-    --canvas: #f4f6fb;
+    --canvas: #f6f6f7;
     --surface: #ffffff;
-    --elevated: #ebeff7;
+    --elevated: #ededf0;
     --glass: rgba(255, 255, 255, 0.96);
-    --border-subtle: #e0e5ef;
-    --border-strong: #cfd6e4;
+    --border-subtle: #e5e5e9;
+    --border-strong: #d2d3d9;
     --border-input: #6f7a90;
     --text-1: #121b30;
     --text-2: #4d5870;
     --text-3: #5b657c;
-    --accent: #2353b0;
+    --accent: #1d5be0;
     --pos: #047857;
-    --neg: #b91c1c;
-    --warn: #a3410b;
-    --accent-tint: #dfe8f8;
-    --data: #a67c2a;
+    --neg: #a50f35;
+    --warn: #b04a00;
+    --accent-tint: #e2ebfd;
+    --data: #b07600;
     --data-tint: #f7eed9;
     --data-fill: #f6b521;
-    --data-track: #f7eed9;
+    --data-track: #e6e6ea;
     --data-wash: var(--data-tint);
     --pos-tint: #e8f5ef;
-    --neg-tint: #fbecec;
-    --warn-tint: #fcefe6;
-    --caveat-surface: #eff3fa;
-    --accent-fill: #2353b0;
+    --neg-tint: #fbeaee;
+    --warn-tint: #fdf0e3;
+    --caveat-surface: #f3f3f5;
+    --accent-fill: #1d5be0;
     --on-accent-fill: #ffffff;
     --on-accent: #ffffff;
     --danger-fill: #dc2626;
     --on-fill: #ffffff;
     --logo-tile: #ffffff;
-    --brand-mark: #a67c2a;
+    --brand-mark: #b07600;
     --band: #14244a;
     --band-mid: #1a2f63;
     --band-glow: #1d3570;
-    --focus: #2353b0;
+    --focus: #1d5be0;
     --scrim: rgba(18, 27, 48, 0.4);
     --shadow: rgba(18, 27, 48, 0.16);
     --tag-gray: #4b5262;
@@ -204,41 +204,41 @@
 :root[data-theme="light"],
 :root[data-theme="light"] .band .menu {
   color-scheme: light;
-  --canvas: #f4f6fb;
+  --canvas: #f6f6f7;
   --surface: #ffffff;
-  --elevated: #ebeff7;
+  --elevated: #ededf0;
   --glass: rgba(255, 255, 255, 0.96);
-  --border-subtle: #e0e5ef;
-  --border-strong: #cfd6e4;
+  --border-subtle: #e5e5e9;
+  --border-strong: #d2d3d9;
   --border-input: #6f7a90;
   --text-1: #121b30;
   --text-2: #4d5870;
   --text-3: #5b657c;
-  --accent: #2353b0;
+  --accent: #1d5be0;
   --pos: #047857;
-  --neg: #b91c1c;
-  --warn: #a3410b;
-  --accent-tint: #dfe8f8;
-  --data: #a67c2a;
+  --neg: #a50f35;
+  --warn: #b04a00;
+  --accent-tint: #e2ebfd;
+  --data: #b07600;
   --data-tint: #f7eed9;
   --data-fill: #f6b521;
-  --data-track: #f7eed9;
+  --data-track: #e6e6ea;
   --data-wash: var(--data-tint);
   --pos-tint: #e8f5ef;
-  --neg-tint: #fbecec;
-  --warn-tint: #fcefe6;
-  --caveat-surface: #eff3fa;
-  --accent-fill: #2353b0;
+  --neg-tint: #fbeaee;
+  --warn-tint: #fdf0e3;
+  --caveat-surface: #f3f3f5;
+  --accent-fill: #1d5be0;
   --on-accent-fill: #ffffff;
   --on-accent: #ffffff;
   --danger-fill: #dc2626;
   --on-fill: #ffffff;
   --logo-tile: #ffffff;
-  --brand-mark: #a67c2a;
+  --brand-mark: #b07600;
   --band: #14244a;
   --band-mid: #1a2f63;
   --band-glow: #1d3570;
-  --focus: #2353b0;
+  --focus: #1d5be0;
   --scrim: rgba(18, 27, 48, 0.4);
   --shadow: rgba(18, 27, 48, 0.16);
   --tag-gray: #4b5262;
@@ -432,7 +432,7 @@ body {
 }
 
 /* A link inside a sentence is underlined: the accent is close to body text
-   in lightness (1.66:1 in dark, 2.4:1 in light), so its hue alone
+   in lightness (1.66:1 in dark, 2.96:1 in light), so its hue alone
    can't mark it (look and feel, step 4). A link with a class (a button, a row, the quiet
    navigation in .trust-links, the page header's brand) draws itself. */
 a:not([class]) {
@@ -748,7 +748,7 @@ h1,
 }
 
 /* The primary: blue under a white label in both themes (--on-accent-fill,
-   4.72:1 in dark and 7.15:1 in light).
+   4.72:1 in dark and 5.79:1 in light).
    Not on Clerk's own buttons (classes cl-...): its window sets no width on
    "Update profile" or a row's ⋯, so the full width here squeezed the name and
    address beside them to a few letters. :where keeps this at no specificity,
@@ -1198,7 +1198,7 @@ button:active:not(:disabled):not([aria-disabled="true"]):not([class*="cl-"]) {
 }
 
 /* Set apart by a 3px --accent bar and weight, not only by color (--accent is
-   6.2:1 or more on canvas, surface and elevated). A border, not a shadow, and
+   4.9:1 or more on canvas, surface and elevated). A border, not a shadow, and
    on the current item alone, so forced colors draw it there and nowhere
    else. */
 .segmented > button:is([aria-selected="true"], [aria-checked="true"]) {
@@ -1599,7 +1599,7 @@ button:active:not(:disabled):not([aria-disabled="true"]):not([class*="cl-"]) {
 }
 
 /* Critical is told from caution by its edge and its triangle (caution has a
-   clock), not by color: in light --neg and --warn are about 1.02:1 apart. */
+   clock), not by color: in light --neg and --warn are about 1.41:1 apart. */
 .notice.critical {
   border-color: currentColor;
   background: var(--neg-tint);
@@ -2397,7 +2397,7 @@ button:is(:disabled, [aria-disabled="true"]):where(:not([class*="cl-"])) {
 }
 
 /* The current tab: a bar over it and a heavier label as well as the color
-   (--accent is 1.19:1 from --text-2 in dark, 1.00:1 in light). */
+   (--accent is 1.19:1 from --text-2 in dark, 1.23:1 in light). */
 .tab-bar button.active {
   color: var(--accent);
   font-weight: var(--fw-bold);
@@ -2934,8 +2934,8 @@ button:is(:disabled, [aria-disabled="true"]):where(:not([class*="cl-"])) {
 
 /* Meter: the fill carries severity. On track it is a measure, so gold
    (--data-fill on --data-track, edged as a category's bar is), not the
-   accent: over a pale gold in light, and over a neutral grey in dark, where a gold
-   tint reads as olive. At caution and over, the track is a tint of the
+   accent: over a neutral grey in both themes, since a gold tint reads as olive
+   in dark and as more gold in light. At caution and over, the track is a tint of the
    fill's own hue, so the state reads across the whole bar. */
 .meter-track {
   height: 10px;
@@ -6594,41 +6594,41 @@ button.import-choice {
   :root:not([data-theme]),
   :root[data-theme] {
     color-scheme: light;
-    --canvas: #f4f6fb;
+    --canvas: #f6f6f7;
     --surface: #ffffff;
-    --elevated: #ebeff7;
+    --elevated: #ededf0;
     --glass: rgba(255, 255, 255, 0.96);
-    --border-subtle: #e0e5ef;
-    --border-strong: #cfd6e4;
+    --border-subtle: #e5e5e9;
+    --border-strong: #d2d3d9;
     --border-input: #6f7a90;
     --text-1: #121b30;
     --text-2: #4d5870;
     --text-3: #5b657c;
-    --accent: #2353b0;
+    --accent: #1d5be0;
     --pos: #047857;
-    --neg: #b91c1c;
-    --warn: #a3410b;
-    --accent-tint: #dfe8f8;
-    --data: #a67c2a;
+    --neg: #a50f35;
+    --warn: #b04a00;
+    --accent-tint: #e2ebfd;
+    --data: #b07600;
     --data-tint: #f7eed9;
     --data-fill: #f6b521;
-    --data-track: #f7eed9;
+    --data-track: #e6e6ea;
     --data-wash: var(--data-tint);
     --pos-tint: #e8f5ef;
-    --neg-tint: #fbecec;
-    --warn-tint: #fcefe6;
-    --caveat-surface: #eff3fa;
-    --accent-fill: #2353b0;
+    --neg-tint: #fbeaee;
+    --warn-tint: #fdf0e3;
+    --caveat-surface: #f3f3f5;
+    --accent-fill: #1d5be0;
     --on-accent-fill: #ffffff;
     --on-accent: #ffffff;
     --danger-fill: #dc2626;
     --on-fill: #ffffff;
     --logo-tile: #ffffff;
-    --brand-mark: #a67c2a;
+    --brand-mark: #b07600;
     --band: #14244a;
     --band-mid: #1a2f63;
     --band-glow: #1d3570;
-    --focus: #2353b0;
+    --focus: #1d5be0;
     --scrim: rgba(18, 27, 48, 0.4);
     --shadow: rgba(18, 27, 48, 0.16);
     --tag-gray: #4b5262;
@@ -7907,8 +7907,8 @@ label.txn-select-all {
   background: var(--accent-tint);
 }
 
-/* An inflow's amount on a selected row is --text-1: --pos falls under 4.5:1
-   on --accent-tint in light. Its "+" still says money in; a quieter amount
+/* An inflow's amount on a selected row is --text-1: --pos is barely over 4.5:1
+   on --accent-tint in light (4.58:1). Its "+" still says money in; a quieter amount
    (excluded, a split's whole) keeps --text-2. */
 .txn-select-row.on .txn-amount.inflow:not(.excluded):not(.split-whole) {
   color: var(--text-1);
