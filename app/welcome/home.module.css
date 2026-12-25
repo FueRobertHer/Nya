@@ -264,6 +264,15 @@
   fill: var(--deep);
 }
 
+/* The first screen's gold, which fades (Hero.tsx). */
+.glow {
+  stop-color: var(--gold);
+}
+
+.heroPlot .was {
+  opacity: 0.55;
+}
+
 .dot {
   position: absolute;
   width: 18px;
@@ -436,11 +445,15 @@
   pointer-events: none;
 }
 
+/* Down through the gold and the ground it fades into, so it has an edge that
+   shows on the one and a middle that shows on the other. */
 .plumb {
   position: absolute;
   bottom: 0;
+  width: 2px;
   margin-left: -1px;
-  border-left: 2px solid var(--on-gold);
+  background: var(--ink);
+  box-shadow: 0 0 0 1px var(--on-gold);
 }
 
 .ring {

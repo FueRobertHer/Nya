@@ -22,6 +22,21 @@ export const line = (points: Point[]) => points.map(([x, y], i) => `${i ? 'L' : 
 /** The shape under a line. */
 export const under = (points: Point[]) => `${line(points)}V${BELOW}H${at(points[0][0])}Z`;
 
+/** Where a fade that follows a line starts and ends, in PLOT units, for a
+ *  linear gradient: square to the line's run from its first point to its last,
+ *  starting where the line dips furthest under that run, so the fill is at its
+ *  strongest all along the line, and `reach` long. */
+export function fadeFrom(points: Point[], reach: number) {
+  const at = points.map(([x, y]) => [x * PLOT, (1 - y) * PLOT]);
+  const [[ax, ay], [bx, by]] = [at[0], at[at.length - 1]];
+  const run = Math.hypot(bx - ax, by - ay);
+  const [nx, ny] = [(ay - by) / run, (bx - ax) / run];
+  const dip = Math.max(...at.map(([x, y]) => (x - ax) * nx + (y - ay) * ny));
+  const to = (d: number) => [ax + nx * d, ay + ny * d].map((n) => Number(n.toFixed(1)));
+  const [[x1, y1], [x2, y2]] = [to(dip), to(dip + reach)];
+  return { x1, y1, x2, y2 };
+}
+
 /** The height of a line at `x`, straight between its points. */
 export function heightAt(points: Point[], x: number): number {
   for (let i = 1; i < points.length; i++) {

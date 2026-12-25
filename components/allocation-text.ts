@@ -7,10 +7,12 @@
 // (lib/allocation/classes.ts ASSET_CLASSES). They are the tag colors
 // (--tag-<color> in app/globals.css), so they follow the theme and pass 3:1
 // on a card in both, and never the meaning colors: green and red say money
-// in and out, orange says something needs you, blue is for actions. The
-// tag palette's green and orange are close to those in both themes, so they
-// go to the two classes least likely to be read as money moving, Real estate
-// and Crypto, a trade-off nine tags for eight classes can't avoid; its red
+// in and out, orange says something needs you. The tag palette's blue is
+// close to --accent, which is fine here: a slice of a bar or a swatch with
+// its name beside it isn't taken for a control (design-system.md, Color is
+// meaning). Its green and orange are close to those meanings in both themes,
+// so they go to the two classes least likely to be read as money moving, Real
+// estate and Crypto, a trade-off nine tags for eight classes can't avoid; its red
 // isn't used. Neighbours in the order differ in hue and in lightness as far
 // as the palette allows (test/design-guard.test.ts measures each pair in
 // both themes). Unclassified is the field edge's gray (--border-input), a

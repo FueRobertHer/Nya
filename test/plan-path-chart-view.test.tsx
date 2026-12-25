@@ -15,7 +15,7 @@ import { figuresOf } from './plan-gen';
 const c = (n: number) => wholeMoney(n, 'USD');
 
 // Your path's chart (rollout phase 8b): one line of invested assets from
-// today to the stop age, the FI number as a dashed line, a marker where the
+// today to the stop age, the FI number as a flat line, a marker where the
 // line reaches it, the stop age, a summary for a screen reader and a table
 // of every year. Drawn at a phone's width.
 
@@ -37,36 +37,54 @@ const draw = (p: PathChartProps, width = 320) =>
       <PlanPathChart {...p} />
     </DrawnWidth.Provider>
   );
+// The FI number's line: the level one from the plot's left, by its end and height.
+const FI_LINE = /<line x1="2" x2="([\d.]+)" y1="([\d.]+)" y2="\2" stroke="var\(--text-3\)" stroke-width="1"/;
 const label = (html: string) => /role="img" aria-label="([^"]*)"/.exec(html)?.[1].replace(/&#x27;/g, "'") ?? null;
 const ages = (html: string) => [...html.matchAll(/<text class="chart-xlabel"[^>]*>([^<]*)<\/text>/g)].map((m) => m[1]);
-const markers = (html: string) => (html.match(/<circle /g) ?? []).length;
-// How far the FI number's name is from the marker's center: its box, 55 wide
+const markers = (html: string) => (html.match(/<circle [^>]*fill="var\(--pos\)"/g) ?? []).length;
+// Every dot: the marker, and today's where the path starts.
+const dots = (html: string) => [...html.matchAll(/<circle cx="([\d.]+)" cy="([\d.]+)"[^>]*fill="var\(--(pos|data)\)"/g)].map((m) => ({ x: Number(m[1]), y: Number(m[2]), today: m[3] === 'data' }));
+// How far the FI number's name is from the nearest dot's center: its box, 55 wide
 // and 12 tall over its baseline, from x at its left, or to x at its right
 // when it is anchored at its line's end. 7 clears the 4px dot, its 2px ring
-// and a gap. Infinity with no marker or no name. To a millionth of a pixel,
+// and a gap. Infinity with no dot or no name. To a millionth of a pixel,
 // as a place set 7 from the dot can come out a rounding short of it.
 const offTheDot = (html: string) => {
-  const dot = /<circle cx="([\d.]+)" cy="([\d.]+)"/.exec(html);
   const name = /<text class="chart-rule-label" x="([\d.]+)" y="([\d.]+)">FI number</.exec(html) ?? /<text class="chart-xlabel" x="([\d.]+)" y="([\d.]+)" text-anchor="end">FI number</.exec(html);
-  if (!dot || !name) return Infinity;
-  const [mx, my] = [Number(dot[1]), Number(dot[2])];
+  if (!name) return Infinity;
   const [nx, ny] = [Number(name[1]), Number(name[2])];
   const x0 = name[0].includes('chart-rule-label') ? nx : nx - 55;
-  return Math.round(Math.hypot(mx - Math.min(Math.max(mx, x0), x0 + 55), my - Math.min(Math.max(my, ny - 12), ny)) * 1e6) / 1e6;
+  return Math.min(...dots(html).map(({ x, y }) => Math.round(Math.hypot(x - Math.min(Math.max(x, x0), x0 + 55), y - Math.min(Math.max(y, ny - 12), ny)) * 1e6) / 1e6));
 };
-const dotOf = (html: string) => /<circle cx="([\d.]+)" cy="([\d.]+)"/.exec(html)!.slice(1).map(Number);
+const dotOf = (html: string) => /<circle cx="([\d.]+)" cy="([\d.]+)"[^>]*fill="var\(--pos\)"/.exec(html)!.slice(1).map(Number);
 
 describe('the path chart', () => {
   test('one line to the stop age, the FI number, a marker where it is reached, and the ages: today, FI and the stop', () => {
     const html = draw(props());
     expect(html).toContain('viewBox="0 0 320 122"');
     expect(markers(html)).toBe(1);
-    expect(html).toContain('stroke-dasharray="4 4"');
+    expect(html).toMatch(FI_LINE);
     expect(ages(html)).toEqual(['FI number', '40', '53', 'stop 65']);
     expect(label(html)).toBe(
       `Invested assets grow from ${c(250_000)} at 40, reach the ${c(1_000_000)} FI number around 53, and are about ${c(projectBalance(250_000, 30_000, 0.05, 25))} at 65, growing a steady 5% a year after inflation.`
     );
     expect(html).toContain('At a steady 5% a year after inflation. Real markets don’t move steadily; Drawdown shows how much that matters.');
+  });
+
+  // All of it is projected: round dots, from a solid one at today.
+  test('the path is round dots from a dot at today, which gives way to the marker where FI is now', () => {
+    const html = draw(props());
+    expect(html).toMatch(/<path d="[^"]*" fill="none" stroke="var\(--data\)" stroke-width="3" stroke-dasharray="0 6.5" stroke-linejoin="round" stroke-linecap="round"/);
+    const [startX, startY] = /<path d="M([\d.]+),([\d.]+)[^"]*" fill="none" stroke="var\(--data\)"/.exec(html)!.slice(1).map(Number);
+    const today = dots(html).filter((d) => d.today);
+    expect(today).toHaveLength(1);
+    expect(today[0].x).toBeCloseTo(startX, 1);
+    expect(today[0].y).toBeCloseTo(startY, 1);
+    // FI two years off (25px here): both.
+    const soon = draw(props({ points: steady(870_000, 30_000, 40, 65), fiAge: 42 }));
+    expect(dots(soon).map((d) => d.today).sort()).toEqual([false, true]);
+    const there = draw(props({ points: steady(2_000_000, 30_000, 40, 55), stopAge: 55, fiAge: 40 }));
+    expect(dots(there).map((d) => d.today)).toEqual([false]);
   });
 
   // The wash (ChartWash) is drawn first, and the axis, the FI line and its
@@ -77,7 +95,7 @@ describe('the path chart', () => {
     const wash = html.indexOf('fill="url(#');
     expect(wash).toBeGreaterThanOrEqual(0);
     expect(html.indexOf('stroke="var(--border-subtle)"')).toBeGreaterThan(wash);
-    expect(html.indexOf('stroke-dasharray="4 4"')).toBeGreaterThan(wash);
+    expect(html.search(FI_LINE)).toBeGreaterThan(wash);
     expect(html.indexOf('>FI number</text>')).toBeGreaterThan(wash);
     expect(html.indexOf('stroke="var(--data)"')).toBeGreaterThan(html.indexOf('>FI number</text>'));
   });
@@ -106,7 +124,7 @@ describe('the path chart', () => {
 
   test('no FI number (no spending): the line alone, no FI line, label or marker', () => {
     const html = draw(props({ fiNumber: null, fiAge: null }));
-    expect(html).not.toContain('stroke-dasharray');
+    expect(html).not.toMatch(FI_LINE);
     expect(markers(html)).toBe(0);
     expect(ages(html)).toEqual(['40', 'stop 65']);
     expect(label(html)).toBe(`Invested assets grow from ${c(250_000)} at 40, and are about ${c(projectBalance(250_000, 30_000, 0.05, 25))} at 65, growing a steady 5% a year after inflation.`);
@@ -135,8 +153,8 @@ describe('the path chart', () => {
     }
     // With room, under it, where the line has crossed it.
     const html = draw(props());
-    const dashed = Number(/y1="([\d.]+)" y2="[\d.]+" stroke="var\(--text-3\)" stroke-width="1" stroke-dasharray/.exec(html)![1]);
-    expect(y(html)).toBeGreaterThan(dashed);
+    const line = Number(FI_LINE.exec(html)![2]);
+    expect(y(html)).toBeGreaterThan(line);
   });
 
   test('a line that rises over the FI number and falls back is never said to stay under it', () => {
@@ -151,8 +169,8 @@ describe('the path chart', () => {
     expect(f.view.fiAge).toBe(42);
     const p = planPath(f)!;
     const html = draw(props({ points: p.points, stopAge: 55, fiNumber: f.view.fiNumber, fiAge: f.view.fiAge, withEvents: true }));
-    const [cx, cy] = /<circle cx="([\d.]+)" cy="([\d.]+)"/.exec(html)!.slice(1).map(Number);
-    const fiY = Number(/<line [^>]*y1="([\d.]+)"[^>]*stroke-dasharray="4 4"/.exec(html)![1]);
+    const [cx, cy] = dotOf(html);
+    const fiY = Number(FI_LINE.exec(html)![2]);
     // On the FI number's line.
     expect(cy).toBeCloseTo(fiY, 6);
     // The line's points at that age: one at the balance before the windfall,
@@ -192,10 +210,10 @@ describe('the earliest stop that lasts', () => {
     return { x: +m[1], y: +m[2] };
   };
   const dot = (html: string) => {
-    const m = /<circle cx="([\d.]+)" cy="([\d.]+)"/.exec(html)!;
+    const m = /<circle cx="([\d.]+)" cy="([\d.]+)"[^>]*fill="var\(--pos\)"/.exec(html)!;
     return { x: +m[1], y: +m[2] };
   };
-  const fiY = (html: string) => +/y1="([\d.]+)" y2="[\d.]+" stroke="var\(--text-3\)" stroke-width="1" stroke-dasharray="4 4"/.exec(html)![1];
+  const fiY = (html: string) => Number(FI_LINE.exec(html)![2]);
   const nameY = (html: string) => +/<text class="chart-xlabel" x="[\d.]+" y="([\d.]+)" text-anchor="end">FI number<\/text>/.exec(html)![1];
   const near = (a: { x: number; y: number }, b: { x: number; y: number }) => {
     expect(Math.abs(a.x - b.x)).toBeLessThan(0.1);
@@ -368,7 +386,7 @@ describe('Whole path', () => {
   // Where an age is across the plot at 320px, from the first age to the last.
   const xAt = (age: number, first: number, last: number) => 2 + ((age - first) / (last - first)) * 316;
   const near = (a: number, b: number) => expect(Math.abs(a - b)).toBeLessThan(0.06);
-  const dashed = (html: string) => /<line x1="2" x2="([\d.]+)" y1="([\d.]+)" y2="[\d.]+" stroke="var\(--text-3\)" stroke-width="1" stroke-dasharray="4 4"/.exec(html)!.slice(1).map(Number);
+  const fiLine = (html: string) => FI_LINE.exec(html)!.slice(1).map(Number);
   const svg = (html: string) => html.slice(html.indexOf('<svg'), html.indexOf('</svg>') + 6);
   const ruleName = (html: string) => /<text class="chart-rule-label" x="([\d.]+)" y="([\d.]+)">FI number<\/text>/.exec(html);
 
@@ -387,15 +405,15 @@ describe('Whole path', () => {
     expect(draw({ ...chart, ticks: [{ age: 75, label: 'RMD age 75', short: '75' }] }, 320)).not.toContain('Marked:');
   });
 
-  test('to the plan’s end: the wash and the FI number’s line over the saving years only, the stop’s rule, and its ages', () => {
+  test('to the plan’s end: the wash under all of it, the FI number’s line over the saving years only, the stop’s rule, and its ages', () => {
     const { html, path } = whole(base);
     expect(path.after!.endAge).toBe(95);
     const stopX = xAt(50, 41, 95);
-    const [x2] = dashed(html);
+    const [x2] = fiLine(html);
     near(x2, stopX);
-    // The wash ends at the stop.
+    // The wash runs on to the end.
     const area = /<path d="M[^"]+L([\d.]+),\d+L2\.0,\d+Z" fill="url\(#[^)]+\)"/.exec(html)!;
-    near(Number(area[1]), stopX);
+    near(Number(area[1]), 318);
     // The stop's rule, and no marker: FI comes after the stop.
     expect(html).toContain(`<line x1="${stopX}" x2="${stopX}" y1="16" y2="98" stroke="var(--text-3)"`);
     expect(markers(html)).toBe(0);
@@ -407,9 +425,9 @@ describe('Whole path', () => {
     near(Number(/L([\d.]+),[\d.]+$/.exec(line)![1]), 318);
   });
 
-  // At 320px a stop nine years out leaves the dashed line about 53px, under
+  // At 320px a stop nine years out leaves the FI line about 53px, under
   // the name's 55: the name goes at its left end, over the lines, haloed.
-  test('a dashed line shorter than its name: the name at its left end over the lines, for a path below it, above it, or crossing it by the stop', () => {
+  test('an FI line shorter than its name: the name at its left end over the lines, for a path below it, above it, or crossing it by the stop', () => {
     const below = whole(base).html;
     const above = whole({ ...base, assets: 2_000_000 }).html;
     const crossing = whole({ ...base, assets: 1_250_000, savings: 100_000, targetAge: 49 });
@@ -424,7 +442,7 @@ describe('Whole path', () => {
       { html: crossing.html, x: 2, lift: 7 },
     ];
     for (const { html, x: nameX, lift } of cases) {
-      const [x2, fiY] = dashed(html);
+      const [x2, fiY] = fiLine(html);
       expect(x2 - 2).toBeLessThan(55);
       const name = ruleName(html)!;
       expect(Number(name[1])).toBe(nameX);
@@ -450,10 +468,10 @@ describe('Whole path', () => {
   // The scale runs to the plan's end, so the line often sits too low for the
   // name under it, and above it by the stop the path that crossed it would
   // run through the name (the layout check at 320px): at the left end too.
-  test('a long dashed line the path has crossed, with no room under it: the name at its left end, clear of the path', () => {
+  test('a long FI line the path has crossed, with no room under it: the name at its left end, clear of the path', () => {
     const { html, chart } = whole({ ...base, targetAge: 65 });
     expect(markers(html)).toBe(1);
-    const [x2, fiY] = dashed(html);
+    const [x2, fiY] = fiLine(html);
     expect(x2 - 2).toBeGreaterThanOrEqual(55);
     expect(fiY + 14).toBeGreaterThan(98 - 4);
     const name = ruleName(html)!;
@@ -484,7 +502,7 @@ describe('Whole path', () => {
     expect(nowX).toBe(2);
     const nowName = ruleName(now)!;
     expect([Number(nowName[1]), Number(nowName[2])]).toEqual([2, nowY - 7]);
-    expect(nowY - 7).toBeLessThanOrEqual(dashed(now)[1]);
+    expect(nowY - 7).toBeLessThanOrEqual(fiLine(now)[1]);
     // To 63, reached at 62.6, on the line just short of its end, where the
     // name goes under the line once the path is over it: over the line,
     // short of the dot, where the path is still under it.
@@ -499,7 +517,7 @@ describe('Whole path', () => {
     // over it on the other side: at the left end instead, as a short line has
     // it, up off the dot.
     const blocked = whole({ ...base, age: 55, targetAge: 67, assets: 1_050_000, savings: 30_000 }).html;
-    const [x2, fiY] = dashed(blocked);
+    const [x2, fiY] = fiLine(blocked);
     expect(x2 - 2).toBeGreaterThanOrEqual(55);
     expect(ages(blocked)).not.toContain('FI number');
     const left = ruleName(blocked)!;
@@ -545,8 +563,10 @@ describe('Whole path', () => {
       days: ['2024-11-01', '2026-11-01'],
     };
     const { html } = whole({ ...base, targetAge: 65 }, { recorded });
-    expect(html).toContain('stroke="var(--text-1)"');
-    expect(html).toContain('stroke-dasharray="2 4"');
+    // What was recorded is solid, where the plan had it dashed, and the path
+    // ahead is dots.
+    expect(/<path [^>]*stroke="var\(--text-1\)"[^>]*>/.exec(html)![0]).not.toContain('stroke-dasharray');
+    expect(html).toContain('stroke-dasharray="5 4"');
     // The start's age stays, as To 50's does; today is too close to it.
     expect(ages(html)).toEqual(['39', '50', 'stop 65', '95']);
     expect(ruleName(html)).not.toBeNull();
@@ -604,7 +624,7 @@ describe('Whole path', () => {
   // years.
   test('the name under the line at its end where the walk is above it all along the name; at the left end where the walk crosses under it', () => {
     const clear = whole({ ...base, horizon: 10, targetAge: 55, assets: 1_200_000, savings: 50_000 });
-    const [x2, fiY] = dashed(clear.html);
+    const [x2, fiY] = fiLine(clear.html);
     const name = new RegExp(`<text class="chart-xlabel" x="${x2}" y="([\\d.]+)" text-anchor="end">FI number</text>`).exec(clear.html)!;
     expect(Number(name[1])).toBe(fiY + 14);
     const line = /<path d="(M[^"]+)" fill="none" stroke="var\(--data\)"/.exec(clear.html)![1];
@@ -615,7 +635,7 @@ describe('Whole path', () => {
     // through the name's place, as it crosses by the stop.
     const crossing = whole({ ...base, targetAge: 60, assets: 400_000, savings: 20_000 }, {}, 340);
     expect(markers(crossing.html)).toBe(1);
-    expect(dashed(crossing.html)[0] - 2).toBeGreaterThanOrEqual(55);
+    expect(fiLine(crossing.html)[0] - 2).toBeGreaterThanOrEqual(55);
     expect(ruleName(crossing.html)).not.toBeNull();
     expect(ages(crossing.html)).not.toContain('FI number');
   });
@@ -650,8 +670,8 @@ describe('Whole path', () => {
     const { html, path } = whole({ ...base, age: 60, assets: 2_000_000 });
     expect(path.points).toHaveLength(1);
     expect(html).not.toContain('radiogroup');
-    expect(html).not.toContain('stroke-dasharray');
-    expect(html).not.toContain('var(--data-wash)');
+    expect(html).not.toMatch(FI_LINE);
+    expect(html).toContain('var(--data-wash)');
     expect(ages(html)).toEqual(['60', '95']);
     expect(label(html)).toBe(`Invested assets go from ${c(2_000_000)} at 60, drawing your spending, to about ${c(path.after!.points.at(-1)!.balance)} at 95, at a steady 5% a year after inflation.`);
     // Asked for the stop's range, there is none to show: still the drawdown.
