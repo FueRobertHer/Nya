@@ -1015,6 +1015,7 @@ Light had no review of its own when dark went graphite, so its screens were judg
 
 - **Red and orange told apart:** `--neg` goes from `#b91c1c` to a crimson `#a50f35` and `--warn` from `#a3410b` to a brighter `#b04a00`, with their tints. They were 6.6 apart (OKLab distance times 100) to typical sight and 0.8 to red-green color blindness (deuteranopia); now 11.4 and 8.6. Shape still tells critical from caution, as before.
 - **A brighter blue:** `--accent`, `--accent-fill` and `--focus` go from `#2353b0` to `#1d5be0`, with `--accent-tint`, since a link was close to body text (2.40:1 from it, now 2.96:1).
+- **The home page's blue** (`app/welcome/home.module.css`) follows, so its controls match the app in its screens. Its paper and the rest of its look stay its own.
 - **Gold:** lines and edges, and the logo's bars in print, are `#b07600`, a little less brown on white, and a meter's empty part is grey as in dark, not cream, so the gold is the only gold in it.
 - **The page is neutral:** `--canvas`, `--elevated`, the two borders and `--caveat-surface` lose their blue tint. Chosen from three ([taste.md](taste.md)).
 - **What stayed:** the navy band and everything on it, text, green, tags, and all of dark.
