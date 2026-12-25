@@ -99,11 +99,11 @@ function solve(f: (k: number) => number, want: number, most: number): number {
 }
 
 function past(): number[] {
-  // The Investment returns screen: $131,121.33 a year ago, $50,563.00 put in
-  // and $202,600.00 now, for the accounts it counts. The one it leaves out
+  // The Investment returns screen, over the past year: $129,258.42 at its
+  // start, $53,213.00 put in and $202,600.00 now, for the accounts it counts. The one it leaves out
   // ($9,850.00) is given the same shape.
-  const yearAgo = (131_121.33 * ALEX.invested) / 202_600;
-  const putIn = (50_563 * ALEX.invested) / 202_600;
+  const yearAgo = (129_258.42 * ALEX.invested) / 202_600;
+  const putIn = (53_213 * ALEX.invested) / 202_600;
   const market = usMarket();
   const months = (ALEX.age - PAST_FROM - 1) * 12;
   const from = market.months - months - 12;

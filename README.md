@@ -38,7 +38,7 @@ Two pages anyone can open without signing in, `/security` and `/privacy`, say in
 
 ## Screenshots
 
-Captured in December 2026 as the demo account Sam (a two-income household), some from the live demo and some from a local run, so every account, balance and transaction is made up: the banks and brokerages, real names included, are linked through Plaid's sandbox. Activity's Spending view shows November, the last whole month.
+Captured in December 2026 as the demo account Sam (a two-income household), from the live demo, so every account, balance and transaction is made up: the banks and brokerages, real names included, are linked through Plaid's sandbox. Activity's Spending view shows November, the last whole month.
 
 <table>
   <tr>
@@ -63,12 +63,12 @@ On the Accounts tab, tapping any account row opens its sheet: the account's own 
   <tr>
     <td align="center"><b>Holdings</b></td>
     <td align="center"><b>Per-account history</b></td>
-    <td align="center"><b>Ended, and shared with me</b></td>
+    <td align="center"><b>Accounts that ended</b></td>
   </tr>
   <tr>
     <td><img src="docs/screenshots/accounts-holdings.png" alt="An investment account's sheet scrolled to its holdings: cash and two funds with quantity, value and gain against cost basis, then the account's buys and contributions" width="210"></td>
     <td><img src="docs/screenshots/accounts-history.png" alt="An investment account's sheet: its balance, its change this year, and its balance history chart" width="210"></td>
-    <td><img src="docs/screenshots/accounts-ended.png" alt="Accounts that ended, expanded to show a closed card with the day it closed and its note, then Shared with me listing another person's accounts read-only" width="210"></td>
+    <td><img src="docs/screenshots/accounts-ended.png" alt="Accounts that ended, expanded to show a closed card with the day it closed and its note, under the mortgage and the home entered by hand" width="210"></td>
   </tr>
 </table>
 
@@ -83,7 +83,7 @@ Activity lists transactions grouped by day with each day's net on its heading, a
   <tr>
     <td><img src="docs/screenshots/activity-transactions.png" alt="Transaction list grouped by day, each day with its net, and each row with the merchant's logo, category, account and amount" width="210"></td>
     <td><img src="docs/screenshots/budgets-recurring.png" alt="Recurring bills detected from repeating charges, each with its bank and account, how often, how many times it was seen and the next expected date" width="210"></td>
-    <td><img src="docs/screenshots/budgets-goals.png" alt="Goals: an emergency fund with its progress and the month it is on pace to be reached, a college fund too slow to reach its target within 50 years, and a debt payoff plan" width="210"></td>
+    <td><img src="docs/screenshots/budgets-goals.png" alt="Goals: an emergency fund with its progress and the month it is on pace to be reached, a college fund on pace for July 2063, and a debt payoff plan" width="210"></td>
   </tr>
 </table>
 
