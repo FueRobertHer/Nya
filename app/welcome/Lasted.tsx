@@ -84,7 +84,7 @@ export function Lasted({ children }: { children: ReactNode }) {
       <div className={`${s.wrap} ${s.top}`}>
         <div>
           <h2>Would it have lasted?</h2>
-          <p>Nya stops the paychecks, then replays US stocks and bonds from every month since 1871 with enough years after it to reach {REPLAY_TO}. Each line here is a different start.</p>
+          <p>Averages hide crashes, so Nya tests your plan with Monte Carlo and by replaying every month of US markets since 1871. Below is the historical replay: each line is a start in a different year, followed to age {REPLAY_TO}.</p>
         </div>
         <div>
           <fieldset disabled={!all}>

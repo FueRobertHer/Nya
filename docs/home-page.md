@@ -16,9 +16,9 @@ One idea: how much is enough, how close you are, worked out from your own number
 - `/security` and `/privacy` are linked once each, in the footer.
 - Link only to a page that is there. Features, Planning, Sharing, About and Terms join `links.ts` as each is built.
 
-Four claims about someone's data, no stronger than this: encrypted before it's stored, with a key for each account; never sold; download everything, or delete it and get a receipt; no bank link required.
+Four claims about someone's data, no stronger than this: your financial data is encrypted before it's stored, with a key for your Nya account; zero ads, and never sold; download everything, or delete it and get a receipt; no bank link required.
 
-Never: "retire early", a superlative, an exclamation mark, "bank-level", that Nya can't read your data, an audit there hasn't been, a testimonial or a count of users, or a claim about another app (the import list names some, and that is all).
+Never: "retire early", a superlative, an exclamation mark, parentheses, an em or en dash, "zero tracking" or "no tracking", "bank-level", that Nya can't read your data, an audit there hasn't been, a testimonial or a count of users, or a claim about another app (the import list names some, and that is all).
 
 `test/home-page-view.test.tsx` holds what of this a test can.
 
@@ -30,7 +30,7 @@ The opening is the bar and the first screen as one ground (`.open` in `home.modu
 
 Light alone for now: a dark version is a second set of the colors at the top of `home.module.css`, and of the screens.
 
-The first screen's gold is strongest along the path ahead and fades away from it (`fadeFrom` in `plot.ts`), and its line is solid for the past and dotted for what is ahead. "Planning without the homework." keeps flat gold and a solid line, on purpose: all of it is ahead, which its words say, and a solid line reads clearly over the dashed one for the plan before a change. Elsewhere, where a chart has both, the line has to tell what is recorded from what is projected.
+The first screen's gold is strongest along the path ahead and fades away from it (`fadeFrom` in `plot.ts`), and its line is solid for the past and dotted for what is ahead. "Planning made simple." keeps flat gold and a solid line, on purpose: all of it is ahead, which its words say, and a solid line reads clearly over the dashed one for the plan before a change. Elsewhere, where a chart has both, the line has to tell what is recorded from what is projected.
 
 The drawings are made on the server, where nobody knows how wide the screen is, so the page is whole without a script and nothing is laid out again as it loads. `plot.ts` says how: each is an SVG stretched over a box that CSS sizes, with its words and dots placed over it by percent. Something that depends on the width in pixels, like how far down the line a phone hangs, has a value for each range of widths, and CSS picks.
 
@@ -44,9 +44,9 @@ Check a change to it at 320, 390, 768, 1024, 1280, 1440 and 1920 pixels at least
 | --- | --- | --- |
 | The first screen | Point along the path, or use the arrow keys, for Alex's money at that age | While it is pointed at |
 | "What would yours be?" | Three sliders | Until the page is left |
-| "Planning without the homework." | Four changes to Alex's life, in any set | Until the page is left |
+| "Planning made simple." | Four changes to Alex's life, in any set | Until the page is left |
 | "Would it have lasted?" | The age Alex stops at, and any line pointed at | The age, until the page is left |
-| "Share some of it. Keep the rest." | A level for each account | Until the page is left |
+| "Share finances on your terms." | A level for each account | Until the page is left |
 
 Nothing of it is sent or stored.
 

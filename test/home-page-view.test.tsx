@@ -107,8 +107,8 @@ describe('what the page says', () => {
 
   test('without a dash, an exclamation mark or a claim it doesn’t make', () => {
     expect(said).toContain('How much is enough?');
-    expect(said.match(/[\u2013\u2014!]/g)).toBeNull();
-    expect(said.match(/retire early|bank-level|military|invitation only|can(?:'|’)t (?:read|see) your data|audited/gi)).toBeNull();
+    expect(said.match(/[\u2013\u2014!()]/g)).toBeNull();
+    expect(said.match(/retire early|bank-level|military|invitation only|can(?:'|’)t (?:read|see) your data|audited|(?:zero|no)\s+tracking/gi)).toBeNull();
   });
 
   test('“financial independence” once, where it says what enough means', () => {
@@ -136,7 +136,7 @@ describe('what the page says', () => {
     ]);
     for (const [label, href] of all) {
       if (href.startsWith('#')) expect([label, page.includes(`id="${href.slice(1)}"`)]).toEqual([label, true]);
-      else expect([label, new URL(href).host]).toEqual([label, label === 'See the demo' ? 'demo.nya.observer' : 'app.nya.example']);
+      else expect([label, new URL(href).host]).toEqual([label, label === 'Try the demo' ? 'demo.nya.observer' : 'app.nya.example']);
     }
   });
 
@@ -316,9 +316,9 @@ describe('the drawings, as a visitor changes them', () => {
       const life = FIGURES.lives[made];
       expect(page.said()).toContain(`$${(life.enough / 1e6).toFixed(2)} million, around age ${Math.round(life.age)}`);
       expect(page.all('input').map((b) => b.checked)).toEqual(CHANGES.map((_, bit) => ((made >> bit) & 1) === 1));
-      seen.push(/That’s enough[^.]*\.|(?:About the same|A year|[A-Z][a-z]+ years)[^.]*(?:plan now|later costs)\./.exec(page.said())?.[0] ?? `nothing for ${made}`);
+      seen.push(/That’s enough[^.]*\.|(?:About the same|A year|[A-Z][a-z]+ years)[^.]*(?:plan now|after stopping)\./.exec(page.said())?.[0] ?? `nothing for ${made}`);
       // What is enough leaves out a child's years after Alex stops, and says so.
-      expect([made, page.said().includes('not counting the child’s later costs')]).toEqual([made, made >= 8]);
+      expect([made, page.said().includes('leaving out child costs after stopping')]).toEqual([made, made >= 8]);
       // As things are, there is nothing to compare the path with.
       expect([made, page.all('i')]).toEqual([made, expect.objectContaining({ length: made ? 2 : 1 })]);
       const next = (i + 1) ^ ((i + 1) >> 1) ^ 1;
@@ -330,16 +330,16 @@ describe('the drawings, as a visitor changes them', () => {
     expect(seen.filter((x) => x.startsWith('That’s'))).toHaveLength(1);
     expect([...new Set(seen)].sort()).toEqual([
       'A year later than Alex’s plan now.',
-      'A year later, not counting the child’s later costs.',
+      'A year later, leaving out child costs after stopping.',
       'A year sooner than Alex’s plan now.',
       'About the same age as Alex’s plan now.',
-      'About the same age, not counting the child’s later costs.',
-      'Five years later, not counting the child’s later costs.',
+      'About the same age, leaving out child costs after stopping.',
+      'Five years later, leaving out child costs after stopping.',
       'Four years later than Alex’s plan now.',
-      'Four years later, not counting the child’s later costs.',
+      'Four years later, leaving out child costs after stopping.',
       'That’s enough for Alex as things are.',
       'Two years later than Alex’s plan now.',
-      'Two years later, not counting the child’s later costs.',
+      'Two years later, leaving out child costs after stopping.',
     ]);
   });
 

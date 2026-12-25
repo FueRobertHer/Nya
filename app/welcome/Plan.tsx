@@ -7,7 +7,7 @@ import { useLive } from './live';
 import { PLOT, line, percent, share, under, type Point } from './plot';
 import { apart, millions } from './words';
 
-// "Planning without the homework.": Alex's path ahead, and what changes it.
+// "Planning made simple.": Alex's path ahead, and what changes it.
 // It starts with the first change made, over the path as things are, so it
 // shows what the boxes do before one is pressed.
 
@@ -94,16 +94,16 @@ export function Plan() {
   // for 18 years, some of them after Alex stops, and those aren't in it.
   const child = CHANGES.some((x, i) => x.child && (made >> i) & 1);
   const when = child
-    ? `${later === 0 ? 'About the same age' : apart(later)}, not counting the child’s later costs.`
+    ? `${later === 0 ? 'About the same age' : apart(later)}, leaving out child costs after stopping.`
     : `${later === 0 ? 'About the same age as' : `${apart(later)} than`} Alex’s plan now.`;
   return (
     <section className={s.next}>
       <div className={`${s.wrap} ${s.grid}`}>
         <div className={s.ask}>
-          <h2>Planning without the homework.</h2>
-          <p>Nya projects your path from numbers it already has: what you spend, what you save and what you’ve invested. Add your age and when you’d like to stop, and the plan is there.</p>
+          <h2>Planning made simple.</h2>
+          <p>Nya already knows what you spend, save and have invested, so add your age to see yours. Change Alex’s life below and watch when enough arrives.</p>
           <fieldset disabled={!live}>
-            <legend>Now change Alex’s life</legend>
+            <legend>What if Alex…</legend>
             {CHANGES.map(({ label }, i) => (
               <label key={label}>
                 <input type="checkbox" checked={((made >> i) & 1) === 1} onChange={() => setMade((was) => was ^ (1 << i))} />

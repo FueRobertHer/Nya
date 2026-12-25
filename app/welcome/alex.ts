@@ -16,10 +16,10 @@ export const PAST_FROM = 23;
 /** The changes a visitor can make to Alex's life. A set of them is a mask, a
  *  bit for each in this order. */
 export const CHANGES: { label: string; spending?: number; yearOff?: number; child?: { at: number; yearly: number } }[] = [
-  { label: 'Spend $300 less a month', spending: -3_600 },
-  { label: 'Take a year off at 35', yearOff: 35 },
-  { label: 'Pay $600 more a month in rent', spending: 7_200 },
-  { label: 'Have a child at 34, at $14,000 a year', child: { at: 34, yearly: 14_000 } },
+  { label: 'Spent $300 less a month', spending: -3_600 },
+  { label: 'Took a year off at 35', yearOff: 35 },
+  { label: 'Paid $600 more a month in rent', spending: 7_200 },
+  { label: 'Had a child at 34, at $14,000 a year', child: { at: 34, yearly: 14_000 } },
 ];
 
 /** Alex's plan with some of the changes made: enough, the age it is reached,
