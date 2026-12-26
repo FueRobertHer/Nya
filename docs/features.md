@@ -880,7 +880,7 @@ Limits: 250 tags, a name of 40 characters, 20 tags put on one transaction by han
 
 ## Changing many transactions at once
 
-Ten charges from one place shouldn't take ten sheets. On the Activity tab's list, a transaction's logo is a box: tick it, or **Select all** in the list's title row, and a bar over the tab bar counts what is selected, with **×** to clear it and **Edit**. Shift+click takes every row from the last one ticked. Another month, segment or tab clears the selection, and so does Escape in the list or the bar; a search, a filter or a change that takes a row out of the list takes it out of the selection, so an action never changes a row you can't see.
+Ten charges from one place shouldn't take ten sheets. On the Activity tab's list, a transaction's logo is a box: tick it, or **Select all** in the list's title row, and a bar at the foot of the screen (over the tab bar, where there is one) counts what is selected, with **×** to clear it and **Edit**. Shift+click takes every row from the last one ticked. Another month, segment or tab clears the selection, and so does Escape in the list or the bar; a search, a filter or a change that takes a row out of the list takes it out of the selection, so an action never changes a row you can't see.
 
 **Edit** opens the selection's sheet: who they are and when, then its actions.
 

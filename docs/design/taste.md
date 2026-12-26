@@ -103,6 +103,13 @@ Four rounds of drawings, at real size and beside the logo.
 - **Also supports:** room for the words over larger icons, and that the circle is worth its width.
 - **Doesn't show:** which of the first picks they'd have made unprompted, since all were the suggestion and answered together.
 
+### 2026-12-26: a layout for wide screens
+
+- **Options:** a side menu with a second column; a menu across the top with the page as a board of cards; a side menu with a list always beside what is open. Home, Activity and the Plan in each, at 1280px, with the first also at 1024 and 1600px.
+- **Chose:** the side menu with a second column, from 1024px, navy in light. Activity's second column shows the month's top spending when nothing is open, and the Plan's figures go beside its path.
+- **Why, in their words:** "Go with your picks." No reason given.
+- **Doesn't show:** which they'd have made unprompted, since all were the suggestion and answered together, or a view on Accounts and Budgets, which weren't drawn.
+
 ### 2026-12-26: a pace tick on the month's budget total
 
 - **Options:** the total's meter with a tick marked **Today** where even spending would be, and as it was. Built, and shown as screenshots.

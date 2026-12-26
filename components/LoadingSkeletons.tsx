@@ -768,7 +768,14 @@ export function TabSkeleton({
     case 'plan':
       return <PlanSkeleton segment={segments.plan} />;
     default:
-      return <HomeSkeleton />;
+      // Where the dashboard's Home is, so on a wide window the net worth is as
+      // wide as it will be (app/globals.css .home-page).
+      return (
+        <div className="home-page">
+          <HomeSkeleton />
+          <div className="home-side" />
+        </div>
+      );
   }
 }
 
@@ -786,20 +793,22 @@ export function TabSkeleton({
  *  draws one row fewer than the list it lands on. */
 export function AppLoading({ tab = 'home', settings = null }: { tab?: Tab; settings?: SettingsView | null }) {
   return (
-    <main className="wrap">
-      <div className="top-row band">
-        <Brand />
-        <div className="top-actions">
-          <HideAmountsToggle />
-          <button className="icon-btn" disabled aria-label="Refresh" title="Refresh">
-            <Icon shape={REFRESH} className="spin" />
-          </button>
-          <div className="user-button-slot">
-            <span className="skeleton user-button-skeleton" aria-hidden="true" />
+    <main className="wrap app-page">
+      <div className="app-page-body">
+        <div className="top-row band">
+          <Brand />
+          <div className="top-actions">
+            <HideAmountsToggle />
+            <button className="icon-btn" disabled aria-label="Refresh" title="Refresh">
+              <Icon shape={REFRESH} className="spin" />
+            </button>
+            <div className="user-button-slot">
+              <span className="skeleton user-button-skeleton" aria-hidden="true" />
+            </div>
           </div>
         </div>
+        {settings ? <SettingsSkeleton view={settings} /> : <TabSkeleton tab={tab} />}
       </div>
-      {settings ? <SettingsSkeleton view={settings} /> : <TabSkeleton tab={tab} />}
     </main>
   );
 }

@@ -235,6 +235,23 @@ footer.doc-foot { color: var(--pg-muted); font-size: 13px; border-top: 1px solid
 .app:not(.old) .tab svg { width: 24px; height: 24px; }
 .app .tab.on { color: var(--accent); font-weight: 700; }
 .app .tab.on::before { content: ""; position: absolute; top: -1px; left: 50%; width: 32px; height: 3px; margin-left: -16px; border-radius: 0 0 999px 999px; background: var(--accent); }
+/* Home on a wide screen (#407): the side menu, and two columns. */
+figure.wide-shot { width: 100%; max-width: 900px; overflow-x: auto; }
+.app.wide-screen { display: grid; grid-template-columns: 150px minmax(0, 1fr) 270px; gap: 0 20px; width: 900px; min-height: 480px; padding-right: 20px; border-radius: 14px; overflow: hidden; background: var(--canvas); color: var(--text-1); font-family: var(--f-app); font-size: 15px; line-height: 1.4; }
+.app .side-menu { flex-direction: column; align-items: stretch; gap: 4px; padding: 20px 10px 14px; background: var(--surface); border-right: 1px solid var(--border-subtle); }
+.app .side-menu .logo { margin: 0 0 18px 8px; }
+.app .side-menu .tab { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 10px; border-radius: 12px; font-size: 14px; color: var(--text-2); }
+.app .side-menu .tab.on { background: var(--accent-tint); color: var(--accent); }
+.app .side-menu .tab.on::before { content: none; }
+.app .side-foot { display: flex; align-items: center; gap: 8px; margin-top: auto; }
+.app.wide-screen .hero-page, .app .side-col { padding-top: 24px; }
+.app .side-col { display: flex; flex-direction: column; gap: 12px; }
+.app.wide-screen .hero-page .chart { width: 100%; margin-inline: 0; }
+.app.wide-screen .hero-page { align-self: start; padding-bottom: 20px; }
+.app .side-col { position: relative; }
+/* Light: the menu is flat navy, and the hero's runs behind the second column. */
+.app.wide-screen[data-t="light"]:not(.old) .side-menu { border-image: none; }
+.app.wide-screen[data-t="light"]:not(.old) .side-menu + .hero-page { margin-bottom: 0; border-image: linear-gradient(#1a2f63, #14244a) fill 0 / 0 / 0 310px 0 20px; }
 
 /* Sheets and menus */
 .app .scrim { position: absolute; inset: 0; background: var(--scrim); z-index: 5; }
@@ -488,6 +505,38 @@ footer.doc-foot { color: var(--pg-muted); font-size: 13px; border-top: 1px solid
           <nav class="tabbar"><span class="tab on"><svg><use href="#i-home-on"/></svg>Home</span><span class="tab"><svg><use href="#i-acct"/></svg>Accounts</span><span class="tab"><svg><use href="#i-act"/></svg>Activity</span><span class="tab"><svg><use href="#i-bud"/></svg>Budgets</span><span class="tab"><svg><use href="#i-plan"/></svg>Plan</span></nav>
         </div></div>
         <figcaption><b>NEEDS ATTENTION, SCROLLED</b>Critical first, then caution, then information. The admin sees the backup instruction; everyone else sees an amber "The nightly backup failed" line on the Net worth card. Below: "Link Chase's new checking to its earlier history".</figcaption>
+      </figure>
+
+      <figure class="shot wide-shot">
+        <div class="app wide-screen" data-app aria-label="Home on a wide screen">
+          <div class="topbar side-menu">
+            <svg class="logo" role="img" aria-label="Nya"><use href="#nya-logo"/></svg>
+            <span class="tab on"><svg><use href="#i-home-on"/></svg>Home</span><span class="tab"><svg><use href="#i-acct"/></svg>Accounts</span><span class="tab"><svg><use href="#i-act"/></svg>Activity</span><span class="tab"><svg><use href="#i-bud"/></svg>Budgets</span><span class="tab"><svg><use href="#i-plan"/></svg>Plan</span>
+            <div class="side-foot"><span class="ibtn"><svg><use href="#i-eye"/></svg></span><span class="ibtn"><svg><use href="#i-ref"/></svg></span><span class="avatar"></span></div>
+          </div>
+          <div class="hero-page">
+            <div class="hero-label">Net worth</div>
+            <div class="hero money">$1,275,289.77</div>
+            <div class="small pos">▲ $21,406.12 (1.7%) past 30 days</div>
+            <div class="notice crit"><svg><use href="#i-alert"/></svg><span>Chase needs reconnecting; showing its last known balances, from Oct 21. This total is short by 1 account.</span></div>
+            <svg class="chart" viewBox="0 0 300 108" aria-hidden="true"><path class="area" d="M0,86 40,80 80,83 120,64 160,61 200,50 240,42 300,25 300,108 0,108Z"/><polyline class="line" points="0,86 40,80 80,83 120,64 160,61 200,50 240,42 300,25"/></svg>
+            <div class="seg"><span>1M</span><span>3M</span><span class="on">6M</span><span>YTD</span><span>1Y</span><span>All</span></div>
+          </div>
+          <div class="side-col">
+            <div class="card flush">
+              <div class="card-header"><h2>Needs attention</h2><span class="meta">3</span></div>
+              <div class="row"><span class="row-ico crit"><svg><use href="#i-alert"/></svg></span><div class="main"><span class="title">Reconnect Chase</span><span class="sub">Balances are from Oct 21</span></div><svg class="chev"><use href="#i-chev"/></svg></div>
+              <div class="row"><span class="row-ico warn"><svg><use href="#i-clock"/></svg></span><div class="main"><span class="title">Amex Platinum due tomorrow</span><span class="sub">Minimum $35.00</span></div><svg class="chev"><use href="#i-chev"/></svg></div>
+              <div class="row"><span class="row-ico info">12</span><div class="main"><span class="title">Transactions to review</span><span class="sub">Since Oct 18</span></div><svg class="chev"><use href="#i-chev"/></svg></div>
+            </div>
+            <div class="card flush">
+              <div class="card-header"><h2>This month</h2></div>
+              <div class="row"><div class="main"><span class="title small">Spending is 8% below September's pace</span></div></div>
+              <div class="row"><div class="main"><span class="title small">FI in about 11.4 years · 62% there</span></div><svg class="chev"><use href="#i-chev"/></svg></div>
+            </div>
+          </div>
+        </div>
+        <figcaption><b>WIDE, FROM 1024PX</b>The header and tabs are a menu down the left side, and what follows the net worth is beside it, in the same order. Every other tab keeps its one column for now. Drawn at about two thirds of a 1280px window.</figcaption>
       </figure>
     </div>
   </section>

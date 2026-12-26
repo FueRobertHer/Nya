@@ -1022,6 +1022,15 @@ Light had no review of its own when dark went graphite, so its screens were judg
 - **Seen in the review, not changed (both themes):** Upcoming and Goals keep a blank month row at the top, the Plan has a gap over its tabs, and a card's title is no stronger than its rows' titles.
 - **Taken again (2026-12-25):** the home page's six screens, with Alex's figures there brought up to that day's.
 
+## Wide screens: the side menu and Home (2026-12-26)
+
+The app was one 760px column at every width (#407). Three layouts were drawn at 1280px and the first chosen ([taste.md](taste.md)). It is built a part at a time; this is the first, branch `fue/wide-screens`.
+
+- **From 1024px** the header and tabs are a menu down the left side, and Home is two columns with a taller chart. The rules are in [design-system.md](design-system.md#wide-screens).
+- **Below 1024px nothing changes.** Home's cards after the net worth are in a wrapper that a narrow window doesn't lay out.
+- **The loading page** has the dashboard's own wrappers, so the net worth is as wide while it loads as after. The tabs come in with the accounts, as they did at the foot.
+- **To come, in this order:** the Plan's figures beside its path and Spending's cash flow at full width; a transaction's details beside the list, with the month's top spending there when none is open; the Plan's forms beside the path. Accounts and Budgets aren't drawn yet.
+
 ## Left from the reviews
 
 The look and feel review (2026-10-27) and the screen review (2026-10-28) were pages of their own, now retired. What they raised that is neither built nor recorded above:

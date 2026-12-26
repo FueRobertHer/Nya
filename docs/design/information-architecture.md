@@ -41,7 +41,7 @@ Controls on the tab go from about 19 to 55 or more. Two links elsewhere (Home's 
 
 ## Navigation model
 
-- **Five tabs**, same names as today: Home, Accounts, Activity, Budgets, Plan. Tab count was never the problem; what is inside them was.
+- **Five tabs**, same names as today: Home, Accounts, Activity, Budgets, Plan. They are at the foot of the screen, and from 1024px in a menu down its left side, with the header's buttons ([wide screens](design-system.md#wide-screens)). Tab count was never the problem; what is inside them was.
 - **The open tab is in the address** (`/?tab=budgets`; Home is `/`), so a reload comes back to it and the first paint is that tab's loading view (`lib/dashboard-tab.ts`). The address is replaced, never pushed: a tab is not a history entry, so Back leaves the page from any tab, once nothing is open over it. Segments are not kept in it: a reload opens the tab on its first segment (the Plan, where it opens: below).
 - **Settings is in the address too**, beside the tab under it (`/?tab=accounts&settings=connections`; `?settings=list` for its list), so a reload in Settings comes back to it, its loading view first (since the screen review). Any value that names no section the person has opens the list (`?settings=account` among them, since the Account section went).
 - **Back steps out of what is open** (#417): the system's Back (Android's button or gesture, iOS's edge swipe, a browser's arrow) does what Escape does. It goes back a level in a sheet, or closes the sheet; in Settings it goes from a section to the list, then closes the list; it steps out of the receipt viewer. With none of these open it leaves Nya (from Card Mode too, which isn't one of them yet). What refuses the close button refuses it too (a save under way), and the sheet stays. Each step has an entry in the browser's history while it is open and none once it is closed, however it closes, so no Back is spent on nothing. `lib/back-stack.ts` keeps them and says why they can't get out of step; a component says it is open with `useBackStep` (`components/back-step.ts`), which `Sheet` does for every sheet. Anything new that covers the page without being a `Sheet` does the same.
@@ -58,6 +58,8 @@ Principles behind the choices: one job per screen; settings live in Settings; on
 ## Home
 
 **Job:** how am I doing, and does anything need me?
+
+From 1024px it is two columns: Net worth, and the rest at its side in the same order.
 
 | Order | Block | Contents |
 |---|---|---|
@@ -297,7 +299,7 @@ Every component on `origin/main` that renders on a tab or a sheet, with its new 
 | TagFilter, TagChips, TxnTagsNote | Activity list and editor | Transactions filters (the Tag chip, since 5b); Transaction sheet (5e). Under the tag field, Rename or delete tags (a `.btn.ghost`) closes the sheet and opens Settings > Transactions with the TagsCard drawer open on its list; closing Settings comes back to the transaction's row. Not on the Tag filter, a native select that can't hold a button |
 | ChipSelect | New (phase 5b) | A filter chip that chooses one of a few options: Transactions' Tag and Receipt chips |
 | AccountsChooser | New | Accounts > Investments: the Accounts chip, which opens a sheet of presets (RadioRows) and the accounts (CheckRows), so any set of accounts can be shown |
-| SelectBar (and the row's box, `components/txn-select.ts`) | New (the bulk actions' PR 2) | Activity > Transactions: a box on each row that can be changed with others, its logo tile as a checkbox beside the row's button; Select all first in the list's title row; and, while any is selected, the bar over the tab bar with ×, the count and Edit |
+| SelectBar (and the row's box, `components/txn-select.ts`) | New (the bulk actions' PR 2) | Activity > Transactions: a box on each row that can be changed with others, its logo tile as a checkbox beside the row's button; Select all first in the list's title row; and, while any is selected, the bar over the tab bar (at the foot of the column from 1024px) with ×, the count and Edit |
 | BulkSheet (its words in `components/bulk-words.ts`) | New (the bulk actions' PR 3) | Activity > Transactions, from Edit in the selection bar: the selection's sheet. Its actions are rows: Change category, Add a tag and Remove a tag open a level, whose footer says what will move before Cancel and the action; Exclude, Include and Approve (while the review queue is on) act at once. Once saved it is back on its first level: a done notice, focused, an Undo under it, the rows it couldn't change named with why, and after Change category the offer to make a rule (once one is saved, Undo goes). The selection stays; rows a change takes out of the list leave it. Up to 500 at once |
 | ReviewBar, ReviewNote, CardMode | Activity list | Activity > Transactions: the count as a heading beside Card Mode, under the filter chips (5b); its filter is the To review chip |
 | SplitSheet, GroupSheet, SplitRows, SplitChangedNote | Activity editor; Budgets note | Transaction sheet (5e), as levels of it (Card Mode and a part's Edit split open them as sheets of their own), the parts and a group's transactions rows of their own; Budgets > Month, a note under Spent (6a2). Their Cancel and Save split, Group them or Save group are in the footer; Unsplit and Ungroup are each its sheet's last action row, asking in the footer (Keep the split or Keep the group, then the danger) |
@@ -351,7 +353,7 @@ Components that only serve other components (a picker, a chart, a row, a notice)
 - ProfileWindow: the name, address and icon of Nya's Data & privacy page (DeleteAccount) in Clerk's account window, which the avatar menu's Manage account opens (ClerkAccount).
 - ConfirmSheet: a confirmation asked from a card (Settings' Currency, Defaults and Review queue): its question in a small sheet, Cancel with focus and the action in its footer, a failure kept there.
 - ConnectionsEmpty (in `components/Settings.tsx`): Settings > Connections when it has no card to list, for the dashboard: every connection on the Accounts tab (Go to Accounts), or none at all (an EmptyState, Add an account). Which one, and each row's line or badge, `components/settings-rows.ts` decides.
-- TabBar: the dashboard's five tabs at its foot, the current one solid (none while Settings shows).
+- TabBar: the dashboard's five tabs at its foot, or in the side menu from 1024px (`useWide`, `components/wide.ts`), the current one solid (none while Settings shows).
 - Icon: the app's own icons, one way to draw them: the header's, ⋯ and the empty screens' in `components/Icon.tsx`, the tab bar's in `components/tab-icons.ts`, and a transaction's category in `components/category-icons.ts`, on Activity's rows with no merchant logo.
 - Menu: an object's ⋯ menu of rare actions (the account sheet's, the transaction sheet's, the institution card's, a report's). An item may be a link to a file to save (a report's Download as CSV).
 - PageHeader: the one header of the pages outside the tabs (the public pages through InfoPage, Your data, Reports, the admin's pages): the logo as the link back into the app (Reports' back to Activity), and Reports' hide amounts at its other end.
