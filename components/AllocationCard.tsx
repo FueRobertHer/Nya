@@ -39,6 +39,7 @@ import {
   caveatText,
   classifiedText,
   gapText,
+  leadText,
   sharedUnclassifiedText,
   unclassifiedShort,
   unclassifiedWhyText,
@@ -309,6 +310,9 @@ export default function AllocationCard({ allocation, plan, onUseMix, settingsLoc
   // The accounts the mix over time is of: the ones the allocation above shows.
   const seriesAccounts = useMemo(() => seriesAccountsOf(institutions), [institutions]);
   const hasAccounts = alloc.accounts.length > 0;
+  // The sentence the card opens with. Until the target is known it holds its
+  // place, and it says nothing when the target can't be read (the error does).
+  const lead = hasAccounts && withSettings ? leadText(alloc, current.target) : null;
 
   return (
     <div className="card alloc-card">
@@ -322,6 +326,13 @@ export default function AllocationCard({ allocation, plan, onUseMix, settingsLoc
             </button>
           )}
         </div>
+        {hasAccounts && !withSettings && settings.status !== 'error' && (
+          <p className="alloc-lead" aria-hidden="true">
+            <span className="skeleton" />
+            <span className="skeleton" />
+          </p>
+        )}
+        {lead && <p className="alloc-lead">{lead}</p>}
         {settings.status === 'error' && (
           <>
             <Notice level="critical" role="alert">

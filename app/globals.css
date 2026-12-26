@@ -3595,13 +3595,27 @@ span.meter-fill {
   transform: translateY(0);
 }
 
+/* The handle and the header drag the sheet down to close it
+   (components/sheet-drag.ts): no scroll starts on them, only a pinch. The
+   handle takes the drag across its whole row, over the pill it draws. */
+.sheet-handle,
+.sheet-header {
+  touch-action: pinch-zoom;
+}
+
 .sheet-handle {
+  padding-top: 8px;
+  flex-shrink: 0;
+}
+
+.sheet-handle::before {
+  content: "";
+  display: block;
   width: 36px;
   height: 5px;
+  margin: 0 auto;
   border-radius: var(--r-pill);
   background: var(--border);
-  margin: 8px auto 0;
-  flex-shrink: 0;
 }
 
 /* A wrapped title keeps the close button beside its first line. */
@@ -3707,6 +3721,7 @@ span.meter-fill {
   }
   .sheet-header {
     padding-top: 16px;
+    touch-action: auto;
   }
 }
 
@@ -5236,6 +5251,12 @@ button.plan-edit:disabled {
   visibility: hidden;
 }
 
+/* What the stress test takes from Your path, on the page and not in a card:
+   the rows line up with the text over them. */
+.drawdown-from-path .list-row {
+  padding-inline: 0;
+}
+
 /* A detailed plan's answer while its search is out (the tax plan's T3): what it
    said keeps its place, dimmed, under the one line that says so, since it is close
    and the forms still act on it. Also Home's FI row. */
@@ -5695,6 +5716,20 @@ button.plan-edit:disabled {
 
 /* --- allocation (components/AllocationCard.tsx), on the Plan tab, and the FI
    card on Home (components/FiProgressCard.tsx) --- */
+
+/* The sentence the allocation opens with: how far from the target, or the
+   largest part. The one line to read, so it is the card's largest. */
+.alloc-lead {
+  color: var(--text-1);
+  font-size: var(--fs-4);
+  font-weight: var(--fw-semibold);
+  line-height: var(--lh-tight);
+}
+
+/* Two of them, a line each: a sentence with a target takes two on a phone. */
+.alloc-lead > .skeleton {
+  width: 80%;
+}
 
 /* The whole as one bar, a segment per class in its color: a 2px gap of card
    between neighbours, rounded only at the bar's two ends. */

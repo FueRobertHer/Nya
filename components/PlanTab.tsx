@@ -73,6 +73,7 @@ import {
   DATA_BONDS,
   DATA_STOCKS,
   HYPOTHETICAL,
+  HYPOTHETICAL_HERO,
   HYPOTHETICAL_LABEL,
   METHOD_NAMES,
   monthName,
@@ -149,7 +150,7 @@ import { PlanPanelSkeleton } from './LoadingSkeletons';
 import PlanProgress, { progressOverlay, useProgress, type ProgressOverlay } from './PlanProgress';
 import { CopyTag } from './CopyTag';
 import { TimelineCard } from './PlanTimeline';
-import { itemRuleText, itemSentence, reachesStart } from './plan-items';
+import { itemAmount, itemRuleText, itemWhen, reachesStart } from './plan-items';
 import { copiesOf, createPlansClient, INITIAL_PLANS, plansCount, type PlanRow, type PlanSave, type PlansState } from './plan-list';
 import { planSavers, type Save, type SaveMore } from './plan-savers';
 import { DEFAULT_INFLATION } from '@/lib/fire/saved-plan';
@@ -164,7 +165,7 @@ import { TuneForm } from './PlanTune';
 import { sameStrategy, TUNE_TITLE, undoneLine, usedLine, type TuneUse } from './plan-tune';
 import { PlanTaxSheet } from './PlanTaxSheet';
 import { choicesDiffParts, copyNameFor, ruleTitle, type NowFigures, type UsedFigures } from './plan-conversions';
-import { ABOUT_DETAIL, WITH_EACH_YEARS_TAX, gridSampleLine, assumptionsLine, assumptionsWorked, HEALTH_NOT_SET, healthSub, honestyNotes, householdLine, hypotheticalDrawdown, medicaidNote, medicaidYears, namesCoverage, stageHealthLines, stageTitle, STATE_NAMES, taxHypothetical, yearTitle, type YearContext } from './plan-drawdown';
+import { ABOUT_DETAIL, WITH_EACH_YEARS_TAX, gridSampleLine, assumptionsLine, assumptionsWorked, HEALTH_NOT_SET, healthSub, honestyNotes, householdLine, medicaidNote, medicaidYears, namesCoverage, stageHealthLines, stageTitle, STATE_NAMES, taxHypothetical, yearTitle, type YearContext } from './plan-drawdown';
 import { planFigures, resolveSaved, type FiguresRefused, type PlanFigures, type StartsWith } from '@/lib/fire/plan-figures';
 import { compareRows, conversionRun, type CompareRow } from '@/lib/fire/compare-conversions';
 import type { TunedRow } from '@/lib/fire/tune';
@@ -3341,9 +3342,10 @@ const MISSING_FIGURE: Record<Missing, string> = {
 
 /** Drawdown's hero (the tax plan's P, Fue's call 2026-11-01; named Stress test,
  *  not Will it last?, on Fue's call 2026-11-19): the stress test,
- *  the success rate at the hero size, over what it counts and what it means;
- *  then what it starts from, the setup it tests, and the result's chart, its
- *  worst starts and its ending balances. Its settings are the Assumptions
+ *  the success rate at the hero size, over one sentence and that it is
+ *  hypothetical; then what cautions it, the chart, how it is worked out and
+ *  its worst starts, each behind a disclosure, and what it takes from Your
+ *  path (issue 403). Its settings are the Assumptions
  *  row's, under the cards (rollout 6d): the line's "historical starts" or
  *  "Monte Carlo runs" names the method, which is set there. */
 /** The start line's way to what the plan would have at the stop. Its failure is said
@@ -3456,11 +3458,12 @@ export function SimulationCard({
       {body}
     </Hero>
   );
-  const retirementNote = retirementLine ? (
-    <p className="panel-note">
-      <Masked>{retirementLine}</Masked>
-    </p>
-  ) : null;
+  const retirementNote = (className: string) =>
+    retirementLine ? (
+      <p className={className}>
+        <Masked>{retirementLine}</Masked>
+      </p>
+    ) : null;
   // What it starts from, against what the steady path has where Whole path
   // starts drawing: with more, the caution it always had (it reads safer
   // than it is); with less, or from today's assets, a note.
@@ -3542,7 +3545,12 @@ export function SimulationCard({
   }
   // Held with the setup: it says what the run being worked out will move by.
   const said = setupHeld ? null : history;
-  const setupNote = setupHeld ? null : <p className="panel-note">{typeof setup === 'string' ? <Masked>{setup}</Masked> : setup}</p>;
+  const setupNote = (className: string) => (setupHeld ? null : <p className={className}>{typeof setup === 'string' ? <Masked>{setup}</Masked> : setup}</p>);
+  // A rate above the one the FI number assumes cautions the answer, so the
+  // setup that says it stays on screen; otherwise it is method.
+  const cautions = !vpw && (detail !== null || rateFrom === 'spending') && saidAbove(rate, plan.withdrawalRate);
+  const setupShown = cautions ? setupNote('panel-note') : null;
+  const setupBehind = cautions ? null : setupNote('plan-definition');
 
   if (!outcome) {
     return hero(
@@ -3553,8 +3561,13 @@ export function SimulationCard({
       </p>,
       <>
         {startNote}
-        {setupNote}
-        {retirementNote}
+        {setupShown}
+        {(setupBehind || retirementLine) && (
+          <Why label="How this is worked out">
+            {setupBehind}
+            {retirementNote('plan-definition')}
+          </Why>
+        )}
       </>
     );
   }
@@ -3572,8 +3585,8 @@ export function SimulationCard({
       ),
       <>
         {startNote}
-        {setupNote}
-        {retirementNote}
+        {setupNote('panel-note')}
+        {retirementNote('panel-note')}
         {outcome.unavailable && (
           <div>
             <button type="button" className="btn secondary" onClick={onRetry}>
@@ -3596,16 +3609,8 @@ export function SimulationCard({
     // it (.drawdown-pending): it read the last result's starts with the new
     // length.
     <div className="stack tight plan-answer-lines drawdown-line">
-      <p className="helper">{`of ${plainNumber(r.paths)} ${nouns}${r.firstStart && r.lastStart ? ` (${monthName(r.firstStart)} to ${monthName(r.lastStart)})` : ''} lasted ${sim.years} years${startAge !== null ? `, from ${startAge}` : ''}`}</p>
-      <Why label="How this is worked out">
-        <p className="plan-definition">
-          {successDefinition(sim.years)}
-          {flexible ? ' This rule lasts by cutting spending when markets fall; Lowest year, below, says how far.' : ''}
-          {detail && setupHeld ? ` ${WITH_EACH_YEARS_TAX}` : ''}
-        </p>
-        {said && !historyFar(said) && <p className="plan-definition">{historyLine(said)}</p>}
-        <p className="plan-definition">{detail ? hypotheticalDrawdown(detail.lawYear) : HYPOTHETICAL_LABEL}</p>
-      </Why>
+      <p className="helper">{`of ${plainNumber(r.paths)} ${nouns} lasted ${sim.years} years${startAge !== null ? `, from ${startAge} to ${startAge + sim.years}` : ''}`}</p>
+      <p className="plan-definition">{HYPOTHETICAL_HERO}</p>
     </div>,
     <>
       {said && historyFar(said) && (
@@ -3614,8 +3619,7 @@ export function SimulationCard({
         </Notice>
       )}
       {startNote}
-      {setupNote}
-      {retirementNote}
+      {setupShown}
 
       {/* While a new answer is worked out, the last one keeps its place but
           is hidden: it answered other assumptions than the ones above. */}
@@ -3632,6 +3636,21 @@ export function SimulationCard({
         )}
 
         <PlanFanChart bands={r.balance} startAge={startAge} currency={currency} />
+
+        <Why label="How this is worked out">
+          {setupBehind}
+          {retirementNote('plan-definition')}
+          <p className="plan-definition">
+            {successDefinition(sim.years)}
+            {flexible ? ' This rule lasts by cutting spending when markets fall; Lowest year, below, says how far.' : ''}
+            {detail && setupHeld ? ` ${WITH_EACH_YEARS_TAX}` : ''}
+          </p>
+          <p className="plan-definition">{`It uses US market history${detail ? ` and ${detail.lawYear} tax law` : ''}.`}</p>
+          {r.firstStart && r.lastStart && <p className="plan-definition">{`The starts run from ${monthName(r.firstStart)} to ${monthName(r.lastStart)}.`}</p>}
+          {said && !historyFar(said) && <p className="plan-definition">{historyLine(said)}</p>}
+          {/* The figures are the chart's own, said there once: here, what they are. */}
+          <p className="plan-definition">{`The chart’s line is the median: at each point, half the ${r.method === 'historical' ? 'starts' : 'runs'} had more and half had less. The middle half is the 25th to the 75th percentile, and the middle 80% the 10th to the 90th.`}</p>
+        </Why>
 
         {r.method === 'historical' && r.worst.length > 0 && (
           <Why label="Worst starting years">
@@ -3651,10 +3670,6 @@ export function SimulationCard({
             </ul>
           </Why>
         )}
-
-        <div className="as-of">
-          Ending balance: <Masked>{money(r.ending.p10)}</Masked> (10th percentile), <Masked>{money(r.ending.p50)}</Masked> (median), <Masked>{money(r.ending.p90)}</Masked> (90th).
-        </div>
 
         {canRunOut(plan.rule) === false && r.successRate === 1 && (
           <p className="panel-note">
@@ -3685,12 +3700,30 @@ export function SimulationCard({
         {placed.length > 0 && (
           <>
             <h4 className="plan-heading">From Your path</h4>
-            <ul className="plan-assumptions">
-              {placed.map((x) => (
-                <li key={x.id}>
-                  {x.label}: <Masked>{itemSentence(x, plan, money)}</Masked>.
-                </li>
-              ))}
+            <ul className="list-rows drawdown-from-path">
+              {placed.map((x) => {
+                const v = itemAmount(x);
+                return (
+                  <li key={x.id}>
+                    <div className="list-row">
+                      <span className="list-row-text">
+                        <span className="list-row-title">{x.label}</span>
+                        <span className="list-row-sub">
+                          <Masked>{itemWhen(x, plan, money)}</Masked>
+                        </span>
+                      </span>
+                      {v && (
+                        <span className="list-row-value money plan-input-value">
+                          <span>
+                            <Masked>{money(v.amount)}</Masked>
+                          </span>
+                          <span className="plan-input-line">{v.line}</span>
+                        </span>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
             </ul>
           </>
         )}

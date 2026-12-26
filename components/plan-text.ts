@@ -426,6 +426,10 @@ export function historyMovedNote(m: HistoryMove | null): string {
  *  HYPOTHETICAL, is said once, in About these numbers. */
 export const HYPOTHETICAL_LABEL = 'Hypothetical, from US history: not a prediction, and not advice.';
 
+/** The same under the stress test's figure, always on screen: what it rests on
+ *  is in How this is worked out. */
+export const HYPOTHETICAL_HERO = 'Hypothetical: not a prediction, and not advice.';
+
 /** The statement about every result, said once, in About these numbers. */
 export const HYPOTHETICAL =
   "These results are hypothetical. They show how this plan would have fared in US market history from 1871 to 2023, or in sequences resampled from it, in today's dollars. They are not a prediction and not advice.";

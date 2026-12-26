@@ -64,6 +64,8 @@ import { localDate, localMonth } from '@/lib/local-date';
 // figures (components/lazy-part.tsx).
 import { SharedWithMe, sharedWithMePart } from './SharedWithMeLoader';
 import { Sheet } from './Sheet';
+import { useBackStep } from './back-step';
+import { replaceAddress } from '@/lib/back-stack';
 import { CoverageNote, TrustLinks } from './TrustLinks';
 import { SettingsSkeleton, TabSkeleton } from './LoadingSkeletons';
 import { TABS, parseSettings, parseTab, settingsHref, tabHref, type Tab } from '@/lib/dashboard-tab';
@@ -617,6 +619,9 @@ export default function Dashboard({
       target?.focus({ preventScroll: true });
     });
   }, []);
+  // The system's Back does as the arrow in Settings' bar does: a section to
+  // the list, the list closed. Behind any sheet opened over it.
+  useBackStep(settings !== null, () => (settings === 'list' ? closeSettings() : enterSettings('list')), { steps: settings === 'list' ? 1 : 2, under: true });
   // The Tags card is in Settings > Transactions: opened from a transaction's
   // sheet, on its drawer's list; closing Settings comes back to the row.
   const [tagsFocus, setTagsFocus] = useState(false);
@@ -903,11 +908,11 @@ export default function Dashboard({
   }, []);
 
   // The open tab, and Settings over it, kept in the address so a reload comes
-  // back to them: replaced, never pushed, so Back leaves the page as it always
-  // did. Declared after the effect above, which reads the address first.
+  // back to them: replaced, never a history entry of a tab's own. Written by
+  // what keeps Back's entries (lib/back-stack.ts), so it is never left on one
+  // about to go. Declared after the effect above, which reads the address first.
   useEffect(() => {
-    const href = settingsHref(settings, tabHref(tab, window.location.href));
-    if (href !== `${window.location.pathname}${window.location.search}${window.location.hash}`) window.history.replaceState(null, '', href);
+    replaceAddress(settingsHref(settings, tabHref(tab, window.location.href)));
   }, [tab, settings]);
 
   // Everything else loads in parallel with net worth (no waterfall): transactions
