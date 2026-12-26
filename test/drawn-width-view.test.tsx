@@ -135,10 +135,9 @@ const CHASE: DebtInstitutionInput = { institution_name: 'Chase', liabilities: 'o
 const payoff = (institution: DebtInstitutionInput) => <PayoffPanel institutions={[institution]} inputs={NO_INPUTS} onChange={() => {}} startMonth={START} />;
 
 /** Budgets' two charts, each with its shape (its height to 340 wide), what
- *  its readout says with a finger mid-chart on a 248-wide one, where its
- *  plot starts under the chart's top, and the rules across its plot (the
- *  forecast has no gridlines since the screen review; the payoff plan's are
- *  drawn besides). */
+ *  its readout says with a finger mid-chart on a 248-wide one, and the rules
+ *  across its plot. Each plot starts 8 under the chart's top, room for a
+ *  dot's ring: neither has a money tick over it. */
 const CHARTS = [
   {
     name: 'the forecast',
@@ -147,8 +146,6 @@ const CHARTS = [
     // 124 of 248 is 116 of its 230 units of plot: the end of the day 15 days
     // on. Read as 170 of 340, the same finger would be 21 days on.
     mid: `end of ${fmtDay('2026-10-24')}, estimated`,
-    // 8 under its top: room for a dot's ring, no top tick's figure to clear.
-    top: 8,
     // The low-balance warning, which the line comes near.
     rules: ['var(--warn)'],
   },
@@ -158,9 +155,8 @@ const CHARTS = [
     shape: 140,
     // The same 116 of 230: month 28 of 56. Read as 170 of 340, month 39.
     mid: `owed in ${monthLabel(addMonths(START, 28))}`,
-    // 14 under its top, for its top tick's figure.
-    top: 14,
-    rules: [],
+    // Nothing owed.
+    rules: ['var(--border-subtle)'],
   },
 ];
 
@@ -278,9 +274,9 @@ describe('a chart drawn at its width', () => {
       v.point(124);
       expect(v.readout()).toEqual([c.mid]);
       expect(v.readout()).not.toEqual(atRest);
-      // The crosshair runs the plot's height: from its top (see CHARTS) to 24
+      // The crosshair runs the plot's height: from its top (8 under the chart's) to 24
       // over the chart's bottom, for the dates.
-      expect(v.crosshair()).toEqual([[String(c.top), String(Math.round((248 * c.shape) / 340) - 24)]]);
+      expect(v.crosshair()).toEqual([['8', String(Math.round((248 * c.shape) / 340) - 24)]]);
       v.unmount();
     });
 
@@ -331,13 +327,16 @@ describe('a chart drawn at its width', () => {
     expect(html).toMatch(/<path[^>]*stroke="var\(--text-2\)"[^>]*stroke-dasharray="0 4"/);
     expect(html).not.toMatch(/<path[^>]*stroke="var\(--warn\)"/);
     const samples = [...html.matchAll(/<svg class="chart-legend-line"[^>]*><line[^>]*stroke="([^"]+)"[^>]*stroke-dasharray="([^"]+)"/g)].map((m) => [m[1], m[2]]);
-    // The legend is the two lines' alone: the warning's rule is named on
-    // the plot, at its left end (the screen review), not as a third entry.
+    // In the readout first, at rest the line with the purchase, then in the
+    // legend, with the rules drawn: no name is on the plot.
     expect(samples).toEqual([
+      ['var(--text-2)', '0 4'],
       ['var(--data)', '5 4'],
       ['var(--text-2)', '0 4'],
+      ['var(--warn)', '2 3'],
+      ['var(--down)', 'none'],
     ]);
-    expect(html).toContain('<text class="chart-rule-label" x="8"');
+    expect(html).not.toContain('chart-rule-label');
     // Its low point sits on the what-if line, so it takes that line's color
     // while it is above the warning (a threshold of 0 keeps it there), ringed
     // in the card it stands on.
@@ -346,11 +345,10 @@ describe('a chart drawn at its width', () => {
     expect(calm).not.toMatch(/<circle[^>]*r="4"[^>]*fill="var\(--data\)"/);
   });
 
-  // The screen review: the forecast's "$125K" sat on its line. It has no
-  // gridlines and no money on its plot at any width, and names its rules in
-  // words; the payoff plan keeps its gridlines, 20 or more apart on a phone
-  // and each one the 1, 2, 5 rule gives on a wide card.
-  test('the forecast has no gridlines or money ticks at any width; the payoff plan keeps its gridlines, spaced', () => {
+  // The screen review: the forecast's "$125K" sat on its line, and a payoff
+  // plan's "$4K" on its own. Neither has a gridline or money on its plot at
+  // any width; the payoff plan keeps the line of nothing owed.
+  test('no gridlines or money ticks at any width; the payoff plan keeps its baseline', () => {
     setObserver(true);
     laidOut = 248;
     const f = mount(CHARTS[0].node());
@@ -359,74 +357,36 @@ describe('a chart drawn at its width', () => {
     expect([f.gridlines(), f.ticks()]).toEqual([[], []]);
     f.unmount();
 
-    const big: DebtInstitutionInput = {
-      ...CHASE,
-      accounts: [{ ...SAPPHIRE, balance: 11_550, liability: { kind: 'credit', apr: 21.24, apr_label: 'Purchase APR', minimum_payment: 300 } }],
-    };
-    // A peak of $11,550, which it steps in 2Ks: seven lines, 10 apart at 248.
-    const wide = ['$0', '$2K', '$4K', '$6K', '$8K', '$10K', '$12K'];
     laidOut = 248;
-    const v = mount(payoff(big));
-    const apart = () => v.gridlines().flatMap((y, k, all) => (k === 0 ? [] : [y - all[k - 1]]));
-    const narrow = v.ticks();
-    expect(narrow.length).toBeGreaterThanOrEqual(2);
-    expect(apart().filter((gap) => gap < 20)).toEqual([]);
-    v.resize(600);
-    expect(v.ticks()).toEqual(wide);
-    expect(wide.length).toBeGreaterThanOrEqual(narrow.length);
-    expect(apart().filter((gap) => gap < 20)).toEqual([]);
-    v.unmount();
-  });
-
-  // Zero and the warning, named at their left end in words (no amount), each
-  // inside the plot and clear of the other in a card on a 320px phone (246
-  // wide): a balance that goes below zero, with the warning at $100 just over it.
-  test('the forecast names its rules at their left end, inside the plot, clear of each other at 320px', () => {
-    setObserver(true);
-    laidOut = 246;
-    const low = buildForecast(400, EVENTS, TODAY, 30, 0, 'USD');
-    const v = mount(<ForecastChart forecast={low} currency="USD" threshold={100} />);
-    const H = Math.round((246 * 150) / 340);
-    const names = v.svg()!.findAll((e) => e.getAttribute('class') === 'chart-rule-label').map((e) => [e.textContent, e.getAttribute('x'), Number(e.getAttribute('y'))] as const);
-    expect(names.map(([n, x]) => [n, x])).toEqual([
-      ['Warning', '8'],
-      ['Zero', '8'],
-    ]);
-    const [warning, zero] = names.map(([, , y]) => y);
-    // A 12px name's top is 12 over its baseline.
-    for (const y of [warning, zero]) {
-      expect(y - 12).toBeGreaterThanOrEqual(0);
-      expect(y).toBeLessThanOrEqual(H - 24);
+    const v = mount(payoff(CHASE));
+    const H = (width: number) => Math.round((width * 140) / 340);
+    for (const width of [248, 600]) {
+      v.resize(width);
+      expect(v.gridlines()).toEqual([H(width) - 24]);
+      expect(v.ticks()).toEqual([]);
+      expect(v.svg()!.textContent).not.toMatch(/\$/);
     }
-    expect(zero - warning).toBeGreaterThanOrEqual(12);
-    // Words only: no amount on the plot.
-    expect(v.svg()!.textContent).not.toMatch(/\$/);
     v.unmount();
   });
 
-  // The review's case: a $300 balance, the warning at $200, and rent taking
-  // it to -$3,000 on the 15th. Both rules sit near the plot's top, so the
-  // warning's name has no room over its rule and goes under it, where zero's
-  // name was forced too: they must still never overlap, and are drawn over
-  // the line (after it), haloed, so it never hides them.
-  test('the forecast’s rule names never overlap, near the plot’s top in a 246-wide card, and sit over the line', () => {
+  // Zero and the warning are named in the legend under the plot, in words
+  // (no amount), each only when its rule is drawn: on the plot a name was
+  // covered by the line it sat on.
+  test('the forecast names the rules it draws in its legend, never on its plot', () => {
     setObserver(true);
     laidOut = 246;
-    const steep = buildForecast(300, [ev('2026-10-15', -3300, 'Rent')], TODAY, 30, 0, 'USD');
-    const v = mount(<ForecastChart forecast={steep} currency="USD" threshold={200} />);
-    const H = Math.round((246 * 150) / 340);
-    const names = v.svg()!.findAll((e) => e.getAttribute('class') === 'chart-rule-label');
-    expect(names.map((e) => e.textContent).sort()).toEqual(['Warning', 'Zero']);
-    const [a, b] = names.map((e) => Number(e.getAttribute('y'))).sort((p, q) => p - q);
-    // 12px names, a line apart baseline to baseline, inside the plot.
-    expect(b - a).toBeGreaterThanOrEqual(14);
-    expect(a - 12).toBeGreaterThanOrEqual(0);
-    expect(b).toBeLessThanOrEqual(H - 24);
-    // After the forecast's line in the drawing order, so over it.
-    const kids = v.svg()!.findAll((e) => e.tagName.toLowerCase() === 'path' || e.getAttribute('class') === 'chart-rule-label');
-    const line = kids.findIndex((e) => e.getAttribute('stroke') === 'var(--data)');
-    expect(kids.findIndex((e) => e.getAttribute('class') === 'chart-rule-label')).toBeGreaterThan(line);
-    v.unmount();
+    const legend = (host: FakeElement) => host.findAll((e) => e.getAttribute('class') === 'chart-legend-item').map((e) => e.textContent.trim());
+    const plotWords = (v: ReturnType<typeof mount>) => v.svg()!.findAll((e) => e.tagName.toLowerCase() === 'text').map((e) => e.textContent.trim());
+    const draw = (start: number, threshold: number) => mount(<ForecastChart forecast={buildForecast(start, EVENTS, TODAY, 30, 0, 'USD')} currency="USD" threshold={threshold} />);
+    const both = draw(400, 100);
+    expect(legend(both.host)).toEqual(['Forecast', 'Warning', 'Zero']);
+    expect(plotWords(both)).toHaveLength(2);
+    expect(plotWords(both)[0]).toBe('Now');
+    both.unmount();
+    // Far above both: no rule, and one line needs no legend.
+    const far = draw(250_000, 100);
+    expect(legend(far.host)).toEqual([]);
+    far.unmount();
   });
 
   test('the forecast enforces a minimum 5% vertical span so a 0.6% dip reads as a gentle ripple', () => {
@@ -561,4 +521,20 @@ describe('the last charts on a fixed viewBox, drawn at their width', () => {
       expect(renderToStaticMarkup(c.node())).toContain(`viewBox="0 0 340 ${c.shape}"`);
     });
   }
+});
+
+describe('a readout of two figures', () => {
+  const money = (currency: string) => (n: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(n);
+  const tall = async (width: number, lines: number[][], currency = 'USD', keyed = true) => (await import('@/components/drawn-width')).readoutClass(width, lines, money(currency), keyed).includes('chart-readout-tall');
+
+  test('keeps room for a second line only where the longest pair might not fit, whichever point is read', async () => {
+    // A 320px phone's card is 246px inside.
+    expect(await tall(246, [[900, 9000], [-2500, 9000]])).toBe(false);
+    expect(await tall(246, [[900, 123456.78], [900, -12345.67]], 'CAD')).toBe(true);
+    // A long figure at any point counts, not only at the ends.
+    expect(await tall(246, [[900, -112345.67, 900], [900, 123456.78, 900]])).toBe(true);
+    expect(await tall(600, [[900, 123456.78], [900, -12345.67]], 'CAD')).toBe(false);
+    // One figure never needs a second line.
+    expect(await tall(100, [[123456.78]])).toBe(false);
+  });
 });

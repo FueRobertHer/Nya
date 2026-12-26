@@ -10,8 +10,8 @@
 // point after the first is an estimate. Zero and the low-balance warning are
 // drawn when the line comes near them, and the lowest point is marked. With a
 // what-if, its line is drawn over the forecast's in --text-2 dots (look and
-// feel, step 4: not the warning colour, which is close to gold), with a
-// legend of each line's dash, and the readout gives both. It is drawn at its own width
+// feel, step 4: not the warning colour, which is close to gold), and the
+// readout gives both, each keyed by its line's sample. It is drawn at its own width
 // (components/drawn-width.ts), in the shape it has always had, so its text is
 // the 12px it says on a phone and on a wide card; the card's chart and the
 // what-if sheet's each measure their own.
@@ -19,8 +19,9 @@
 // No gridlines and no money on the plot (the screen review after step 5, as
 // every net worth chart): the readout says the lowest point or the day under
 // the finger, the label says where it starts, ends and dips, and every day
-// is behind "Show as a table". Zero and the warning are named in words at
-// their left end, never with an amount (the card's Warns below row says it).
+// is behind "Show as a table". Every line and rule drawn is named in the
+// legend under the plot, never on it, where the line would cover the name,
+// and never with an amount (the card's Warns below row says it).
 // The line stays dashed: a forecast is all estimate, and says so.
 //
 // The plot is read by the keys too (components/chart-keys.ts): from the
@@ -32,7 +33,7 @@ import type { Forecast } from '@/lib/forecast';
 import { formatDay, formatMoney, onDay, signedMoney, spoken } from '@/lib/format';
 import { shownName } from '@/lib/merchant-name';
 import { Masked } from './HideAmounts';
-import { FALLBACK_WIDTH, useDrawnWidth } from './drawn-width';
+import { FALLBACK_WIDTH, readoutClass, useDrawnWidth } from './drawn-width';
 import { LegendLine } from './LegendLine';
 import { keysHelp, useChartKeys } from './chart-keys';
 
@@ -49,13 +50,6 @@ const PAD_BOTTOM = 24;
 // lengthen each dash by the stroke's width, so "0 4" draws dots.
 const MAIN = { color: 'var(--data)', dash: '5 4' };
 const ALT = { color: 'var(--text-2)', dash: '0 4' };
-/** A rule's name sits this far over it (its baseline), or under it by its
- *  12px height and as much again where there is no room over it. */
-const RULE_LABEL_GAP = 4;
-const RULE_LABEL_HEIGHT = 12;
-/** Two names are at least this far apart, baseline to baseline. */
-const RULE_LABEL_LINE = 14;
-
 /** A day mid sentence: "today", "Nov 28", "Jan 3, 2027" (lib/format.ts formatDay). */
 export function fmtDay(iso: string): string {
   return formatDay(iso, { sentence: true });
@@ -122,30 +116,6 @@ export default function ForecastChart({
     const x = (u: number) => PAD_LEFT + (n <= 0 ? 0 : (u / n) * plotW);
     const y = (v: number) => PAD_TOP + (1 - (v - bottom) / (top - bottom)) * plotH;
     const path = (f: Forecast) => points(f).map((v, k) => `${k === 0 ? 'M' : 'L'}${x(at(k)).toFixed(1)},${y(v).toFixed(1)}`).join('');
-    // Each rule drawn is named at its left end: over it, unless that would
-    // leave the plot's top, then under it. The warning's rule is above
-    // zero's, so its name goes over and zero's under when the two are too
-    // close for both over. Then, whatever the arrangement, the two names are
-    // kept a line apart (RULE_LABEL_LINE, baseline to baseline): the lower
-    // goes down, and where that would take it under the plot, both go up.
-    const rules: { y: number; name: string }[] = [];
-    if (showThreshold) rules.push({ y: y(threshold), name: 'Warning' });
-    if (showZero) rules.push({ y: y(0), name: 'Zero' });
-    const crowded = rules.length === 2 && rules[1].y - rules[0].y < RULE_LABEL_HEIGHT + RULE_LABEL_GAP * 2;
-    const plotBottom = H - PAD_BOTTOM;
-    const ruleLabels = rules
-      .map((r, k) => {
-        const over = r.y - RULE_LABEL_GAP;
-        const under = r.y + RULE_LABEL_GAP + RULE_LABEL_HEIGHT;
-        const roomOver = over - RULE_LABEL_HEIGHT >= 0;
-        const below = (crowded && k === 1) || !roomOver;
-        return { name: r.name, y: below && under <= plotBottom ? under : over };
-      })
-      .sort((a, b) => a.y - b.y);
-    if (ruleLabels.length === 2 && ruleLabels[1].y - ruleLabels[0].y < RULE_LABEL_LINE) {
-      ruleLabels[1].y = Math.min(ruleLabels[0].y + RULE_LABEL_LINE, plotBottom);
-      ruleLabels[0].y = Math.min(ruleLabels[0].y, ruleLabels[1].y - RULE_LABEL_LINE);
-    }
     return {
       x,
       y,
@@ -154,11 +124,10 @@ export default function ForecastChart({
       alt: whatIf ? path(whatIf) : null,
       showZero,
       showThreshold,
-      ruleLabels,
     };
   }, [forecast, whatIf, threshold, W, H]);
 
-  const { x, y, plotW, main, alt, showZero, showThreshold, ruleLabels } = geo;
+  const { x, y, plotW, main, alt, showZero, showThreshold } = geo;
   // The table renders its rows only while it is open.
   const [tableOpen, setTableOpen] = useState(false);
   const shown = whatIf ?? forecast;
@@ -183,9 +152,13 @@ export default function ForecastChart({
   // The scrubbed point: now (0), or the end of day i - 1.
   const day = i === null || i === 0 ? null : forecast.days[i - 1];
   const altDay = i === null || i === 0 || !whatIf ? null : whatIf.days[i - 1];
+  // The day the readout is on: at rest, the lowest's.
+  const read = i ?? (lowNow ? 0 : lowDay + 1);
+  const readDay = read === 0 ? null : forecast.days[read - 1];
+  const readAlt = read === 0 || !whatIf ? null : whatIf.days[read - 1];
   const value = i === null ? null : i === 0 ? forecast.start : day!.balance;
   const altValue = i === null || !whatIf ? null : i === 0 ? whatIf.start : altDay!.balance;
-  const moves = day ? [...day.events, ...(altDay ? altDay.events.filter((e) => e.source === 'what-if') : [])] : [];
+  const moves = readDay ? [...readDay.events, ...(readAlt ? readAlt.events.filter((e) => e.source === 'what-if') : [])] : [];
   const last = forecast.days[forecast.days.length - 1];
   const tone = (v: number) => (v < 0 ? 'var(--down)' : v < threshold ? 'var(--warn)' : undefined);
   const keys = useChartKeys({
@@ -206,34 +179,39 @@ export default function ForecastChart({
 
   return (
     <div>
-      {whatIf && (
-        <div className="chart-legend">
-          <span className="chart-legend-item">
-            <LegendLine color={MAIN.color} dash={MAIN.dash} />
-            Forecast
-          </span>
-          <span className="chart-legend-item">
-            <LegendLine color={ALT.color} dash={ALT.dash} />
-            With the purchase
-          </span>
-        </div>
-      )}
-      <div className="chart-readout chart-readout-stable">
+      {/* Under a what-if both figures are on one line, or with room kept for a second, each keyed by its
+          line's sample, and the day on its own: as tall at rest as on a day,
+          so a scrub never moves the chart under the finger. */}
+      <div className={readoutClass(W, (whatIf ? [forecast, whatIf] : [forecast]).map((f) => [f.start, ...f.days.map((d) => d.balance)]), (n) => formatMoney(n, currency))}>
         {value !== null ? (
           <>
-            <span className="chart-readout-value" style={{ color: tone(altValue ?? value) }}>
-              <Masked>{formatMoney(altValue ?? value, currency)}</Masked>
-            </span>
-            {altValue !== null && altValue !== value && (
-              <span className="chart-readout-date">
-                <Masked>{`without it ${formatMoney(value, currency)}`}</Masked>
+            {altValue !== null && (
+              <span className="chart-readout-value chart-readout-keyed" style={{ color: tone(altValue) }}>
+                <LegendLine color={ALT.color} dash={ALT.dash} />
+                <span className="visually-hidden">With the purchase: </span>
+                <Masked>{formatMoney(altValue, currency)}</Masked>
               </span>
             )}
+            <span className="chart-readout-value chart-readout-keyed" style={{ color: tone(value) }}>
+              {altValue !== null && (
+                <>
+                  <LegendLine color={MAIN.color} dash={MAIN.dash} />
+                  <span className="visually-hidden">Forecast: </span>
+                </>
+              )}
+              <Masked>{formatMoney(value, currency)}</Masked>
+            </span>
             <span className="chart-readout-date">{i === 0 ? 'now' : `${i === 1 ? 'end of today' : `end of ${fmtDay(day!.date)}`}, estimated`}</span>
           </>
         ) : (
           <>
-            <span className="chart-readout-value" style={{ color: tone(shownLow.balance) }}>
+            <span className="chart-readout-value chart-readout-keyed" style={{ color: tone(shownLow.balance) }}>
+              {whatIf && (
+                <>
+                  <LegendLine color={ALT.color} dash={ALT.dash} />
+                  <span className="visually-hidden">With the purchase: </span>
+                </>
+              )}
               <Masked>{formatMoney(shownLow.balance, currency)}</Masked>
             </span>
             <span className="chart-readout-date">
@@ -262,15 +240,6 @@ export default function ForecastChart({
         <path d={main} fill="none" stroke={MAIN.color} strokeWidth={2} strokeDasharray={MAIN.dash} strokeLinejoin="round" strokeLinecap="round" />
         {alt && <path d={alt} fill="none" stroke={ALT.color} strokeWidth={2} strokeDasharray={ALT.dash} strokeLinejoin="round" strokeLinecap="round" />}
 
-        {/* Each rule named in words at its left end, never an amount: over
-            the lines, haloed in the card's color (.chart-rule-label), so a
-            line crossing it never hides the word. */}
-        {ruleLabels.map((r) => (
-          <text key={r.name} className="chart-rule-label" x={PAD_LEFT} y={r.y}>
-            {r.name}
-          </text>
-        ))}
-
         {(lowNow || lowDay >= 0) && (
           <circle cx={x(lowAt)} cy={y(shownLow.balance)} r={4} fill={tone(shownLow.balance) ?? (whatIf ? ALT : MAIN).color} stroke="var(--surface)" strokeWidth={2} />
         )}
@@ -292,24 +261,49 @@ export default function ForecastChart({
       <p id={keys.helpId} className="visually-hidden">
         {keysHelp('day', 'the lowest', 'now and the last day')}
       </p>
+      {(whatIf || showZero || showThreshold) && (
+        <div className="chart-legend chart-legend-wrap">
+          <span className="chart-legend-item">
+            <LegendLine color={MAIN.color} dash={MAIN.dash} />
+            Forecast
+          </span>
+          {whatIf && (
+            <span className="chart-legend-item">
+              <LegendLine color={ALT.color} dash={ALT.dash} />
+              With the purchase
+            </span>
+          )}
+          {showThreshold && (
+            <span className="chart-legend-item">
+              <LegendLine color="var(--warn)" dash="2 3" width={1} />
+              Warning
+            </span>
+          )}
+          {showZero && (
+            <span className="chart-legend-item">
+              <LegendLine color="var(--down)" width={1} />
+              Zero
+            </span>
+          )}
+        </div>
+      )}
 
-      {/* What moves the scrubbed day, so a step in the line can be read. */}
+      {/* What moves the day the readout is on, so a step in the line can be
+          read. At rest its figure is already the day's low. */}
       <div className="chart-readout-split">
         <Masked>
-          {day
+          {readDay
             ? moves.length > 0
               ? `${moves
                   // One in another currency: its own amount, and what it counts as here.
                   .map((e) => (e.own ? `${shownName(e)} ${signedMoney(e.own.amount, e.own.currency)} (${signedMoney(e.amount, currency)})` : `${shownName(e)} ${signedMoney(e.amount, currency)}`))
                   .join(' · ')}${
-                  (altDay ?? day).low < (altDay ?? day).balance && moves.some((e) => e.amount < 0)
+                  day && (altDay ?? day).low < (altDay ?? day).balance && moves.some((e) => e.amount < 0)
                     ? ` · as low as ${formatMoney((altDay ?? day).low, currency)} before the money in`
                     : ''
                 }`
               : 'Nothing expected that day'
-            : i === 0
-              ? 'The balance now, before anything expected today'
-              : 'Slide along the line to read a day'}
+            : 'The balance now, before anything expected today'}
         </Masked>
       </div>
 

@@ -20,6 +20,7 @@ import type { Bands } from '@/lib/fire/simulate';
 import { compactMoney, spoken } from '@/lib/format';
 import { wholeMoney } from './plan-text';
 import { Masked } from './HideAmounts';
+import { LegendLine } from './LegendLine';
 import { FALLBACK_WIDTH, MIN_LABEL_GAP, labelWidth, useDrawnWidth } from './drawn-width';
 import { keysHelp, useChartKeys } from './chart-keys';
 
@@ -49,6 +50,11 @@ function tickWidth(value: number, currency: string | null): number {
 // 12px figures, each centred on its line, never touch (and the ages along the
 // bottom MIN_LABEL_GAP apart, edge to edge).
 const MIN_TICK_GAP = 20;
+
+// Under this width the range may take a second line ("at the end (age 95) ·
+// middle 80%: $443,568 to $8,724,547" is about 390px), so room is kept for
+// both: a year with a shorter one doesn't move the chart under the finger.
+const TWO_LINES_UNDER = 420;
 
 type XTick = { x: number; label: string; anchor: 'start' | 'middle' | 'end' };
 
@@ -179,7 +185,7 @@ export default function PlanFanChart({
         <span className="chart-readout-value">
           <Masked>{`Median ${wholeMoney(bands.p50[i], currency)}`}</Masked>
         </span>
-        <span className="chart-readout-date">
+        <span className={W < TWO_LINES_UNDER ? 'chart-readout-date two-lines' : 'chart-readout-date'}>
           <Masked>{`${whenLong(i)} · middle 80%: ${wholeMoney(bands.p10[i], currency)} to ${wholeMoney(bands.p90[i], currency)}`}</Masked>
         </span>
       </div>
@@ -222,9 +228,9 @@ export default function PlanFanChart({
         {keysHelp('year', 'the end', 'the start and the end')}
       </p>
 
-      <div className="chart-legend plan-legend">
+      <div className="chart-legend chart-legend-wrap plan-legend">
         <span className="chart-legend-item">
-          <span className="plan-legend-line" />
+          <LegendLine color="var(--data)" />
           Median
         </span>
         <span className="chart-legend-item">

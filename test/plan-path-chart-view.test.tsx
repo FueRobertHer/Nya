@@ -65,6 +65,13 @@ describe('the path chart', () => {
   });
 
   // All of it is projected: round dots, from a solid one at today.
+  test('room for a second line of when at every point, only where a windfall’s words can’t fit on one', () => {
+    const windfall = props({ currency: 'CAD', points: props().points.map((q) => (q.age === 65 ? { ...q, inHand: q.balance + 1_000_000 } : q)) });
+    expect(draw(windfall, 288)).toContain('chart-readout-date two-lines');
+    expect(draw(windfall, 600)).not.toContain('two-lines');
+    expect(draw(props(), 288)).not.toContain('two-lines');
+  });
+
   test('the path is round dots from a dot at today, which gives way to the marker where FI is now', () => {
     const html = draw(props());
     expect(html).toMatch(/<path d="[^"]*" fill="none" stroke="var\(--data\)" stroke-width="3" stroke-dasharray="0 6.5" stroke-linejoin="round" stroke-linecap="round"/);
