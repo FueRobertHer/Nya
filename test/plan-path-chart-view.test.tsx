@@ -4,7 +4,8 @@ import PlanPathChart, { wholeShown, type PathChartProps } from '@/components/Pla
 import { DrawnWidth } from '@/components/drawn-width';
 import { projectBalance } from '@/lib/fire/fi';
 import { FiCard } from '@/components/PlanTab';
-import { leftOutText, wholeMoney } from '@/components/plan-text';
+import { dayName, leftOutText, wholeMoney } from '@/components/plan-text';
+import { onDay } from '@/lib/format';
 import { DEFAULT_PLAN } from '@/lib/fire/plan';
 import type { PlanFigures } from '@/lib/fire/plan-figures';
 import { planPath } from '@/lib/fire/path';
@@ -565,7 +566,8 @@ describe('Whole path', () => {
     // path's scale $25,000 is under a pixel: the plan's line is left out (#409).
     expect(/<path [^>]*stroke="var\(--text-1\)"[^>]*>/.exec(html)![0]).not.toContain('stroke-dasharray');
     expect(html).not.toContain('stroke-dasharray="5 4"');
-    expect(html).toContain('it stayed within $25,000 of what was recorded');
+    expect(html).toContain('They were at most $25,000 apart;');
+    expect(html).toContain('you were $25,000 ahead of it.');
     // The start's age stays, as To 50's does; today is too close to it.
     expect(ages(html)).toEqual(['39', '50', 'stop 65', '95']);
     expect(ruleName(html)).not.toBeNull();
@@ -709,24 +711,98 @@ describe('the saved plan’s line beside the recorded one', () => {
   const DASHED = 'stroke-dasharray="5 4"';
 
   test('far enough apart to be seen: both lines, and the dashed one said', () => {
-    const html = chart(55_000);
+    const html = chart(90_000);
     expect(html).toContain(DASHED);
     expect(html).toContain('had them (the dashed line), in each day’s money.');
     expect(html).not.toContain('isn’t drawn');
   });
 
-  test('too close to tell apart: the plan’s line left out, the words saying how close, the table and summary as they were', () => {
-    for (const by of [50_000, -50_000]) {
+  const NOT_DRAWN = 'Where your plan from Jan 1, 2024 had them isn’t drawn: at this chart’s scale the two can’t be told apart.';
+  const newest = onDay(dayName('2026-01-01'));
+
+  test('too close to tell apart: the plan’s line left out, the words saying how far apart and which side, the table and summary as they were', () => {
+    for (const [by, side] of [[50_000, 'ahead of'], [-50_000, 'behind']] as const) {
       const html = chart(by);
       expect(html).not.toContain(DASHED);
       expect(html).not.toContain('the dashed line');
-      expect(html).toContain('Where your plan from Jan 1, 2024 had them isn’t drawn: it stayed within $50,000 of what was recorded, too close to show as a second line.');
+      expect(html).toContain(`${NOT_DRAWN} They were at most $50,000 apart; ${newest} you were $50,000 ${side} it. Progress, below, says more.`);
       expect(label(html)).toContain(`where your plan from Jan 1, 2024 had ${c(250_000 - by)}.`);
       expect(html).toContain('Recorded and planned since your plan');
     }
     expect(chart(0)).toContain('isn’t drawn: it matched what was recorded.');
     // The same money is more pixels on a wider card.
     expect(chart(50_000, 600)).toContain(DASHED);
+  });
+
+  test('the most they differed is over every day, not the newest: apart in the middle, level or nearly by the end', () => {
+    const middle = (end: number) =>
+      draw(
+        props({
+          points: steady(250_000, 30_000, 40, 50),
+          stopAge: 50,
+          recorded: {
+            from: '2024-01-01',
+            savedDay: '2024-01-01',
+            recorded: [{ age: 38, balance: 200_000 }, { age: 39, balance: 340_000 }, { age: 40, balance: 250_000 }],
+            planned: [{ age: 38, balance: 200_000 }, { age: 39, balance: 300_000 }, { age: 40, balance: 250_000 - end }],
+            days: ['2024-01-01', '2025-01-01', '2026-01-01'],
+          },
+        })
+      );
+    expect(middle(1_000)).toContain(`They were at most $40,000 apart; ${newest} you were $1,000 ahead of it.`);
+    expect(middle(0)).toContain(`They were at most $40,000 apart; ${newest} you were level with it.`);
+  });
+
+  // A short history, or a gap that only just parts the lines near today: the
+  // gap is widest there, where today's dot covers it. At 36 months the dot is
+  // all that leaves too little to see.
+  test('wide enough apart but only under today’s dot: left out', () => {
+    for (const [months, gap] of [[1, 125_000], [6, 125_000], [36, 125_000]]) {
+      const html = draw(
+        props({
+          points: steady(595_000, 50_000, 41, 55),
+          today: 41,
+          stopAge: 55,
+          recorded: {
+            from: '2024-01-01',
+            savedDay: '2024-01-01',
+            recorded: [{ age: 41 - months / 12, balance: 565_000 }, { age: 41, balance: 595_000 }],
+            planned: [{ age: 41 - months / 12, balance: 565_000 }, { age: 41, balance: 595_000 - gap }],
+            days: ['2024-01-01', '2026-01-01'],
+          },
+        }),
+        358
+      );
+      expect(html).not.toContain(DASHED);
+      expect(html).toContain(`you were ${c(gap)} ahead of it.`);
+    }
+  });
+
+  test('on Whole path, far enough apart over a long enough history: both lines', () => {
+    const points = steady(595_000, 50_000, 41, 50);
+    const end = points[points.length - 1].balance;
+    const html = draw(
+      props({
+        points,
+        today: 41,
+        stopAge: 50,
+        fiNumber: 1_500_000,
+        fiAge: null,
+        range: 'whole',
+        after: { points: [{ age: 50, balance: end }, { age: 95, balance: 8_000_000 }], endAge: 95, runsOutAt: null, leftOut: { items: [], events: false }, withEvents: false },
+        recorded: {
+          from: '2024-01-01',
+          savedDay: '2024-01-01',
+          recorded: [{ age: 30, balance: 450_000 }, { age: 41, balance: 595_000 }],
+          planned: [{ age: 30, balance: 450_000 }, { age: 41, balance: 2_500_000 }],
+          days: ['2024-01-01', '2026-01-01'],
+        },
+      })
+    );
+    expect(html).toContain('stroke="var(--data)"');
+    expect(html).toContain(DASHED);
+    expect(html).toContain('had them (the dashed line)');
+    expect(html).not.toContain('isn’t drawn');
   });
 });
 
@@ -770,6 +846,24 @@ describe('already at FI, the FI number’s name', () => {
     expect(html).toMatch(FI_LINE);
     expect(box(html)).toBeNull();
     expect(html).toContain(`<div class="as-of">${SENTENCE}</div>`);
+  });
+
+  // Age ticks stand past the stop's line, where the name goes.
+  test('past the line’s end: the ticks drawn under the name, and the name past a tick hard against it', () => {
+    const p = { ...base, age: 50, targetAge: 59, spending: 40_000 };
+    const f = figuresOf(p, none) as PlanFigures;
+    const path = planPath(f)!;
+    const chart = props({ points: path.points, today: 50, stopAge: 59, fiNumber: f.view.fiNumber, fiAge: f.view.fiAge, after: path.after, range: 'whole' });
+    const ticks = [59.5, 65, 75].map((age) => ({ age, label: `${age}`, short: `${age}` }));
+    const html = draw({ ...chart, ticks }, 358);
+    const tickXs = [...html.matchAll(/<line x1="([\d.]+)" x2="\1" y1="(?!16)[\d.]+"/g)].map((m) => Number(m[1]));
+    expect(tickXs.length).toBeGreaterThanOrEqual(3);
+    const [x2] = fi(html);
+    expect(tickXs[0] - x2).toBeLessThan(10);
+    expect(box(html)!.x0).toBeCloseTo(tickXs[0] + 5, 6);
+    expect(html.indexOf('class="chart-rule-label"')).toBeGreaterThan(html.lastIndexOf('<line '));
+    // Without ticks, hard by the line's end.
+    expect(box(draw(chart, 358))!.x0).toBe(x2 + 5);
   });
 
   test('to the stop, with room under the line: where it was', () => {
