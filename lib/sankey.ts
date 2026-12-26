@@ -15,6 +15,12 @@
 // The scale is the largest that lets every column fit the plot with its gaps;
 // the plot is as tall as its busiest column needs for one label a node.
 //
+// ROOM FOR EACH LABEL. Where the space beside a node is narrow (a phone), a
+// name takes several lines. Given `flowHeight`, the amounts take that height,
+// whatever the labels need, and each node keeps at least its `room` of its
+// column: the plot is as tall as its tallest column comes to, and every label
+// sits centred on its node.
+//
 // FORWARD ONLY. A link goes from a column to a later one: one that doesn't is
 // refused (an error), never drawn backwards. A month that spent more than came
 // in is drawn with a node of its own for the difference beside the sources
@@ -31,13 +37,20 @@
 // up within the plot, so two never overlap. A pure function can't measure text,
 // so fitLabel cuts a name to the width it has by an estimate of each
 // character's width, and a long name ends with an ellipsis rather than running
-// into the next column.
+// into the next column; wrapText puts it on as many lines as it needs instead.
 
 export type LabelSide = 'left' | 'right' | 'none';
 
 /** A node as asked for: its column (any numbers; only their order counts) and
  *  the side its label goes on. Its amount is what its links carry. */
-export type SankeyNodeInput = { id: string; column: number; side?: LabelSide };
+export type SankeyNodeInput = {
+  id: string;
+  column: number;
+  side?: LabelSide;
+  /** The least height it keeps in its column, half the gap on each side
+   *  included, for its label. Read only with `flowHeight`. */
+  room?: number;
+};
 
 /** A link as asked for: a positive amount from one node to a node in a later
  *  column. */
@@ -59,6 +72,9 @@ export type SankeyOptions = {
   labelHeight: number;
   /** Between a node and its label, and between a label and the next column. */
   labelGap: number;
+  /** The height the fullest column's amounts take, for a plot as tall as its
+   *  nodes' `room` then needs, in place of rowHeight's (see the header). */
+  flowHeight?: number;
 };
 
 export const SANKEY_DEFAULTS: SankeyOptions = {
@@ -182,22 +198,29 @@ export function layoutSankey(nodes: readonly SankeyNodeInput[], links: readonly 
 
   const stacks = columns.map((c) => live.filter((n) => n.column === c));
   const busiest = Math.max(...stacks.map((s) => s.length));
-  const plotHeight = Math.max(o.minPlotHeight, busiest * o.rowHeight);
+  const amountOf = (s: readonly SankeyNodeInput[]) => s.reduce((a, n) => a + valueOf(n.id), 0);
+  const rowsHeight = Math.max(o.minPlotHeight, busiest * o.rowHeight);
   // The one scale: the largest at which every column, with its gaps, fits.
-  const scale = Math.min(...stacks.map((s) => (plotHeight - (s.length - 1) * o.gap) / s.reduce((a, n) => a + valueOf(n.id), 0)));
+  const scale =
+    o.flowHeight === undefined
+      ? Math.min(...stacks.map((s) => (rowsHeight - (s.length - 1) * o.gap) / amountOf(s)))
+      : o.flowHeight / Math.max(...stacks.map(amountOf));
+  // What a node keeps clear on each side of it, past the gap, for its label.
+  const clear = (n: SankeyNodeInput) => (o.flowHeight === undefined ? 0 : Math.max(0, ((n.room ?? 0) - o.gap - valueOf(n.id) * scale) / 2));
+  const totalOf = (s: readonly SankeyNodeInput[]) => s.reduce((a, n) => a + valueOf(n.id) * scale + 2 * clear(n), 0) + (s.length - 1) * o.gap;
+  const plotHeight = o.flowHeight === undefined ? rowsHeight : Math.max(o.minPlotHeight, ...stacks.map(totalOf));
   const xOf = (c: number) => (columns.length === 1 ? (o.width - o.nodeWidth) / 2 : (c * (o.width - o.nodeWidth)) / (columns.length - 1));
 
   const boxes = new Map<string, SankeyNodeBox>();
   const ordered: SankeyNodeBox[] = [];
   stacks.forEach((stack, c) => {
-    const total = stack.reduce((a, n) => a + valueOf(n.id) * scale, 0) + (stack.length - 1) * o.gap;
-    let y = o.padTop + (plotHeight - total) / 2;
+    let y = o.padTop + (plotHeight - totalOf(stack)) / 2;
     stack.forEach((n, index) => {
       const value = valueOf(n.id);
-      const box: SankeyNodeBox = { id: n.id, column: c, index, value, x: xOf(c), y, width: o.nodeWidth, height: value * scale, label: null };
+      const box: SankeyNodeBox = { id: n.id, column: c, index, value, x: xOf(c), y: y + clear(n), width: o.nodeWidth, height: value * scale, label: null };
       boxes.set(n.id, box);
       ordered.push(box);
-      y += box.height + o.gap;
+      y += box.height + 2 * clear(n) + o.gap;
     });
   });
 
@@ -290,6 +313,36 @@ export function fitText(text: string, maxWidth: number, size = 10): string {
     if (textWidth(cut, size) <= maxWidth) return cut;
   }
   return '';
+}
+
+/**
+ * Text on as few lines as it needs in `maxWidth`, broken at its spaces, or
+ * inside a word too long for a line of its own. Past `maxLines`, the last
+ * line is cut with an ellipsis. No lines when not even a letter fits.
+ */
+export function wrapText(text: string, maxWidth: number, size = 10, maxLines = Infinity): string[] {
+  const fits = (s: string) => textWidth(s, size) <= maxWidth;
+  const lines: string[] = [];
+  let line = '';
+  for (const word of text.split(/\s+/).filter(Boolean)) {
+    if (line && fits(`${line} ${word}`)) {
+      line = `${line} ${word}`;
+      continue;
+    }
+    if (line) lines.push(line);
+    line = '';
+    for (const ch of word) {
+      if (!fits(line + ch)) {
+        if (!line) return [];
+        lines.push(line);
+        line = '';
+      }
+      line += ch;
+    }
+  }
+  if (line) lines.push(line);
+  if (lines.length <= maxLines) return lines;
+  return [...lines.slice(0, maxLines - 1), fitText(lines.slice(maxLines - 1).join(' '), maxWidth, size)];
 }
 
 /**
