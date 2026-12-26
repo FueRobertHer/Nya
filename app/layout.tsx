@@ -6,6 +6,7 @@ import { Red_Hat_Display, Red_Hat_Text } from 'next/font/google';
 import './globals.css';
 import { CLERK_APPEARANCE, STATUS_BAR_STYLE, THEME_COOKIE, colorScheme, themeChoice, themeColors } from '@/lib/theme';
 import { HOME_TOP, homePlace } from '@/lib/home-page';
+import { BackSteps } from '@/components/back-step';
 import { ServiceWorkerRegistration } from '@/components/ServiceWorkerRegistration';
 
 // Nya's type (look and feel, step 3): Red Hat Text for reading, Red Hat
@@ -77,6 +78,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang="en" className={`${text.variable} ${display.variable}`} data-theme={(await chosenTheme()) ?? undefined}>
       <body>
         {children}
+        {!home && <BackSteps />}
         {!home && <ServiceWorkerRegistration />}
       </body>
     </html>

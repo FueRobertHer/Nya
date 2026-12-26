@@ -2,7 +2,8 @@
 
 // A drawer: a sheet up from the bottom on phones, a panel from the right on
 // wider screens (styles in app/globals.css). Closes on the backdrop or the
-// close button; Escape goes back a level if there is one, else closes. While
+// close button; Escape and the system's Back (components/back-step.ts) go
+// back a level if there is one, else close it. While
 // open the page behind it doesn't scroll, focus moves into it, Tab and
 // Shift+Tab stay inside it, and focus goes back to where it was when it
 // closes (if that is still on the page; if not, to what the control's owner
@@ -11,6 +12,8 @@
 
 import { Children, createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { backStack } from '@/lib/back-stack';
+import { useBackStep } from './back-step';
 
 // The slide-out transition: --dur-base in app/globals.css (the guard checks
 // they match), so it comes off the page as it finishes sliding.
@@ -221,6 +224,12 @@ export function Sheet({
       return () => cancelAnimationFrame(frame);
     }
     setShown(false);
+    // Closed by a Back the browser drew itself (iOS's edge swipe): already
+    // slid away, so it doesn't slide again.
+    if (backStack()?.drawn()) {
+      setMounted(false);
+      return;
+    }
     const timer = setTimeout(() => setMounted(false), CLOSE_MS);
     return () => clearTimeout(timer);
   }, [open]);
@@ -228,6 +237,8 @@ export function Sheet({
   // Escape, read through a ref so the listener isn't re-added each render.
   const escape = useRef(onClose);
   escape.current = onBack ?? onClose;
+  // Back does as Escape does, so a sheet that won't close (saving) stays.
+  useBackStep(open, () => escape.current(), { steps: onBack ? 2 : 1 });
 
   // Once it is on the page: lock the page behind, take focus, listen for
   // Escape and Tab.
