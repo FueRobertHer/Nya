@@ -1,16 +1,15 @@
 import { describe, expect, test } from 'bun:test';
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { EXACT, PREFIXES } from '@/lib/key-families';
 import { keyNamesIn } from './key-names';
+import { accessIn as guardedIn, code, files, rel, ROOT, sources, type Guarded } from './source-imports';
 
 // The storage boundary (Postgres migration plan, Phase 1): only the Redis
 // implementations reach Redis. Everything else goes through a store, and a new
 // store is declared through the storage seam (lib/repo.ts), so it can later run
 // on another backend without its callers changing. Read from every source file
 // but tests and dependencies.
-
-const ROOT = join(import.meta.dir, '..');
 
 /** What to do instead, for every failure here. */
 const USE_THE_SEAM =
@@ -229,101 +228,8 @@ const FROZEN_KEY_NAMES = [
   'txns:x in lib/transactions.ts',
 ];
 
-const rel = (path: string) => relative(ROOT, path).replaceAll('\\', '/');
-
-/** The source with comments blanked (offsets kept) and strings kept, as in
- *  test/reencrypt.test.ts. */
-const code = (src: string) =>
-  src.replace(/'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|`(?:\\.|[^`\\])*`|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, (m) =>
-    m[0] === '/' ? m.replace(/[^\n]/g, ' ') : m
-  );
-
-/** What an import specifier in `file` names: a module relative to the root,
- *  without its extension, or a package. */
-function target(file: string, spec: string): string {
-  if (!spec.startsWith('@/') && !spec.startsWith('.')) return spec.startsWith(`${CLIENT}/`) ? CLIENT : spec;
-  const path = spec.startsWith('@/') ? join(ROOT, spec.slice(2)) : resolve(dirname(file), spec);
-  return rel(path)
-    .replace(/\.(?:[cm]?[jt]sx?)$/, '')
-    .replace(/\/index$/, '');
-}
-
-/** The names an import or export clause takes, "*" for the whole module (a
- *  namespace, a default, or export *). */
-function takenBy(clause: string): string[] {
-  const out: string[] = [];
-  const braces = /\{([^}]*)\}/.exec(clause);
-  for (const part of braces?.[1].split(',') ?? []) {
-    const name = part.trim().replace(/^type\s+/, '').split(/\s+as\s+/)[0].trim();
-    if (name) out.push(name);
-  }
-  if (clause.replace(/\{[^}]*\}/, '').replace(/^\s*type\s/, ' ').replace(/[\s,]/g, '') !== '') out.push('*');
-  return out;
-}
-
-const scanners = {
-  ts: new Bun.Transpiler({ loader: 'ts' }),
-  tsx: new Bun.Transpiler({ loader: 'tsx' }),
-  js: new Bun.Transpiler({ loader: 'js' }),
-  jsx: new Bun.Transpiler({ loader: 'jsx' }),
-};
-const scannerFor = (file: string) => {
-  const ext = /\.([cm]?)([jt]sx?)$/.exec(file)?.[2] ?? 'ts';
-  return scanners[ext as keyof typeof scanners];
-};
-
-/**
- * How a file reaches Redis directly, one line per way; empty if it does not.
- * Every import form is read: static, re-exports, side effects, dynamic and
- * require, under any path spelling. Bun's own scanner counts the imports too,
- * so an import of a guarded module in a form the patterns here cannot read is
- * reported rather than missed.
- */
-function accessIn(file: string, source: string): string[] {
-  const src = code(source);
-  const found: string[] = [];
-  const read = new Map<string, number>();
-  const check = (spec: string, taken: string[]) => {
-    const to = target(file, spec);
-    read.set(to, (read.get(to) ?? 0) + 1);
-    if (to === CLIENT) found.push(`imports ${spec}`);
-    const guarded = ACCESS[to] ?? [];
-    for (const name of taken) {
-      if (name === '*' && guarded.length > 0) found.push(`all of ${spec}`);
-      else if (guarded.includes(name)) found.push(`${name} from ${spec}`);
-    }
-  };
-  for (const m of src.matchAll(/\b(?:import|export)\s+([^;'"`]*?)\s*\bfrom\s*(['"])([^'"\n]+)\2/g)) check(m[3], takenBy(m[1]));
-  for (const m of src.matchAll(/\bimport\s*(['"])([^'"\n]+)\1/g)) check(m[2], []);
-  for (const m of src.matchAll(/(?:\{([^{}]*)\}\s*=\s*)?(?:await\s+)?\b(?:import|require)\s*\(\s*(['"`])([^'"`\n$]+)\2\s*\)/g)) {
-    // const { a, b: c } = await import('...'), or the whole module.
-    check(m[3], m[1] ? m[1].split(',').map((p) => p.trim().split(/\s*:\s*/)[0]).filter(Boolean) : ['*']);
-  }
-  const counted = new Map<string, number>();
-  for (const i of scannerFor(file).scanImports(source)) {
-    const to = target(file, i.path);
-    counted.set(to, (counted.get(to) ?? 0) + 1);
-  }
-  for (const [to, n] of counted) {
-    if ((to === CLIENT || to in ACCESS) && n > (read.get(to) ?? 0)) found.push(`an import of ${to} this test cannot read`);
-  }
-  return found;
-}
-
-// Every source file, JavaScript included, wherever it sits: a new top-level
-// directory or a root file is read too. Not the tests in test/, which use the
-// test doubles; any other directory called test (an app/api/test/ route) is code.
-const files: string[] = [];
-const walk = (dir: string) => {
-  for (const name of readdirSync(dir)) {
-    const path = join(dir, name);
-    if (name === 'node_modules' || name.startsWith('.') || path === import.meta.dir) continue;
-    if (statSync(path).isDirectory()) walk(path);
-    else if (/\.[cm]?[jt]sx?$/.test(name)) files.push(path);
-  }
-};
-walk(ROOT);
-const sources = files.map((path) => ({ file: rel(path), path, source: readFileSync(path, 'utf8') }));
+const GUARDED: Guarded = { access: ACCESS, client: CLIENT };
+const accessIn = (file: string, source: string) => guardedIn(file, source, GUARDED);
 
 describe('reaching Redis', () => {
   const reaching = sources.map((s) => ({ file: s.file, access: accessIn(s.path, s.source) })).filter((s) => s.access.length > 0);
