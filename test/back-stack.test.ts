@@ -331,6 +331,17 @@ describe('the address', () => {
 describe('beside Next\'s router', () => {
   const TREE = '__PRIVATE_NEXTJS_INTERNALS_TREE';
 
+  test('an entry the router makes another page\'s, signed out with a sheet open, is left there', async () => {
+    const { h, open, at } = await page(new FakeHistory('/?tab=plan'));
+    const sheet = open();
+    await pass();
+    h.replaceState({ __NA: true, [TREE]: 'sign-in' }, '', '/sign-in?redirect_url=%2F');
+    sheet.shut();
+    await pass();
+    expect([at(), h.url]).toEqual([1, '/sign-in?redirect_url=%2F']);
+    expect((h.state as Record<string, unknown>)[BACK_MARK]).toBeUndefined();
+  });
+
   test('an entry keeps its place when the router writes its own state over it', async () => {
     const { h, open } = await page();
     const sheet = open();

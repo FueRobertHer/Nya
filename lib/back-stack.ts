@@ -33,6 +33,10 @@
 // THE ADDRESS is written here too (setAddress), since replacing it by hand
 // could write it on an entry about to be left, not on the page's own.
 //
+// CLOSING, THEN GOING TO ANOTHER PAGE in the same moment: our move down can
+// cancel a navigation a script starts as it does, so go once the move has
+// landed. A link someone presses afterwards is fine.
+//
 // NEXT copies what its router keeps into each entry added this way (docs:
 // Linking and Navigating, Native History API), so it takes a Back between them
 // for the same page and asks the server for nothing. After a router.refresh
@@ -196,11 +200,13 @@ export function createBackStack(win: Win): BackStack {
   // An entry keeps its place whoever replaces it: the router writes its own
   // state over it, now and again (router.refresh, a page drawn again), and
   // a place lost would make the next Back do nothing. Next wraps both the same
-  // way to keep what it needs.
+  // way to keep what it needs. Not one made another page's: signed out from
+  // another tab, a refresh turns the entry into the sign-in page's, and with
+  // its place kept, the sheet's closing would step back off that address.
   const replaceState = history.replaceState.bind(history);
   const pushState = history.pushState.bind(history);
   history.replaceState = (data, unused, url) => {
-    const mark = marked();
+    const mark = url && new URL(url, win.location.href).pathname !== win.location.pathname ? null : marked();
     replaceState(mark === null ? data : { [BACK_MARK]: mark, ...data }, unused, url);
     note();
   };
