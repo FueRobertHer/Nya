@@ -2800,27 +2800,29 @@ button:is(:disabled, [aria-disabled="true"]):where(:not([class*="cl-"])) {
   gap: 10px;
 }
 
+/* The name and its amount over the bar, which has the row's whole width: a
+   long name wraps rather than being cut short (#400). */
 .cat-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 10px;
+  align-content: center;
+  gap: 4px 12px;
 }
 
 .cat-name {
-  flex: 0 0 34%;
   font-size: var(--fs-2);
-  color: var(--text);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  color: var(--text-1);
+  overflow-wrap: anywhere;
 }
 
 .cat-track {
-  flex: 1;
+  grid-column: 1 / -1;
+  grid-row: 2;
 }
 
 .cat-bar {
-  height: 14px;
+  height: 8px;
   min-width: 2px;
   /* The bright gold in both themes. On white it is under 3:1, so its edge is
      the deeper gold of light's lines; in dark the two are the same. */
@@ -2831,10 +2833,32 @@ button:is(:disabled, [aria-disabled="true"]):where(:not([class*="cl-"])) {
 }
 
 .cat-val {
-  flex: 0 0 auto;
   font-size: var(--fs-1);
-  color: var(--text-2);
+  color: var(--text-1);
   font-variant-numeric: tabular-nums;
+}
+
+/* The other ways to see the period's spending, as rows under Top spending's
+   bars in its card (components/SpendingWays.tsx). */
+.card > .list-rows.spending-ways {
+  margin-top: var(--sp-3);
+  margin-bottom: calc(-1 * var(--sp-3));
+}
+
+.spending-ways > li:first-child {
+  border-top: 1px solid var(--border-subtle);
+}
+
+.spending-way-body {
+  padding: 0 var(--inset) var(--sp-4);
+}
+
+.spending-way-body > .cat-list {
+  margin-top: 0;
+}
+
+.spending-way-body > .chart-note {
+  margin-bottom: 0;
 }
 
 .search-input {
@@ -6852,10 +6876,13 @@ button.rollup-toggle {
 }
 
 .rollup-child {
-  padding: 3px 0 3px 14px;
+  padding: 3px 0;
 }
 
+/* Only the name is set in: the bar starts where its group's does, so the two
+   compare. */
 .rollup-child .cat-name {
+  padding-left: 14px;
   color: var(--text-2);
 }
 

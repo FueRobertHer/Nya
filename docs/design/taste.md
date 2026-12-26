@@ -52,3 +52,11 @@ Two rounds, each a mockup beside the page as it was.
 - **Chose:** the last. "the change to the dashed line isn't great", dots look "better in the home page but i can go either way in the app".
 - **Supports:** they want the app and the home page to feel like one product, and will let that go where a drawing looks better without it.
 - **Doesn't show:** that dots should replace dashes on the net worth and forecast charts, which weren't changed.
+
+### 2026-12-25: four look-alike bar cards on Spending
+
+- **Options:** one card with a switch between four views; Top spending kept, with one card switching between tag, place and online; and one card where Top spending stays open and tag, place and online are rows that say their answer closed. Each beside the screen as it was, at phone width.
+- **Chose:** the last.
+- **Why, in their words:** "go with C". No reason given; it was the suggestion.
+- **Supports:** on this screen, answers shown without a tap over a shorter page behind a switch.
+- **Doesn't show:** that they dislike switches elsewhere, or a view on the details that came with it (names over bars, 5 tags before Show all, every group shown), which were suggested and not answered one by one.
