@@ -306,11 +306,17 @@ function recordedWords(r: ProgressOverlay, currency: string | null): string {
 type Stop = PathPoint & { day?: string; planned?: number };
 
 /** Every place to stop at, in order of age. The newest recorded day, when it
- *  is today, stands for the path's first point: the same day, with the plan. */
+ *  is today, stands for the path's first point where they say the same: the
+ *  path may start from assets typed by hand, or have a windfall today. */
 function stopsOf(rows: readonly PathPoint[], recorded: ProgressOverlay | null): Stop[] {
   const before: Stop[] = recorded ? recorded.recorded.map((q, i) => ({ ...q, day: recorded.days[i], planned: recorded.planned[i].balance })) : [];
-  return [...before, ...(before.length > 0 && before[before.length - 1].age >= rows[0].age ? rows.slice(1) : rows)];
+  const newest = before[before.length - 1];
+  const same = newest !== undefined && newest.age >= rows[0].age && Math.round(newest.balance) === Math.round(rows[0].balance) && rows[0].inHand === undefined;
+  return [...before, ...(same ? rows.slice(1) : rows)];
 }
+
+/** The readout's words for the year the path can't pay. */
+const RUNS_OUT = 'runs out that year';
 
 /** What the readout says at a place: the figure, what it is, and when, with
  *  what matters most there. */
@@ -326,16 +332,19 @@ function reading(p: PathChartProps, after: PathAfter | null, q: Stop): { value: 
   // By name: its age is said already, and one that is only an age says no more.
   const marks = after ? (p.ticks ?? []).filter((t) => Math.floor(t.age) === q.age && t.age !== stopAge).map((t) => (t.spelled ?? t.label).replace(/(^| )((at|age) )?[\d½]+$/, '')).filter((name) => name !== '') : [];
   const saving = points.length >= 2 && q.age <= stopAge;
+  // The year it can't pay comes before all else: its balance isn't an end.
   const more =
-    q.inHand !== undefined
-      ? `then ${wholeMoney(q.inHand, currency)} with that year’s windfall`
-      : marks.length > 0
-        ? marks.join(', ')
-        : saving && p.fiNumber !== null && p.fiNumber > 0
-          ? `${progressText(q.balance / p.fiNumber)} of your FI number`
-          : !saving && !now
-            ? 'drawing your spending'
-            : null;
+    after?.runsOutAt === q.age
+      ? RUNS_OUT
+      : q.inHand !== undefined
+        ? `${wholeMoney(q.inHand, currency)} after windfall and costs`
+        : marks.length > 0
+          ? marks.join(', ')
+          : saving && p.fiNumber !== null && p.fiNumber > 0
+            ? `${progressText(q.balance / p.fiNumber)} of your FI number`
+            : !saving && !now
+              ? 'after you stop'
+              : null;
   const when = now ? `today, at ${q.age}` : q.age === stopAge ? `at ${q.age}, your stop` : `at ${q.age}`;
   return { value, what: now ? 'invested' : 'projected', when: more ? `${when} · ${more}` : when };
 }
@@ -374,7 +383,7 @@ export default function PlanPathChart(props: PathChartProps) {
   const resting = reading(props, after, stops[rest]);
   const read = on === null ? resting : reading(props, after, stops[on]);
   const steadily = `at a steady ${pct(growth)} a year after inflation`;
-  const restWhen = `at ${stops[rest].age}, ${steadily}`;
+  const restWhen = after?.runsOutAt === stops[rest].age ? `at ${stops[rest].age} · ${RUNS_OUT}` : `at ${stops[rest].age}, ${steadily}`;
   const keys = useChartKeys({
     count: stops.length,
     active: on,

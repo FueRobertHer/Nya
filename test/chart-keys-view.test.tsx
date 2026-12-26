@@ -140,11 +140,11 @@ const PATH_SAYS = [
   '$210,000 recorded, Jan 1, 2025 · $12,500 behind your plan',
   `$300,000 recorded, ${dayName('2026-01-01')} · $20,000 ahead of your plan`,
   '$400,000 projected, at 41 · 40% of your FI number',
-  '$500,000 projected, at 42 · then $600,000 with that year’s windfall',
+  '$500,000 projected, at 42 · $600,000 after windfall and costs',
   '$700,000 projected, at 43, your stop · 70% of your FI number',
-  '$690,000 projected, at 44 · drawing your spending',
+  '$690,000 projected, at 44 · after you stop',
   '$680,000 projected, at 45 · Social Security',
-  '$670,000 projected, at 46 · drawing your spending',
+  '$670,000 projected, at 46 · after you stop',
 ];
 
 /** Each chart, the point it rests on, and what its readout says at a point. */
@@ -343,6 +343,31 @@ describe('the value is said once the keys rest', () => {
     }
     v.key('Escape');
     expect(v.readout()).toBe('$700,000projectedat 43, at a steady 5% a year after inflation');
+  });
+
+  test('Your path: the year it runs out is said so, by the keys and at rest once the stop has come', () => {
+    const after = { ...PATH.after, endAge: 95, runsOutAt: 46 };
+    const v = mount(<PlanPathChart {...PATH} after={after} />);
+    v.key('End');
+    expect(v.readout()).toBe('$670,000projectedat 46 · runs out that year');
+    const stopped = mount(<PlanPathChart {...PATH} points={[{ age: 43, balance: 700_000 }]} today={43} recorded={null} after={after} />);
+    expect(stopped.readout()).toBe('$670,000projectedat 46 · runs out that year');
+  });
+
+  test('Your path: today’s start is its own place when the day recorded says another figure, or a windfall comes today', () => {
+    for (const [start, says] of [
+      [{ age: 40, balance: 900_000 }, '$900,000investedtoday, at 40 · 90% of your FI number'],
+      [{ age: 40, balance: 300_000, inHand: 350_000 }, '$300,000investedtoday, at 40 · $350,000 after windfall and costs'],
+    ] as const) {
+      const v = mount(<PlanPathChart {...PATH} points={[start, ...PATH.points.slice(1)]} />);
+      expect(v.readout()).toStartWith('$700,000projectedat 43');
+      v.key('Home');
+      v.key('ArrowRight');
+      v.key('ArrowRight');
+      expect(v.readout()).toStartWith('$300,000recorded');
+      v.key('ArrowRight');
+      expect(v.readout()).toBe(says);
+    }
   });
 
   test('Your path, amounts hidden: which side of the plan is said, and no figure', async () => {

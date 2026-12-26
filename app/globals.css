@@ -2583,12 +2583,6 @@ button:is(:disabled, [aria-disabled="true"]):where(:not([class*="cl-"])) {
   paint-order: stroke;
 }
 
-/* Your path's chart is on the page (the Plan's hero), not in a card: its
-   rule label's halo is the page's color. */
-.plan-path .chart-rule-label {
-  stroke: var(--canvas);
-}
-
 /* Accounts > Investments' lines are named at their ends the same way, on
    the page under its hero. */
 .investments-hero .chart-rule-label {

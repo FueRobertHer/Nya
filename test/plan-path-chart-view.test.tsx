@@ -247,7 +247,7 @@ describe('the earliest stop that lasts', () => {
     for (const fiAge of [45, 44]) {
       const html = at(fiAge, { points, stopAge: 45 });
       near(dot(html), onLine(html, fiAge));
-        expect(label(html)).not.toContain('reach the');
+      expect(label(html)).not.toContain('reach the');
       expect(label(html)).toEndWith(` The earliest stop that lasts is around ${fiAge}.`);
     }
   });
