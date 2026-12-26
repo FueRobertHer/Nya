@@ -30,13 +30,19 @@ const GUARDED: Guarded = {
   },
 };
 
+/** An object holding a container and nothing else: a Ctx made by hand, which
+ *  the types let through when the id is untyped (a request's JSON). Not a
+ *  type, nor what is taken out of one. */
+const BY_HAND = /(?<!\$)\{\s*container\b(?!\s*\??:\s*(?:string|ContainerId)\b)\s*(?::(?:[^{};,()]|\([^()]*\))*)?,?\s*\}(?!\s*(?:=(?![=>])|of\b|\)?\s*:\s*(?:Ctx|\{)))/g;
+
 /** Every way a file reaches a container that may not be the asker's: the
  *  guarded names it takes, a cast to the types that say one was checked (or
- *  to none), and the owners map read by its key. */
+ *  to none), a Ctx made by hand, and the owners map read by its key. */
 function waysIn(file: string, source: string): string[] {
   const src = code(source);
   const ways = accessIn(join(ROOT, file), source, GUARDED).map((w) => w.replace(/ from .*/, ''));
   if (/\bas\s+(?:ContainerId|Ctx)\b/.test(src) || /\bcontainer\s*:[^,;{}]*\bas\s+(?:any|never|unknown)\b/.test(src)) ways.push('a cast');
+  if ([...src.matchAll(BY_HAND)].length > 0) ways.push('a Ctx by hand');
   if (/\bkEnv\(\s*['"`]owners\b/.test(src)) ways.push('the owners map');
   return [...new Set(ways)].sort();
 }
@@ -45,53 +51,53 @@ function waysIn(file: string, source: string): string[] {
  *  person's data by it. */
 const MAY_REACH: Record<string, { takes: string[]; why: string }> = {
   // The projection itself.
-  'lib/sharing.ts': { takes: ['a cast', 'isContainerId', 'ownersKey', 'ownersOf'], why: 'the projection: theirCtx makes the owner’s Ctx here, and nowhere else (below)' },
+  'lib/sharing.ts': { takes: ['a Ctx by hand', 'a cast', 'isContainerId', 'ownersKey', 'ownersOf'], why: 'the projection: theirCtx makes the owner’s Ctx here, and nowhere else (below)' },
 
   // The signed-in person's own container.
-  'lib/data-ctx.ts': { takes: ['deploymentContainer', 'ownerContainer'], why: 'resolves the container the signed-in account owns, from Clerk’s own answer to who that is' },
-  'lib/account-deletion.ts': { takes: ['a cast', 'isContainerId', 'ownersKey', 'ownersOf'], why: 'deletes the account that asks, and checks nobody else owns its container' },
+  'lib/data-ctx.ts': { takes: ['a Ctx by hand', 'deploymentContainer', 'ownerContainer'], why: 'resolves the container the signed-in account owns, from Clerk’s own answer to who that is' },
+  'lib/account-deletion.ts': { takes: ['a Ctx by hand', 'a cast', 'isContainerId', 'ownersKey', 'ownersOf'], why: 'deletes the account that asks, and checks nobody else owns its container' },
   'lib/user-restore/undo.ts': { takes: ['a cast', 'ownersOf'], why: 'empties the asker’s own container, and refuses when someone else owns it too' },
   'lib/inventory-read.ts': { takes: ['ownedContainer'], why: 'Your data: the sizes of what is kept about the asker' },
   'lib/home-gate.ts': { takes: ['ownedContainer'], why: 'whether the home page is open to the asker’s own account' },
   'app/page.tsx': { takes: ['all of @/lib/data-ctx', 'all of @/lib/deployment'], why: 'loads both modules as it renders: dataCtx for the asker’s own container, and the deployment read ahead for the admin check' },
 
   // A token or a signed link that names its own container.
-  'lib/api-tokens.ts': { takes: ['isContainerId', 'ownedContainer'], why: 'a personal API token: its own container, only while its account still owns it' },
-  'lib/weekly-summary/unsubscribe.ts': { takes: ['isContainerId'], why: 'the link that turns a weekly summary off, signed for its container' },
-  'app/api/plaid/webhook/route.ts': { takes: ['isContainerId'], why: 'Plaid’s signed webhook, for a connection the container named must hold; it answers nothing of it' },
+  'lib/api-tokens.ts': { takes: ['a Ctx by hand', 'isContainerId', 'ownedContainer'], why: 'a personal API token: its own container, only while its account still owns it' },
+  'lib/weekly-summary/unsubscribe.ts': { takes: ['a Ctx by hand', 'isContainerId'], why: 'the link that turns a weekly summary off, signed for its container' },
+  'app/api/plaid/webhook/route.ts': { takes: ['a Ctx by hand', 'isContainerId'], why: 'Plaid’s signed webhook, for a connection the container named must hold; it answers nothing of it' },
   'app/api/ingest/balance/route.ts': { takes: ['deploymentCtx'], why: 'writes a balance to the deployment’s own container, behind a secret of its own' },
 
   // Jobs that run for each container in turn, with nobody asking.
-  'lib/snapshot-job.ts': { takes: ['listContainers'], why: 'the nightly snapshot of each container' },
-  'lib/attachment-sweep.ts': { takes: ['a cast', 'isContainerId', 'listContainers'], why: 'the nightly clean-up of files' },
-  'app/api/plaid/check-items/route.ts': { takes: ['listContainers'], why: 'the daily check of unused connections, behind the cron’s secret; it answers counts' },
+  'lib/snapshot-job.ts': { takes: ['a Ctx by hand', 'listContainers'], why: 'the nightly snapshot of each container' },
+  'lib/attachment-sweep.ts': { takes: ['a Ctx by hand', 'a cast', 'isContainerId', 'listContainers'], why: 'the nightly clean-up of files' },
+  'app/api/plaid/check-items/route.ts': { takes: ['a Ctx by hand', 'listContainers'], why: 'the daily check of unused connections, behind the cron’s secret; it answers counts' },
   'lib/connection-notices.ts': { takes: ['ownersByContainer'], why: 'emails about a connection, to whoever owns it' },
   'lib/notice-recipients.ts': { takes: ['ownersOf'], why: 'the address of whoever owns a container, for its own notices' },
-  'lib/weekly-summary/job.ts': { takes: ['ownersByContainer'], why: 'each weekly summary, to whoever owns what it is about' },
+  'lib/weekly-summary/job.ts': { takes: ['a Ctx by hand', 'ownersByContainer'], why: 'each weekly summary, to whoever owns what it is about' },
 
   // The admin and the operator: names, counts and switches, or the operator's secret.
   'lib/admin-gate.ts': { takes: ['deploymentContainer', 'ownedContainer', 'ownersOf'], why: 'who the admin is' },
-  'lib/admin-items.ts': { takes: ['a cast', 'isContainerId', 'listContainers', 'the owners map'], why: 'the admin’s list of unused connections: whose, which bank, since when, never a balance' },
+  'lib/admin-items.ts': { takes: ['a Ctx by hand', 'a cast', 'isContainerId', 'listContainers', 'the owners map'], why: 'the admin’s list of unused connections: whose, which bank, since when, never a balance' },
   'lib/admin-page.ts': { takes: ['listContainers'], why: 'the admin page’s count of accounts' },
-  'lib/admin-storage.ts': { takes: ['listContainers'], why: 'the admin’s storage sizes, by account' },
+  'lib/admin-storage.ts': { takes: ['a Ctx by hand', 'listContainers'], why: 'the admin’s storage sizes, by account' },
   'app/api/admin/storage/route.ts': { takes: ['isContainerId'], why: 'which account’s sizes the admin opens' },
   'lib/flags.ts': { takes: ['isContainerId'], why: 'a switch’s list of accounts it is on for: ids alone' },
   'lib/flag-change.ts': { takes: ['isContainerId'], why: 'the admin turning a switch on for an account' },
   'lib/flag-read.ts': { takes: ['all of ./deployment', 'all of ./owners'], why: 'which accounts a switch is on for: ids alone' },
-  'lib/container-key-ops.ts': { takes: ['a cast', 'isContainerId', 'listContainers'], why: 'the operator’s work on data keys: ids and counts' },
+  'lib/container-key-ops.ts': { takes: ['a Ctx by hand', 'a cast', 'isContainerId', 'listContainers'], why: 'the operator’s work on data keys: ids and counts' },
   'app/api/ops/container-keys/route.ts': { takes: ['isContainerId'], why: 'the same, behind the operator’s secret' },
   'app/api/ops/containers/route.ts': { takes: ['createFirstContainer', 'isContainerId', 'listContainers', 'resolveCtx'], why: 'the container registry, behind the operator’s secret' },
   'app/api/ops/reencrypt/route.ts': { takes: ['isContainerId'], why: 'where a re-encryption goes on from, behind the operator’s secret' },
-  'app/api/ops/sign-repair/route.ts': { takes: ['isContainerId'], why: 'repairs an account’s signs, behind the operator’s secret' },
-  'scripts/move-data.ts': { takes: ['deploymentContainer'], why: 'the operator’s move of the data from before containers' },
-  'lib/demo-seed/guard.ts': { takes: ['ownedContainer', 'ownersOf'], why: 'checks the demo seed writes only to a demo account’s own container' },
+  'app/api/ops/sign-repair/route.ts': { takes: ['a Ctx by hand', 'isContainerId'], why: 'repairs an account’s signs, behind the operator’s secret' },
+  'scripts/move-data.ts': { takes: ['a Ctx by hand', 'deploymentContainer'], why: 'the operator’s move of the data from before containers' },
+  'lib/demo-seed/guard.ts': { takes: ['a Ctx by hand', 'ownedContainer', 'ownersOf'], why: 'checks the demo seed writes only to a demo account’s own container' },
 
   // What containers are built on, and archives of all of them, still encrypted.
-  'lib/containers.ts': { takes: ['a cast'], why: 'defines them' },
+  'lib/containers.ts': { takes: ['a Ctx by hand', 'a cast'], why: 'defines them' },
   'lib/deployment.ts': { takes: ['isContainerId', 'listContainers'], why: 'which container is the deployment’s own' },
   'lib/owners.ts': { takes: ['asContainerId', 'deploymentContainer', 'isContainerId', 'the owners map'], why: 'the owners map itself' },
   'lib/crypto.ts': { takes: ['isContainerId'], why: 'checks which container a data key names' },
-  'lib/reencrypt.ts': { takes: ['a cast', 'listContainers', 'splitScoped'], why: 're-encrypts each container’s values under its own key' },
+  'lib/reencrypt.ts': { takes: ['a Ctx by hand', 'a cast', 'listContainers', 'splitScoped'], why: 're-encrypts each container’s values under its own key' },
   'lib/export.ts': { takes: ['splitScoped'], why: 'sorts an archive’s keys by container, its values left encrypted' },
   'lib/archive-scan.ts': { takes: ['splitScoped'], why: 'counts an archive’s keys by container' },
   'lib/restore.ts': { takes: ['splitScoped'], why: 'puts an archive back, its values left encrypted' },
@@ -126,9 +132,13 @@ describe('reaching a container that may not be the asker’s', () => {
       ['lib/x.ts', `export { ownersByContainer } from './owners';`, ['ownersByContainer']],
       ['app/x/page.tsx', `import { listContainers } from '@/lib/containers';`, ['listContainers']],
       ['app/api/x/route.ts', `import { deploymentCtx } from '@/lib/data-ctx';`, ['deploymentCtx']],
-      ['app/api/x/route.ts', `const ctx = { container: id as ContainerId };`, ['a cast']],
-      ['app/api/x/route.ts', `const ctx = { container: body.owner as any };`, ['a cast']],
-      ['app/api/x/route.ts', `const ctx = { container: id } as unknown as Ctx;`, ['a cast']],
+      ['app/api/x/route.ts', `const ctx = { container: id as ContainerId };`, ['a Ctx by hand', 'a cast']],
+      ['app/api/x/route.ts', `const ctx = { container: body.owner as any };`, ['a Ctx by hand', 'a cast']],
+      ['app/api/x/route.ts', `const ctx = { container: id } as unknown as Ctx;`, ['a Ctx by hand', 'a cast']],
+      ['app/api/x/route.ts', `const { container } = await req.json();\nreturn readAccounts({ container });`, ['a Ctx by hand']],
+      ['app/api/x/route.ts', `return readAccounts({ container: owner });`, ['a Ctx by hand']],
+      ['app/api/x/route.ts', `return getItems({ container: owner } as any);`, ['a Ctx by hand']],
+      ['app/api/x/route.ts', `type Row = { container: string };\nconst { container } = ctx;\nawait log({ container: ctx.container, n: 1 });`, []],
       ['app/api/x/route.ts', "const id = await redis().hget(kEnv('owners'), user);", ['the owners map']],
       ['app/api/x/route.ts', `import { dataCtx, signedInCtx } from '@/lib/data-ctx';\nimport { ContainerError, type Ctx } from '@/lib/containers';`, []],
       ['app/api/x/route.ts', `// import { ownerContainer } from '@/lib/owners';`, []],
@@ -139,8 +149,9 @@ describe('reaching a container that may not be the asker’s', () => {
 
 describe('inside lib/sharing.ts', () => {
   const src = code(sources.find((s) => s.file === 'lib/sharing.ts')!.source);
-  /** The function declared at the top level that holds the code at `at`. */
-  const holding = (at: number) => [...src.slice(0, at).matchAll(/^(?:export )?(?:async )?function (\w+)/gm)].at(-1)?.[1] ?? 'the module';
+  /** What is declared at the top level (a function or a const) that holds the
+   *  code at `at`. */
+  const holding = (at: number) => [...src.slice(0, at).matchAll(/^(?:export )?(?:default )?(?:(?:async )?function\*?|const|let|var|class) (\w+)/gm)].at(-1)?.[1] ?? 'the module';
   const usedIn = (pattern: RegExp) => [...new Set([...src.matchAll(pattern)].map((m) => holding(m.index)))].sort();
 
   /** What takes the owner's Ctx (theirCtx), and why it is not the projection. */
@@ -162,6 +173,14 @@ describe('inside lib/sharing.ts', () => {
       expect(src).toMatch(new RegExp(`(?:function|type) ${name}\\b`));
       expect(src, `${name} carries the owner’s Ctx: export what it shows instead.`).not.toMatch(new RegExp(`export (?:async )?(?:function|type) ${name}\\b|export \\{[^}]*\\b${name}\\b`));
     }
+  });
+
+  test('the projection is asked for by the two that show a share, and the Ctx it hands back is used only to record a showing and for the owner’s own warnings', () => {
+    expect(usedIn(/(?<!function )\bprojectShare\b/g), USE_THE_PROJECTION).toEqual(['previewShare', 'sharedWithMe']);
+    // `shown.theirs`, taken out of it by name, or by a string.
+    expect(usedIn(/\.\s*theirs\b|\{[^{}]*\btheirs\b[^{}]*\}\s*=|\[\s*['"`]theirs/g), USE_THE_PROJECTION).toEqual(['inferencesOf', 'sharedWithMe']);
+    expect([...src.matchAll(/(\w+)\(\s*\w+\.theirs\b/g)].map((m) => m[1]).sort()).toEqual(['investmentAccountIds', 'recordShowing', 'shareableAccounts']);
+    expect([...src.matchAll(/\.\s*theirs\b/g)]).toHaveLength(3);
   });
 
   test('the projection of the other kinds is asked for by the projection alone', () => {
