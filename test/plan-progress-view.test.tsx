@@ -276,24 +276,24 @@ describe('the lines before today on Your path’s chart', () => {
     expect(progressOverlay(SAVED, early, 35, '2024-01-26')).toBeNull();
   });
 
-  test('drawn before today: a solid line and a dashed one, said in words, in the summary and in a table', () => {
-    // Far enough ahead for the two lines to be seen apart (#409).
-    const recorded = progressOverlay(SAVED, answer(290_000), 39, '2028-01-01')!;
-    const points = Array.from({ length: 17 }, (_, k) => ({ age: 39 + k, balance: 290_000 + k * 20_000 }));
+  test('drawn before today: a solid line over the plan’s band, named in the legend, in the summary and in a table', () => {
+    const recorded = progressOverlay(SAVED, answer(190_000), 39, '2028-01-01')!;
+    const points = Array.from({ length: 17 }, (_, k) => ({ age: 39 + k, balance: 190_000 + k * 20_000 }));
     const html = renderToStaticMarkup(
       <DrawnWidth.Provider value={320}>
         <PlanPathChart points={points} today={39} stopAge={55} fiNumber={1_000_000} fiAge={null} growth={0.05} currency="USD" recorded={recorded} />
       </DrawnWidth.Provider>
     );
     expect(html).toContain('stroke="var(--text-1)"');
-    expect(html).toContain('stroke-dasharray="5 4"');
+    expect(html).toMatch(/<path [^>]*stroke="color-mix/);
     const t = text(html);
-    expect(t).toContain('Before today: your invested assets as recorded since Jan 1, 2024 (the thick solid line), and where your plan from Jan 1, 2024 had them (the dashed line), in each day’s money.');
+    expect(t).toContain('Recorded Your plan Projected FI number');
+    expect(t).toContain('Recorded is your invested assets since Jan 1, 2024. Your plan is where the one you saved on Jan 1, 2024 had them. Both are in each day’s money.');
     expect(t).toContain('Since your plan Recorded Your plan Jan 1, 2024 $100,000 $100,000 Jan 31, 2024 $101,000');
-    expect(t).toContain('Jan 1, 2028 $290,000 $185,317');
-    const label = /role="img" aria-label="([^"]*)"/.exec(html)![1].replace(/&#x27;/g, "'");
-    expect(label.startsWith(`Since Jan 1, 2024, invested assets as recorded went from ${wholeMoney(100_000, 'USD')} to ${wholeMoney(290_000, 'USD')} on Jan 1, 2028, where your plan from Jan 1, 2024 had ${wholeMoney(185_317.14, 'USD')}. Invested assets grow`)).toBe(true);
+    expect(t).toContain('Jan 1, 2028 $190,000 $185,317');
+    const label = /role="slider"[^>]*? aria-label="([^"]*)"/.exec(html)![1].replace(/&#x27;/g, "'");
+    expect(label.startsWith(`Since Jan 1, 2024, invested assets as recorded went from ${wholeMoney(100_000, 'USD')} to ${wholeMoney(190_000, 'USD')} on Jan 1, 2028, where your plan from Jan 1, 2024 had ${wholeMoney(185_317.14, 'USD')}. Invested assets grow`)).toBe(true);
     // The axis starts at the start's age, today is marked.
-    expect([...html.matchAll(/<text class="chart-xlabel"[^>]*>([^<]*)<\/text>/g)].map((m) => m[1])).toEqual(['FI number', '35', 'stop 55', 'today 39']);
+    expect([...html.matchAll(/<text class="chart-xlabel"[^>]*>([^<]*)<\/text>/g)].map((m) => m[1])).toEqual(['35', 'stop 55', 'today 39']);
   });
 });

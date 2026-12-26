@@ -60,3 +60,10 @@ Two rounds, each a mockup beside the page as it was.
 - **Why, in their words:** "go with C". No reason given; it was the suggestion.
 - **Supports:** on this screen, answers shown without a tap over a shorter page behind a switch.
 - **Doesn't show:** that they dislike switches elsewhere, or a view on the details that came with it (names over bars, 5 tags before Show all, every group shown), which were suggested and not answered one by one.
+
+### 2026-12-25: what the lines on Your path mean
+
+- **Shown:** the plan's line left out where it would sit under the recorded one, with sentences under the chart saying so.
+- **Said:** "This looks terrible. It adds so much more text. why not utilize more icons and legends and also hover/scrubbing on the chart to reveal more info?"
+- **Supports:** a chart explains itself with a legend and by being slid along, not with paragraphs under it.
+- **Doesn't show:** a view on what replaced it (a band for the plan, a readout, an info button), which they hadn't seen yet.
