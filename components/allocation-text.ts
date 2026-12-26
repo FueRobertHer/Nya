@@ -25,6 +25,7 @@
 import { drift, isMoney, shareLabel, shares, type AccountGap, type AllocCaveat, type Allocation, type Drift, type DriftSlot, type PlanMix } from '@/lib/allocation/allocation';
 import type { BucketSlot } from '@/lib/allocation/buckets';
 import { CLASS_WORDS, SLOTS, splitText, type Classified, type Slot, type Split, type UnclassifiedWhy } from '@/lib/allocation/classes';
+import { joinNames } from '@/lib/month-coverage';
 import { wholeMoney } from './plan-text';
 
 export const UNCLASSIFIED_COLOR = 'var(--border-input)';
@@ -217,13 +218,22 @@ export function leadText(alloc: Allocation, target: Split | null): string | null
     // With money owed, a share can pass 100%, which no "part" is.
     const label = rows.some((r) => r.amount < 0) ? null : top.label;
     const whole = short ? 'what could be counted' : 'your investments';
+    // As large as another, or shown as the same percent: neither is the largest.
+    const tied = rows.filter((r) => !isMoney(top.amount - r.amount) || (label !== null && r.label === label));
+    if (tied.length > 1) {
+      const names = joinNames(tied.map((r) => (r.slot === 'unclassified' ? 'money that isn’t classified yet' : classIs(r.slot).replace(/ (is|are)$/, ''))));
+      // Equal thirds round to 34%, 33% and 33%, so no one percent is each one's.
+      const each = label && tied.every((r) => r.label === label) ? `, at ${label} each` : '';
+      return say(`${names} are the largest parts of ${whole}${each}`);
+    }
     if (top.slot === 'unclassified') return say(`the largest part of ${whole}${label ? `, ${label},` : ''} isn’t classified yet`);
     return say(rows.length === 1 ? `${classIs(top.slot)} all of ${whole}` : `${classIs(top.slot)} the largest part of ${whole}${label ? `, at ${label}` : ''}`);
   }
   const d = drift(alloc, target);
   if (!d) return null;
   const some = isMoney(d.unclassified);
-  const part = Math.round((d.basis * 100) / alloc.total);
+  // What the table's unclassified row leaves, so the two add up to 100%.
+  const part = 100 - (rows.find((r) => r.slot === 'unclassified')?.pct ?? 0);
   const of = !some ? (short ? 'of what could be counted, ' : '') : short ? 'of what could be counted and classified, ' : d.unclassified > 0 ? `of the ${shareLabel(d.basis, part, alloc.total)} that is classified, ` : 'of what is classified, ';
   const noRegion = d.rows.some((r) => r.target === null) ? ', not counting stocks whose region isn’t known' : '';
   const over = furthest(d, 1);

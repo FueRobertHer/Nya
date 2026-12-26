@@ -329,6 +329,7 @@ export default function AllocationCard({ allocation, plan, onUseMix, settingsLoc
         {hasAccounts && !withSettings && settings.status !== 'error' && (
           <p className="alloc-lead" aria-hidden="true">
             <span className="skeleton" />
+            <span className="skeleton" />
           </p>
         )}
         {lead && <p className="alloc-lead">{lead}</p>}

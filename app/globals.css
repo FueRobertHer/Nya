@@ -5708,6 +5708,7 @@ button.plan-edit:disabled {
   line-height: var(--lh-tight);
 }
 
+/* Two of them, a line each: a sentence with a target takes two on a phone. */
 .alloc-lead > .skeleton {
   width: 80%;
 }

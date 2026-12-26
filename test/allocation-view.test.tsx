@@ -20,7 +20,7 @@ import AllocationCard, {
 } from '@/components/AllocationCard';
 import { CLASS_COLORS, leadText, mixBasisText, mixLeftOutText, mixText, noMixText, pointsText, tenthPct } from '@/components/allocation-text';
 import { AssumptionsForm } from '@/components/PlanForms';
-import { allocate, planMix, type AllocAccount, type AllocHolding, type AllocInstitution } from '@/lib/allocation/allocation';
+import { allocate, planMix, shares, type AllocAccount, type AllocHolding, type AllocInstitution } from '@/lib/allocation/allocation';
 import { CLASS_NAMES, SLOTS } from '@/lib/allocation/classes';
 import { EMPTY_SETTINGS, type AllocationSettings } from '@/lib/allocation/settings';
 import type { SeriesDay } from '@/lib/allocation/series';
@@ -310,6 +310,23 @@ describe('the sentence it opens with', () => {
     expect(leadText(of([hold('b', 'VTI', 120_000), mm(-20_000)]), null)).toBe('US stocks are the largest part of your investments.');
   });
 
+  test('no target and a tie: none is called the largest', () => {
+    expect(leadText(of(mixed(50_000, 0, 50_000)), null)).toBe('US stocks and bonds are the largest parts of your investments, at 50% each.');
+    // Not equal, but the table shows the same percent for both.
+    expect(leadText(of(mixed(50_100, 0, 49_900)), null)).toBe('US stocks and bonds are the largest parts of your investments, at 50% each.');
+    // Equal, but rounded to 34%, 33% and 33%.
+    expect(leadText(of(mixed(10_000, 10_000, 10_000)), null)).toBe('US stocks, international stocks and bonds are the largest parts of your investments.');
+    const fund = hold('b', 'VFIFX', 50_000, { security_type: 'mutual fund', name: 'Vanguard Target Retirement 2050 Fund' });
+    expect(leadText(of([hold('b', 'VTI', 50_000), fund]), null)).toBe('US stocks and money that isn’t classified yet are the largest parts of your investments, at 50% each.');
+  });
+
+  test('the classified share is what the table’s unclassified row leaves', () => {
+    const fund = hold('b', 'VFIFX', 39_400, { security_type: 'mutual fund', name: 'Vanguard Target Retirement 2050 Fund' });
+    const a = of([...mixed(20_200, 20_200, 20_200), fund]);
+    expect(shares(a.classes, SLOTS).find((r) => r.slot === 'unclassified')?.label).toBe('40%');
+    expect(leadText(a, T)).toMatch(/^Of the 60% that is classified, /);
+  });
+
   test('what it can’t speak for is in the sentence: unclassified, not counted, or of no known region', () => {
     const fund = hold('b', 'VFIFX', 100_000, { security_type: 'mutual fund', name: 'Vanguard Target Retirement 2050 Fund' });
     const hs = mixed(72_000, 20_000, 8_000);
@@ -345,7 +362,7 @@ describe('the sentence it opens with', () => {
     expect(at).toBeGreaterThan(0);
     expect(at).toBeLessThan(ready.indexOf('alloc-bar'));
     expect(at).toBeLessThan(ready.indexOf('role="tablist"'));
-    expect(card('loading')).toContain('<p class="alloc-lead" aria-hidden="true"><span class="skeleton"></span></p>');
+    expect(card('loading')).toContain('<p class="alloc-lead" aria-hidden="true"><span class="skeleton"></span><span class="skeleton"></span></p>');
     expect(card('error')).not.toContain('alloc-lead');
   });
 });
