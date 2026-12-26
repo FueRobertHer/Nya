@@ -42,6 +42,7 @@ import { ReportView, reportDay } from './ReportView';
 import RunwayReport from './RunwayReport';
 import YearOverYearReport from './YearOverYearReport';
 import { Sheet } from './Sheet';
+import { replaceAddress } from '@/lib/back-stack';
 import { Segmented } from './Segmented';
 import { Menu, type MenuItem, type MenuLink } from './Menu';
 import { PageHeader } from './PageHeader';
@@ -325,15 +326,15 @@ export default function ReportsPage() {
   // The address names the report on screen, once there is one, while it
   // shows: never a request still on its way.
   useEffect(() => {
-    if (which === 'accountant' && report) window.history.replaceState(null, '', reportAddress(report, named.current));
+    if (which === 'accountant' && report) replaceAddress(reportAddress(report, named.current));
   }, [which, report]);
 
   const choose = (next: ReportChoice) => {
     setWhich(next);
-    if (next !== 'accountant') window.history.replaceState(null, '', `/reports?report=${next}`);
+    if (next !== 'accountant') replaceAddress(`/reports?report=${next}`);
     else if (!report) {
       // No report yet: the address names this report, its period to come.
-      window.history.replaceState(null, '', '/reports');
+      replaceAddress('/reports');
       if (form && !loading) void load(form, zone);
     }
   };

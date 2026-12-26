@@ -3569,13 +3569,27 @@ span.meter-fill {
   transform: translateY(0);
 }
 
+/* The handle and the header drag the sheet down to close it
+   (components/sheet-drag.ts): no scroll starts on them, only a pinch. The
+   handle takes the drag across its whole row, over the pill it draws. */
+.sheet-handle,
+.sheet-header {
+  touch-action: pinch-zoom;
+}
+
 .sheet-handle {
+  padding-top: 8px;
+  flex-shrink: 0;
+}
+
+.sheet-handle::before {
+  content: "";
+  display: block;
   width: 36px;
   height: 5px;
+  margin: 0 auto;
   border-radius: var(--r-pill);
   background: var(--border);
-  margin: 8px auto 0;
-  flex-shrink: 0;
 }
 
 /* A wrapped title keeps the close button beside its first line. */
@@ -3681,6 +3695,7 @@ span.meter-fill {
   }
   .sheet-header {
     padding-top: 16px;
+    touch-action: auto;
   }
 }
 
