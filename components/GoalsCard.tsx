@@ -13,7 +13,7 @@
 //
 // Progress meters use gold (--data), switching to the up-green once the goal
 // is reached (state, not severity: reaching a goal is good); the "where you
-// should be" marker is a lighter tick on the track, said in words to a
+// should be" marker is a tick on the track, said in words to a
 // screen reader (lib/goal-text.ts meterLabel). Everything is worked out here
 // from the balances this page shows; the months behind each pace come from
 // the server (components/goal-flows-state.ts), and nothing derived is saved.
@@ -34,6 +34,7 @@ import { archivedText, dayLabel, gapItem, goalNotes, meterLabel, outlookText, so
 import { MAX_GOALS, type Goal } from '@/lib/goal-model';
 import { useGoalFlows, type GoalFlowsState } from './goal-flows-state';
 import GoalSheet from './GoalSheet';
+import MeterMarker from './MeterMarker';
 import GoalPlansRepair, { type GoalPlansDamage } from './GoalPlansRepair';
 import { Masked } from './HideAmounts';
 import TotalCaveats, { type Caveat } from './TotalCaveats';
@@ -274,7 +275,7 @@ export function GoalsCardView({
               </div>
               {ratio !== null ? (
                 <div
-                  className="meter-track goal-meter"
+                  className="meter-track marked"
                   role="meter"
                   aria-label={spoken(meterLabel(v))}
                   aria-valuemin={0}
@@ -282,7 +283,7 @@ export function GoalsCardView({
                   aria-valuenow={Math.round(Math.min(ratio * 100, 100))}
                 >
                   <div className={`meter-fill${done ? ' done' : ''}`} style={{ width: `${Math.min(ratio * 100, 100)}%` }} />
-                  {marker !== null && <span className="goal-marker" style={{ left: `${marker * 100}%` }} />}
+                  {marker !== null && <MeterMarker at={marker} />}
                 </div>
               ) : (
                 <div className="type-tag">
