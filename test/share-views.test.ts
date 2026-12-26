@@ -1108,6 +1108,25 @@ describe('as of when, and whether it has stopped syncing', () => {
     expect(v.spending.as_of).toBe(SYNCED_AT.slice(0, 10));
   });
 
+  // Newer than all that counts, so its day would be the one said.
+  test('a hidden, an ended or a loan’s bank that synced today leaves spending and budgets at the day of the banks that count', async () => {
+    await working('item_broker');
+    await chaseSynced(`${FROZEN}T09:00:00.000Z`);
+    await shareViews({ spending: ALL.spending, budgets: ALL.budgets });
+    const days = async () => Object.values(await partnerViews()).map((v: any) => v.as_of);
+    const today = new Date(NOW.getTime() - 60_000).toISOString();
+    expect(await days()).toEqual([FROZEN, FROZEN]);
+    await connect('item_other', [{ account_id: 'acc_other', type: 'credit' }], today);
+    expect(await days()).toEqual([today.slice(0, 10), today.slice(0, 10)]);
+    await setAccountHidden(ctx, 'acc_other', 'credit', true);
+    expect(await days()).toEqual([FROZEN, FROZEN]);
+    await setAccountHidden(ctx, 'acc_other', 'credit', false);
+    await markEnded(ctx, 'acc_other', { state: 'closed', on: daysAgo(20) }, { type: 'credit', label: { name: 'Old card', institution: 'Old', mask: null }, item_id: 'item_other' });
+    expect(await days()).toEqual([FROZEN, FROZEN]);
+    await connect('item_loan', [{ account_id: 'acc_loan', type: 'loan' }], today);
+    expect(await days()).toEqual([FROZEN, FROZEN]);
+  });
+
   test('a bank that answered since it broke, and lately, has not stopped; one that answered days ago has; an account missing from one that answers is no stop', async () => {
     await working('item_broker');
     await shareViews({ spending: ALL.spending });
@@ -1173,6 +1192,20 @@ describe('a hidden account beside a shared one at a bank a connector feeds', () 
       currency: 'USD', reported_balance: 250, reported_available: null, balance_at: NOON, fetched_at: NOON, ok_at: NOON, created_at: NOON, ...more,
     } as any);
   };
+
+  test('a bank a connector feeds dates spending only by an account that is spending’s', async () => {
+    await noticesStore.remove(ctx, 'item_broker');
+    const old = `${daysAgo(12)}T09:00:00.000Z`;
+    await syncsStore.set(ctx, 'item_chase', { at: old });
+    await chaseTxnsWith([], old);
+    await connection();
+    await shareViews({ spending: { detail: 'shares', by: 'group' } });
+    const day = async () => (await quietly(partnerViews)).spending.as_of;
+    await account(1);
+    expect(await day()).toBe(TODAY);
+    await account(1, { type: 'investment' });
+    expect(await day()).toBe(daysAgo(12));
+  });
 
   test('has no part in how it is doing or in its day: everything reads as without it, whatever is wrong with it', async () => {
     await noticesStore.remove(ctx, 'item_broker');

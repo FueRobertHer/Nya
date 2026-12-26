@@ -272,7 +272,7 @@ export type SharedConversion = { rates: 'ecb' };
  * Whether what is shown is still being brought up to date, when it isn't or
  * may not be (lib/share-syncing.ts); absent while it is. 'stopped': none of
  * it is, so it stays as it was; 'maybe_old': it may be out of date, for part
- * of it stopped or because that couldn't be read, and never which of the two:
+ * of it stopped or because that couldn't be read, and this doesn't say which:
  * a total counts accounts the viewer isn't shown, so "some of it stopped",
  * beside an account that is fine, would tell of another one. Of the shared
  * thing alone: never which bank, how many, since when or why.
