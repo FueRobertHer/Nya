@@ -332,7 +332,7 @@ describe('a copy’s card', () => {
 });
 
 describe('marks on Whole path', () => {
-  const summary = (tab: Tab) => tab.container.findAll((e) => e.getAttribute('role') === 'img' && (e.getAttribute('aria-label') ?? '').includes('Invested assets'))[0]?.getAttribute('aria-label') ?? '';
+  const summary = (tab: Tab) => tab.container.findAll((e) => e.getAttribute('role') === 'slider' && (e.getAttribute('aria-label') ?? '').includes('Invested assets'))[0]?.getAttribute('aria-label') ?? '';
   const ticks = (tab: Tab) => tab.container.findAll((e) => e.tagName === 'text' || e.tagName === 'TEXT').map((e) => e.textContent);
 
   test('a detailed plan marks the ages its rules change at, and none on To the stop', async () => {

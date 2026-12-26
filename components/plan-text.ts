@@ -339,7 +339,7 @@ export const REBALANCE_TEXT: Record<Rebalance, string> = {
 };
 
 /** What Whole path counts that the FI number leaves out (lib/fire/path.ts
- *  PathAfter.leftOut), under the chart: up to three by name, then how many
+ *  PathAfter.leftOut), behind the chart's info button: up to three by name, then how many
  *  more. Null when it leaves out nothing. */
 export function leftOutText(leftOut: PathAfter['leftOut']): string | null {
   const names = leftOut.items.map((i) => `${i.label} ${i.kind === 'income' ? 'from' : 'at'} ${i.age}`);
