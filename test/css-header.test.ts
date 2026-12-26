@@ -57,9 +57,12 @@ describe("the dashboard's header", () => {
     expect(declared('.top-row > :first-child').get('flex')).toBe('1 1 0');
   });
 
-  test('the markup is the one the rules are written for: the brand first, then the buttons', () => {
+  test('the markup is the one the rules are written for: the brand first, then the buttons, with the tabs between them only on a wide window', () => {
     const row = dashboard.slice(dashboard.indexOf('<div className="top-row band">'));
-    expect(row).toMatch(/^<div className="top-row band">\s*<Brand \/>\s*<div className="top-actions">/);
+    expect(row).toMatch(/^<div className="top-row band">\s*<Brand \/>\s*\{wide && tabs\}\s*<div className="top-actions">/);
+    // At the page's foot otherwise, and never both.
+    expect(dashboard.match(/&& tabs\}/g)).toHaveLength(2);
+    expect(dashboard).toContain('{!wide && tabs}');
   });
 });
 

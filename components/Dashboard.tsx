@@ -163,6 +163,7 @@ import { accruedCaveats } from './AccruedInterestNote';
 import NetWorthCard, { HeroDelta } from './NetWorthCard';
 import { allHiddenCaveats, type Caveat, Notice } from './TotalCaveats';
 import { useOfflineCaveats } from './online';
+import { useWide } from './wide';
 import { useManualAccountSheets } from './ManualAccountSheet';
 import { HideAmountsToggle, Masked } from './HideAmounts';
 import { useAmountsHidden } from './hide-amounts';
@@ -2260,6 +2261,7 @@ export default function Dashboard({
   // Offline (navigator.onLine): the numbers shown are the last ones loaded,
   // and the total says from when (components/online.ts).
   const offlineCaveats = useOfflineCaveats(asOf);
+  const wide = useWide();
   const homeCaveats: Caveat[] = [
     ...offlineCaveats,
     ...totalCaveats(institutions, { snapshot: fmtStaleDay, instant: fmtInstantDay }, restoreHold, severityOf).map((n) => ({
@@ -2293,6 +2295,23 @@ export default function Dashboard({
     ...allHiddenCaveats(sortedInstitutions.length, hiddenAccounts.length),
   ];
 
+  // On a wide window the tabs are in the side menu the header becomes
+  // (app/globals.css), between the brand and the header's buttons, so the
+  // keyboard meets them in the order they are seen; otherwise at the foot.
+  const tabs = connected && !loading && (
+    <TabBar
+      current={settings ? null : tab}
+      onPick={(t) => {
+        // Each tab starts at its top: the page scroll would otherwise
+        // carry over from one tab to the next. A tab also closes
+        // Settings, which shows in place of the tabs.
+        if (t !== tab || settings) window.scrollTo(0, 0);
+        setSettings(null);
+        setTab(t);
+      }}
+    />
+  );
+
   return (
     <>
       {plaidWanted && (
@@ -2304,6 +2323,7 @@ export default function Dashboard({
         <div className="app-page-body">
           <div className="top-row band">
             <Brand />
+            {wide && tabs}
             <div className="top-actions">
               <HideAmountsToggle />
               {/* Always there, unavailable and turning while the first load
@@ -2385,7 +2405,9 @@ export default function Dashboard({
               {/* An unfinished restore, said on every tab. */}
               <RestoreBanner hold={restoreHold} onOpen={openRestore} />
               {tab === 'home' && (
-                <>
+                // One column, or two on a wide window: the net worth, and
+                // what follows it at its side (app/globals.css .home-page).
+                <div className="home-page">
                   {/* The hero (look and feel, step 5; one card since rollout
                       phase 4a): the total, what qualifies it, the chart and
                       what qualifies that, the nightly jobs, and the chart
@@ -2430,51 +2452,53 @@ export default function Dashboard({
                     onChanged={timeline.reload}
                   />
 
-                  {/* What asks the person to act, each row going where it is
-                      fixed (rollout phase 4b); the admin's instructions for
-                      the nightly jobs under it. */}
-                  {attention && <NeedsAttention items={attention.items} notes={attention.notes} onGo={goTo} />}
-                  {admin && <AdminAttention backup={backupProblem} files={filesProblem} ops={adminOps} law={adminLaw} />}
+                  <div className="home-side">
+                    {/* What asks the person to act, each row going where it is
+                        fixed (rollout phase 4b); the admin's instructions for
+                        the nightly jobs under it. */}
+                    {attention && <NeedsAttention items={attention.items} notes={attention.notes} onGo={goTo} />}
+                    {admin && <AdminAttention backup={backupProblem} files={filesProblem} ops={adminOps} law={adminLaw} />}
 
-                  <Insights
-                    txns={txns}
-                    fx={txnFx}
-                    idleCash={idleCashAccounts}
-                    withoutTransactions={txnWithout}
-                    series={recurring ?? undefined}
-                    dismissed={plannedState.status === 'ready' ? plannedState.value.dismissed : undefined}
-                    incomplete={txnIncomplete}
-                    stopped={stoppedTxns}
-                    accounts={insightAccounts}
-                    onGo={onInsightGo}
-                    // This month's last row: the FI line (the Plan's years to
-                    // FI, FI number and savings rate, from the same inputs and
-                    // plan as the Plan tab). Last: it appears only once its
-                    // inputs are in, so nothing above it moves when it does.
-                    fi={
-                      <FiProgressLoader
-                        txns={txns}
-                        txnsLoading={txnsLoading}
-                        txnNotes={txnUnread}
-                        txnWithout={txnWithout}
-                        institutions={planInstitutions}
-                        currency={accountCurrency}
-                        txnFx={txnFx}
-                        balanceFx={base?.fx ?? null}
-                        planInputs={planInputs}
-                        holdings={planHoldings}
-                        onAttention={onPlanNotes}
-                        onOpenPlan={openPlan}
-                      />
-                    }
-                  />
-                  {error && (
-                    <Notice level="critical" role="alert">
-                      {error}
-                    </Notice>
-                  )}
-                  {lifecycleRepair}
-                </>
+                    <Insights
+                      txns={txns}
+                      fx={txnFx}
+                      idleCash={idleCashAccounts}
+                      withoutTransactions={txnWithout}
+                      series={recurring ?? undefined}
+                      dismissed={plannedState.status === 'ready' ? plannedState.value.dismissed : undefined}
+                      incomplete={txnIncomplete}
+                      stopped={stoppedTxns}
+                      accounts={insightAccounts}
+                      onGo={onInsightGo}
+                      // This month's last row: the FI line (the Plan's years to
+                      // FI, FI number and savings rate, from the same inputs and
+                      // plan as the Plan tab). Last: it appears only once its
+                      // inputs are in, so nothing above it moves when it does.
+                      fi={
+                        <FiProgressLoader
+                          txns={txns}
+                          txnsLoading={txnsLoading}
+                          txnNotes={txnUnread}
+                          txnWithout={txnWithout}
+                          institutions={planInstitutions}
+                          currency={accountCurrency}
+                          txnFx={txnFx}
+                          balanceFx={base?.fx ?? null}
+                          planInputs={planInputs}
+                          holdings={planHoldings}
+                          onAttention={onPlanNotes}
+                          onOpenPlan={openPlan}
+                        />
+                      }
+                    />
+                    {error && (
+                      <Notice level="critical" role="alert">
+                        {error}
+                      </Notice>
+                    )}
+                    {lifecycleRepair}
+                  </div>
+                </div>
               )}
 
               {tab === 'accounts' && (
@@ -2919,19 +2943,7 @@ export default function Dashboard({
         onSaved={currencyChanged}
       />
 
-      {connected && !loading && (
-        <TabBar
-          current={settings ? null : tab}
-          onPick={(t) => {
-            // Each tab starts at its top: the page scroll would otherwise
-            // carry over from one tab to the next. A tab also closes
-            // Settings, which shows in place of the tabs.
-            if (t !== tab || settings) window.scrollTo(0, 0);
-            setSettings(null);
-            setTab(t);
-          }}
-        />
-      )}
+      {!wide && tabs}
 
       {/* Forms and confirmations open in a drawer (components/Sheet.tsx), as
           a person does in Settings > Sharing. Each keeps its last content while it slides

@@ -102,3 +102,10 @@ Four rounds of drawings, at real size and beside the logo.
 - **Then, the circles' size:** they asked "How small can the timeline icons get without it significant loss in clarity. It would add more space", and were shown 32 to 20px circles with 18 to 12px icons, and no circle. The suggestion was no circle. They chose otherwise: "Keep the circle. Can the circle be smaller? I feel like a smaller circle and icons at 14 might work". Of 24, 22 and 20px circles with 14px icons, 22px was suggested and taken.
 - **Also supports:** room for the words over larger icons, and that the circle is worth its width.
 - **Doesn't show:** which of the first picks they'd have made unprompted, since all were the suggestion and answered together.
+
+### 2026-12-26: a layout for wide screens
+
+- **Options:** a side menu with a second column; a menu across the top with the page as a board of cards; a side menu with a list always beside what is open. Home, Activity and the Plan in each, at 1280px, with the first also at 1024 and 1600px.
+- **Chose:** the side menu with a second column, from 1024px, navy in light. Activity's second column shows the month's top spending when nothing is open, and the Plan's figures go beside its path.
+- **Why, in their words:** "Go with your picks." No reason given.
+- **Doesn't show:** which they'd have made unprompted, since all were the suggestion and answered together, or a view on Accounts and Budgets, which weren't drawn.

@@ -89,7 +89,7 @@ describe('the app loading, as a page', () => {
   const actions = (html: string) => html.slice(html.indexOf('<div class="top-actions">'), html.indexOf('<section'));
 
   test('the dashboard header, with no line under the name, and Home loading', () => {
-    expect(page).toContain('<main class="wrap"><div class="top-row band"><div class="brand">');
+    expect(page).toContain('<main class="wrap app-page"><div class="app-page-body"><div class="top-row band"><div class="brand">');
     expect(page).toContain('<h1 class="visually-hidden">Nya</h1>');
     expect(page).not.toContain('class="sub"');
     expect(page).toContain(renderToStaticMarkup(<HomeSkeleton />));
@@ -310,7 +310,15 @@ describe('every tab while it loads', () => {
   });
 
   test('the open tab picks its own, on its segment; Home keeps the Net worth card', () => {
-    expect(renderToStaticMarkup(<TabSkeleton tab="home" />)).toBe(renderToStaticMarkup(<HomeSkeleton />));
+    // In Home's columns, so on a wide window the card is as wide as it will be.
+    expect(renderToStaticMarkup(<TabSkeleton tab="home" />)).toBe(
+      renderToStaticMarkup(
+        <div className="home-page">
+          <HomeSkeleton />
+          <div className="home-side" />
+        </div>
+      )
+    );
     expect(renderToStaticMarkup(<TabSkeleton tab="accounts" />)).toBe(renderToStaticMarkup(<AccountsSkeleton />));
     expect(renderToStaticMarkup(<TabSkeleton tab="activity" segments={{ activity: 'spending' }} />)).toBe(renderToStaticMarkup(<ActivitySkeleton segment="spending" />));
     expect(renderToStaticMarkup(<TabSkeleton tab="budgets" segments={{ budgets: 'goals' }} />)).toBe(renderToStaticMarkup(<BudgetsSkeleton segment="goals" />));

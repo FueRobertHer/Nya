@@ -524,7 +524,9 @@ a:not([class]) {
 }
 
 .app-page-body > :last-child,
-.app-page-body > :last-child > :last-child {
+.app-page-body > :last-child > :last-child,
+.home-side > :last-child,
+.home-side > :last-child > :last-child {
   margin-bottom: 0;
 }
 
@@ -10124,6 +10126,214 @@ button.receipts-item {
     width: 60%;
     transform: none;
     animation: none;
+  }
+}
+
+/* --- wide screens: from 1024px, the app's page only (.app-page) ---
+   (docs/design/design-system.md "Wide screens"; components/wide.ts has the
+   same query.) The header becomes a menu down the left side: the brand, the
+   tabs (components/Dashboard.tsx puts them there) and the header's buttons at
+   its foot, on the band's navy in light and on a card's surface in dark. Home
+   is two columns; every other tab keeps its one, centered in the room left. */
+@media screen and (min-width: 1024px) {
+  :root {
+    --nav: 80px; /* the side menu: icons over their names, */
+    --side: 320px; /* and Home's second column */
+  }
+
+  .app-page {
+    max-width: none;
+    padding: calc(24px + env(safe-area-inset-top)) var(--sp-5) calc(32px + env(safe-area-inset-bottom)) calc(var(--nav) + var(--sp-5));
+  }
+
+  .app-page-body {
+    width: 100%;
+    max-width: calc(var(--content-max) - 2 * var(--sp-4));
+    margin-inline: auto;
+  }
+
+  .app-page-body:has(> .home-page) {
+    max-width: 1240px;
+  }
+
+  .app-page .top-row {
+    position: fixed;
+    z-index: var(--z-tabbar);
+    top: 0;
+    bottom: 0;
+    left: 0;
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: var(--sp-6);
+    width: var(--nav);
+    margin: 0;
+    padding: calc(28px + env(safe-area-inset-top)) var(--sp-2) calc(var(--sp-4) + env(safe-area-inset-bottom));
+    border-image: none;
+    border-right: 1px solid var(--border-subtle);
+    background: var(--surface);
+  }
+
+  .app-page .brand {
+    flex: none;
+  }
+
+  .app-page .brand-logo {
+    width: 52px;
+    height: auto;
+  }
+
+  /* On a window too short for all five, the tabs scroll and the rest stays. */
+  .app-page .tab-bar {
+    position: static;
+    flex: 0 1 auto;
+    flex-direction: column;
+    gap: var(--sp-1);
+    align-self: stretch;
+    min-height: 0;
+    padding: 0;
+    overflow-y: auto;
+    border: 0;
+    background: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .app-page .tab-bar button {
+    flex: none;
+    border-radius: var(--r-md);
+  }
+
+  /* The current tab: a fill in place of the bar over it, with the solid icon
+     and the bold label it has everywhere. */
+  .app-page .tab-bar button.active {
+    background: var(--accent-tint);
+  }
+
+  .app-page .tab-bar button.active::before {
+    display: none;
+  }
+
+  .app-page .top-actions {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    margin-top: auto;
+  }
+
+  /* The account menu, at the foot of the side: up, and over the page. */
+  .app-page .top-actions .menu {
+    top: auto;
+    right: auto;
+    bottom: 100%;
+    left: 0;
+  }
+
+  .app-page .net-worth-hero.band {
+    --band-top: calc(24px + env(safe-area-inset-top, 0px));
+  }
+
+  .home-page {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--sp-5);
+  }
+
+  .home-page > .net-worth-hero {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .home-side {
+    flex: none;
+    width: var(--side);
+  }
+
+  /* A line of text no longer than reads well. */
+  .home-page > .net-worth-hero p {
+    max-width: 68ch;
+  }
+
+  /* No gutter to run through: the chart keeps to its column. */
+  .home-page .chart-svg.hero-chart {
+    width: 100%;
+    margin-inline: 0;
+  }
+
+  /* As tall as the chart will be (components/NetWorthChart.tsx
+     wideHeroHeight). */
+  .home-page .home-skeleton-plot {
+    width: 100%;
+    height: auto;
+    min-height: 220px;
+    max-height: 300px;
+    margin-inline: 0;
+    aspect-ratio: 100 / 36;
+  }
+
+  /* No tab bar under it: a card of its own at the foot of the column. */
+  .app-page .select-bar {
+    left: calc(var(--nav) + var(--sp-5));
+    right: var(--sp-5);
+    bottom: calc(var(--sp-4) + env(safe-area-inset-bottom));
+    max-width: calc(var(--content-max) - 2 * var(--sp-4));
+    border: 1px solid var(--border-strong);
+    border-radius: var(--r-lg);
+  }
+
+  .app-page:has(.select-bar) {
+    padding-bottom: calc(32px + 62px + var(--sp-4) + env(safe-area-inset-bottom));
+  }
+
+  html:has(.app-page .select-bar) {
+    scroll-padding-bottom: calc(62px + 2 * var(--sp-4) + env(safe-area-inset-bottom));
+  }
+}
+
+/* From 1200px the menu has room for each name beside its icon. */
+@media screen and (min-width: 1200px) {
+  :root {
+    --nav: 184px;
+    --side: 360px;
+  }
+
+  .app-page {
+    padding-right: 28px;
+    padding-left: calc(var(--nav) + 28px);
+  }
+
+  .app-page .top-row {
+    align-items: flex-start;
+    padding-inline: var(--sp-3);
+  }
+
+  .app-page .brand {
+    margin-left: var(--sp-3);
+  }
+
+  .app-page .brand-logo {
+    width: auto;
+    height: 26px;
+  }
+
+  .app-page .tab-bar button {
+    flex-direction: row;
+    gap: var(--sp-3);
+    padding: 10px var(--sp-3);
+    font-size: var(--fs-3);
+  }
+
+  .app-page .top-actions {
+    flex-direction: row;
+  }
+
+  .app-page .select-bar {
+    left: calc(var(--nav) + 28px);
+    right: 28px;
+  }
+}
+
+@media screen and (min-width: 1500px) {
+  :root {
+    --side: 420px;
   }
 }
 

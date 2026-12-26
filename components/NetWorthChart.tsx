@@ -104,6 +104,7 @@ import { Masked } from './HideAmounts';
 import { Segmented } from './Segmented';
 import { MIN_LABEL_GAP as LABEL_GAP, labelWidth, useDrawnWidth } from './drawn-width';
 import { HeroInfo, HeroScrub, type HeroReading } from './hero-scrub';
+import { useWide } from './wide';
 import {
   availableRanges,
   axisTickLadder,
@@ -141,7 +142,10 @@ const cardFrame = (W: number): Frame => ({ W, H: Math.round((W * 150) / 340), le
 /** The hero's line runs from the screen's edge to the today dot's ring (4 +
  *  2), 120px of plot over 20 for the months, which keep to the page's
  *  gutter, in line with the text above. */
-const heroFrame = (W: number): Frame => ({ W, H: 140, left: 2, right: 8, top: 8, bottom: 20, inset: 16, hero: true });
+const heroFrame = (W: number, H = 140): Frame => ({ W, H, left: 2, right: 8, top: 8, bottom: 20, inset: 16, hero: true });
+/** Home's chart in the wide layout: taller, by its width, as its placeholder is
+ *  (app/globals.css .home-skeleton-plot). */
+const wideHeroHeight = (W: number) => Math.round(Math.min(300, Math.max(220, W * 0.36)));
 /** How far sideways a finger on the hero goes before it scrubs, in CSS
  *  pixels: less, and it may be the start of a scroll. */
 const SIDEWAYS = 6;
@@ -364,7 +368,8 @@ export default function NetWorthChart({
   }, [homeHero]);
   // Drawn at its own width, in the hero's frame or a card's.
   const [drawnRef, drawnW] = useDrawnWidth<SVGSVGElement>();
-  const frame = useMemo(() => (hero ? heroFrame(drawnW) : cardFrame(drawnW)), [hero, drawnW]);
+  const tall = useWide() && homeHero;
+  const frame = useMemo(() => (hero ? heroFrame(drawnW, tall ? wideHeroHeight(drawnW) : undefined) : cardFrame(drawnW)), [hero, tall, drawnW]);
   const { W, H } = frame;
   // The SVG itself is the one measured: the hero's is wider than its box, by
   // the bleed.
