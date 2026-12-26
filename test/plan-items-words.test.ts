@@ -18,6 +18,7 @@ import {
   itemRuleText,
   itemSentence,
   itemTitle,
+  itemWhen,
   previewLines,
   reachesStart,
   rowSub,
@@ -205,6 +206,14 @@ describe('an item in words', () => {
     expect(itemSentence(mk('h', 'home', at(45), { once: 100_000, yearly: -6_000 }), plan, money)).toBe('$100,000 from your investments, then spending $6,000 a year less, at 45, for good');
     expect(itemSentence(mk('car', 'car', on('fi', -1), { once: 40_000, every: 8, times: 3 }), plan, money)).toBe('$40,000 spent each time, 1 year before FI, every 8 years, 3 times');
     expect(itemSentence(mk('roof', 'one-off', on('stop', 2), { once: 30_000 }), plan, money)).toBe('$30,000 spent once, 2 years after you stop');
+  });
+
+  test('beside its amount in a row, when it comes; a home says what it changes after', () => {
+    expect(itemWhen(mk('ss', 'social-security', at(67), { yearly: 18_000, owner: 'partner', beforeTax: true }), plan, money)).toBe('At your partner’s 67 · for good · before tax');
+    expect(itemWhen(mk('pen', 'pension', on('stop', 5), { yearly: 12_000, inflationAdjusted: false }), plan, money)).toBe('5 years after you stop · for good · fixed');
+    expect(itemWhen(mk('h', 'home', at(45), { once: 100_000, yearly: -6_000 }), plan, money)).toBe('At 45 · for good · then spending $6,000 a year less');
+    // With nothing spent once, its amount is the yearly one: said there, not twice.
+    expect(itemWhen(mk('h', 'home', at(45), { once: 0, yearly: -6_000 }), plan, money)).toBe('At 45 · for good');
   });
 });
 

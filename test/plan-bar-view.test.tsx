@@ -880,7 +880,7 @@ describe('the copy’s card, on every segment', () => {
     for (let i = 0; i < 80 && working(); i++) await settle(50);
     expect(tab.card()!.textContent).toContain('Adds “Gym”');
     expect(tab.titles(tab.panelOf('Your path'))).toEqual(['Financial independence', 'Your figures', 'Timeline', 'Progress']);
-    expect(tab.panelOf('Drawdown').textContent).toContain('From Your pathGym: ');
+    expect(tab.panelOf('Drawdown').textContent).toContain('From Your pathGym');
     expect(posted()).toBeGreaterThan(0);
     await tab.unmount();
   });

@@ -408,7 +408,7 @@ describe('the way in', () => {
       const typed = await said({ start: 'custom', startBalance: 777_000 });
       expect(typed).toContain('with the $777,000 you typed, for 40 years');
       expect(typed.match(/With each year’s tax\./g)?.length).toBe(1);
-      expect(typed.match(/Hypothetical, from US history and 2026 tax law/g)?.length).toBe(1);
+      expect(typed.match(/Hypothetical: not a prediction, and not advice/g)?.length).toBe(1);
     }, 30_000);
     test('what you’d have at the stop', async () => {
       expect(await said({ start: 'at-stop' })).toMatch(/with the \$[\d,]+ you’d have then, for \d+ years/);
@@ -429,7 +429,7 @@ describe('the way in', () => {
     expect(tab.text()).toContain('With each year’s tax.');
     expect(tab.text()).not.toContain('from the steady years below');
     expect(tab.text()).toContain('Your spending, health coverage and tax come to about');
-    expect(tab.text()).toContain('Hypothetical, from US history and 2026 tax law: not a prediction, and not investment or tax advice.');
+    expect(tab.text()).toContain('Hypothetical: not a prediction, and not advice.');
     expect(tab.text()).toContain('Go to Your path');
     await tab.unmount();
   }, 30_000);

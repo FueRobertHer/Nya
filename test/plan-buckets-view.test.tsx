@@ -862,7 +862,7 @@ describe('the stress test moved by your accounts’ own growth', () => {
 
   test('not offered with no account at its own rate, nor with your own figure for invested assets', async () => {
     // The stress test answered first, so the card's silence counts.
-    const ANSWERED = /historical starts \(.+\) lasted/;
+    const ANSWERED = /historical starts lasted/;
     serve();
     const tab = await mount();
     await settle(200);
