@@ -54,6 +54,7 @@
   --tap: 44px; /* minimum touch target */
   --row-min: 48px; /* minimum list row height */
   --icon: 20px;
+  --icon-tab: 24px;
   --content-max: 760px;
 
   /* Motion. One reduced-motion rule zeroes these (design-system.md). */

@@ -58,6 +58,7 @@ import { Masked } from './HideAmounts';
 import { chevron, RIGHT } from './ActivityBar';
 import { AddBudgetSheet, BudgetSheet, OrphanBudgetSheet, type BudgetLevel, type BudgetRollover } from './BudgetSheet';
 import EmptyState from './EmptyState';
+import { TAB_ICONS } from './tab-icons';
 import type { BudgetSuggestions } from '@/lib/budget-suggestions';
 
 /** Amber from 85% of what is available, and past it: Budgets' meters never
@@ -425,8 +426,9 @@ export default function BudgetsCard({
         <section className="card" aria-labelledby={`${uid}-empty`}>
           <EmptyState
             id={`${uid}-empty`}
+            icon={TAB_ICONS.budgets.solid}
             title="No budgets yet"
-            line="Track spending against a monthly limit, for a category or a whole group."
+            line="Set a monthly limit for one category to start, such as eating out."
             action={{ label: 'Add budget', opens: true, ref: addRef, onSelect: () => show({ kind: 'add', choice: '', draft: '' }) }}
           >
             {empty}

@@ -75,3 +75,20 @@ Two rounds, each a mockup beside the page as it was.
 - **Why, in their words:** "I want consistency across the app."
 - **Supports:** one way of drawing the same thing on every chart, even at a cost: the plan's line is covered where it matches what was recorded.
 - **Doesn't show:** a view on dots meaning the projection on Your path and the second scenario elsewhere, which was left as it is.
+
+### 2026-12-26: one icon set for the tabs, Activity, the header and empty screens
+
+Four rounds of drawings, at real size and beside the logo.
+
+| Shown | Chose | Why, in their words |
+|---|---|---|
+| Solid, blocky icons for categories; the tab bar in line, solid for the current tab | Yes | "I agree with the recommendation you provided for the rest" |
+| Plan as a flag | No | "I couldn't identify the flag at first glance" |
+| Plan as a mountain | No | "it seems off" |
+| Plan as a folded map, close to Monarch Money's own icon | Only if it isn't the same | "I don't mind the map as long as it is not identical" |
+| Plan as a map with a route and an X, a chart, a sprout, a telescope or a pin | None | "Not living any of the plan icons" |
+| Plan as a map without folds, its line turning to dots | Yes. Mixing the map with the line and dots was their idea | "a mix of the original map with line and dot" |
+| Shopping as a bag | No: a storefront instead | "still kind of looks like a lock" |
+
+- **Supports:** an icon has to be recognized at first glance and at its real size, and shouldn't be taken for another app's.
+- **Doesn't show:** that every icon in the app should be solid (the tabs at rest are in line), or a view on the menus' thin icons, which weren't shown.

@@ -94,7 +94,8 @@ describe('Settings > Connections with no card to list', () => {
 
   test('no connection at all: an empty state, its one primary opening the Add account sheet, naming no tab', () => {
     const html = connections('none');
-    expect(html).toContain('<section class="card" aria-labelledby="connections-empty-title"><div class="empty-state"><h2 id="connections-empty-title">No bank connections yet</h2>');
+    expect(html).toContain('<section class="card" aria-labelledby="connections-empty-title"><div class="empty-state"><span class="empty-state-icon">');
+    expect(html).toContain('</span><h2 id="connections-empty-title">No bank connections yet</h2>');
     expect(html).toContain('<button type="button" class="btn" aria-haspopup="dialog">Add an account</button>');
     const line = /<p class="helper">([^<]*)<\/p>/.exec(html)?.[1] ?? '';
     expect(line.length).toBeGreaterThan(0);

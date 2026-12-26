@@ -153,17 +153,18 @@ describe('the policy', () => {
     expect(plaidApiHost('production')).toBe('https://production.plaid.com');
   });
 
-  test("Plaid's merchant logos and category icons, and the app's own images", () => {
+  test("Plaid's merchant logos, and the app's own images", () => {
     const img = directives()['img-src'];
     for (const src of [
       "'self'",
       'data:',
       'https://plaid-merchant-logos.plaid.com',
       'https://plaid-counterparty-logos.plaid.com',
-      'https://plaid-category-icons.plaid.com',
     ]) {
       expect(img).toContain(src);
     }
+    // The app draws a category's icon itself (components/category-icons.ts).
+    expect(img).not.toContain('https://plaid-category-icons.plaid.com');
   });
 
   test('the service worker and the manifest are this origin', () => {
