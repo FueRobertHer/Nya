@@ -36,6 +36,14 @@
 // tap on the chart is. Which is worked out from the width and the currency,
 // never the amounts, so hiding them changes nothing.
 //
+// NAMES WHOLE ON A NARROW CHART. Drawn under its full width (a phone), a label
+// puts its name on as many lines as it needs, with its amount after the last,
+// or under it where that has no room, and the chart grows so each node keeps
+// that height, at least a finger's (lib/sankey.ts `room`). A category's name
+// is never cut there; only a payer's, which can be a bank's whole line of
+// text, past three lines. The lines come from the names and the room kept for
+// an amount, so they too are the same whatever the amounts.
+//
 // TAPPING a payer, a group, a category or a fold lists its transactions on
 // Activity's Transactions segment (components/MonthBreakdown.tsx), with the
 // list's own search and tag filter on top, and tapping it again stops. The chart is an
@@ -63,7 +71,7 @@ import {
   type FlowRow,
   type PeriodKey,
 } from '@/lib/cash-flow';
-import { fitBeside, fitText, layoutSankey, textWidth, SANKEY_DEFAULTS, type SankeyNodeBox } from '@/lib/sankey';
+import { fitBeside, fitText, layoutSankey, textWidth, wrapText, SANKEY_DEFAULTS, type SankeyNodeBox } from '@/lib/sankey';
 import { FALLBACK_WIDTH, useDrawnWidth } from './drawn-width';
 import { localDate } from '@/lib/local-date';
 import type { Incomplete, Stopped } from '@/lib/month-coverage';
@@ -81,6 +89,16 @@ const LABEL_LINE = 16;
 /** The room a name must have beside the widest amount for the chart to draw
  *  a fourth column, of categories: about seven letters. */
 const MIN_NAME = 48;
+/** The chart's full width, .sankey-svg's max-width: drawn narrower, its names
+ *  wrap instead of being cut. */
+const FULL_WIDTH = 560;
+/** On a chart whose names wrap: the least height a node keeps to be tapped,
+ *  and the lines a payer's name may take. */
+const TAP_HEIGHT = 44;
+/** And the most height its amounts take for having many groups, which keeps
+ *  thin bands from vanishing without the chart growing past use. */
+const MAX_FLOW_HEIGHT = 2 * SANKEY_DEFAULTS.minPlotHeight;
+const PAYER_LINES = 3;
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
@@ -156,7 +174,15 @@ function summaryText(flow: CashFlow, caption: string): string {
 /** How tall a node must be for its label to take two lines. */
 const TWO_LINES = LABEL_LINE * 2 + 2;
 
-type Label = { name: string; amount: string; lines: 1 | 2; width: number };
+/** A label as drawn: its name's lines, the amount after the last of them or on
+ *  a line of its own (`below`), and the width kept for it. */
+type Label = { name: string[]; amount: string; below: boolean; width: number };
+/** The lines a label takes, its amount's own among them. */
+const linesOf = (l: Pick<Label, 'name' | 'below'>) => Math.max(1, l.name.length + (l.below ? 1 : 0));
+
+/** How far under a label's middle its first line sits, in ems, for its lines
+ *  1.2em apart to be centred there. */
+const firstLine = (lines: number) => Math.round(35 - 60 * (lines - 1)) / 100;
 
 /** The room a label keeps for its amount: the widest labelMoney can write in
  *  `currency` here. The same for every node, every amount and whether
@@ -189,6 +215,18 @@ function layoutAt(width: number, middleGroups: number) {
   };
 }
 
+/** A name whole, on the fewest lines that hold it and `room` for its amount,
+ *  the amount under the name when it has no room after it. Null when not even
+ *  the room fits. */
+function wrapLabel(kind: FlowNode['kind'], name: string, maxWidth: number, room: number): Omit<Label, 'amount'> | null {
+  if (room > maxWidth) return null;
+  const lines = wrapText(name, maxWidth, LABEL_SIZE, kind === 'payer' ? PAYER_LINES : undefined);
+  const widths = lines.map((l) => textWidth(l, LABEL_SIZE));
+  const beside = lines.length === 0 ? room : widths[widths.length - 1] + textWidth(' ', LABEL_SIZE) + room;
+  const below = beside > maxWidth;
+  return { name: lines, below, width: Math.max(...widths, below ? room : beside) };
+}
+
 /** A name on one line beside `room` for its amount, taking a node's short
  *  name (a fold's "Other") rather than cutting the long one: whole or cut,
  *  '' for the amount alone, null when not even the room fits. */
@@ -214,20 +252,21 @@ function labelOf(b: SankeyNodeBox, name: string, amount: string, room: number, s
   const centred = Math.abs(b.label.y - (b.y + b.height / 2)) < 0.5;
   if (centred && b.height >= TWO_LINES && laid !== name && laid !== short) {
     const top = fitText(name, b.label.maxWidth, LABEL_SIZE);
-    if (top) return { name: top, amount, lines: 2, width: Math.max(textWidth(top, LABEL_SIZE), room) };
+    if (top) return { name: [top], amount, below: true, width: Math.max(textWidth(top, LABEL_SIZE), room) };
   }
   if (laid === null) return null;
   // The amount drawn is never wider than its room, so its name fits beside it.
   const drawn = nameBeside(b, name, Math.min(textWidth(amount, LABEL_SIZE), room), short) ?? laid;
-  return { name: drawn, amount, lines: 1, width: (laid ? textWidth(`${laid} `, LABEL_SIZE) : 0) + room };
+  return { name: drawn ? [drawn] : [], amount, below: false, width: (laid ? textWidth(`${laid} `, LABEL_SIZE) : 0) + room };
 }
 
-/** Where a node can be tapped: its bar, widened to a finger, and its label. */
-function hitBoxes(b: SankeyNodeBox, label: Label | null): { x: number; y: number; width: number; height: number }[] {
-  const bar = { x: b.x - 6, y: Math.min(b.y, b.y + b.height / 2 - 11), width: b.width + 12, height: Math.max(b.height, 22) };
+/** Where a node can be tapped: its bar, widened to a finger, and its label,
+ *  each `tall` at least where the chart keeps every node that height. */
+function hitBoxes(b: SankeyNodeBox, label: Label | null, tall: number): { x: number; y: number; width: number; height: number }[] {
+  const bar = { x: b.x - 6, y: Math.min(b.y, b.y + b.height / 2 - Math.max(tall, 22) / 2), width: b.width + 12, height: Math.max(b.height, tall, 22) };
   if (!b.label || !label) return [bar];
   const x = b.label.anchor === 'start' ? b.label.x - 2 : b.label.x - label.width - 2;
-  const height = label.lines === 2 ? 32 : 20;
+  const height = Math.max(tall, linesOf(label) * LABEL_LINE, 20);
   return [bar, { x, y: b.label.y - height / 2, width: label.width + 4, height }];
 }
 
@@ -302,7 +341,23 @@ export default function CashFlowSankey({
   const categories = fitsCategories(width, room);
   const graph = useMemo(() => flowGraph(flow, { categories }), [flow, categories]);
   const middleGroups = useMemo(() => graph.nodes.filter((n) => n.column === 2).length, [graph]);
-  const layout = useMemo(() => layoutSankey(graph.nodes, graph.links, layoutAt(width, middleGroups)), [graph, width, middleGroups]);
+  const { layout, wrapped } = useMemo(() => {
+    const plain = layoutSankey(graph.nodes, graph.links, layoutAt(width, middleGroups));
+    // A zoomed out page can measure its 560px as a hair under.
+    if (width >= FULL_WIDTH - 1) return { layout: plain, wrapped: null };
+    // A label's width comes from the columns alone, so its lines can be worked
+    // out first, and the chart laid out again with the height each needs.
+    const maxWidth = new Map(plain.nodes.map((b) => [b.id, b.label?.maxWidth ?? 0]));
+    const wrapped = new Map(graph.nodes.map((n) => [n.id, wrapLabel(n.kind, n.label, maxWidth.get(n.id) ?? 0, room)]));
+    const nodes = graph.nodes.map((n) => {
+      const label = n.side === 'none' ? null : wrapped.get(n.id);
+      return { ...n, room: label ? Math.max(TAP_HEIGHT, linesOf(label) * LABEL_LINE + 4) : 0 };
+    });
+    // The bands are no thinner than names on one line would leave them.
+    const plainFlow = plain.scale * Math.max(0, ...plain.nodes.map((n) => n.value));
+    const flowHeight = Math.min(MAX_FLOW_HEIGHT, Math.max(SANKEY_DEFAULTS.minPlotHeight, plainFlow));
+    return { layout: layoutSankey(nodes, graph.links, { width, labelHeight: LABEL_LINE, flowHeight }), wrapped };
+  }, [graph, width, middleGroups, room]);
   const said = useMemo(
     () => cashFlowNotes({ flow, period, rows: txns, read: notes, incomplete, stopped, view: withoutTransactions, today, day: (at) => formatInstantDay(at, { sentence: true }) ?? at.slice(0, 10) }),
     [flow, period, txns, notes, incomplete, stopped, withoutTransactions, today]
@@ -346,7 +401,9 @@ export default function CashFlowSankey({
             })}
             {layout.nodes.map((b) => {
               const n = byId.get(b.id)!;
-              const label = labelOf(b, n.label, labelMoney(n.value, c), room, n.short);
+              const amount = labelMoney(n.value, c);
+              const lines = wrapped?.get(b.id);
+              const label = wrapped ? (lines ? { ...lines, amount } : null) : labelOf(b, n.label, amount, room, n.short);
               const tappable = !!onPick && n.ids !== null;
               return (
                 <g
@@ -358,25 +415,29 @@ export default function CashFlowSankey({
                   {/* At least a pixel, so the thinnest node still shows. */}
                   <rect className="sankey-bar" x={b.x} y={b.y} width={b.width} height={Math.max(b.height, 1)} rx={1} />
                   {b.label && label && (
-                    <text className="sankey-label" x={b.label.x} y={b.label.y} dy={label.lines === 1 ? '0.35em' : undefined} textAnchor={b.label.anchor}>
-                      {label.lines === 2 ? (
+                    <text className="sankey-label" x={b.label.x} y={b.label.y} dy={linesOf(label) === 1 ? '0.35em' : undefined} textAnchor={b.label.anchor}>
+                      {linesOf(label) === 1 ? (
                         <>
-                          <tspan className="sankey-name" x={b.label.x} dy="-0.25em">
-                            {label.name}
-                          </tspan>
-                          <tspan className="sankey-amount" x={b.label.x} dy="1.2em">
-                            {label.amount}
-                          </tspan>
+                          {label.name.length > 0 && <tspan className="sankey-name">{label.name[0]} </tspan>}
+                          <tspan className="sankey-amount">{label.amount}</tspan>
                         </>
                       ) : (
                         <>
-                          {label.name && <tspan className="sankey-name">{label.name} </tspan>}
-                          <tspan className="sankey-amount">{label.amount}</tspan>
+                          {/* Its lines 1.2em apart, centred on the node. */}
+                          {label.name.map((line, i) => (
+                            <tspan key={i} className="sankey-name" x={b.label!.x} dy={i === 0 ? `${firstLine(linesOf(label))}em` : '1.2em'}>
+                              {line}
+                              {!label.below && i === label.name.length - 1 ? ' ' : ''}
+                            </tspan>
+                          ))}
+                          <tspan className="sankey-amount" x={label.below ? b.label.x : undefined} dy={label.below ? '1.2em' : undefined}>
+                            {label.amount}
+                          </tspan>
                         </>
                       )}
                     </text>
                   )}
-                  {tappable && hitBoxes(b, label).map((h, i) => <rect key={i} className="sankey-hit" {...h} />)}
+                  {tappable && hitBoxes(b, label, wrapped ? TAP_HEIGHT : 0).map((h, i) => <rect key={i} className="sankey-hit" {...h} />)}
                 </g>
               );
             })}

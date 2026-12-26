@@ -1711,22 +1711,22 @@ describe('the main screens with amounts hidden', () => {
     const names = (html: string) => [...html.matchAll(/<tspan class="sankey-name"[^>]*>([^<]*)<\/tspan>/g)].map((m) => m[1]);
     const flow = (scale: number, width: number) => () => (
       <DrawnWidth.Provider value={width}>
-        <CashFlowSankey txns={FLOW.map((t) => ({ ...t, amount: t.amount * scale }))} taxonomy={taxonomy} currency="USD" onPick={() => {}} />
+        <CashFlowSankey txns={[...FLOW, txn({ transaction_id: 'f8', date: day(1), name: 'State of California Franchise Tax Board', amount: -150, category: 'income' })].map((t) => ({ ...t, amount: t.amount * scale }))} taxonomy={taxonomy} currency="USD" onPick={() => {}} />
       </DrawnWidth.Provider>
     );
     // At a phone's width (three columns), the narrowest four are drawn at,
-    // where names are cut, and a wide card's.
+    // both with their names wrapped, and a wide card's, where names are cut.
     for (const width of [248, 380, 560]) {
       const small = both(flow(1, width));
       const large = both(flow(100, width));
       // The same proportions, a hundred times the figures: the same drawing,
       // tap areas and all, shown or hidden (to a millionth of a unit, past
       // which floating point is all that differs).
-      const near = (html: string) => shapes(html).map((s) => s.replace(/-?\d+\.\d+/g, (n) => Number(n).toFixed(6)));
+      const near = (html: string) => shapes(html).map((s) => s.replace(/-?\d+(?:\.\d+)?/g, (n) => Number(n).toFixed(6)));
       expect(near(large.shown)).toEqual(near(small.shown));
       expect(near(large.hidden)).toEqual(near(small.shown));
       // Hidden, every name is cut beside the mask, whatever the figure.
-      if (width === 380) expect(names(small.hidden).some((n) => n.endsWith('…'))).toBe(true);
+      if (width === 560) expect(names(small.hidden).some((n) => n.includes('…'))).toBe(true);
       expect(names(large.hidden)).toEqual(names(small.hidden));
     }
     // The room kept is the widest any label writes in the currency here.

@@ -101,8 +101,10 @@ const sankey = (props: Partial<Parameters<typeof CashFlowSankey>[0]> = {}, width
   );
 // Near the narrowest a chart in dollars draws its fourth column, of
 // categories, at (components/CashFlowSankey.tsx fitsCategories): a label
-// there has about 108px, so names are cut beside their amounts.
+// there has about 108px, so names take more than one line.
 const FOUR = 380;
+// The chart's full width, where a name too long for its label is cut.
+const WIDE = 560;
 
 // The In / Out / Net strip over the Activity tab's panel (components/MonthFigures.tsx),
 // as it writes its figures, signed.
@@ -236,16 +238,89 @@ describe('the chart', () => {
   });
 
   test('a tall node whose name one line would cut puts it on a line of its own, above its amount; a thin one keeps one line', () => {
-    const html = sankey({}, FOUR);
-    expect(html).toMatch(/<tspan class="sankey-name" x="[\d.]+" dy="-0.25em">Rent and utilities<\/tspan><tspan class="sankey-amount" x="[\d.]+" dy="1.2em">\$2\.1K<\/tspan>/);
+    const html = sankey({ txns: ROWS.map((t) => (t.name === 'Landlord' ? { ...t, category: 'government and non profit' } : t)) }, WIDE);
+    expect(html).toMatch(/<tspan class="sankey-name" x="[\d.]+" dy="-0.25em">Government and non profit<\/tspan><tspan class="sankey-amount" x="[\d.]+" dy="1.2em">\$2\.1K<\/tspan>/);
     expect(html).toContain('<tspan class="sankey-name">Restaurants </tspan><tspan class="sankey-amount">$96</tspan>');
   });
 
-  test('Other income says so whole where it fits, else as Other, and its tooltip names whom it holds', () => {
+  // Each label's name, its lines joined, and whether its amount has a line of
+  // its own.
+  const labels = (html: string) =>
+    [...html.matchAll(/<text class="sankey-label"[^>]*>(.*?)<\/text>/g)].map(([, inner]) => ({
+      lines: [...inner.matchAll(/<tspan class="sankey-name"[^>]*>([^<]*)<\/tspan>/g)].map((m) => m[1].trim()),
+      below: /<tspan class="sankey-amount" x=/.test(inner),
+    }));
+  const LONG = 'Neighborhood association, storage unit and everything we owe';
+  const longSet = { ...taxonomy, groups: taxonomy.groups.map((g) => (g.name === 'Housing' ? { ...g, name: LONG } : g)) };
+  const EVERY = [
+    ...ROWS,
+    row(day(7), 'Lisbon', 37, 'travel'),
+    row(day(7), 'Walgreens', 95, 'medical'),
+    row(day(7), 'Notary', 1200, 'general services'),
+    row(day(8), 'Mortgage', 1500, 'loan payments', { subcategory: 'mortgage payment' }),
+  ];
+  // A card's chart on a phone 320, 390 and 430px wide.
+  const PHONES = [254, 324, 364];
+
+  test('on a phone no name is cut: it takes the lines it needs, the amount after the last or under it', () => {
+    for (const width of [...PHONES, FOUR]) {
+      const html = sankey({ txns: EVERY, taxonomy: longSet }, width);
+      const drawn = labels(html);
+      const names = drawn.map((l) => l.lines.join(' '));
+      for (const name of [LONG, 'Travel and entertainment', 'Health and personal care', 'Services and fees', 'Loan &amp; debt payments']) {
+        expect([width, names.includes(name)]).toEqual([width, true]);
+      }
+      expect(names.filter((name) => name.includes('…'))).toEqual([]);
+    }
+    const phone = labels(sankey({ txns: EVERY }, 254));
+    expect(phone).toContainEqual({ lines: ['Travel and', 'entertainment'], below: true });
+    expect(phone).toContainEqual({ lines: ['Food'], below: false });
+    expect(labels(sankey({ txns: EVERY }, 324))).toContainEqual({ lines: ['Travel and', 'entertainment'], below: false });
+  });
+
+  test('names wrap up to the full width, which a zoomed out page can measure a pixel under', () => {
+    expect(labels(sankey({ txns: EVERY, taxonomy: longSet }, WIDE - 2)).map((l) => l.lines.join(' '))).toContain(LONG);
+    expect(sankey({ txns: EVERY, taxonomy: longSet }, WIDE - 1)).toContain('…</tspan>');
+  });
+
+  test('many groups make a phone’s chart taller, never its bands thinner than one line each leaves them', () => {
+    const kinds = ['general merchandise', 'groceries', 'restaurants', 'rent and utilities', 'travel', 'medical', 'general services', 'transportation', 'entertainment', 'personal care', 'home improvement', 'bank fees', 'government and non profit'];
+    const spread = (n: number) => kinds.slice(0, n).map((kind, i) => row(day(2), `Shop ${i}`, 100, kind));
+    // Each category in a group of its own, as someone could set them up.
+    const own = { ...taxonomy, groups: [...taxonomy.groups, ...taxonomy.categories.map((c, i) => ({ id: `own${i}`, name: `Group ${i}`, kind: taxonomy.groups.find((g) => g.id === c.group)!.kind, order: 100 + i }))], categories: taxonomy.categories.map((c, i) => ({ ...c, group: `own${i}` })) };
+    // The middle bar holds every amount, so it is the tallest.
+    const flowHeight = (n: number) => Math.max(...[...sankey({ txns: spread(n), taxonomy: own }, 254).matchAll(/class="sankey-bar"[^>]* height="([\d.]+)"/g)].map((m) => Number(m[1])));
+    expect(flowHeight(4)).toBeCloseTo(168, 5);
+    expect(flowHeight(13)).toBeGreaterThan(200);
+    expect(flowHeight(13)).toBeLessThanOrEqual(336);
+  });
+
+  test('a payer’s name, which can be a bank’s whole line, stops at three lines on a phone', () => {
+    const name = 'International Brotherhood of Electrical Workers Pension Benefit Fund Disbursement Account';
+    const [payer] = labels(sankey({ txns: [row(day(1), name, -3000, 'income')] }, 254));
+    expect(payer.lines).toHaveLength(3);
+    expect(payer.lines[2].endsWith('…')).toBe(true);
+  });
+
+  test('on a phone every node can be tapped on 44px of its own, a tiny one beside a huge one too', () => {
+    const txns = [row(day(1), 'ACME CORP', -90_000, 'income'), row(day(2), 'Landlord', 61_000, 'rent and utilities'), row(day(3), 'Lisbon', 2, 'travel'), row(day(3), 'Walgreens', 1, 'medical'), row(day(4), 'Target', 3, 'general merchandise')];
+    for (const width of PHONES) {
+      const boxes = [...sankey({ txns }, width).matchAll(/class="sankey-hit" x="([\d.-]+)" y="([\d.-]+)" width="([\d.]+)" height="([\d.]+)"/g)].map((m) => m.slice(1).map(Number));
+      expect(boxes.length).toBeGreaterThan(8);
+      for (const [, , , height] of boxes) expect(height).toBeGreaterThanOrEqual(44);
+      // Down the groups' bars, none reaches into the next.
+      const bars = boxes.filter(([x]) => x === width - 14);
+      expect(bars).toHaveLength(4);
+      bars.slice(1).forEach(([, y], i) => expect(y).toBeGreaterThanOrEqual(bars[i][1] + bars[i][3] - 1e-6));
+    }
+  });
+
+  test('Other income says so whole, and its tooltip names whom it holds; on a wide chart loan payments take their short name rather than be cut', () => {
     const payers = [row(day(1), 'Big Employer', -100_000, 'income'), ...['Ann', 'Bo', 'Cy'].map((name) => row(day(2), name, -500, 'income'))];
-    // Four columns, so the payers' labels have a third of the width.
-    const html = sankey({ txns: [...payers, row(day(3), 'Landlord', 30_000, 'rent and utilities')] }, FOUR);
-    expect(html).toContain('<tspan class="sankey-name">Other </tspan><tspan class="sankey-amount">$1.5K</tspan>');
+    const html = sankey({ txns: [...payers, row(day(3), 'Landlord', 30_000, 'rent and utilities')] }, WIDE);
+    expect(html).toContain('<tspan class="sankey-name">Other income </tspan><tspan class="sankey-amount">$1.5K</tspan>');
+    const loans = [row(day(1), 'Big Employer', -100_000, 'income'), row(day(3), 'Landlord', 30_000, 'rent and utilities'), row(day(3), 'Mortgage', 3300, 'loan payments', { subcategory: 'mortgage payment' })];
+    expect(sankey({ txns: loans }, WIDE)).toContain('<tspan class="sankey-name">Loan payments </tspan><tspan class="sankey-amount">$3.3K</tspan>');
     expect(html).toContain('<title>Other income: $1,500.00, 3 transactions (Ann, Bo, Cy)</title>');
     const small = sankey({ txns: [row(day(1), 'Big Employer', -3000, 'income'), ...['Ann', 'Bo'].map((name) => row(day(2), name, -20, 'income'))] });
     expect(small).toContain('<tspan class="sankey-name">Other income </tspan><tspan class="sankey-amount">$40</tspan>');

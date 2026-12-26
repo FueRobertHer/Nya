@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fitLabel, fitText, layoutSankey, ribbonPath, spreadLabels, textWidth, SANKEY_DEFAULTS, type SankeyLayout, type SankeyLinkInput, type SankeyNodeInput } from '@/lib/sankey';
+import { fitLabel, fitText, layoutSankey, ribbonPath, spreadLabels, textWidth, wrapText, SANKEY_DEFAULTS, type SankeyLayout, type SankeyLinkInput, type SankeyNodeInput } from '@/lib/sankey';
 
 // The cash flow chart's geometry (lib/sankey.ts, #41): a pure layered Sankey
 // layout, held here to its rules: nodes as tall as their amounts on one scale,
@@ -222,6 +222,62 @@ describe('labels', () => {
     expect(spreadLabels([190, 195, 199], 12, 6, 200)).toEqual([176, 188, 200]);
     expect(spreadLabels([0, 1], 12, 6, 200)).toEqual([6, 18]);
     expect(spreadLabels([], 12, 6, 200)).toEqual([]);
+  });
+});
+
+describe('with room kept for each label', () => {
+  const rooms = NODES.map((n) => ({ ...n, room: n.id === 'fun' ? 60 : 44 }));
+  const l = layoutSankey(rooms, LINKS, { flowHeight: 168 });
+
+  test('the fullest column’s amounts take the height given, and the plot grows to what the labels need', () => {
+    expect(near(l.scale, 168 / 3200)).toBe(true);
+    for (const n of l.nodes) expect([n.id, near(n.height, n.value * l.scale)]).toEqual([n.id, true]);
+    expect(l.plotHeight).toBeGreaterThan(SANKEY_DEFAULTS.minPlotHeight);
+    expect(layoutSankey(NODES, LINKS, { flowHeight: 168 }).plotHeight).toBeLessThan(l.plotHeight);
+  });
+
+  test('each label is centred on its node, its room its own, the gap kept, and all in the plot', () => {
+    for (const c of [0, 2, 3]) {
+      const stack = columnOf(l, c);
+      const roomOf = (id: string) => rooms.find((n) => n.id === id)!.room;
+      stack.forEach((n, i) => {
+        expect([n.id, near(n.label!.y, n.y + n.height / 2)]).toEqual([n.id, true]);
+        expect(n.y).toBeGreaterThanOrEqual(l.plotTop - EPS);
+        expect(n.y + n.height).toBeLessThanOrEqual(l.plotTop + l.plotHeight + EPS);
+        if (i === 0) return;
+        const above = stack[i - 1];
+        expect(n.y - (above.y + above.height)).toBeGreaterThanOrEqual(SANKEY_DEFAULTS.gap - EPS);
+        expect(n.label!.y - above.label!.y).toBeGreaterThanOrEqual((roomOf(n.id) + roomOf(above.id)) / 2 - EPS);
+      });
+    }
+  });
+
+  test('without a height for the amounts, a room changes nothing', () => {
+    expect(layoutSankey(rooms, LINKS)).toEqual(layoutSankey(NODES, LINKS));
+  });
+});
+
+describe('text on several lines', () => {
+  test('breaks at its spaces, on as few lines as it needs, every letter kept', () => {
+    expect(wrapText('Food', 100, 12)).toEqual(['Food']);
+    expect(wrapText('Travel and entertainment', 104, 12)).toEqual(['Travel and', 'entertainment']);
+    for (const max of [30, 60, 104, 150]) {
+      const lines = wrapText('Rent, utilities and neighborhood association', max, 12);
+      for (const line of lines) expect(textWidth(line, 12)).toBeLessThanOrEqual(max);
+      expect(lines.join('').replaceAll(' ', '')).toBe('Rent,utilitiesandneighborhoodassociation');
+    }
+  });
+
+  test('a word too long for a line is broken inside; past the lines allowed, the last is cut', () => {
+    expect(wrapText('Donaudampfschifffahrt', 60, 12).join('')).toBe('Donaudampfschifffahrt');
+    // Never inside an emoji made of several.
+    const family = '👨‍👩‍👧‍👦';
+    expect(wrapText(family.repeat(3), textWidth(family, 12) + 1, 12)).toEqual([family, family, family]);
+    const cut = wrapText('one two three four five six seven', 40, 12, 2);
+    expect(cut).toHaveLength(2);
+    expect(cut[1].endsWith('…')).toBe(true);
+    expect(wrapText('Food', 3, 12)).toEqual([]);
+    expect(wrapText('', 100, 12)).toEqual([]);
   });
 });
 
