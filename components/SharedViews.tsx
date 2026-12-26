@@ -525,7 +525,9 @@ function budgetMonthCaveats(m: BudgetsView['months'][number]): Caveat[] {
             key: 'may-be-off',
             severity: 'caution' as const,
             summary: 'a month may be off',
-            body: `What is spent in ${monthLabel(m.month)} may be off: some of its transactions may not all be in, or couldn’t all be read.`,
+            // One line, and never that some transactions aren't in: a total
+            // counts accounts the viewer isn't shown.
+            body: `${monthLabel(m.month).split(' ')[0]} may be off`,
           },
         ]
       : []),
