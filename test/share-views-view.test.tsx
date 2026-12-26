@@ -190,7 +190,7 @@ describe('on the card of the one it is shared with', () => {
       '$42.50 of $100.00',
       'This month, October 2026',
       'Last month, September 2026',
-      'What is spent in October 2026 may be off: some of its transactions may not all be in, or couldn’t all be read.',
+      'October may be off',
       'Rainy day',
       '$1,000.00 of $3,000.00',
       'On track for June 2028, ahead of January 2030',
@@ -308,8 +308,8 @@ describe('on the card of the one it is shared with', () => {
   test('last month’s budgets say which month may be off', () => {
     const b = VIEWS.budgets as any;
     const page = text(card({ budgets: { ...b, months: [{ ...b.months[0], may_be_incomplete: false }, { ...b.months[1], may_be_incomplete: true }] } }));
-    expect(page).toContain('What is spent in September 2026 may be off');
-    expect(page).not.toContain('What is spent in October 2026 may be off');
+    expect(page).toContain('September may be off');
+    expect(page).not.toContain('October may be off');
   });
 
   // The screen review: no money on any net worth chart's plot. One point a
@@ -428,13 +428,13 @@ describe('each caveat at the level the owner’s own screens give it, under its 
 
   test('budgets: a month that may be off is a caution under its total; what they left out is information', () => {
     const html = card({ budgets: { ...bu, converted: { rates: 'ecb' }, months: [{ ...bu.months[0], left_out: 'What went out in EUR isn’t in these budgets.' }, bu.months[1]] } });
-    expect(levelOf(html, 'What is spent in October 2026 may be off')).toBe('caution');
+    expect(levelOf(html, 'October may be off')).toBe('caution');
     expect(levelOf(html, 'What went out in EUR isn’t in these budgets.')).toBe('info');
     expect(levelOf(html, 'Spending in other currencies counts converted into USD')).toBe('info');
     // Under the month's total, above its budgets; what bears on both months
     // once, above them.
-    expect(before(html, '$1,242.50 of $1,800.00', 'What is spent in October 2026 may be off')).toBe(true);
-    expect(before(html, 'What is spent in October 2026 may be off', 'Food and drink')).toBe(true);
+    expect(before(html, '$1,242.50 of $1,800.00', 'October may be off')).toBe(true);
+    expect(before(html, 'October may be off', 'Food and drink')).toBe(true);
     expect(before(html, 'Spending in other currencies counts converted into USD', 'This month, October 2026')).toBe(true);
   });
 
