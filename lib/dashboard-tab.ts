@@ -4,14 +4,14 @@
 // so a reload comes back to it (docs/design/information-architecture.md#navigation-model).
 // Home is the bare `/`. Read by the page on the server (app/page.tsx), so the
 // first paint is already that tab's loading view, and written by the
-// dashboard (components/Dashboard.tsx) with history.replaceState as the tab
-// changes: a tab is never a history entry of its own, so Back does what it
-// always did.
+// dashboard (components/Dashboard.tsx) as the tab changes, replaced
+// (lib/back-stack.ts replaceAddress): a tab is never a history entry of its
+// own, so Back leaves the page from any of them.
 //
 // Settings, shown in place of the tabs, is kept the same way beside the tab
 // under it (`/?tab=accounts&settings=connections`): its list, or one of its
-// sections. Replaced too, never pushed, so a reload comes back to it and
-// Back still leaves the page.
+// sections, so a reload comes back to it. Back steps out of it, a section to
+// the list and the list closed, as it closes a sheet (lib/back-stack.ts).
 
 export const TABS = ['home', 'accounts', 'activity', 'budgets', 'plan'] as const;
 export type Tab = (typeof TABS)[number];
