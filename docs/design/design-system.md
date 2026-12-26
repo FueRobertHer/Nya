@@ -449,6 +449,7 @@ Nya shows its gaps on purpose (see [features.md](../features.md)): a missing row
 - A list of past imports leads each row's line with what the import does now, in bold in `.import-status`: **In use**, **In use for** a span (and what has its other days), or **Not in use:** and why, worked out from what is there each time; while that loads it says nothing. Never a badge that a notice above can contradict.
 - Every select draws one chevron in `--text-2` (two strokes in CSS gradients, no image), so it follows the theme; a field's edge is `--border-input`, Clerk's included.
 - A meter is `role="meter"` with its name and `aria-valuenow` (0 to 100), its figures in words beside it.
+- A **pace marker** (`components/MeterMarker.tsx`, `.meter-marker` on a `.meter-track.marked`) is a 2px tick in `--text-1` with a 2px `--surface` edge each side, so it holds 3:1 on the fill, the hatch and the empty track in both themes. The meter's label says the pace in words. Used for a goal's line to its date, whose words are under the meter.
 - A disabled control, or one held with `aria-disabled`, is at 60% opacity with a not-allowed cursor.
 - Segmented controls and menus follow the WAI-ARIA tabs and menu patterns, with arrow keys.
 - Sheets trap focus and return it to the control that opened them; a second level replaces the content with a back button instead of stacking.

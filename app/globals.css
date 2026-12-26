@@ -7696,27 +7696,40 @@ button.tag-color.chosen {
   font-size: var(--fs-2);
 }
 
-/* --- savings goals: the "where you should be" marker, outlooks and the
-   archived list (#42, components/GoalsCard.tsx and GoalSheet.tsx) --- */
+/* --- the marker on a goal's meter (components/MeterMarker.tsx): where the goal
+   should be by now --- */
 
 /* The track places the marker. */
-.goal-meter {
+.meter-track.marked {
   position: relative;
 }
 
-/* Where the goal should be by now on the way to its target date: a lighter
-   tick across the track. Its meaning is in the meter's label, for a screen
-   reader. */
-.goal-marker {
+/* A tick across the track: a --text-1 core in a --surface edge. The two are
+   over 9:1 apart, so whatever it lies on (the gold fill, the hatch, the empty
+   track) is at 3:1 or more with one of them. Kept clear of the round ends. Its
+   meaning is in the meter's label, for a screen reader. */
+.meter-marker {
   position: absolute;
   top: 0;
   bottom: 0;
+  left: clamp(5px, var(--at), 100% - 5px);
   width: 2px;
   margin-left: -1px;
-  background: var(--text);
-  opacity: 0.5;
+  background: var(--text-1);
+  box-shadow: 0 0 0 2px var(--surface);
   pointer-events: none;
 }
+
+@media (forced-colors: active) {
+  .meter-marker {
+    background: CanvasText;
+    forced-color-adjust: none;
+    box-shadow: 0 0 0 2px Canvas;
+  }
+}
+
+/* --- savings goals: outlooks and the archived list (#42,
+   components/GoalsCard.tsx and GoalSheet.tsx) --- */
 
 .goal-outlook {
   margin: 6px 0 0;
