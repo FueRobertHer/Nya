@@ -336,7 +336,24 @@ describe('the sentence it opens with', () => {
     expect(leadText(of(hs, { missing: 1 }), null)).toBe('US stocks are the largest part of what could be counted, at 72%.');
     expect(leadText(of([fund]), T)).toBe('None of your investments is classified yet.');
     const single = hold('b', 'ACME', 20_000, { security_type: 'equity' });
-    expect(leadText(of([hold('b', 'VTI', 60_000), hold('b', 'BND', 20_000), single]), T)).toBe('International stocks are 20 points under your target, not counting stocks whose region isn’t known.');
+    expect(leadText(of([hold('b', 'VTI', 60_000), hold('b', 'BND', 20_000), single]), T)).toBe(
+      '20% of your investments is in stocks whose region isn’t known, so US and international stocks can’t be compared with your target yet.'
+    );
+  });
+
+  test('stocks of no known region: a gap they could close is not said as one', () => {
+    const acme = (v: number) => hold('b', 'ACME', v, { security_type: 'equity' });
+    const NOT_YET = 'is in stocks whose region isn’t known, so US and international stocks can’t be compared with your target yet.';
+    expect(leadText(of([acme(80_000), hold('b', 'BND', 20_000)]), T)).toBe(`80% of your investments ${NOT_YET}`);
+    // Another class's gap is known, and still said.
+    expect(leadText(of([acme(60_000), hold('b', 'BND', 40_000)]), T)).toBe(`Bonds are 20 points over your target; 60% of your investments ${NOT_YET}`);
+    expect(leadText(of([acme(80_000), hold('b', 'BND', 20_000)], { missing: 1 }), T)).toBe(`Of what could be counted, 80% ${NOT_YET}`);
+    // More than they could close: it stands.
+    expect(leadText(of([hold('b', 'VTI', 20_000), acme(10_000), hold('b', 'BND', 70_000)]), T)).toBe('Bonds are 50 points over your target, and US stocks are 40 points under, not counting stocks whose region isn’t known.');
+    // Few of them: the gap stands too.
+    expect(leadText(of([hold('b', 'VTI', 72_000), acme(4_000), hold('b', 'BND', 24_000)]), T)).toBe('US stocks are 12 points over your target, and international stocks are 20 points under, not counting stocks whose region isn’t known.');
+    // One region over by more than 5 is over whatever they are.
+    expect(leadText(of([hold('b', 'VTI', 70_000), acme(18_000), hold('b', 'BND', 12_000)]), T)).toBe('US stocks are 10 points over your target, and bonds are 8 points under, not counting stocks whose region isn’t known.');
   });
 
   test('nothing to say: no money, or a saved target that can’t be used', () => {

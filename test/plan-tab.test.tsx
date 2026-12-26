@@ -507,7 +507,7 @@ describe('the simulation card', () => {
 
   // The grid under it says it then instead (simulationAnswered, below).
   test('says its figures are hypothetical only with an answer: not while working it out, nor when it has none', () => {
-    const LABEL = 'Hypothetical, from US history: not a prediction, and not advice.';
+    const LABEL = 'Hypothetical: not a prediction, and not advice.';
     const p = plan({ targetAge: 65, horizon: 30 });
     expect(read(p)).toContain(LABEL);
     expect(read(p, measured, { pending: true })).toContain(LABEL);
@@ -530,11 +530,11 @@ describe('the simulation card', () => {
     expect(html).not.toContain('class="card');
     expect(html).not.toContain('class="meta"');
     expect(t).toContain('Stop working at 65 with $1,000,000 (your FI number), withdrawing 4% of it, $40,000 a year after tax, your spending now, for 30 years (to age 95)');
-    expect(t).toContain(`${successText(r.successRate, 1)} of ${r.paths.toLocaleString('en-US')} historical starts lasted 30 years, from 65 to 95 Hypothetical, from US history: not a prediction, and not advice.`);
+    expect(t).toContain(`${successText(r.successRate, 1)} of ${r.paths.toLocaleString('en-US')} historical starts lasted 30 years, from 65 to 95 Hypothetical: not a prediction, and not advice.`);
     expect(t).toContain(`The starts run from ${monthName(r.firstStart!)} to ${monthName(r.lastStart!)}.`);
     expect(t).toContain('It counts as lasting if every year’s withdrawal is paid in full, for all 30 years.');
     expect(html).toMatch(/<details class="why"><summary>How this is worked out<\/summary>/);
-    expect(html).toContain('<p class="plan-definition">Hypothetical, from US history: not a prediction, and not advice.</p>');
+    expect(html).toContain('<p class="plan-definition">Hypothetical: not a prediction, and not advice.</p>');
     // Behind its disclosure.
     expect(html).toMatch(/<details class="why"><summary>Worst starting years<\/summary>/);
     expect(t).toMatch(/(Nov|Oct|Dec|Jan) 196\d ran out in year \d+ \(age \d+\)/);
@@ -553,7 +553,7 @@ describe('the simulation card', () => {
     const p = plan({ targetAge: 65, horizon: 30 });
     const r = simulate('historical', (enginePlan(p, fiView(p, measured)) as { sim: Parameters<typeof simulate>[1] }).sim, us);
     const html = render(p);
-    expect(shut(html)).toContain('Hypothetical, from US history: not a prediction, and not advice.');
+    expect(shut(html)).toContain('Hypothetical: not a prediction, and not advice.');
     for (const s of ['Stop working at 65', 'It counts as lasting', 'percentile', 'Jan 1871']) {
       expect(text(html)).toContain(s);
       expect(shut(html)).not.toContain(s);
@@ -563,7 +563,7 @@ describe('the simulation card', () => {
     expect(shut(html).split(`Median ${money(r.ending.p50)}`)).toHaveLength(2);
     expect(shut(html)).toContain(`middle 80%: ${money(r.ending.p10)} to ${money(r.ending.p90)}`);
     expect(text(html)).not.toContain('Ending balance');
-    expect(shut(render(p, measured, { detail: { t: 0.1, lawYear: 2026 } }))).toContain('Hypothetical, from US history and 2026 tax law: not a prediction, and not investment or tax advice.');
+    expect(shut(render(p, measured, { detail: { t: 0.1, lawYear: 2026 } }))).toContain('Hypothetical: not a prediction, and not advice.');
     const own = { spending: 60_000, savings: 10_000, assets: 600_000 };
     const above = render(plan({ age: 45, start: 'assets', horizon: 30 }), own);
     expect(shut(above)).toContain('That is a 10% withdrawal rate, above the 4% your FI number assumes.');

@@ -188,11 +188,11 @@ function classIs(slot: DriftSlot | Slot): string {
 }
 
 /** The class furthest over its target (1) or under it (-1), past CLOSE_POINTS. */
-function furthest(d: Drift, way: 1 | -1): { slot: DriftSlot; points: number } | null {
+function furthest(d: Drift, way: 1 | -1, skip?: (slot: DriftSlot, points: number) => boolean): { slot: DriftSlot; points: number } | null {
   let far: { slot: DriftSlot; points: number } | null = null;
   for (const r of d.rows) {
     const points = (r.diff ?? 0) * way;
-    if (oneDecimal(points) > CLOSE_POINTS && points > (far?.points ?? 0)) far = { slot: r.slot, points };
+    if (oneDecimal(points) > CLOSE_POINTS && points > (far?.points ?? 0) && !skip?.(r.slot, points)) far = { slot: r.slot, points };
   }
   return far;
 }
@@ -235,9 +235,15 @@ export function leadText(alloc: Allocation, target: Split | null): string | null
   // What the table's unclassified row leaves, so the two add up to 100%.
   const part = 100 - (rows.find((r) => r.slot === 'unclassified')?.pct ?? 0);
   const of = !some ? (short ? 'of what could be counted, ' : '') : short ? 'of what could be counted and classified, ' : d.unclassified > 0 ? `of the ${shareLabel(d.basis, part, alloc.total)} that is classified, ` : 'of what is classified, ';
-  const noRegion = d.rows.some((r) => r.target === null) ? ', not counting stocks whose region isn’t known' : '';
+  // Stocks of an unknown region could be US or international, so they could
+  // close a gap under either: when they are many enough to, it isn't said as one.
+  const unknown = d.rows.find((r) => r.target === null)?.actual ?? 0;
+  const couldClose = (slot: DriftSlot, points: number) =>
+    (slot === 'us-stocks' || slot === 'intl-stocks') && oneDecimal(unknown) > CLOSE_POINTS && oneDecimal(points - unknown) <= CLOSE_POINTS;
+  const noRegion = unknown > 0 ? ', not counting stocks whose region isn’t known' : '';
   const over = furthest(d, 1);
-  const under = furthest(d, -1);
+  const under = furthest(d, -1, couldClose);
+  const unsure = d.rows.some((r) => oneDecimal(-(r.diff ?? 0)) > CLOSE_POINTS && couldClose(r.slot, -(r.diff ?? 0)));
   const points = (n: number) => `${Math.round(n)} points`;
   const said =
     over && under
@@ -247,6 +253,13 @@ export function leadText(alloc: Allocation, target: Split | null): string | null
         : under
           ? `${classIs(under.slot)} ${points(under.points)} under your target`
           : `every class is within ${CLOSE_POINTS} points of your target`;
+  // A region already over its target can be said: more of it only widens that.
+  const regional = [over, under].some((x) => x?.slot === 'us-stocks' || x?.slot === 'intl-stocks');
+  if (unsure && !regional) {
+    const rest = over || under ? `${said}; ` : '';
+    const share = `${Math.round(unknown)}%${of ? '' : ' of your investments'}`;
+    return say(`${of}${rest}${share} is in stocks whose region isn’t known, so US and international stocks can’t be compared with your target yet`);
+  }
   return say(`${of}${said}${noRegion}`);
 }
 

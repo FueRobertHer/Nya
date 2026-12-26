@@ -73,6 +73,7 @@ import {
   DATA_BONDS,
   DATA_STOCKS,
   HYPOTHETICAL,
+  HYPOTHETICAL_HERO,
   HYPOTHETICAL_LABEL,
   METHOD_NAMES,
   monthName,
@@ -164,7 +165,7 @@ import { TuneForm } from './PlanTune';
 import { sameStrategy, TUNE_TITLE, undoneLine, usedLine, type TuneUse } from './plan-tune';
 import { PlanTaxSheet } from './PlanTaxSheet';
 import { choicesDiffParts, copyNameFor, ruleTitle, type NowFigures, type UsedFigures } from './plan-conversions';
-import { ABOUT_DETAIL, WITH_EACH_YEARS_TAX, gridSampleLine, assumptionsLine, assumptionsWorked, HEALTH_NOT_SET, healthSub, honestyNotes, householdLine, hypotheticalDrawdown, medicaidNote, medicaidYears, namesCoverage, stageHealthLines, stageTitle, STATE_NAMES, taxHypothetical, yearTitle, type YearContext } from './plan-drawdown';
+import { ABOUT_DETAIL, WITH_EACH_YEARS_TAX, gridSampleLine, assumptionsLine, assumptionsWorked, HEALTH_NOT_SET, healthSub, honestyNotes, householdLine, medicaidNote, medicaidYears, namesCoverage, stageHealthLines, stageTitle, STATE_NAMES, taxHypothetical, yearTitle, type YearContext } from './plan-drawdown';
 import { planFigures, resolveSaved, type FiguresRefused, type PlanFigures, type StartsWith } from '@/lib/fire/plan-figures';
 import { compareRows, conversionRun, type CompareRow } from '@/lib/fire/compare-conversions';
 import type { TunedRow } from '@/lib/fire/tune';
@@ -3609,7 +3610,7 @@ export function SimulationCard({
     // length.
     <div className="stack tight plan-answer-lines drawdown-line">
       <p className="helper">{`of ${plainNumber(r.paths)} ${nouns} lasted ${sim.years} years${startAge !== null ? `, from ${startAge} to ${startAge + sim.years}` : ''}`}</p>
-      <p className="plan-definition">{detail ? hypotheticalDrawdown(detail.lawYear) : HYPOTHETICAL_LABEL}</p>
+      <p className="plan-definition">{HYPOTHETICAL_HERO}</p>
     </div>,
     <>
       {said && historyFar(said) && (
@@ -3644,6 +3645,7 @@ export function SimulationCard({
             {flexible ? ' This rule lasts by cutting spending when markets fall; Lowest year, below, says how far.' : ''}
             {detail && setupHeld ? ` ${WITH_EACH_YEARS_TAX}` : ''}
           </p>
+          <p className="plan-definition">{`It uses US market history${detail ? ` and ${detail.lawYear} tax law` : ''}.`}</p>
           {r.firstStart && r.lastStart && <p className="plan-definition">{`The starts run from ${monthName(r.firstStart)} to ${monthName(r.lastStart)}.`}</p>}
           {said && !historyFar(said) && <p className="plan-definition">{historyLine(said)}</p>}
           {/* The figures are the chart's own, said there once: here, what they are. */}
