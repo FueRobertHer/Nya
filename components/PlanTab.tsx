@@ -73,7 +73,6 @@ import {
   DATA_BONDS,
   DATA_STOCKS,
   HYPOTHETICAL,
-  HYPOTHETICAL_HERO,
   HYPOTHETICAL_LABEL,
   METHOD_NAMES,
   monthName,
@@ -1992,6 +1991,8 @@ export default function PlanTab({
   // An open copy with amounts typed in another currency, or lasting changes
   // below zero, has nothing worked out: its card says why, on every segment.
   const worked = shown !== null;
+  // Year by year and the cards under it, on Drawdown.
+  const yearsShown = worked && drawn !== null && yearContext !== null && !shownFailed;
   // Every plan listed counts toward the most kept, readable or not; a copy's
   // amounts are in your plan's currency.
   const plansFull = plansCount(plansState) >= MAX_FIRE_PLANS;
@@ -2278,7 +2279,7 @@ export default function PlanTab({
               {undoErrorShown.text}
             </Notice>
           )}
-          {worked && drawn && yearContext && !shownFailed && (
+          {yearsShown && (
             <>
               <DrawdownCard
                 copyName={copyName}
@@ -2292,6 +2293,7 @@ export default function PlanTab({
                 onStage={(at) => open({ kind: 'stage', at }, `stage-${at}`)}
                 stageRef={(at, el) => inputRowRef(`stage-${at}`, el)}
                 titleRef={(el) => inputRowRef('years', el)}
+                sayHypothetical={!simulationAnswered(engine, outcome)}
               />
               <HowYouDrawCard
                 copyName={copyName}
@@ -2351,7 +2353,7 @@ export default function PlanTab({
               startBalance={engine.sim.startBalance}
               money={money}
               badge={stressBadge}
-              sayHypothetical={!simulationAnswered(engine, outcome)}
+              sayHypothetical={!simulationAnswered(engine, outcome) && !yearsShown}
             />
           )}
 
@@ -3610,7 +3612,7 @@ export function SimulationCard({
     // length.
     <div className="stack tight plan-answer-lines drawdown-line">
       <p className="helper">{`of ${plainNumber(r.paths)} ${nouns} lasted ${sim.years} years${startAge !== null ? `, from ${startAge} to ${startAge + sim.years}` : ''}`}</p>
-      <p className="plan-definition">{HYPOTHETICAL_HERO}</p>
+      <p className="plan-definition">{HYPOTHETICAL_LABEL}</p>
     </div>,
     <>
       {said && historyFar(said) && (
@@ -3733,8 +3735,9 @@ export function SimulationCard({
 }
 
 /** Whether the stress test shows an answer, and with it that the figures are
- *  hypothetical: then the grid under it doesn't say so again. Working it out,
- *  or with no answer, it doesn't, and the grid does. */
+ *  hypothetical: then no card under it says so again. Working it out, or with
+ *  no answer, it doesn't, and the first card with figures does: Year by year,
+ *  or the grid on a plan without it. */
 export function simulationAnswered(engine: EnginePlan | { missing: Missing }, outcome: Outcome | null): boolean {
   return 'sim' in engine && outcome !== null && 'result' in outcome;
 }
@@ -3756,8 +3759,8 @@ export function GridCard({
   badge = null,
   sayHypothetical = true,
 }: {
-  /** That its figures are hypothetical, from US history: false when the stress
-   *  test above it says so (simulationAnswered), so one view says it once. */
+  /** That its figures are hypothetical: false when something above it says so
+   *  (simulationAnswered, or Year by year), so one view says it once. */
   sayHypothetical?: boolean;
   /** The open copy's name, said at the top; null with your plan open. */
   copyName?: string | null;

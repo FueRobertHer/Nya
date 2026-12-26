@@ -13,8 +13,8 @@ import { Masked } from './HideAmounts';
 import { Notice } from './TotalCaveats';
 import { Why } from './Why';
 import DrawdownChart, { type DrawdownMark } from './DrawdownChart';
-import { detailLines, EARLY_ACCESS_WHY, lawLabel, runSub, runTax, runTitle, STAGE_TAX_NOTE, stageFoot, stageHelper, stagePenalties, stagePercentLine, stageSentence, stageSources, stageTitle, survivorLine, yearBadges, yearHelper, yearRuns, yearSections, yearSub, yearValueLabel, type YearContext, type YearLine, type YearSection } from './plan-drawdown';
-import { pct } from './plan-text';
+import { detailLines, EARLY_ACCESS_WHY, lawLabel, lawUsed, runSub, runTax, runTitle, STAGE_TAX_NOTE, stageFoot, stageHelper, stagePenalties, stagePercentLine, stageSentence, stageSources, stageTitle, survivorLine, yearBadges, yearHelper, yearRuns, yearSections, yearSub, yearValueLabel, type YearContext, type YearLine, type YearSection } from './plan-drawdown';
+import { HYPOTHETICAL_LABEL, pct } from './plan-text';
 
 type Money = (n: number) => string;
 
@@ -66,6 +66,7 @@ export function DrawdownCard({
   onStage,
   stageRef,
   titleRef,
+  sayHypothetical = true,
 }: {
   copyName?: string | null;
   detail: PlanDetail;
@@ -82,6 +83,8 @@ export function DrawdownCard({
   onStage: (at: number) => void;
   stageRef?: (at: number, el: HTMLButtonElement | null) => void;
   titleRef?: (el: HTMLHeadingElement | null) => void;
+  /** False when the stress test above it says so (simulationAnswered). */
+  sayHypothetical?: boolean;
 }) {
   const { start } = detail;
   const last = start.years[start.years.length - 1];
@@ -157,7 +160,7 @@ export function DrawdownCard({
         </p>
       ))}
       {joint && endAge !== null && <p className="helper">{survivorLine(endAge)}</p>}
-      <p className="plan-definition">{lawLabel(detail.law.year)}</p>
+      <p className="plan-definition">{`${lawUsed(detail.law.year)}${sayHypothetical ? ` ${HYPOTHETICAL_LABEL}` : ''}`}</p>
     </section>
   );
 }

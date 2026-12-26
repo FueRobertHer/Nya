@@ -429,7 +429,11 @@ describe('the way in', () => {
     expect(tab.text()).toContain('With each year’s tax.');
     expect(tab.text()).not.toContain('from the steady years below');
     expect(tab.text()).toContain('Your spending, health coverage and tax come to about');
+    // Said once on the page, by the stress test's figure; the cards say only the law they use.
     expect(tab.text()).toContain('Hypothetical: not a prediction, and not advice.');
+    const page = tab.container.findAll((e) => e.getAttribute('role') === 'tabpanel' && (e.textContent ?? '').includes('Year by year'))[0];
+    expect(page.textContent!.match(/hypothetical|advice/gi)).toEqual(['Hypothetical', 'advice']);
+    expect(tab.text()).toContain('Uses 2026 tax law.');
     expect(tab.text()).toContain('Go to Your path');
     await tab.unmount();
   }, 30_000);
