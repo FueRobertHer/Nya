@@ -214,6 +214,8 @@ describe('the runway, drawn', () => {
     expect(samples).toEqual([
       ['var(--data)', '5 4'],
       ['var(--down)', '0 4'],
+      // Zero's rule, named here and not on the plot.
+      ['var(--down)', 'none'],
     ]);
   });
 

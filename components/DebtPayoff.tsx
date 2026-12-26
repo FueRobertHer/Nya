@@ -14,10 +14,11 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, type PointerE
 import FieldError from './FieldError';
 import { Sheet } from './Sheet';
 import { Masked } from './HideAmounts';
+import { LegendLine } from './LegendLine';
 import { Notice } from './TotalCaveats';
 import { FALLBACK_WIDTH, useDrawnWidth } from './drawn-width';
 import { keysHelp, useChartKeys } from './chart-keys';
-import { compactMoney, fieldAmount, formatDay, formatInstantDay, formatMoney, hiddenFigure } from '@/lib/format';
+import { fieldAmount, formatDay, formatInstantDay, formatMoney, hiddenFigure } from '@/lib/format';
 import { localMonth } from '@/lib/local-date';
 import { distinctAccountNames } from '@/lib/account-names';
 import { onBankCash } from '@/lib/balance';
@@ -101,12 +102,6 @@ function moneyIn(currency: string | null): (cents: number) => string {
     currency
       ? formatMoney(cents / 100, currency)
       : hiddenFigure((cents / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
-}
-
-function compactIn(currency: string | null, amount: number): string {
-  return currency
-    ? compactMoney(amount, currency)
-    : hiddenFigure(new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 }).format(amount));
 }
 
 // "Aug 7" from a YYYY-MM-DD, parsed at local midnight so it never shows the day
@@ -1434,30 +1429,6 @@ function clippedPath(vals: number[], x: (i: number) => number, y: (v: number) =>
   return d;
 }
 
-// Neighbouring gridlines are at least this far apart, in CSS pixels (a
-// viewBox unit at the chart's width): each has its 12px figure over it, the
-// figure's baseline 3 above the line, with room left under the line above.
-const MIN_TICK_GAP = 20;
-
-// Clean tick values (1/2/5 x 10^n steps) from 0 to `max`, on a plot `height`
-// tall. Where they would be closer than MIN_TICK_GAP (a phone's short plot),
-// the step goes on up the same sequence until they aren't.
-function niceTicks(max: number, height: number): number[] {
-  const rough = max / 2.5;
-  let mag = Math.pow(10, Math.floor(Math.log10(rough)));
-  const norm = rough / mag;
-  let lead = norm >= 5 ? 5 : norm >= 2 ? 2 : 1;
-  // 1 to 2, 2 to 5, 5 to 10.
-  while (height > 0 && ((lead * mag) / max) * height < MIN_TICK_GAP) {
-    if (lead === 5) mag *= 10;
-    lead = lead === 1 ? 2 : lead === 2 ? 5 : 1;
-  }
-  const step = lead * mag;
-  const out: number[] = [];
-  for (let v = 0; v <= max + 1e-9; v += step) out.push(v);
-  return out;
-}
-
 // The chart's frame, in the house style of MonthFlowChart: drawn at its own
 // width (components/drawn-width.ts), so its text is the 12px it says on a
 // phone and on a wide sheet.
@@ -1465,8 +1436,8 @@ function niceTicks(max: number, height: number): number[] {
 const ASPECT = 140 / FALLBACK_WIDTH;
 const PAD_LEFT = 8;
 const PAD_RIGHT = 10;
-// Room over the top tick for its 12px figure.
-const PAD_TOP = 14;
+// Room over the lines' top for a dot's ring.
+const PAD_TOP = 8;
 // Room under the baseline for the 12px dates.
 const PAD_BOTTOM = 24;
 const PLAN_COLOR = 'var(--data)';
@@ -1529,11 +1500,10 @@ function PayoffChart({
       // The plan's own peak sets the axis, so only the baseline can run off it.
       planPath: clippedPath(planVals, x, y, top),
       basePath: clippedPath(baseVals, x, y, top),
-      ticks: niceTicks(top, plotH),
     };
   }, [plan, baseline, W, H]);
 
-  const { done, span, planVals, baseVals, x, y, top, plotW, planPath, basePath, ticks } = geo;
+  const { done, span, planVals, baseVals, x, y, top, plotW, planPath, basePath } = geo;
   // Clamped: a pointer left resting on the chart keeps its index while a larger
   // extra shortens the plan under it.
   const i = Math.min(active ?? done, span);
@@ -1556,26 +1526,15 @@ function PayoffChart({
   });
   return (
     <div>
-      <div className="chart-legend">
-        <span className="chart-legend-item">
-          <span className="payoff-key" style={{ background: PLAN_COLOR }} />
-          {planLabel}
-        </span>
-        <span className="chart-legend-item">
-          <span className="payoff-key" style={{ background: BASELINE_COLOR }} />
-          Minimums only{baseline.months === null ? `, not paid off by ${HORIZON_YEARS} years` : ''}
-        </span>
-      </div>
-
       {/* Two figures on one line and the date on its own, so a long figure
           can't wrap and move the chart under the finger while scrubbing. */}
       <div className="chart-readout chart-readout-stable">
-        <span className="chart-readout-value">
-          <span className="payoff-key" style={{ background: PLAN_COLOR }} />
+        <span className="chart-readout-value chart-readout-keyed">
+          <LegendLine color={PLAN_COLOR} />
           <Masked>{fmt(planVals[i])}</Masked>
         </span>
-        <span className="chart-readout-value">
-          <span className="payoff-key" style={{ background: BASELINE_COLOR }} />
+        <span className="chart-readout-value chart-readout-keyed">
+          <LegendLine color={BASELINE_COLOR} />
           <Masked>{fmt(baseVals[i])}</Masked>
         </span>
         <span className="chart-readout-date">{i === 0 ? 'owed now' : `owed in ${monthLabel(addMonths(start, i))}`}</span>
@@ -1592,14 +1551,8 @@ function PayoffChart({
         onPointerDown={scrub}
         onPointerLeave={() => setActive(null)}
       >
-        {ticks.map((t) => (
-          <g key={t}>
-            <line x1={PAD_LEFT} x2={W - PAD_RIGHT} y1={y(t)} y2={y(t)} stroke="var(--border-subtle)" strokeWidth={1} />
-            <text className="chart-tick" x={PAD_LEFT} y={y(t) - 3}>
-              {compactIn(currency, t)}
-            </text>
-          </g>
-        ))}
+        {/* Nothing owed: the one rule, and no amount on the plot. */}
+        <line x1={PAD_LEFT} x2={W - PAD_RIGHT} y1={y(0)} y2={y(0)} stroke="var(--border-subtle)" strokeWidth={1} />
 
         <path d={basePath} fill="none" stroke={BASELINE_COLOR} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
         <path d={planPath} fill="none" stroke={PLAN_COLOR} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
@@ -1623,6 +1576,16 @@ function PayoffChart({
       <p id={keys.helpId} className="visually-hidden">
         {keysHelp('month', 'the month the plan is done', 'now and the last month')}
       </p>
+      <div className="chart-legend chart-legend-wrap">
+        <span className="chart-legend-item">
+          <LegendLine color={PLAN_COLOR} />
+          {planLabel}
+        </span>
+        <span className="chart-legend-item">
+          <LegendLine color={BASELINE_COLOR} />
+          Minimums only{baseline.months === null ? `, not paid off by ${HORIZON_YEARS} years` : ''}
+        </span>
+      </div>
     </div>
   );
 }

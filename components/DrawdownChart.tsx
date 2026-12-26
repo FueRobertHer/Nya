@@ -4,13 +4,17 @@
 // the plan's end, stacked, each in the color Portfolio gives its bucket, with marks at
 // your 59½, 65, Social Security's start and the RMD age. A mark's name goes on the
 // first row where it clears those before it, so none is lost at 320px. No amount is
-// written on the plot; the summary and the table say them, through spoken() and Masked.
+// written on the plot; the readout over it, the summary and the table say them, through
+// spoken() and Masked. It is read by dragging or by the keys (components/chart-keys.ts),
+// a year at a time: the total at an age, and each bucket's part of it keyed by its
+// swatch in the legend. It rests on the end.
 
-import { useMemo } from 'react';
+import { useMemo, useState, type PointerEvent } from 'react';
 import { BUCKET_NAMES } from '@/lib/allocation/buckets';
 import type { BucketBalances, DrawdownYear } from '@/lib/fire/drawdown';
 import { spoken } from '@/lib/format';
 import { BUCKET_COLORS } from './allocation-text';
+import { keysHelp, useChartKeys } from './chart-keys';
 import { FALLBACK_WIDTH, MIN_LABEL_GAP, labelWidth, useDrawnWidth } from './drawn-width';
 import { Masked } from './HideAmounts';
 
@@ -71,6 +75,7 @@ const totalOf = (b: BucketBalances) => b.taxable + b.deferred + b.roth + b.hsa;
 
 export default function DrawdownChart({ years, marks, money }: { years: readonly DrawdownYear[]; marks: readonly DrawdownMark[]; money: (n: number) => string }) {
   const [drawnRef, W] = useDrawnWidth<SVGSVGElement>();
+  const [active, setActive] = useState<number | null>(null);
   const points = useMemo(() => chartPoints(years), [years]);
   const first = points[0]?.age ?? 0;
   const last = points[points.length - 1]?.age ?? 1;
@@ -101,9 +106,54 @@ export default function DrawdownChart({ years, marks, money }: { years: readonly
   const start = points[0];
   const summary = start && end ? `Invested assets by tax bucket, ${money(totalOf(start.balances))} at ${start.age} and ${money(totalOf(end.balances))} at ${end.age}, at a steady growth.` : 'Invested assets by tax bucket.';
   const held = areas.map((a) => a.key);
+
+  // Clamped: a pointer resting on the chart keeps its year while a change
+  // shortens the plan under it.
+  const lastAt = Math.max(0, points.length - 1);
+  const at = Math.min(active ?? lastAt, lastAt);
+  const read = points[at];
+  const keys = useChartKeys({
+    count: points.length,
+    active: active === null ? null : at,
+    setActive,
+    say: (k) => `${money(totalOf(points[k].balances))} at ${points[k].age}: ${areas.map((a) => `${BUCKET_NAMES[a.slot]} ${money(points[k].balances[a.key])}`).join(', ')}`,
+  });
+
+  function scrub(e: PointerEvent<SVGSVGElement>) {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const px = ((e.clientX - rect.left) / rect.width) * W;
+    setActive(Math.max(0, Math.min(lastAt, Math.round(((px - PAD_X) / plotW) * lastAt))));
+  }
+
   return (
     <div className="plan-path">
-      <svg ref={drawnRef} className="chart-svg at-width" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={spoken(summary)}>
+      {read && (
+        <div className="chart-readout chart-readout-stable">
+          <span className="chart-readout-value">
+            <Masked>{money(totalOf(read.balances))}</Masked>
+          </span>
+          <span className="chart-readout-what">at {read.age}</span>
+          <span className="chart-readout-date chart-readout-parts">
+            {areas.map((a) => (
+              <span key={a.key} className="chart-readout-keyed">
+                <span className="alloc-swatch" style={{ background: BUCKET_COLORS[a.slot] }} aria-hidden="true" />
+                <Masked>{money(read.balances[a.key])}</Masked>
+              </span>
+            ))}
+          </span>
+        </div>
+      )}
+      <svg
+        ref={drawnRef}
+        className="chart-svg at-width"
+        viewBox={`0 0 ${W} ${H}`}
+        role="slider"
+        {...keys.slider}
+        aria-label={spoken(summary)}
+        onPointerMove={scrub}
+        onPointerDown={scrub}
+        onPointerLeave={() => setActive(null)}
+      >
         {areas.map((a) => (
           <path key={a.key} d={a.d} fill={BUCKET_COLORS[a.slot]} />
         ))}
@@ -116,6 +166,8 @@ export default function DrawdownChart({ years, marks, money }: { years: readonly
             </text>
           </g>
         ))}
+        {read && active !== null && <line x1={x(read.age)} x2={x(read.age)} y1={padTop} y2={baseY} stroke="var(--text-1)" strokeWidth={1} />}
+        {read && <circle cx={x(read.age)} cy={y(totalOf(read.balances))} r={4} fill="var(--text-1)" stroke="var(--surface)" strokeWidth={2} />}
         <text className="chart-xlabel" x={PAD_X} y={H - 6}>
           {first}
         </text>
@@ -123,10 +175,13 @@ export default function DrawdownChart({ years, marks, money }: { years: readonly
           {last}
         </text>
       </svg>
+      <p id={keys.helpId} className="visually-hidden">
+        {keysHelp('year', 'the end', 'the start and the end')}
+      </p>
       <div className="chart-legend chart-legend-wrap">
         {areas.map((a) => (
           <span key={a.key} className="chart-legend-item">
-            <i className="chart-legend-dot" style={{ background: BUCKET_COLORS[a.slot] }} aria-hidden="true" />
+            <span className="alloc-swatch" style={{ background: BUCKET_COLORS[a.slot] }} aria-hidden="true" />
             {BUCKET_NAMES[a.slot]}
           </span>
         ))}
