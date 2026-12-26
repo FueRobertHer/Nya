@@ -421,6 +421,32 @@ describe('the way in', () => {
     }, 30_000);
   });
 
+  test('with no answer from the stress test, Year by year says it is hypothetical, and the grid doesn’t again', async () => {
+    const { runPlanJob } = await import('@/lib/fire/jobs');
+    const { usMarket } = await import('@/lib/fire/us-market');
+    const real = globalThis.Worker;
+    globalThis.Worker = class {
+      onmessage: ((e: { data: unknown }) => void) | null = null;
+      onerror = null;
+      terminate() {}
+      postMessage(m: { id: number; job: Parameters<typeof runPlanJob>[0] }) {
+        setTimeout(() => this.onmessage?.({ data: { id: m.id, result: m.job.kind === 'simulate' ? { ok: false, error: 'It couldn’t run.' } : runPlanJob(m.job, usMarket()) } }), 0);
+      }
+    } as unknown as typeof Worker;
+    try {
+      const tab = await detailed();
+      await settle(500);
+      const page = tab.container.findAll((e) => e.getAttribute('role') === 'tabpanel' && (e.textContent ?? '').includes('Year by year'))[0].textContent!;
+      expect(page).toContain('each starting with');
+      expect(page).not.toMatch(/historical starts lasted/);
+      expect(page.match(/Hypothetical/g)).toHaveLength(1);
+      expect(page).toContain('Uses 2026 tax law. Hypothetical: not a prediction, and not advice.');
+      await tab.unmount();
+    } finally {
+      globalThis.Worker = real;
+    }
+  }, 30_000);
+
   test('Work it out shows the years, the hero’s words and no way in', async () => {
     const tab = await detailed();
     expect(tab.dialog()).toBeNull();
@@ -429,7 +455,11 @@ describe('the way in', () => {
     expect(tab.text()).toContain('With each year’s tax.');
     expect(tab.text()).not.toContain('from the steady years below');
     expect(tab.text()).toContain('Your spending, health coverage and tax come to about');
+    // Said once on the page, by the stress test's figure; the cards say only the law they use.
     expect(tab.text()).toContain('Hypothetical: not a prediction, and not advice.');
+    const page = tab.container.findAll((e) => e.getAttribute('role') === 'tabpanel' && (e.textContent ?? '').includes('Year by year'))[0];
+    expect(page.textContent!.match(/hypothetical|advice/gi)).toEqual(['Hypothetical', 'advice']);
+    expect(tab.text()).toContain('Uses 2026 tax law.');
     expect(tab.text()).toContain('Go to Your path');
     await tab.unmount();
   }, 30_000);

@@ -422,13 +422,10 @@ export function historyMovedNote(m: HistoryMove | null): string {
   return `Every year of history moves by your accounts’ gap from the plan’s ${pct(m.rate)}: ${parts.join(', ')}.${tail}`;
 }
 
-/** The short label every result keeps (rollout 6d); the full statement,
- *  HYPOTHETICAL, is said once, in About these numbers. */
-export const HYPOTHETICAL_LABEL = 'Hypothetical, from US history: not a prediction, and not advice.';
-
-/** The same under the stress test's figure, always on screen: what it rests on
- *  is in How this is worked out. */
-export const HYPOTHETICAL_HERO = 'Hypothetical: not a prediction, and not advice.';
+/** The short label, said once on Drawdown, under the stress test's figure and
+ *  never behind a tap (Fue, 2026-12-26). Compare plans says it for itself.
+ *  The full statement, HYPOTHETICAL, is in About these numbers. */
+export const HYPOTHETICAL_LABEL = 'Hypothetical: not a prediction, and not advice.';
 
 /** The statement about every result, said once, in About these numbers. */
 export const HYPOTHETICAL =

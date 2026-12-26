@@ -459,7 +459,7 @@ export function CompareCard({
         {!spends && <p>{tunable ? TUNE_HOLDS : COMPARE_HOLDS}</p>}
         <p>{rulesDifferText({ onAca, acaLaw })}</p>
       </Why>
-      <p className="plan-definition">{`Hypothetical, ${lawYear} tax law, steady growth, health costs ${healthPace(healthGrowth)}. Not tax advice.`}</p>
+      <p className="plan-definition">{`Uses ${lawYear} tax law, steady growth, and health costs rising ${healthPace(healthGrowth)}.`}</p>
       {onTune &&
         (tunable ? (
           <ul className="list-rows">
