@@ -10182,7 +10182,8 @@ button.receipts-item {
     height: auto;
   }
 
-  /* On a window too short for all five, the tabs scroll and the rest stays. */
+  /* On a window too short for all five, the tabs scroll and the rest stays,
+     with no scrollbar: it would take the room of the names under the icons. */
   .app-page .tab-bar {
     position: static;
     flex: 0 1 auto;
@@ -10192,6 +10193,7 @@ button.receipts-item {
     min-height: 0;
     padding: 0;
     overflow-y: auto;
+    scrollbar-width: none;
     border: 0;
     background: none;
     backdrop-filter: none;
@@ -10247,6 +10249,14 @@ button.receipts-item {
     width: var(--side);
   }
 
+  /* In light the hero's navy runs behind this column, so what stands here
+     needs a surface of its own: the cards and notices have one. */
+  .home-side > .lifecycle-repair {
+    padding: var(--sp-3);
+    border-radius: var(--r-md);
+    background: var(--warn-tint);
+  }
+
   /* A line of text no longer than reads well. */
   .home-page > .net-worth-hero p {
     max-width: 68ch;
@@ -10285,6 +10295,24 @@ button.receipts-item {
 
   html:has(.app-page .select-bar) {
     scroll-padding-bottom: calc(62px + 2 * var(--sp-4) + env(safe-area-inset-bottom));
+  }
+}
+
+/* A small laptop's window: the menu closer together, so all five tabs still
+   show with the buttons under them. */
+@media screen and (min-width: 1024px) and (max-width: 1199.98px) and (max-height: 600px) {
+  .app-page .top-row {
+    gap: var(--sp-3);
+    padding-top: calc(var(--sp-3) + env(safe-area-inset-top));
+    padding-bottom: calc(var(--sp-2) + env(safe-area-inset-bottom));
+  }
+
+  .app-page .tab-bar {
+    gap: 0;
+  }
+
+  .app-page .tab-bar button {
+    padding-block: var(--sp-1);
   }
 }
 

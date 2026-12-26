@@ -68,6 +68,12 @@ describe('the wide layout', () => {
     expect(read('app', 'globals.css')).toContain(`@media ${WIDE} {`);
   });
 
+  test("in light the navy runs behind Home's second column, so a damaged closure's warning there has a surface of its own", () => {
+    const css = read('app', 'globals.css');
+    expect(read('components', 'AccountLifecycle.tsx')).toContain('className="stale-note lifecycle-repair"');
+    expect(css.slice(css.indexOf(`@media ${WIDE} {`))).toMatch(/\.home-side > \.lifecycle-repair \{[^}]*background: var\(--warn-tint\);/);
+  });
+
   test("Home's chart is taller while the window is wide, and as it was once it isn't", async () => {
     const view = await mounted(chart(660));
     expect(view.size()).toBe('660 140');

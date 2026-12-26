@@ -2,7 +2,8 @@
 
 // The bar that holds a selection of Activity's transactions
 // (components/MonthBreakdown.tsx, docs/design/design-system.md#selection-bar):
-// over the tab bar, in the content column, one line at every width. Clear
+// over the tab bar (at the foot of the column on a wide window, which has none),
+// in the content column, one line at every width. Clear
 // (×), the count, and Edit, which opens the selection's sheet
 // (components/BulkSheet.tsx); no total, since a new figure would owe its own
 // caveats (currencies, excluded rows, split parts). The list says the count to a
