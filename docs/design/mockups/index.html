@@ -252,21 +252,24 @@ footer.doc-foot { color: var(--pg-muted); font-size: 13px; border-top: 1px solid
 .app .section-title { font-size: 12px; font-weight: 500; color: var(--text-2); padding: 4px 2px 0; }
 /* The Plan's Timeline (.plan-line in the app). */
 .app .tl-at, .app .tl .row { position: relative; }
-.app .tl-at { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 14px; font-size: 12px; font-weight: 500; color: var(--text-2); }
+.app .tl-at, .app .tl .row { gap: 8px; }
+.app .tl-at { display: flex; align-items: center; min-height: 36px; padding: 0 14px; font-size: 12px; font-weight: 500; color: var(--text-2); }
 .app .tl-at:is(.today, .stop, .fi) { color: var(--text-1); }
 .app .tl-at.stop { min-height: 44px; font-size: 17px; font-weight: 600; }
 .app .tl-at.fi { min-height: 56px; font-size: 20px; font-weight: 600; }
 .app .tl .row { border-top: 0; }
-.app .tl :is(.tl-at, .row)::before { content: ""; position: absolute; inset-block: 0; left: 27.5px; width: 3px; background: radial-gradient(circle, var(--text-3) 1.2px, transparent 1.5px) 0 0 / 3px 7px no-repeat round; }
+.app .tl :is(.tl-at, .row)::before { content: ""; position: absolute; inset-block: 0; left: 23.5px; width: 3px; background: radial-gradient(circle, var(--text-3) 1.2px, transparent 1.5px) 0 0 / 3px 7px no-repeat round; }
 .app .tl > :first-child::before { top: 50%; }
 .app .tl > :last-child::before { bottom: 50%; }
 .app .tl :is(.tl-mark, .row-ico) { position: relative; }
-.app .tl-mark { width: 30px; display: grid; place-items: center; flex: none; }
+.app .tl .row-ico { width: 22px; height: 22px; border-radius: 99px; }
+.app .tl .row-ico svg { width: 14px; height: 14px; }
+.app .tl-mark { width: 22px; display: grid; place-items: center; flex: none; }
 .app .tl-at.age .tl-mark::before { content: ""; border: 4.5px solid var(--text-3); border-radius: 99px; }
 .app .tl-at.today .tl-mark::before { content: ""; border: 7px solid var(--data); border-radius: 99px; }
-.app .tl-at.today .tl-mark::after { content: ""; position: absolute; bottom: 50%; left: 13px; height: 20px; border-left: 4px solid var(--data); }
-.app .tl-at.stop .tl-mark::before { content: ""; width: 30px; border-top: 4px solid var(--text-1); border-radius: 2px; }
-.app .tl-at.fi .tl-mark svg { width: 30px; height: 30px; border-radius: 99px; background: var(--surface); color: var(--pos); }
+.app .tl-at.today .tl-mark::after { content: ""; position: absolute; bottom: 50%; left: 9px; height: 20px; border-left: 4px solid var(--data); }
+.app .tl-at.stop .tl-mark::before { content: ""; width: 22px; border-top: 4px solid var(--text-1); border-radius: 2px; }
+.app .tl-at.fi .tl-mark svg { width: 24px; height: 24px; margin: 0 -1px; border-radius: 99px; background: var(--surface); color: var(--pos); }
 .app .tl-at.gap .tl-mark svg { width: 16px; height: 16px; background: var(--surface); color: var(--text-3); }
 
 /* "Before" frame: approximates the look the app started from, for the comparison only. */

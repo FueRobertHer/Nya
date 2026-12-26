@@ -99,4 +99,6 @@ Four rounds of drawings, at real size and beside the logo.
 - **Chose:** even rows with long gaps named, a green target and a plain bar, words with the end age, and the paragraphs closed at the foot. An icon on every row.
 - **Why, in their words:** "Go with your picks." No reason given.
 - **Supports:** the line in principle, liked in the visual review, still holds once drawn in full.
-- **Doesn't show:** which of the picks they'd have made unprompted, since all were the suggestion and answered together.
+- **Then, the circles' size:** they asked "How small can the timeline icons get without it significant loss in clarity. It would add more space", and were shown 32 to 20px circles with 18 to 12px icons, and no circle. The suggestion was no circle. They chose otherwise: "Keep the circle. Can the circle be smaller? I feel like a smaller circle and icons at 14 might work". Of 24, 22 and 20px circles with 14px icons, 22px was suggested and taken.
+- **Also supports:** room for the words over larger icons, and that the circle is worth its width.
+- **Doesn't show:** which of the first picks they'd have made unprompted, since all were the suggestion and answered together.

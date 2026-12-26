@@ -1082,7 +1082,12 @@ button:active:not(:disabled):not([aria-disabled="true"]):not([class*="cl-"]) {
    to the card's edges, each item's icon on the line. The line is drawn a piece
    at a time, behind each label, row, note and named gap, so it ends at the
    last mark whatever comes under it. What isn't on the path (.off) follows,
-   with no line. */
+   with no line. --mark is the circles' width, and the column they share:
+   small, so the words get the room. */
+.plan-timeline {
+  --mark: 22px;
+}
+
 .plan-timeline .plan-timeline-point > .list-rows {
   margin-inline: calc(-1 * var(--inset));
   margin-bottom: 0;
@@ -1090,6 +1095,7 @@ button:active:not(:disabled):not([aria-disabled="true"]):not([class*="cl-"]) {
 
 .plan-timeline .list-row {
   position: relative;
+  gap: var(--sp-2);
 }
 
 .plan-timeline .list-row:focus-visible {
@@ -1098,12 +1104,19 @@ button:active:not(:disabled):not([aria-disabled="true"]):not([class*="cl-"]) {
 
 .plan-timeline .list-row-icon {
   position: relative;
+  width: var(--mark);
+  height: var(--mark);
   border-radius: var(--r-pill);
+}
+
+.plan-timeline .list-row-icon > svg {
+  width: 14px;
+  height: 14px;
 }
 
 .plan-timeline .row-notes {
   position: relative;
-  padding-left: calc(var(--inset) + 32px + var(--sp-3));
+  padding-left: calc(var(--inset) + var(--mark) + var(--sp-2));
 }
 
 /* The rows' hairline starts at their words, clear of the line. */
@@ -1117,7 +1130,7 @@ button:active:not(:disabled):not([aria-disabled="true"]):not([class*="cl-"]) {
   position: absolute;
   top: 0;
   right: 0;
-  left: calc(var(--inset) + 32px + var(--sp-3));
+  left: calc(var(--inset) + var(--mark) + var(--sp-2));
   border-top: 1px solid var(--border-subtle);
 }
 
@@ -1126,7 +1139,7 @@ button:active:not(:disabled):not([aria-disabled="true"]):not([class*="cl-"]) {
   position: relative;
   display: flex;
   align-items: center;
-  gap: var(--sp-3);
+  gap: var(--sp-2);
   min-height: 36px;
   margin: 0;
 }
@@ -1159,13 +1172,13 @@ button:active:not(:disabled):not([aria-disabled="true"]):not([class*="cl-"]) {
   content: "";
   position: absolute;
   inset-block: 0;
-  left: calc(16px - 1.5px);
+  left: calc(var(--mark) / 2 - 1.5px);
   width: 3px;
   background: radial-gradient(circle, var(--text-3) 1.2px, transparent 1.5px) 0 0 / 3px 7px no-repeat round;
 }
 
 .plan-line :is(.list-row, .row-notes)::before {
-  left: calc(var(--inset) + 16px - 1.5px);
+  left: calc(var(--inset) + var(--mark) / 2 - 1.5px);
 }
 
 /* Forced colors drop the gradient, not a border. */
@@ -1196,7 +1209,7 @@ button:active:not(:disabled):not([aria-disabled="true"]):not([class*="cl-"]) {
   display: grid;
   flex: none;
   place-items: center;
-  width: 32px;
+  width: var(--mark);
 }
 
 .plan-line .list-row-icon,
@@ -1233,9 +1246,11 @@ button:active:not(:disabled):not([aria-disabled="true"]):not([class*="cl-"]) {
   border-left: 4px solid var(--data);
 }
 
+/* FI's target, a little over the circles. */
 .plan-line-mark > svg {
-  width: 32px;
-  height: 32px;
+  width: 24px;
+  height: 24px;
+  margin-inline: -1px;
   border-radius: var(--r-pill);
   background: var(--surface);
   color: var(--pos);
@@ -1244,7 +1259,7 @@ button:active:not(:disabled):not([aria-disabled="true"]):not([class*="cl-"]) {
 .plan-line-mark.stop::before,
 .plan-line-mark.both::after {
   content: "";
-  width: 32px;
+  width: var(--mark);
   border-top: 4px solid var(--text-1);
   border-radius: 2px;
 }
@@ -1256,6 +1271,7 @@ button:active:not(:disabled):not([aria-disabled="true"]):not([class*="cl-"]) {
 .plan-line-mark.gap > svg {
   width: 16px;
   height: 16px;
+  margin-inline: 0;
   border-radius: 0;
   box-shadow: none;
   color: var(--text-3);
@@ -1263,7 +1279,7 @@ button:active:not(:disabled):not([aria-disabled="true"]):not([class*="cl-"]) {
 
 /* FI, not reached: an empty target, off the line. */
 .plan-line-mark.none {
-  height: 32px;
+  height: var(--mark);
   border: 2px dashed var(--text-3);
   border-radius: var(--r-pill);
 }
