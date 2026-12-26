@@ -15,29 +15,36 @@
 // plan's end, drawing the plan's spending at the same steady return
 // (planPath's `after`), with a switch under the plot between the two ranges.
 // The wash is under all of it, and the FI number's line covers the saving
-// years only; the FI number's name goes at its line's end, or, where the line is too short
-// for it or the lines there would cross it, at its left end over the lines
-// (.chart-rule-label, haloed in the page's color). Once the stop
-// has come there are no saving years: the chart is the drawdown from today,
-// with no switch and no FI number.
+// years only. Once the stop has come there are no saving years: the chart is
+// the drawdown from today, with no switch and no FI number.
 //
 // Before today, once a plan is saved as your plan (rollout 8e,
 // components/PlanProgress.tsx progressOverlay): invested assets as recorded
-// since its start, a solid line, and where that plan had them on the same
-// days, a dashed one, said in words under the chart, in the summary and in a
-// table of their own. Both in each day's money, which is today's dollars on
-// today, where the path starts.
+// since its start, a solid gold line as every measured line in the app, and
+// where that plan had them on the same days, a thin grey one under it, as
+// every line drawn for comparison: where the two agree the gold covers it, and
+// the readout says how far apart they are on each day. Both in each day's
+// money, which is today's dollars on today, where the path starts.
+//
+// Lines are named in the legend under the plot, by their samples, never on
+// it (#409: a name on the plot covered the path, the stop's rule or an age's
+// mark on a phone). Figures are in the readout over it, as every chart you
+// slide along has: at rest the balance at the stop, and under a finger, or by
+// the arrow keys (components/chart-keys.ts), a recorded month against the plan
+// or a year of the path. What qualifies it all is behind the info button.
 //
 // Drawn at its own width (components/drawn-width.ts), its ages 12px, spaced
 // by their widths so none overlap. No amount is written on the plot, so
-// nothing on it needs hiding; the summary a screen reader reads goes through
-// spoken() and the table's figures through Masked, so hide amounts covers
-// both. A table of every year sits behind "Show as a table".
+// nothing on it needs hiding; the readout and the table go through Masked and
+// the summary through spoken(), so hide amounts covers them. A table of every
+// year sits behind "Show as a table".
 
-import { useMemo } from 'react';
+import { useId, useMemo, useState, type PointerEvent, type ReactNode } from 'react';
 import type { PathAfter, PathPoint, PathRange } from '@/lib/fire/path';
 import { onDay, spoken } from '@/lib/format';
-import { dayLabel, dayName, leftOutText, pct, wholeMoney } from './plan-text';
+import { keysHelp, useChartKeys } from './chart-keys';
+import { LegendLine } from './LegendLine';
+import { dayLabel, dayName, leftOutText, pct, progressText, wholeMoney } from './plan-text';
 import type { DrawdownMark } from './DrawdownChart';
 import { ChartWash } from './ChartWash';
 import { Masked } from './HideAmounts';
@@ -48,17 +55,11 @@ import { FALLBACK_WIDTH, MIN_LABEL_GAP, labelWidth, useDrawnWidth } from './draw
 /** Its height for its width: 130 to 340. */
 const ASPECT = 130 / FALLBACK_WIDTH;
 const PAD_X = 2;
-// Room over the top for the FI number's label when the line runs near it.
-const PAD_TOP = 16;
+// Room over the top for a dot's ring.
+const PAD_TOP = 8;
 // Room under the baseline for the 12px ages.
 const PAD_BOTTOM = 24;
-const FI_NAME = 'FI number';
-// A rule's name sits this far over its line, and is this tall (as the cash
-// forecast's, components/ForecastChart.tsx).
-const RULE_LABEL_GAP = 4;
-const RULE_LABEL_HEIGHT = 12;
-// The marker's dot; a name keeps this far from its center (its 2px ring in
-// the page's color, then a gap), so no word sits on it.
+// The marker's dot. Today's is left out within MARKER_CLEAR of it.
 const MARKER_R = 4;
 const MARKER_CLEAR = MARKER_R + 3;
 // The path's round dots (a dash of no length with round caps), 3px across and
@@ -66,6 +67,8 @@ const MARKER_CLEAR = MARKER_R + 3;
 // ('0 4' at 2px), since these carry the chart.
 const DOT_SIZE = 3;
 const DOT_GAP = '0 6.5';
+// The saved plan's line, as thin as the net worth chart's grey one.
+const PLAN_WIDTH = 1.25;
 // "stop 50" this far from its rule on Whole path.
 const STOP_GAP = 4;
 // A mark's tick, up from the axis.
@@ -117,38 +120,6 @@ export type PathChartProps = {
 export function wholeShown(points: readonly PathPoint[], after: PathAfter | null | undefined, range: PathRange | undefined): boolean {
   if (!after || points.length + after.points.length < 3) return false;
   return range === 'whole' || points.length < 2;
-}
-
-/** Whether every line keeps to one side of the value `v` (at or above it, or
- *  at or below it) from x0 to x1, so a name on the other side is clear of
- *  them there. A line is straight between its points, so its points in the
- *  span and where it crosses the span's edges are enough. */
-function keepsTo(lines: readonly (readonly PathPoint[])[], x: (age: number) => number, x0: number, x1: number, v: number, above: boolean): boolean {
-  const ok = (b: number) => (above ? b >= v : b <= v);
-  for (const qs of lines) {
-    for (let i = 0; i < qs.length; i++) {
-      const q = qs[i];
-      const qx = x(q.age);
-      // A windfall's step runs from the balance up to what is in hand.
-      const from = q.inHand ?? q.balance;
-      if (qx >= x0 && qx <= x1 && !(ok(q.balance) && ok(from))) return false;
-      const next = qs[i + 1];
-      if (!next) continue;
-      const nx = x(next.age);
-      for (const edge of [x0, x1]) if (qx < edge && nx > edge && !ok(from + ((next.balance - from) * (edge - qx)) / (nx - qx))) return false;
-    }
-  }
-  return true;
-}
-
-/** Whether a name's box (x0 to x1 across, y0 to y1 down) keeps
- *  MARKER_CLEAR from the marker's center. A place set MARKER_CLEAR from it
- *  can come out a rounding short (28.33 + 7 - 28.33 is 6.9999999999999964),
- *  so a millionth of a pixel short still counts. */
-function clearOf(marker: { x: number; y: number }, x0: number, x1: number, y0: number, y1: number): boolean {
-  const nx = Math.min(Math.max(marker.x, x0), x1);
-  const ny = Math.min(Math.max(marker.y, y0), y1);
-  return Math.hypot(marker.x - nx, marker.y - ny) >= MARKER_CLEAR - 1e-6;
 }
 
 /** The line's height at an age: a point's, at the end of its step where
@@ -233,7 +204,6 @@ function geometry(p: Pick<PathChartProps, 'points' | 'today' | 'stopAge' | 'fiNu
   // Today's balance, where the path starts, unless the marker is there.
   const now0 = { x: x(points[0].age), y: y(points[0].balance) };
   const startDot = marker && Math.hypot(marker.x - now0.x, marker.y - now0.y) < MARKER_CLEAR ? null : now0;
-  const dots = [marker, startDot].filter((d) => d !== null);
   // On Whole path, inside the axis; the stop has its own line.
   const tickXs = after ? (p.ticks ?? []).filter((t) => t.age > first && t.age < last && t.age !== stopAge).map((t) => ({ x: x(t.age), short: t.short, label: t.label, spelled: t.spelled })) : [];
   const span = (t: XLabel) => {
@@ -280,68 +250,13 @@ function geometry(p: Pick<PathChartProps, 'points' | 'today' | 'stopAge' | 'fiNu
   }
   const fiY = fiNumber !== null ? y(fiNumber) : null;
   // The FI number's line: across the plot to the stop; on Whole path, the
-  // saving years only. Its name at that end, or at its left end over the
-  // lines where the line is shorter than the name. On Whole path the scale
-  // runs to the plan's end, so the name's width is a few years and the line
-  // often sits low: the name stays at the line's end only where the lines
-  // keep to its other side there (above it while the name is under it,
-  // below it while the name is above it), else it goes at the left end too.
+  // saving years only.
   const fiX2 = after ? x(stopAge) : W - PAD_X;
-  let fiName: { x: number; y: number; rule: boolean } | null = null;
-  if (fiY !== null && fiNumber !== null) {
-    // Under its line once the path has gone over it, where the name is out
-    // of the path's way. The marker says so, but not the earliest stop that
-    // lasts, which can come before the path reaches the number.
-    const over = lasting ? crossingAge(points, fiNumber) !== null : marker !== null;
-    const under = over && fiY + 14 <= baseY - 4;
-    const nameW = labelWidth(FI_NAME);
-    const lines = recorded ? [points, recorded.recorded, recorded.planned] : [points];
-    // Off the dots (the marker, and today's): the name keeps its own place
-    // where that is clear of both. Else the first of these that fits the plot and is clear: its
-    // side of the line moved off a dot (never more than two gaps from the
-    // line), the other side (moved too), then each again past the dot,
-    // toward the line's other end. A place at the line's end other than its
-    // own keeps off the lines too, as its own does on Whole path. Where none
-    // is clear at the line's end, the name goes to the line's left end, and
-    // where none is clear there either, it keeps its own place.
-    // `at` anchors the name: its left edge, or its right with `end`.
-    const place = (ats: number[], end: boolean, pref: boolean, baseline: (under: boolean) => number, offLines: (x0: number, under: boolean) => boolean) => {
-      const box = (at: number) => (end ? at - nameW : at);
-      const clear = (at: number, y: number) => dots.every((d) => clearOf(d, box(at), box(at) + nameW, y - RULE_LABEL_HEIGHT, y));
-      const own = { at: ats[0], y: baseline(pref) };
-      if (clear(own.at, own.y)) return own;
-      for (const at of ats)
-        for (const u of [pref, !pref]) {
-          const y0 = baseline(u);
-          const off = dots
-            .map((d) => (u ? Math.max(y0, d.y + MARKER_CLEAR + RULE_LABEL_HEIGHT) : Math.min(y0, d.y - MARKER_CLEAR)))
-            .filter((v) => v !== y0 && (u ? v - RULE_LABEL_HEIGHT - fiY : fiY - v) <= 2 * RULE_LABEL_GAP);
-          for (const y of [y0, ...off]) {
-            const x0 = box(at);
-            const inPlot = x0 >= PAD_X && x0 + nameW <= W - PAD_X && y - RULE_LABEL_HEIGHT >= 0 && y <= baseY - 4;
-            if (inPlot && clear(at, y) && offLines(x0, u)) return { at, y };
-          }
-        }
-      return null;
-    };
-    const endBaseline = (u: boolean) => (u ? fiY + 14 : fiY - 5);
-    const atEnd = fiX2 - PAD_X >= nameW && (!after || keepsTo(lines, x, fiX2 - nameW, fiX2, fiNumber, under));
-    const end = atEnd ? place([fiX2, ...dots.map((d) => Math.min(fiX2, d.x - MARKER_CLEAR))], true, under, endBaseline, (x0, u) => keepsTo(lines, x, x0, x0 + nameW, fiNumber, u)) : null;
-    if (end) fiName = { x: end.at, y: end.y, rule: false };
-    else {
-      // Over the lines, haloed, so only the dots are kept clear of.
-      const above = fiY - RULE_LABEL_GAP - RULE_LABEL_HEIGHT >= 0;
-      const ruleBaseline = (u: boolean) => (u ? fiY + RULE_LABEL_GAP + RULE_LABEL_HEIGHT : fiY - RULE_LABEL_GAP);
-      const left = place([PAD_X, ...dots.map((d) => Math.max(PAD_X, d.x + MARKER_CLEAR))], false, !above, ruleBaseline, () => true);
-      if (left) fiName = { x: left.at, y: left.y, rule: true };
-      // Clear of the dots nowhere: its own place.
-      else fiName = atEnd ? { x: fiX2, y: endBaseline(under), rule: false } : { x: PAD_X, y: ruleBaseline(!above), rule: true };
-    }
-  }
-  // A mark whose age had no room: all of them are named under the chart, so none goes unsaid.
+  // A mark whose age had no room: all of them are named behind the info
+  // button, so none goes unsaid.
   const unnamed = after ? tickXs.some((t) => !labels.some((l) => l.label === t.short)) : false;
   const named = unnamed ? tickXs.map((t) => t.spelled ?? t.label) : [];
-  return { x, y, baseY, line, area, marker, startDot, labels, named, ticks: tickXs, fiY, fiX2, fiName, stopX: stopAge > first ? x(stopAge) : null, recordedLine, plannedLine, todayX: recorded ? x(today) : null };
+  return { x, y, baseY, line, area, marker, startDot, labels, named, ticks: tickXs, fiY, fiX2, stopX: stopAge > first ? x(stopAge) : null, recordedLine, plannedLine, todayX: recorded ? x(today) : null };
 }
 
 /** What the chart shows, in words, for a screen reader: built when drawn,
@@ -385,6 +300,64 @@ function recordedWords(r: ProgressOverlay, currency: string | null): string {
   return `Since ${dayName(r.from)}, invested assets as recorded went from ${wholeMoney(first.balance, currency)} to ${wholeMoney(last.balance, currency)} ${onDay(dayName(r.days[r.days.length - 1]))}, where your plan from ${dayName(r.savedDay)} had ${wholeMoney(planned.balance, currency)}.`;
 }
 
+/** A place the readout stops at: a recorded month, with where the plan had
+ *  you then, or a year of the path. */
+type Stop = PathPoint & { day?: string; planned?: number };
+
+/** Every place to stop at, in order of age. The newest recorded day, when it
+ *  is today, stands for the path's first point where they say the same: the
+ *  path may start from assets typed by hand, or have a windfall today. */
+function stopsOf(rows: readonly PathPoint[], recorded: ProgressOverlay | null): Stop[] {
+  const before: Stop[] = recorded ? recorded.recorded.map((q, i) => ({ ...q, day: recorded.days[i], planned: recorded.planned[i].balance })) : [];
+  const newest = before[before.length - 1];
+  const same = newest !== undefined && newest.age >= rows[0].age && Math.round(newest.balance) === Math.round(rows[0].balance) && rows[0].inHand === undefined;
+  return [...before, ...(same ? rows.slice(1) : rows)];
+}
+
+/** The readout's words for the year the path can't pay. */
+const RUNS_OUT = 'runs out that year';
+
+/** What the readout says at a place: the figure, what it is, and when, with
+ *  what matters most there. */
+function reading(p: PathChartProps, after: PathAfter | null, q: Stop): { value: string; what: string; when: string } {
+  const { currency, stopAge, points } = p;
+  const value = wholeMoney(q.balance, currency);
+  if (q.day !== undefined && q.planned !== undefined) {
+    const over = Math.round(q.balance - q.planned);
+    const stood = over === 0 ? 'level with your plan' : `${wholeMoney(Math.abs(over), currency)} ${over > 0 ? 'ahead of' : 'behind'} your plan`;
+    return { value, what: 'recorded', when: `${dayName(q.day)} · ${stood}` };
+  }
+  const now = q.age === points[0].age;
+  // By name: its age is said already, and one that is only an age says no more.
+  const marks = after ? (p.ticks ?? []).filter((t) => Math.floor(t.age) === q.age && t.age !== stopAge).map((t) => (t.spelled ?? t.label).replace(/(^| )((at|age) )?[\d½]+$/, '')).filter((name) => name !== '') : [];
+  const saving = points.length >= 2 && q.age <= stopAge;
+  // The year it can't pay comes before all else: its balance isn't an end.
+  const more =
+    after?.runsOutAt === q.age
+      ? RUNS_OUT
+      : q.inHand !== undefined
+        ? `${wholeMoney(q.inHand, currency)} after windfall and costs`
+        : marks.length > 0
+          ? marks.join(', ')
+          : saving && p.fiNumber !== null && p.fiNumber > 0
+            ? `${progressText(q.balance / p.fiNumber)} of your FI number`
+            : !saving && !now
+              ? 'after you stop'
+              : null;
+  const when = now ? `today, at ${q.age}` : q.age === stopAge ? `at ${q.age}, your stop` : `at ${q.age}`;
+  return { value, what: now ? 'invested' : 'projected', when: more ? `${when} · ${more}` : when };
+}
+
+/** One of the legend's names, after its sample. */
+function Key({ name, children }: { name: string; children: ReactNode }) {
+  return (
+    <span className="chart-legend-item">
+      {children}
+      {name}
+    </span>
+  );
+}
+
 export default function PlanPathChart(props: PathChartProps) {
   const { points, today, stopAge, fiNumber, fiAge, lasting = false, growth, currency, withEvents = false, walkWords = null, recorded = null, range, onRange } = props;
   const whole = wholeShown(points, props.after, range);
@@ -397,38 +370,82 @@ export default function PlanPathChart(props: PathChartProps) {
   const rows = after ? [...points, ...after.points.slice(1)] : points;
   const switchable = onRange !== undefined && points.length >= 2 && wholeShown(points, props.after, 'whole');
   const leftOut = after ? leftOutText(after.leftOut) : null;
+  const infoId = useId();
+  const [showInfo, setShowInfo] = useState(false);
+  const [active, setActive] = useState<number | null>(null);
+  const stops = stopsOf(rows, recorded);
+  // At rest: the stop, or the last saving year of a path that ends before
+  // it; once the stop has come, the end.
+  const rest = points.length >= 2 ? stops.length - rows.length + points.length - 1 : stops.length - 1;
+  // A range or a plan with fewer places than the one it was on.
+  const on = active !== null && active < stops.length ? active : null;
+  const resting = reading(props, after, stops[rest]);
+  const read = on === null ? resting : reading(props, after, stops[on]);
+  const steadily = `at a steady ${pct(growth)} a year after inflation`;
+  const restWhen = after?.runsOutAt === stops[rest].age ? `at ${stops[rest].age} · ${RUNS_OUT}` : `at ${stops[rest].age}, ${steadily}`;
+  const keys = useChartKeys({
+    count: stops.length,
+    active: on,
+    setActive,
+    rest,
+    restSaid: `${resting.value} projected ${restWhen}`,
+    say: (k) => {
+      const r = reading(props, after, stops[k]);
+      return `${r.value} ${r.what}, ${r.when}`;
+    },
+  });
+  function scrub(e: PointerEvent<SVGSVGElement>) {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const px = ((e.clientX - rect.left) / rect.width) * W;
+    let best = 0;
+    for (let k = 1; k < stops.length; k++) if (Math.abs(geo.x(stops[k].age) - px) < Math.abs(geo.x(stops[best].age) - px)) best = k;
+    setActive(best);
+  }
+  const at = on === null ? null : stops[on];
+  // At rest, a dot where the readout reads, as every chart has; left out
+  // where FI's marker is.
+  const restAt = { x: geo.x(stops[rest].age), y: geo.y(stops[rest].balance) };
+  const restDot = at !== null || (geo.marker && Math.hypot(geo.marker.x - restAt.x, geo.marker.y - restAt.y) < MARKER_CLEAR) ? null : restAt;
   return (
     <div className="plan-path">
-      <svg ref={drawnRef} className="chart-svg at-width" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={spoken(summary(props, stopped, after))}>
-        {/* The wash first, so the axis, the FI line and its label go over it. */}
+      <div className="chart-readout chart-readout-stable">
+        <span className="chart-readout-value">
+          <Masked>{read.value}</Masked>
+        </span>
+        <span className="chart-readout-what">{on === null ? 'projected' : read.what}</span>
+        <span className="chart-readout-date">
+          <Masked>{on === null ? restWhen : read.when}</Masked>
+        </span>
+        <button type="button" className="chart-info-btn" aria-label="About this chart" aria-expanded={showInfo} aria-controls={infoId} onClick={() => setShowInfo((v) => !v)}>
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" strokeWidth="1.3" />
+            <circle cx="8" cy="5" r="0.9" fill="currentColor" />
+            <path d="M8 7.2v4.3" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+          </svg>
+        </button>
+      </div>
+      <svg
+        ref={drawnRef}
+        className="chart-svg at-width"
+        viewBox={`0 0 ${W} ${H}`}
+        role="slider"
+        {...keys.slider}
+        aria-label={spoken(summary(props, stopped, after))}
+        onPointerMove={scrub}
+        onPointerDown={scrub}
+        onPointerLeave={() => setActive(null)}
+      >
+        {/* The wash first, so the axis and the FI line go over it. */}
         <ChartWash d={geo.area} />
         <line x1={PAD_X} x2={W - PAD_X} y1={geo.baseY} y2={geo.baseY} stroke="var(--border-subtle)" strokeWidth={1} />
-        {geo.fiY !== null && (
-          <>
-            <line x1={PAD_X} x2={geo.fiX2} y1={geo.fiY} y2={geo.fiY} stroke="var(--text-3)" strokeWidth={1} />
-            {/* Under the line where the path has crossed it (it runs above
-                there) and there is room above the axis, over it otherwise. */}
-            {geo.fiName && !geo.fiName.rule && (
-              <text className="chart-xlabel" x={geo.fiName.x} y={geo.fiName.y} textAnchor="end">
-                {FI_NAME}
-              </text>
-            )}
-          </>
-        )}
+        {geo.fiY !== null && <line x1={PAD_X} x2={geo.fiX2} y1={geo.fiY} y2={geo.fiY} stroke="var(--text-3)" strokeWidth={1} />}
         <path d={geo.line} fill="none" stroke="var(--data)" strokeWidth={DOT_SIZE} strokeDasharray={DOT_GAP} strokeLinejoin="round" strokeLinecap="round" />
         {geo.stopX !== null && <line x1={geo.stopX} x2={geo.stopX} y1={PAD_TOP} y2={geo.baseY} stroke="var(--text-3)" strokeWidth={1} />}
         {geo.todayX !== null && <line x1={geo.todayX} x2={geo.todayX} y1={PAD_TOP} y2={geo.baseY} stroke="var(--border-subtle)" strokeWidth={1} />}
-        {geo.plannedLine && <path d={geo.plannedLine} fill="none" stroke="var(--text-2)" strokeWidth={2} strokeDasharray="5 4" strokeLinejoin="round" strokeLinecap="round" />}
-        {geo.recordedLine && <path d={geo.recordedLine} fill="none" stroke="var(--text-1)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />}
+        {geo.plannedLine && <path d={geo.plannedLine} fill="none" stroke="var(--text-3)" strokeWidth={PLAN_WIDTH} strokeLinejoin="round" />}
+        {geo.recordedLine && <path d={geo.recordedLine} fill="none" stroke="var(--data)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />}
         {geo.startDot && <circle cx={geo.startDot.x} cy={geo.startDot.y} r={MARKER_R} fill="var(--data)" stroke="var(--canvas)" strokeWidth={2} />}
         {geo.marker && <circle cx={geo.marker.x} cy={geo.marker.y} r={MARKER_R} fill="var(--pos)" stroke="var(--canvas)" strokeWidth={2} />}
-        {/* A short line's name, at its left end: over everything, haloed in
-            the page's color, so no line crossing it hides the word. */}
-        {geo.fiName?.rule && (
-          <text className="chart-rule-label" x={geo.fiName.x} y={geo.fiName.y}>
-            {FI_NAME}
-          </text>
-        )}
         {geo.ticks.map((t, i) => (
           <line key={i} x1={t.x} x2={t.x} y1={geo.baseY - TICK} y2={geo.baseY} stroke="var(--text-3)" strokeWidth={1} />
         ))}
@@ -437,12 +454,37 @@ export default function PlanPathChart(props: PathChartProps) {
             {t.label}
           </text>
         ))}
+        {restDot && <circle cx={restDot.x} cy={restDot.y} r={MARKER_R} fill="var(--data)" stroke="var(--canvas)" strokeWidth={2} />}
+        {at && (
+          <>
+            <line x1={geo.x(at.age)} x2={geo.x(at.age)} y1={PAD_TOP} y2={geo.baseY} stroke="var(--border-strong)" strokeWidth={1} />
+            <circle cx={geo.x(at.age)} cy={geo.y(at.balance)} r={MARKER_R} fill="var(--data)" stroke="var(--canvas)" strokeWidth={2} />
+          </>
+        )}
       </svg>
-      {geo.named.length > 0 && (
-        <p className="helper">
-          <Masked>{`Marked: ${geo.named.join(', ')}.`}</Masked>
-        </p>
-      )}
+      <p id={keys.helpId} className="visually-hidden">
+        {keysHelp(recorded ? 'point' : 'year', `age ${stops[rest].age}`)}
+      </p>
+      <div className="chart-legend chart-legend-wrap plan-legend">
+        {recorded && (
+          <>
+            <Key name="Recorded">
+              <LegendLine color="var(--data)" dash="none" />
+            </Key>
+            <Key name="Your plan">
+              <LegendLine color="var(--text-3)" dash="none" width={PLAN_WIDTH} />
+            </Key>
+          </>
+        )}
+        <Key name="Projected">
+          <LegendLine color="var(--data)" dash="0 5" width={DOT_SIZE} />
+        </Key>
+        {geo.fiY !== null && (
+          <Key name="FI number">
+            <LegendLine color="var(--text-3)" dash="none" width={1} />
+          </Key>
+        )}
+      </div>
       {switchable && (
         <Segmented
           compact
@@ -456,14 +498,17 @@ export default function PlanPathChart(props: PathChartProps) {
           ]}
         />
       )}
-      <div className="as-of">
-        {`At a steady ${pct(growth)} a year after inflation${walkWords ? `, with ${walkWords}` : withEvents || after?.withEvents ? ', with this plan’s items' : ''}. Real markets don’t move steadily; Drawdown shows how much that matters.`}
-      </div>
-      {leftOut && <div className="as-of">{leftOut}</div>}
       {after && after.runsOutAt !== null && <div className="as-of">{`On this steady path your invested assets run out at ${after.runsOutAt}.`}</div>}
-      {recorded && (
-        <div className="as-of">{`Before today: your invested assets as recorded since ${dayName(recorded.from)} (the thick solid line), and where your plan from ${dayName(recorded.savedDay)} had them (the dashed line), in each day’s money. Progress, below, says more.`}</div>
-      )}
+      <div id={infoId} className="chart-info" hidden={!showInfo}>
+        <p>{`At a steady ${pct(growth)} a year after inflation${walkWords ? `, with ${walkWords}` : withEvents || after?.withEvents ? ', with this plan’s items' : ''}. Real markets don’t move steadily; Drawdown shows how much that matters.`}</p>
+        {recorded && <p>{`Recorded is your invested assets since ${dayName(recorded.from)}. Your plan is where the one you saved on ${dayName(recorded.savedDay)} had them; where the two match, Recorded covers it. Both are in each day’s money.`}</p>}
+        {leftOut && <p>{leftOut}</p>}
+        {geo.named.length > 0 && (
+          <p>
+            <Masked>{`Marked: ${geo.named.join(', ')}.`}</Masked>
+          </p>
+        )}
+      </div>
       <details className="plan-table-view">
         <summary>Show as a table</summary>
         <table>
