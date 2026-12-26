@@ -9,7 +9,7 @@
 // goes through the tab's saver (components/plan-savers.ts `form`), by the
 // `onSave` it is given. The words are in components/plan-items.ts.
 
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { focusInsteadOf, Sheet } from './Sheet';
 import { Masked } from './HideAmounts';
 import { Notice } from './TotalCaveats';
@@ -18,7 +18,9 @@ import { CopyTag } from './CopyTag';
 import ActionRows from './ActionRows';
 import AlsoChange, { type AlsoChoice } from './AlsoChange';
 import EmptyState from './EmptyState';
-import { FLAG as FLAG_SHAPE } from './Icon';
+import { FLAG, Icon, TARGET } from './Icon';
+import { REACHED, timelineIcon } from './timeline-icons';
+import { Why } from './Why';
 import { AnchorLevel, ItemFields, ItemPreview, TemplateList, checkDraft, draftOf, type ItemDraft } from './PlanItemSheet';
 import { fiWhen } from './plan-fi-when';
 import { askAgesText } from './plan-text';
@@ -45,6 +47,7 @@ import {
   milestoneWords,
   coastNotReachedText,
   type ItemTemplate,
+  type TimelineLine,
 } from './plan-items';
 import type { Count } from '@/lib/fire/compile';
 import { itemRules, onPath, withItem, withoutItem, type PlanItem } from '@/lib/fire/items';
@@ -58,12 +61,21 @@ import type { FiredResult, SimPlan } from '@/lib/fire/simulate';
 type Money = (n: number) => string;
 const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 
-/** A milestone row's mark: a flag, neutral, since it reports nothing and
- *  doesn't act; a word says it to a screen reader. */
-const FLAG = (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M5 21V4" />
-    <path d="M5 4h11l-2 4 2 4H5" />
+/** A line's mark on the Timeline's line. Its words say the same, so a screen
+ *  reader skips it. FI is the path chart's green, and today is where the gold
+ *  of what has happened ends. */
+function LineMark({ line }: { line: TimelineLine }) {
+  return (
+    <span className={`plan-line-mark ${line.kind}`} aria-hidden="true">
+      {(line.kind === 'fi' || line.kind === 'both') && <Icon shape={line.reached ? REACHED : TARGET} />}
+    </span>
+  );
+}
+
+/** A long stretch with nothing in it: the line, broken. */
+const BREAK = (
+  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round">
+    <path d="M1 7l14-4M1 13l14-4" />
   </svg>
 );
 
@@ -408,14 +420,16 @@ export function TimelineCard({
             if (!reloading) openItem(x, e.currentTarget);
           }}
         >
-          {mark && <span className="list-row-icon">{FLAG}</span>}
+          <span className="list-row-icon">
+            <Icon shape={timelineIcon(x)} />
+          </span>
           <span className="list-row-text">
             <span className="list-row-title">
               {mark && <span className="visually-hidden">Milestone: </span>}
               {itemTitle(x, plan)}
             </span>
             <span className="list-row-sub">
-              <Masked>{rowSub(x, plan, money, { start, inWalk: figures ? countsInFiDate(figures, i) : false, reached: figures?.resolution.reachedAt?.[i] ?? null, stop })}</Masked>
+              <Masked>{rowSub(x, plan, money, { start, end: figures?.resolution.ages[i]?.end ?? null, inWalk: figures ? countsInFiDate(figures, i) : false, reached: figures?.resolution.reachedAt?.[i] ?? null, stop })}</Masked>
             </span>
           </span>
           {v && (
@@ -474,7 +488,7 @@ export function TimelineCard({
     noAge ? (
       <EmptyState
         heading="h4"
-        icon={FLAG_SHAPE}
+        icon={FLAG}
         title="Nothing on your Timeline yet"
         line="Add your age first, so each item has a place."
         action={{
@@ -490,7 +504,7 @@ export function TimelineCard({
     ) : (
       <EmptyState
         heading="h4"
-        icon={FLAG_SHAPE}
+        icon={FLAG}
         title="Nothing on your Timeline yet"
         line={copyName ? 'Add what you expect to this copy:' : 'Start with the next big change you expect:'}
         action={{
@@ -515,48 +529,67 @@ export function TimelineCard({
     )
   ) : (
     <>
-      {whereItCountsText(startAge).map((line) => (
-        <p key={line} className="helper">
-          {line}
-        </p>
-      ))}
       {noAge && ask(askAgesText('age'))}
       {!noAge && noStop && ask(askAgesText('stop'))}
       {full && <p className="helper">{ITEMS_FULL_TEXT}</p>}
-      {layout?.points.map((p) =>
-        p.items.length === 0 ? (
-          <p key={p.key} className="section-label">
-            <Masked>{p.label}</Masked>
-          </p>
-        ) : (
-          <div key={p.key} className="plan-timeline-point">
-            <h4 className="section-label">
-              <Masked>{p.label}</Masked>
-            </h4>
-            <ul className="list-rows">{p.items.map((i) => row(i))}</ul>
-          </div>
-        )
+      {layout && layout.points.length > 0 && (
+        <div className="plan-line">
+          {layout.points.map((p) => (
+            <Fragment key={p.key}>
+              {/* The ages on each side of it say the same to a screen reader. */}
+              {p.gap !== null && (
+                <p className="plan-line-gap" aria-hidden="true">
+                  <span className="plan-line-mark gap">{BREAK}</span>
+                  <Masked>{`${p.gap} years`}</Masked>
+                </p>
+              )}
+              <div className="plan-timeline-point">
+                {p.lines.map((l, n) => {
+                  // The first line heads the rows, so today's are always under
+                  // Today; any other is only said.
+                  const Tag = p.items.length > 0 && n === 0 ? 'h4' : 'p';
+                  return (
+                    <Tag key={l.kind} className={`section-label plan-line-label ${l.kind}`}>
+                      <LineMark line={l} />
+                      <span>
+                        <Masked>{l.text}</Masked>
+                      </span>
+                    </Tag>
+                  );
+                })}
+                {p.items.length > 0 && <ul className="list-rows">{p.items.map((i) => row(i))}</ul>}
+              </div>
+            </Fragment>
+          ))}
+        </div>
       )}
-      {layout?.notReached.map((p) =>
-        p.items.length === 0 ? (
-          <p key={p.key} className="section-label">
-            <Masked>{p.label}</Masked>
-          </p>
-        ) : (
-          <div key={p.key} className="plan-timeline-point">
-            <h4 className="section-label">
-              <Masked>{p.label}</Masked>
-            </h4>
-            <ul className="list-rows">{p.items.map((i) => row(i, null, true))}</ul>
+      {layout?.notReached.map((p) => {
+        const Tag = p.items.length > 0 ? 'h4' : 'p';
+        return (
+          <div key={p.key} className="plan-timeline-point off">
+            <Tag className="section-label plan-line-label">
+              {p.key === 'fi-not' && <span className="plan-line-mark none" aria-hidden="true" />}
+              <span>
+                <Masked>{p.label}</Masked>
+              </span>
+            </Tag>
+            {p.items.length > 0 && <ul className="list-rows">{p.items.map((i) => row(i, null, true))}</ul>}
           </div>
-        )
-      )}
+        );
+      })}
       {layout && layout.unplaced.length > 0 && (
-        <div className="plan-timeline-point">
-          <h4 className="section-label">Not placed yet</h4>
+        <div className="plan-timeline-point off">
+          <h4 className="section-label plan-line-label">Not placed yet</h4>
           <ul className="list-rows">{layout.unplaced.map((i) => row(i, unplacedText(plan.items[i], figures?.resolution.why[i] ?? (plan.age === null ? 'no-age' : null), plan)))}</ul>
         </div>
       )}
+      <Why label="What counts where?">
+        <div className="stack tight">
+          {whereItCountsText(startAge).map((line) => (
+            <p key={line}>{line}</p>
+          ))}
+        </div>
+      </Why>
     </>
   );
 
