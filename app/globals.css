@@ -5244,7 +5244,7 @@ button.plan-edit:disabled {
 }
 
 /* The stress test as Drawdown's hero (the tax plan's P): while a new answer
-   is worked out, its last rate and the line under it are held hidden too,
+   is worked out, its last rate and starts are held hidden too,
    the label kept, and the result's one status says so. */
 .drawdown-hero.drawdown-pending .total-value,
 .drawdown-hero.drawdown-pending .drawdown-line {

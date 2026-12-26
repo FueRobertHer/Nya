@@ -3607,11 +3607,12 @@ export function SimulationCard({
   return hero(
     successText(r.successRate, 1),
     undefined,
-    // While a new answer is worked out, held hidden with the result under
-    // it (.drawdown-pending): it read the last result's starts with the new
-    // length.
-    <div className="stack tight plan-answer-lines drawdown-line">
-      <p className="helper">{`of ${plainNumber(r.paths)} ${nouns} lasted ${sim.years} years${startAge !== null ? `, from ${startAge} to ${startAge + sim.years}` : ''}`}</p>
+    // While a new answer is worked out, the starts are held hidden with the
+    // result under them (.drawdown-pending): they read the last result's with
+    // the new length. That it is hypothetical stays: the cards under it leave
+    // it to this line, and still show their figures.
+    <div className="stack tight plan-answer-lines">
+      <p className="helper drawdown-line">{`of ${plainNumber(r.paths)} ${nouns} lasted ${sim.years} years${startAge !== null ? `, from ${startAge} to ${startAge + sim.years}` : ''}`}</p>
       <p className="plan-definition">{HYPOTHETICAL_LABEL}</p>
     </div>,
     <>

@@ -700,6 +700,9 @@ describe('the simulation card', () => {
     // The rate and its line, over the result, held hidden with it; one status.
     expect(html).toContain('<section class="stack hero drawdown-hero drawdown-pending"');
     expect(html.indexOf('drawdown-line')).toBeLessThan(start);
+    // Only the starts are hidden: the cards under it leave saying this to it.
+    expect(html).toMatch(/<p class="helper drawdown-line">of [^<]*<\/p><p class="plan-definition">Hypothetical: not a prediction, and not advice\.<\/p>/);
+    expect(html.match(/drawdown-line/g)).toHaveLength(1);
     expect(html.match(/role="status"/g)).toHaveLength(1);
     expect(render(plan({ horizon: 30 }))).not.toContain('plan-result-pending');
     expect(render(plan({ horizon: 30 }))).not.toContain('drawdown-pending');
