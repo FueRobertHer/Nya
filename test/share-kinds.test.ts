@@ -165,7 +165,7 @@ describe('what a record of showings keeps', () => {
       viewsReadOf(
         {
           net_worth: { unreadable: true },
-          spending: { detail: 'amounts', by: 'category', currency: 'USD', months: [] },
+          spending: { detail: 'amounts', by: 'category', currency: 'USD', as_of: '2026-09-27', from: '2026-09-27', months: [] },
           holdings: { detail: 'shares', currency: 'USD', as_of: null, from: null, classes: [], buckets: [], positions: [], notes: [] },
           goals: { detail: 'progress', goals: [] },
         },

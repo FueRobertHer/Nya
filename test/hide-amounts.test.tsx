@@ -1176,6 +1176,8 @@ const SCREENS: Record<string, () => React.ReactElement> = {
               detail: 'amounts',
               by: 'category',
               currency: 'USD',
+              as_of: '2026-09-27',
+              from: '2026-09-27',
               months: [{ month: '2026-09', so_far: true, total: 1357.5, groups: [{ name: 'Housing', pct: 88, label: '88%', amount: 1200, categories: [{ name: 'Rent', pct: 88, label: '88%', amount: 1200 }] }], left_out: null }],
             },
             holdings: {
@@ -1193,6 +1195,8 @@ const SCREENS: Record<string, () => React.ReactElement> = {
               detail: 'amounts',
               by: 'group',
               currency: 'USD',
+              as_of: '2026-09-27',
+              from: '2026-09-27',
               months: [
                 {
                   month: '2026-09',

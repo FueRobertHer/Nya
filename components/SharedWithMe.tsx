@@ -22,12 +22,12 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { formatDay, formatMoney } from '@/lib/format';
 import { shownName } from '@/lib/merchant-name';
 import { SHARED_TXN_DAYS, type Level } from '@/lib/share-rules';
-import type { SharedViews } from '@/lib/share-kinds';
+import type { SharedSyncing, SharedViews } from '@/lib/share-kinds';
 import { CollapsibleHeader } from './Collapsible';
 import { SharedWithMeSkeleton } from './LoadingSkeletons';
 import { Masked } from './HideAmounts';
 import { deviceStorage, rememberShares, rememberedShares, type DeviceStorage } from './shared-seen';
-import { SharedViewsList } from './SharedViews';
+import { SharedViewsList, SyncingBadge } from './SharedViews';
 import { shortDate, endLabel, ended } from './SharingDates';
 import { Notice } from './TotalCaveats';
 
@@ -39,6 +39,8 @@ export type SharedAccount = {
   /** The currency the balance is in (null: the main one). */
   currency: string | null;
   as_of: string | null;
+  /** It isn't being brought up to date any more, or that couldn't be read. */
+  syncing?: Exclude<SharedSyncing, 'some_stopped'>;
   debt: boolean;
   /** At the transactions level, the last SHARED_TXN_DAYS days of them, each in
    *  its own currency (null: the main one); or, instead, that a manual
@@ -216,7 +218,12 @@ export function SharedAccountItem({ a, open, onToggle }: { a: SharedAccount; ope
       <div className="list-row">
         <span className="list-row-text">
           <span className="list-row-title">{a.label}</span>
-          {a.as_of && <span className="list-row-sub">{shortDate(a.as_of, undefined, true)}</span>}
+          {(a.as_of || a.syncing) && (
+            <span className="list-row-sub">
+              {a.as_of && shortDate(a.as_of, undefined, true)}
+              <SyncingBadge syncing={a.syncing} />
+            </span>
+          )}
         </span>
         <span className="list-row-value money">
           <Masked>{shownBalance(a)}</Masked>

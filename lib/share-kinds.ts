@@ -268,6 +268,15 @@ export const isUnreadable = (v: unknown): v is Unreadable => isPlain(v) && v.unr
  *  never a rate's value. */
 export type SharedConversion = { rates: 'ecb' };
 
+/**
+ * Whether what is shown is still being brought up to date, when it isn't or
+ * may not be (lib/share-syncing.ts); absent while it is. 'stopped': none of
+ * it is, so it stays as it was; 'some_stopped': some of it isn't; 'unread':
+ * that couldn't be read. Of the shared thing alone: never which bank, how
+ * many, since when or why.
+ */
+export type SharedSyncing = 'stopped' | 'some_stopped' | 'unread';
+
 /** One account behind a net worth: as its own share labels it, with its
  *  newest measured balance (Plaid's sign: a card's or a loan's is owed). */
 export type NetWorthAccount = {
@@ -293,6 +302,7 @@ export type NetWorthView = {
   /** The newest and the oldest day among the balances added up. */
   as_of: string | null;
   from: string | null;
+  syncing?: SharedSyncing;
   /** Accounts left out of the total for being in another currency, by currency. */
   other_currencies: { currency: string; accounts: number }[];
   /** Accounts left out of it for having no balance yet. */
@@ -343,6 +353,12 @@ export type SpendingView = {
   /** Converted into the owner's home currency, as their Activity tab counts
    *  it: each month's `left_out` is then what has no rate. */
   converted?: SharedConversion;
+  /** The newest and the oldest day, in the owner's own days (as their months
+   *  are), that a bank whose transactions count here last brought them in.
+   *  Null when none did: what is entered by hand has no such day. */
+  as_of: string | null;
+  from: string | null;
+  syncing?: SharedSyncing;
   /** Newest first. */
   months: SpendingMonth[];
   /** Some transactions aren't all in yet (a bank still bringing in its older
@@ -377,6 +393,7 @@ export type HoldingsView = {
    *  balances counted. */
   as_of: string | null;
   from: string | null;
+  syncing?: SharedSyncing;
   /** At "amounts": everything counted. */
   total?: number;
   classes: HoldingsLine[];
@@ -420,6 +437,10 @@ export type BudgetsView = {
   /** With the owner's home currency: spending in other currencies counts
    *  against them converted into `currency`, as their Budgets tab counts it. */
   converted?: SharedConversion;
+  /** As spending's. */
+  as_of: string | null;
+  from: string | null;
+  syncing?: SharedSyncing;
   /** This month, then last month. */
   months: BudgetsMonth[];
   /** As spending's (FilingUnread): what is spent may count against another
@@ -445,6 +466,8 @@ export type GoalLine = {
   outlook: { status: ProjectionStatus; completion: string | null; beyond: boolean; date_passed: boolean } | null;
   /** The day of the balance it counts. */
   as_of: string | null;
+  /** Whether its account is still being brought up to date, while tracked. */
+  syncing?: Exclude<SharedSyncing, 'some_stopped'>;
   /** The day its account ended, for 'ended'. */
   ended_on?: string;
 };

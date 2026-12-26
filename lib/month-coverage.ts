@@ -21,6 +21,7 @@ import { localDate } from './local-date';
 
 /** The health states in which a connection's transactions stop arriving. */
 const STOPPED: ReadonlySet<string> = new Set(['needs_reauth', 'outage', 'relink', 'closed']);
+export const isStoppedState = (state: string): boolean => STOPPED.has(state);
 
 export type Incomplete =
   | { institution_name: string; coverage: 'missing' | 'importing' }
