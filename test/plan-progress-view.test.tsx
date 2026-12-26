@@ -276,7 +276,7 @@ describe('the lines before today on Your path’s chart', () => {
     expect(progressOverlay(SAVED, early, 35, '2024-01-26')).toBeNull();
   });
 
-  test('drawn before today: a solid line over the plan’s band, named in the legend, in the summary and in a table', () => {
+  test('drawn before today: a solid gold line over the plan’s thin grey one, named in the legend, in the summary and in a table', () => {
     const recorded = progressOverlay(SAVED, answer(190_000), 39, '2028-01-01')!;
     const points = Array.from({ length: 17 }, (_, k) => ({ age: 39 + k, balance: 190_000 + k * 20_000 }));
     const html = renderToStaticMarkup(
@@ -284,11 +284,11 @@ describe('the lines before today on Your path’s chart', () => {
         <PlanPathChart points={points} today={39} stopAge={55} fiNumber={1_000_000} fiAge={null} growth={0.05} currency="USD" recorded={recorded} />
       </DrawnWidth.Provider>
     );
-    expect(html).toContain('stroke="var(--text-1)"');
-    expect(html).toMatch(/<path [^>]*stroke="color-mix/);
+    expect(html).toMatch(/<path [^>]*stroke="var\(--data\)" stroke-width="2"/);
+    expect(html).toMatch(/<path [^>]*stroke="var\(--text-3\)" stroke-width="1\.25"/);
     const t = text(html);
     expect(t).toContain('Recorded Your plan Projected FI number');
-    expect(t).toContain('Recorded is your invested assets since Jan 1, 2024. Your plan is where the one you saved on Jan 1, 2024 had them. Both are in each day’s money.');
+    expect(t).toContain('Recorded is your invested assets since Jan 1, 2024. Your plan is where the one you saved on Jan 1, 2024 had them; where the two match, Recorded covers it. Both are in each day’s money.');
     expect(t).toContain('Since your plan Recorded Your plan Jan 1, 2024 $100,000 $100,000 Jan 31, 2024 $101,000');
     expect(t).toContain('Jan 1, 2028 $190,000 $185,317');
     const label = /role="slider"[^>]*? aria-label="([^"]*)"/.exec(html)![1].replace(/&#x27;/g, "'");

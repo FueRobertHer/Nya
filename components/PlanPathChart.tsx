@@ -20,9 +20,10 @@
 //
 // Before today, once a plan is saved as your plan (rollout 8e,
 // components/PlanProgress.tsx progressOverlay): invested assets as recorded
-// since its start, a solid line, and where that plan had them on the same
-// days, a wide band under it: wider than the line, so it shows even where the
-// two agree, and the line leaves it where they don't. Both in each day's
+// since its start, a solid gold line as every measured line in the app, and
+// where that plan had them on the same days, a thin grey one under it, as
+// every line drawn for comparison: where the two agree the gold covers it, and
+// the readout says how far apart they are on each day. Both in each day's
 // money, which is today's dollars on today, where the path starts.
 //
 // Lines are named in the legend under the plot, by their samples, never on
@@ -66,10 +67,8 @@ const MARKER_CLEAR = MARKER_R + 3;
 // ('0 4' at 2px), since these carry the chart.
 const DOT_SIZE = 3;
 const DOT_GAP = '0 6.5';
-// The saved plan's band, wider than the recorded line over it and pale
-// enough for that line to stand out on it in both themes.
-const BAND = 7;
-const BAND_COLOR = 'color-mix(in srgb, var(--text-3) 50%, var(--canvas))';
+// The saved plan's line, as thin as the net worth chart's grey one.
+const PLAN_WIDTH = 1.25;
 // "stop 50" this far from its rule on Whole path.
 const STOP_GAP = 4;
 // A mark's tick, up from the axis.
@@ -403,6 +402,10 @@ export default function PlanPathChart(props: PathChartProps) {
     setActive(best);
   }
   const at = on === null ? null : stops[on];
+  // At rest, a dot where the readout reads, as every chart has; left out
+  // where FI's marker is.
+  const restAt = { x: geo.x(stops[rest].age), y: geo.y(stops[rest].balance) };
+  const restDot = at !== null || (geo.marker && Math.hypot(geo.marker.x - restAt.x, geo.marker.y - restAt.y) < MARKER_CLEAR) ? null : restAt;
   return (
     <div className="plan-path">
       <div className="chart-readout chart-readout-stable">
@@ -439,8 +442,8 @@ export default function PlanPathChart(props: PathChartProps) {
         <path d={geo.line} fill="none" stroke="var(--data)" strokeWidth={DOT_SIZE} strokeDasharray={DOT_GAP} strokeLinejoin="round" strokeLinecap="round" />
         {geo.stopX !== null && <line x1={geo.stopX} x2={geo.stopX} y1={PAD_TOP} y2={geo.baseY} stroke="var(--text-3)" strokeWidth={1} />}
         {geo.todayX !== null && <line x1={geo.todayX} x2={geo.todayX} y1={PAD_TOP} y2={geo.baseY} stroke="var(--border-subtle)" strokeWidth={1} />}
-        {geo.plannedLine && <path d={geo.plannedLine} fill="none" stroke={BAND_COLOR} strokeWidth={BAND} strokeLinejoin="round" />}
-        {geo.recordedLine && <path d={geo.recordedLine} fill="none" stroke="var(--text-1)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />}
+        {geo.plannedLine && <path d={geo.plannedLine} fill="none" stroke="var(--text-3)" strokeWidth={PLAN_WIDTH} strokeLinejoin="round" />}
+        {geo.recordedLine && <path d={geo.recordedLine} fill="none" stroke="var(--data)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />}
         {geo.startDot && <circle cx={geo.startDot.x} cy={geo.startDot.y} r={MARKER_R} fill="var(--data)" stroke="var(--canvas)" strokeWidth={2} />}
         {geo.marker && <circle cx={geo.marker.x} cy={geo.marker.y} r={MARKER_R} fill="var(--pos)" stroke="var(--canvas)" strokeWidth={2} />}
         {geo.ticks.map((t, i) => (
@@ -451,10 +454,11 @@ export default function PlanPathChart(props: PathChartProps) {
             {t.label}
           </text>
         ))}
+        {restDot && <circle cx={restDot.x} cy={restDot.y} r={MARKER_R} fill="var(--data)" stroke="var(--canvas)" strokeWidth={2} />}
         {at && (
           <>
             <line x1={geo.x(at.age)} x2={geo.x(at.age)} y1={PAD_TOP} y2={geo.baseY} stroke="var(--border-strong)" strokeWidth={1} />
-            <circle cx={geo.x(at.age)} cy={geo.y(at.balance)} r={MARKER_R} fill={at.day === undefined ? 'var(--data)' : 'var(--text-1)'} stroke="var(--canvas)" strokeWidth={2} />
+            <circle cx={geo.x(at.age)} cy={geo.y(at.balance)} r={MARKER_R} fill="var(--data)" stroke="var(--canvas)" strokeWidth={2} />
           </>
         )}
       </svg>
@@ -465,10 +469,10 @@ export default function PlanPathChart(props: PathChartProps) {
         {recorded && (
           <>
             <Key name="Recorded">
-              <LegendLine color="var(--text-1)" dash="none" />
+              <LegendLine color="var(--data)" dash="none" />
             </Key>
             <Key name="Your plan">
-              <LegendLine color={BAND_COLOR} dash="none" width={BAND} />
+              <LegendLine color="var(--text-3)" dash="none" width={PLAN_WIDTH} />
             </Key>
           </>
         )}
@@ -497,7 +501,7 @@ export default function PlanPathChart(props: PathChartProps) {
       {after && after.runsOutAt !== null && <div className="as-of">{`On this steady path your invested assets run out at ${after.runsOutAt}.`}</div>}
       <div id={infoId} className="chart-info" hidden={!showInfo}>
         <p>{`At a steady ${pct(growth)} a year after inflation${walkWords ? `, with ${walkWords}` : withEvents || after?.withEvents ? ', with this plan’s items' : ''}. Real markets don’t move steadily; Drawdown shows how much that matters.`}</p>
-        {recorded && <p>{`Recorded is your invested assets since ${dayName(recorded.from)}. Your plan is where the one you saved on ${dayName(recorded.savedDay)} had them. Both are in each day’s money.`}</p>}
+        {recorded && <p>{`Recorded is your invested assets since ${dayName(recorded.from)}. Your plan is where the one you saved on ${dayName(recorded.savedDay)} had them; where the two match, Recorded covers it. Both are in each day’s money.`}</p>}
         {leftOut && <p>{leftOut}</p>}
         {geo.named.length > 0 && (
           <p>

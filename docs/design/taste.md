@@ -67,3 +67,11 @@ Two rounds, each a mockup beside the page as it was.
 - **Said:** "This looks terrible. It adds so much more text. why not utilize more icons and legends and also hover/scrubbing on the chart to reveal more info?"
 - **Supports:** a chart explains itself with a legend and by being slid along, not with paragraphs under it.
 - **Doesn't show:** a view on what replaced it (a band for the plan, a readout, an info button), which they hadn't seen yet.
+
+### 2026-12-26: Your path beside the app's other charts
+
+- **Options:** recorded in ink over a pale band for the plan; recorded in gold over the band; recorded in gold with the plan a thin grey line, each with every other chart on one sheet beside it.
+- **Chose:** the last, and the other charts brought into line: legends under the plot, no names or amounts on it, no hints on how to slide.
+- **Why, in their words:** "I want consistency across the app."
+- **Supports:** one way of drawing the same thing on every chart, even at a cost: the plan's line is covered where it matches what was recorded.
+- **Doesn't show:** a view on dots meaning the projection on Your path and the second scenario elsewhere, which was left as it is.

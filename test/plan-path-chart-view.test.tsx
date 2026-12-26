@@ -41,13 +41,14 @@ const draw = (p: PathChartProps, width = 320) =>
 const FI_LINE = /<line x1="2" x2="([\d.]+)" y1="([\d.]+)" y2="\2" stroke="var\(--text-3\)" stroke-width="1"/;
 const label = (html: string) => /role="slider"[^>]*? aria-label="([^"]*)"/.exec(html)?.[1].replace(/&#x27;/g, "'") ?? null;
 const ages = (html: string) => [...html.matchAll(/<text class="chart-xlabel"[^>]*>([^<]*)<\/text>/g)].map((m) => m[1]);
-// The saved plan's band, drawn on the plot (its sample in the legend is a line).
-const BAND = /<path d="[^"]*" fill="none" stroke="color-mix[^"]*" stroke-width="(\d+)"/;
-const bandWidth = (html: string) => Number(BAND.exec(html)![1]);
+// The lines before today: what was recorded, and the saved plan under it.
+const RECORDED = /<path d="([^"]*)" fill="none" stroke="var\(--data\)" stroke-width="2"[^>]*>/;
+const PLANNED = /<path d="([^"]*)" fill="none" stroke="var\(--text-3\)" stroke-width="1\.25"[^>]*>/;
 const legend = (html: string) => [...html.matchAll(/<\/svg>([^<]*)<\/span>/g)].map((m) => m[1]);
 const markers = (html: string) => (html.match(/<circle [^>]*fill="var\(--pos\)"/g) ?? []).length;
-// Every dot: the marker, and today's where the path starts.
-const dots = (html: string) => [...html.matchAll(/<circle cx="([\d.]+)" cy="([\d.]+)"[^>]*fill="var\(--(pos|data)\)"/g)].map((m) => ({ x: Number(m[1]), y: Number(m[2]), today: m[3] === 'data' }));
+// Every dot: the marker, and the gold ones: today's where the path starts,
+// then the one where the readout rests.
+const dots = (html: string) => [...html.matchAll(/<circle cx="([\d.]+)" cy="([\d.]+)"[^>]*fill="var\(--(pos|data)\)"/g)].map((m) => ({ x: Number(m[1]), y: Number(m[2]), gold: m[3] === 'data' }));
 const dotOf = (html: string) => /<circle cx="([\d.]+)" cy="([\d.]+)"[^>]*fill="var\(--pos\)"/.exec(html)!.slice(1).map(Number);
 
 describe('the path chart', () => {
@@ -68,15 +69,16 @@ describe('the path chart', () => {
     const html = draw(props());
     expect(html).toMatch(/<path d="[^"]*" fill="none" stroke="var\(--data\)" stroke-width="3" stroke-dasharray="0 6.5" stroke-linejoin="round" stroke-linecap="round"/);
     const [startX, startY] = /<path d="M([\d.]+),([\d.]+)[^"]*" fill="none" stroke="var\(--data\)"/.exec(html)!.slice(1).map(Number);
-    const today = dots(html).filter((d) => d.today);
-    expect(today).toHaveLength(1);
+    const today = dots(html).filter((d) => d.gold);
+    expect(today).toHaveLength(2);
     expect(today[0].x).toBeCloseTo(startX, 1);
     expect(today[0].y).toBeCloseTo(startY, 1);
     // FI two years off (25px here): both.
     const soon = draw(props({ points: steady(870_000, 30_000, 40, 65), fiAge: 42 }));
-    expect(dots(soon).map((d) => d.today).sort()).toEqual([false, true]);
+    expect(dots(soon).filter((d) => !d.gold)).toHaveLength(1);
+    expect(dots(soon).filter((d) => d.gold && Math.abs(d.x - startX) < 0.1)).toHaveLength(1);
     const there = draw(props({ points: steady(2_000_000, 30_000, 40, 55), stopAge: 55, fiAge: 40 }));
-    expect(dots(there).map((d) => d.today)).toEqual([false]);
+    expect(dots(there).filter((d) => Math.abs(d.x - startX) < 0.1).map((d) => d.gold)).toEqual([false]);
   });
 
   // The wash (ChartWash) is drawn first, and the axis and the FI line go over it.
@@ -407,11 +409,11 @@ describe('Whole path', () => {
       days: ['2024-11-01', '2026-11-01'],
     };
     const { html } = whole({ ...base, targetAge: 65 }, { recorded });
-    // What was recorded is solid, over the plan's band, and the path ahead is
-    // dots.
-    expect(/<path [^>]*stroke="var\(--text-1\)"[^>]*>/.exec(html)![0]).not.toContain('stroke-dasharray');
-    expect(bandWidth(html)).toBeGreaterThan(2);
-    expect(html.search(BAND)).toBeLessThan(html.indexOf('stroke="var(--text-1)"'));
+    // What was recorded is solid, over the plan's thin line, and the path ahead
+    // is dots.
+    expect(RECORDED.exec(html)![0]).not.toContain('stroke-dasharray');
+    expect(html.search(PLANNED)).toBeGreaterThan(-1);
+    expect(html.search(PLANNED)).toBeLessThan(html.search(RECORDED));
     // The start's age stays, as To 50's does; today is too close to it.
     expect(ages(html)).toEqual(['39', '50', 'stop 65', '95']);
     const longer = { ...recorded, recorded: [{ age: 30, balance: 100_000 }, recorded.recorded[1]], planned: [{ age: 30, balance: 100_000 }, recorded.planned[1]] };
@@ -536,11 +538,20 @@ describe('the legend and the info button', () => {
     expect(both).not.toMatch(/<text[^>]*>FI number</);
   });
 
-  test('a recorded line right on the plan still shows it: the band is wider than the line over it', () => {
+  test('the plan’s line is drawn where the recorded one is right on it, and the info says it is covered', () => {
     const html = draw(props({ recorded }));
-    const line = /<path d="([^"]*)" fill="none" stroke="var\(--text-1\)" stroke-width="(\d+)"/.exec(html)!;
-    expect(BAND.exec(html)![0]).toContain(line[1]);
-    expect(bandWidth(html)).toBeGreaterThanOrEqual(Number(line[2]) + 4);
+    expect(PLANNED.exec(html)![1]).toBe(RECORDED.exec(html)![1]);
+    expect(html).toContain('where the two match, Recorded covers it');
+  });
+
+  test('at rest a dot is where the readout reads: the stop, unless FI’s marker is there', () => {
+    const gold = (html: string) => [...html.matchAll(/<circle cx="([\d.]+)"[^>]*fill="var\(--data\)"/g)].map((m) => Number(m[1]));
+    const html = draw(props());
+    const stopX = Number(/x="([\d.]+)"[^>]*>stop 65</.exec(html)![1]);
+    expect(gold(html).at(-1)).toBe(stopX);
+    const met = draw(props({ fiNumber: props().points.at(-1)!.balance, fiAge: 65 }));
+    expect(gold(met)).not.toContain(stopX);
+    expect(markers(met)).toBe(1);
   });
 
   test('what qualifies the chart is there, closed until the button opens it', () => {
