@@ -427,18 +427,16 @@ describe('Whole path', () => {
 
   // At 320px a stop nine years out leaves the FI line about 53px, under
   // the name's 55: the name goes at its left end, over the lines, haloed.
-  test('an FI line shorter than its name: the name at its left end over the lines, for a path below it, above it, or crossing it by the stop', () => {
+  test('an FI line shorter than its name: the name at its left end over the lines, for a path below it or crossing it by the stop', () => {
     const below = whole(base).html;
-    const above = whole({ ...base, assets: 2_000_000 }).html;
     const crossing = whole({ ...base, assets: 1_250_000, savings: 100_000, targetAge: 49 });
     expect(crossing.f.view.fiAge!).toBeLessThan(49);
     expect(markers(crossing.html)).toBe(1);
     // Over the line at its left end, moved off the marker where it would sit
-    // on it: past today's dot just over the line, or up off the dot where the
+    // on it: just over the line, or up off the dot where the
     // path reaches the number under the name, still by its line.
     const cases = [
       { html: below, x: 2, lift: 4 },
-      { html: above, x: 2 + 7, lift: 4 },
       { html: crossing.html, x: 2, lift: 7 },
     ];
     for (const { html, x: nameX, lift } of cases) {
@@ -563,10 +561,11 @@ describe('Whole path', () => {
       days: ['2024-11-01', '2026-11-01'],
     };
     const { html } = whole({ ...base, targetAge: 65 }, { recorded });
-    // What was recorded is solid, where the plan had it dashed, and the path
-    // ahead is dots.
+    // What was recorded is solid, and the path ahead is dots. On the whole
+    // path's scale $25,000 is under a pixel: the plan's line is left out (#409).
     expect(/<path [^>]*stroke="var\(--text-1\)"[^>]*>/.exec(html)![0]).not.toContain('stroke-dasharray');
-    expect(html).toContain('stroke-dasharray="5 4"');
+    expect(html).not.toContain('stroke-dasharray="5 4"');
+    expect(html).toContain('it stayed within $25,000 of what was recorded');
     // The start's age stays, as To 50's does; today is too close to it.
     expect(ages(html)).toEqual(['39', '50', 'stop 65', '95']);
     expect(ruleName(html)).not.toBeNull();
@@ -692,5 +691,127 @@ describe('what Whole path counts that the FI number leaves out', () => {
     );
     expect(leftOutText({ items: [item('A', 50), item('B', 51), item('C', 52), item('D', 53)], events: true })).toBe('Your FI number leaves out A from 50, B from 51, C from 52 and 2 more; this path counts them.');
     expect(leftOutText({ items: [], events: true })).toBe('Your FI number leaves out this plan’s items after you stop; this path counts them.');
+  });
+});
+
+// #409: the saved plan's line can't hide under the recorded one, and at FI the
+// FI number's name keeps off the path and the stop's line.
+describe('the saved plan’s line beside the recorded one', () => {
+  // Scaled by the $1,000,000 FI number at 320px, 82px of plot: 4px is $52,683.
+  const overlay = (by: number) => ({
+    from: '2024-01-01',
+    savedDay: '2024-01-01',
+    recorded: [{ age: 38, balance: 200_000 }, { age: 40, balance: 250_000 }],
+    planned: [{ age: 38, balance: 200_000 }, { age: 40, balance: 250_000 - by }],
+    days: ['2024-01-01', '2026-01-01'],
+  });
+  const chart = (by: number, width = 320) => draw(props({ points: steady(250_000, 30_000, 40, 50), stopAge: 50, recorded: overlay(by) }), width);
+  const DASHED = 'stroke-dasharray="5 4"';
+
+  test('far enough apart to be seen: both lines, and the dashed one said', () => {
+    const html = chart(55_000);
+    expect(html).toContain(DASHED);
+    expect(html).toContain('had them (the dashed line), in each day’s money.');
+    expect(html).not.toContain('isn’t drawn');
+  });
+
+  test('too close to tell apart: the plan’s line left out, the words saying how close, the table and summary as they were', () => {
+    for (const by of [50_000, -50_000]) {
+      const html = chart(by);
+      expect(html).not.toContain(DASHED);
+      expect(html).not.toContain('the dashed line');
+      expect(html).toContain('Where your plan from Jan 1, 2024 had them isn’t drawn: it stayed within $50,000 of what was recorded, too close to show as a second line.');
+      expect(label(html)).toContain(`where your plan from Jan 1, 2024 had ${c(250_000 - by)}.`);
+      expect(html).toContain('Recorded and planned since your plan');
+    }
+    expect(chart(0)).toContain('isn’t drawn: it matched what was recorded.');
+    // The same money is more pixels on a wider card.
+    expect(chart(50_000, 600)).toContain(DASHED);
+  });
+});
+
+describe('already at FI, the FI number’s name', () => {
+  const none = { spending: null, savings: null, assets: null };
+  const base = { ...DEFAULT_PLAN, age: 41, targetAge: 50, spending: 60_000, savings: 50_000, assets: 2_000_000 };
+  const made = (p: typeof base, range: 'stop' | 'whole', width = 320) => {
+    const f = figuresOf(p, none) as PlanFigures;
+    const path = planPath(f)!;
+    return draw(props({ points: path.points, today: p.age, stopAge: p.targetAge, fiNumber: f.view.fiNumber, fiAge: f.view.fiAge, after: path.after, range }), width);
+  };
+  const SENTENCE = 'The thin level line on the chart is your FI number, which you’ve already reached.';
+  const fi = (html: string) => FI_LINE.exec(html)!.slice(1).map(Number);
+  // The name's letters, 55 by 9, however it is anchored.
+  const box = (html: string) => {
+    const m = /<text class="(chart-rule-label|chart-xlabel)" x="([\d.]+)" y="([\d.]+)"(?: text-anchor="end")?>FI number</.exec(html);
+    if (!m) return null;
+    const x0 = Number(m[2]) - (m[1] === 'chart-xlabel' ? 55 : 0);
+    return { x0, x1: x0 + 55, y0: Number(m[3]) - 9, y1: Number(m[3]) };
+  };
+  // Points all along the path, as drawn.
+  const along = (html: string) => {
+    const d = /<path d="(M[^"]+)" fill="none" stroke="var\(--data\)"/.exec(html)![1];
+    const v = [...d.matchAll(/[ML]([\d.]+),([\d.]+)/g)].map((m) => [Number(m[1]), Number(m[2])]);
+    return v.slice(1).flatMap(([bx, by], i) => Array.from({ length: 41 }, (_, k) => [v[i][0] + ((bx - v[i][0]) * k) / 40, v[i][1] + ((by - v[i][1]) * k) / 40]));
+  };
+
+  test('a short line with the path over it: the name past the line’s end, level with it, clear of the stop’s line', () => {
+    const html = made(base, 'whole');
+    const [x2, fiY] = fi(html);
+    expect(x2 - 2).toBeLessThan(55);
+    const baseline = Math.min(fiY + 4.5, 97);
+    expect(box(html)).toEqual({ x0: x2 + 5, x1: x2 + 60, y0: baseline - 9, y1: baseline });
+    expect(html).not.toContain(SENTENCE);
+  });
+
+  test('no room anywhere: no name on the chart, said under it', () => {
+    // Just at the number, on a scale the years after run far past.
+    const html = made({ ...base, assets: 1_500_000, savings: 0 }, 'whole');
+    expect(markers(html)).toBe(1);
+    expect(html).toMatch(FI_LINE);
+    expect(box(html)).toBeNull();
+    expect(html).toContain(`<div class="as-of">${SENTENCE}</div>`);
+  });
+
+  test('to the stop, with room under the line: where it was', () => {
+    const html = made(base, 'stop');
+    const [x2, fiY] = fi(html);
+    expect(box(html)).toEqual({ x0: x2 - 55, x1: x2, y0: fiY + 5, y1: fiY + 14 });
+  });
+
+  test('never on the path or across the stop’s line, across plans, widths and ranges', () => {
+    let named = 0;
+    let said = 0;
+    for (const assets of [1_500_000, 1_600_000, 2_000_000, 4_000_000, 12_000_000])
+      for (const targetAge of [42, 44, 50, 60, 70])
+        for (const savings of [-50_000, 0, 50_000])
+          for (const width of [288, 358, 600])
+            for (const range of ['stop', 'whole'] as const) {
+              const html = made({ ...base, assets, targetAge, savings }, range, width);
+              if (!FI_LINE.test(html)) continue;
+              const b = box(html);
+              if (!b) {
+                said++;
+                expect(html).toContain(SENTENCE);
+                continue;
+              }
+              named++;
+              expect(along(html).filter(([px, py]) => px > b.x0 && px < b.x1 && py > b.y0 && py < b.y1)).toEqual([]);
+              const stop = Number(new RegExp('<line x1="([\\d.]+)" x2="\\1" y1="16"').exec(html)![1]);
+              expect(stop > b.x0 + 1e-6 && stop < b.x1 - 1e-6).toBe(false);
+              expect(b.x0).toBeGreaterThanOrEqual(2);
+              expect(b.x1).toBeLessThanOrEqual(width - 2);
+            }
+    expect(named).toBeGreaterThan(200);
+    expect(said).toBeGreaterThan(0);
+  }, 30_000);
+});
+
+// #409 changed neither for a plan short of FI: its name stays at its line's end.
+describe('an ordinary plan', () => {
+  test('the name under the FI line’s end, and nothing said under the chart', () => {
+    const html = draw(props());
+    const fiY = Number(FI_LINE.exec(html)![2]);
+    expect(html).toContain(`<text class="chart-xlabel" x="318" y="${fiY + 14}" text-anchor="end">FI number</text>`);
+    expect(html).not.toContain('thin level line');
   });
 });

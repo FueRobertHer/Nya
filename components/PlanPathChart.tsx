@@ -26,7 +26,13 @@
 // since its start, a solid line, and where that plan had them on the same
 // days, a dashed one, said in words under the chart, in the summary and in a
 // table of their own. Both in each day's money, which is today's dollars on
-// today, where the path starts.
+// today, where the path starts. Where the two are never far enough apart to
+// be seen as two, the plan's line is left out and the words say how close
+// they stayed.
+//
+// Already at FI, the path starts over the FI number's line, so its name goes
+// only where it covers no line, rule or dot (past the line's end where a short
+// line leaves none over it), and failing that is said under the chart.
 //
 // Drawn at its own width (components/drawn-width.ts), its ages 12px, spaced
 // by their widths so none overlap. No amount is written on the plot, so
@@ -68,6 +74,15 @@ const DOT_SIZE = 3;
 const DOT_GAP = '0 6.5';
 // "stop 50" this far from its rule on Whole path.
 const STOP_GAP = 4;
+// The two lines before today are drawn as two only where their centers get
+// this far apart: at 2px each, nearer than this the solid one hides the dashes.
+const PLAN_APART = 4;
+// Already at FI: how far a name keeps from a line's center (half of a 3px dot,
+// and a hair), how tall its letters are (none hangs below the baseline), and
+// how far past the FI line's end it starts.
+const LINE_CLEAR = 2;
+const NAME_INK = 9;
+const PAST_GAP = 5;
 // A mark's tick, up from the axis.
 const TICK = 8;
 
@@ -139,6 +154,24 @@ function keepsTo(lines: readonly (readonly PathPoint[])[], x: (age: number) => n
     }
   }
   return true;
+}
+
+/** Whether the straight stretch from a to b enters the box. */
+function entersBox(a: readonly [number, number], b: readonly [number, number], x0: number, x1: number, y0: number, y1: number): boolean {
+  let from = 0;
+  let to = 1;
+  for (const [at, run, lo, hi] of [
+    [a[0], b[0] - a[0], x0, x1],
+    [a[1], b[1] - a[1], y0, y1],
+  ]) {
+    if (run === 0) {
+      if (at < lo || at > hi) return false;
+      continue;
+    }
+    from = Math.max(from, Math.min((lo - at) / run, (hi - at) / run));
+    to = Math.min(to, Math.max((lo - at) / run, (hi - at) / run));
+  }
+  return from <= to;
 }
 
 /** Whether a name's box (x0 to x1 across, y0 to y1 down) keeps
@@ -215,7 +248,12 @@ function geometry(p: Pick<PathChartProps, 'points' | 'today' | 'stopAge' | 'fiNu
       .join('');
   const line = lineOf(all);
   const recordedLine = recorded ? lineOf(recorded.recorded) : null;
-  const plannedLine = recorded ? lineOf(recorded.planned) : null;
+  // Where the plan had you, left out where it can't be told from what was
+  // recorded (the two share their days); how far apart they got is said then.
+  const apartBy = (f: (i: number) => number) => (recorded ? Math.max(...recorded.planned.map((_, i) => Math.abs(f(i)))) : 0);
+  const planShown = recorded !== null && apartBy((i) => y(recorded.planned[i].balance) - y(recorded.recorded[i].balance)) >= PLAN_APART;
+  const plannedLine = recorded && planShown ? lineOf(recorded.planned) : null;
+  const planWithin = recorded && !planShown ? Math.ceil(apartBy((i) => recorded.planned[i].balance - recorded.recorded[i].balance)) : null;
   const area = `${line}L${x(all[all.length - 1].age).toFixed(1)},${baseY}L${x(all[0].age).toFixed(1)},${baseY}Z`;
   const end = points[points.length - 1];
   // The marker: where the line reaches the FI number, on the line, by the
@@ -295,7 +333,7 @@ function geometry(p: Pick<PathChartProps, 'points' | 'today' | 'stopAge' | 'fiNu
     const over = lasting ? crossingAge(points, fiNumber) !== null : marker !== null;
     const under = over && fiY + 14 <= baseY - 4;
     const nameW = labelWidth(FI_NAME);
-    const lines = recorded ? [points, recorded.recorded, recorded.planned] : [points];
+    const lines = recorded ? [points, recorded.recorded, ...(planShown ? [recorded.planned] : [])] : [points];
     // Off the dots (the marker, and today's): the name keeps its own place
     // where that is clear of both. Else the first of these that fits the plot and is clear: its
     // side of the line moved off a dot (never more than two gaps from the
@@ -338,10 +376,45 @@ function geometry(p: Pick<PathChartProps, 'points' | 'today' | 'stopAge' | 'fiNu
       else fiName = atEnd ? { x: fiX2, y: endBaseline(under), rule: false } : { x: PAD_X, y: ruleBaseline(!above), rule: true };
     }
   }
+  // Already at FI the path runs from over the line, and the places above don't
+  // look for it at a short line's left end: the name moves where it covers no
+  // line, rule or dot, else it is said under the chart.
+  let fiUnnamed = false;
+  if (fiName && fiY !== null && fiNumber !== null && (points[0].inHand ?? points[0].balance) >= fiNumber) {
+    const nameW = labelWidth(FI_NAME);
+    const drawn = [all, ...(recorded ? [recorded.recorded, ...(planShown ? [recorded.planned] : [])] : [])].map((qs) =>
+      qs.flatMap((q) => (q.inHand === undefined ? [q.balance] : [q.balance, q.inHand]).map((v) => [x(q.age), y(v)] as const))
+    );
+    const rules = [stopAge > first ? x(stopAge) : null, recorded ? x(today) : null];
+    const free = ({ x: at, y: base, rule }: NonNullable<typeof fiName>) => {
+      const x0 = rule ? at : at - nameW;
+      const x1 = x0 + nameW;
+      const y0 = base - NAME_INK;
+      return (
+        x0 >= PAD_X &&
+        x1 <= W - PAD_X &&
+        y0 >= 0 &&
+        base <= baseY &&
+        rules.every((r) => r === null || r <= x0 || r >= x1) &&
+        dots.every((d) => clearOf(d, x0, x1, base - RULE_LABEL_HEIGHT, base)) &&
+        drawn.every((v) => v.every((a, i) => i === 0 || !entersBox(v[i - 1], a, x0 - LINE_CLEAR, x1 + LINE_CLEAR, y0 - LINE_CLEAR, base + LINE_CLEAR)))
+      );
+    };
+    // Where it is, else by the left end, under or over, else past the line's
+    // end, level with it.
+    fiName =
+      [
+        fiName,
+        { x: PAD_X, y: fiY + RULE_LABEL_GAP + RULE_LABEL_HEIGHT, rule: true },
+        { x: PAD_X, y: fiY - RULE_LABEL_GAP, rule: true },
+        { x: fiX2 + PAST_GAP, y: Math.min(fiY + NAME_INK / 2, baseY - 1), rule: true },
+      ].find(free) ?? null;
+    fiUnnamed = fiName === null;
+  }
   // A mark whose age had no room: all of them are named under the chart, so none goes unsaid.
   const unnamed = after ? tickXs.some((t) => !labels.some((l) => l.label === t.short)) : false;
   const named = unnamed ? tickXs.map((t) => t.spelled ?? t.label) : [];
-  return { x, y, baseY, line, area, marker, startDot, labels, named, ticks: tickXs, fiY, fiX2, fiName, stopX: stopAge > first ? x(stopAge) : null, recordedLine, plannedLine, todayX: recorded ? x(today) : null };
+  return { x, y, baseY, line, area, marker, startDot, labels, named, ticks: tickXs, fiY, fiX2, fiName, fiUnnamed, planWithin, stopX: stopAge > first ? x(stopAge) : null, recordedLine, plannedLine, todayX: recorded ? x(today) : null };
 }
 
 /** What the chart shows, in words, for a screen reader: built when drawn,
@@ -459,10 +532,21 @@ export default function PlanPathChart(props: PathChartProps) {
       <div className="as-of">
         {`At a steady ${pct(growth)} a year after inflation${walkWords ? `, with ${walkWords}` : withEvents || after?.withEvents ? ', with this plan’s items' : ''}. Real markets don’t move steadily; Drawdown shows how much that matters.`}
       </div>
+      {geo.fiUnnamed && <div className="as-of">The thin level line on the chart is your FI number, which you’ve already reached.</div>}
       {leftOut && <div className="as-of">{leftOut}</div>}
       {after && after.runsOutAt !== null && <div className="as-of">{`On this steady path your invested assets run out at ${after.runsOutAt}.`}</div>}
       {recorded && (
-        <div className="as-of">{`Before today: your invested assets as recorded since ${dayName(recorded.from)} (the thick solid line), and where your plan from ${dayName(recorded.savedDay)} had them (the dashed line), in each day’s money. Progress, below, says more.`}</div>
+        <div className="as-of">
+          <Masked>
+            {`Before today: your invested assets as recorded since ${dayName(recorded.from)} (the ${geo.planWithin === null ? 'thick ' : ''}solid line)${
+              geo.planWithin === null
+                ? `, and where your plan from ${dayName(recorded.savedDay)} had them (the dashed line), in each day’s money.`
+                : `, in each day’s money. Where your plan from ${dayName(recorded.savedDay)} had them isn’t drawn: ${
+                    geo.planWithin === 0 ? 'it matched what was recorded' : `it stayed within ${wholeMoney(geo.planWithin, currency)} of what was recorded, too close to show as a second line`
+                  }.`
+            } Progress, below, says more.`}
+          </Masked>
+        </div>
       )}
       <details className="plan-table-view">
         <summary>Show as a table</summary>
