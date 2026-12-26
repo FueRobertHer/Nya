@@ -74,6 +74,15 @@
 // reach says nothing of the data, and throws (lib/sharing.ts then shows
 // nothing of the share, as for its accounts).
 //
+// AS OF WHEN, AND WHETHER IT HAS STOPPED. Each kind says the newest day its
+// figures are from: a net worth, holdings and a goal by the balances and positions
+// they count, spending and budgets by when the banks they count last brought
+// transactions in, as a day of the owner's, never the hour (that is when they
+// opened the app). And each says when it isn't syncing any more, or may be out
+// of date (lib/share-syncing.ts), in words that name no bank. A total counts
+// accounts the viewer isn't shown, so nothing here says that part of one is
+// older, or has stopped: that would tell of them.
+//
 // THE OWNER'S HOME CURRENCY (decision 5). Once the owner has chosen one, a
 // net worth (and its history), spending or holdings share is in it,
 // converted as their own screens convert (net worth's base, lib/fx/totals.ts
@@ -94,13 +103,14 @@ import type { Ctx } from './containers';
 import { readAccounts, readHoldings, readNetWorth, readNetWorthAndHistory, budgetsAnswer, type ApiAccount, type ApiAccounts } from './api-read';
 import { readGoals, type ApiGoal } from './api-goals';
 import { assembleBankRows, finishActivity, type BankSource } from './activity';
-import { readBudgetMonths } from './budget-month';
+import { notLinked, readBudgetMonths } from './budget-month';
 import { summarize, tidy, type SummaryCategory } from './totals';
 import { isHistoryRow, leftOutByCurrency, type LeftOut } from './spending';
 import { coveredOutOfDays, noTransactionsView, spendingUnknown, type NoTransactionsView } from './no-transactions';
 import { withImportedFiles } from './history-import/without-files';
 import { categoryById, displayName, groupOf, indexTaxonomy, type CategoryIndex } from './categories';
 import { allocate, inputsIn, isMoney, shareLabel, shares, type AllocHolding, type AllocInstitution } from './allocation/allocation';
+import { readSyncing, type Counts, type Syncing } from './share-syncing';
 import { readFlowFx } from './fx/read';
 import { conversionIn, totalsIn } from './fx/totals';
 import { CLASS_NAMES, SLOTS, ASSET_CLASSES, type Slot } from './allocation/classes';
@@ -173,16 +183,25 @@ const labelFor = (amount: number, pct: number | null, whole: number): string | n
 
 /** What more than one kind reads of the owner's, read once for all of them
  *  in a projection (projectViews): the accounts, as the read-only API lists
- *  them. */
-type Reads = { accounts: () => Promise<ApiAccounts> };
+ *  them, and which are still syncing. */
+type Reads = { accounts: () => Promise<ApiAccounts>; syncing: () => Promise<Syncing> };
 
-/** The owner's own day, YYYY-MM-DD (see THE OWNER'S MONTH). LENIENT, for
- *  this display only, which nothing writes or records on: a setting that
- *  can't be read, or a zone this runtime doesn't know, leaves the UTC day. */
-async function ownerToday(theirs: Ctx, now: number): Promise<string> {
+/** The owner's own day of an instant, YYYY-MM-DD (see THE OWNER'S MONTH).
+ *  LENIENT, for this display only, which nothing writes or records on: a
+ *  setting that can't be read, or a zone this runtime doesn't know, leaves
+ *  the UTC day. */
+type OwnerDay = (at: number) => string;
+async function ownerDays(theirs: Ctx): Promise<OwnerDay> {
   const setting = await weeklySettingStore.get(theirs).catch(() => null);
-  return (setting ? dayIn(now, setting.time_zone) : null) ?? new Date(now).toISOString().slice(0, 10);
+  return (at) => (setting ? dayIn(at, setting.time_zone) : null) ?? new Date(at).toISOString().slice(0, 10);
 }
+
+/** What `counts` picks isn't syncing, or may be out of date (SharedSyncing),
+ *  as a view's field; nothing while it is. */
+const syncingField = (syncing: Syncing, counts: Counts) => {
+  const state = syncing.of(counts);
+  return state ? { syncing: state } : {};
+};
 
 // ---- Net worth ----
 
@@ -192,7 +211,7 @@ async function netWorthView(theirs: Ctx, s: NetWorthShare, reads: Reads, balance
     s.detail === 'history'
       ? readNetWorthAndHistory(theirs, { includeEstimated: true, interval: 'week' }, { base: 'public' })
       : readNetWorth(theirs, { base: 'public' }).then((now) => ({ now, history: null }));
-  const [{ now, history }, listed] = await Promise.all([read, s.accounts ? reads.accounts() : Promise.resolve(null)]);
+  const [{ now, history }, listed, syncing] = await Promise.all([read, s.accounts ? reads.accounts() : Promise.resolve(null), reads.syncing()]);
   // An account that couldn't be read, or hasn't been loaded, would leave the
   // total short: none is shown rather than a short one.
   if (now.missing_accounts.length > 0 || (listed !== null && listed.missing_accounts.length > 0)) return UNREADABLE;
@@ -206,7 +225,6 @@ async function netWorthView(theirs: Ctx, s: NetWorthShare, reads: Reads, balance
         currency: now.base_currency!,
         total: now.totals.length > 0 ? base.net_worth : null,
         as_of: now.balances_to,
-        from: now.balances_from,
         other_currencies: base.left_out.map((l) => ({ currency: l.currency, accounts: l.accounts })),
         without_balance: now.accounts_without_balance,
         converted: SHARE_CONVERSION,
@@ -216,10 +234,10 @@ async function netWorthView(theirs: Ctx, s: NetWorthShare, reads: Reads, balance
         currency: main?.currency ?? null,
         total: main ? main.net_worth : null,
         as_of: now.balances_to,
-        from: now.balances_from,
         other_currencies: others.map((t) => ({ currency: t.currency ?? '', accounts: t.accounts })),
         without_balance: now.accounts_without_balance,
       };
+  Object.assign(view, syncingField(syncing, () => true));
   if (history) {
     // Converted, each point at its own day's rate; a point that can't be is
     // not drawn, as the owner's chart leaves it out.
@@ -248,6 +266,21 @@ async function netWorthView(theirs: Ctx, s: NetWorthShare, reads: Reads, balance
 const SHARE_CONVERSION: SharedConversion = { rates: 'ecb' };
 
 // ---- Transactions, for spending and budgets ----
+
+/** The accounts whose transactions are spending: bank accounts and cards,
+ *  and any of a kind Nya doesn't know, never a loan's or an investment
+ *  account's (lib/transactions.ts first_spending_date's rule). */
+const SPENDS: Counts = (a) => a.type !== 'loan' && !isInvestmentType(a.type);
+
+/** When the transactions counted last came in, and whether they still do
+ *  (see AS OF WHEN): over the banks with a bank account or card that counts,
+ *  never one whose every account is hidden or has ended, nor one whose
+ *  transactions don't come in at all. */
+function broughtIn(sources: readonly BankSource[], syncing: Syncing, day: OwnerDay): Pick<SpendingView, 'as_of' | 'syncing'> {
+  const at = [...sources.flatMap((x) => (x.synced_at && !x.no_transactions && syncing.holds(x.item_id, SPENDS) ? [x.synced_at] : [])), ...syncing.fedAt(SPENDS)];
+  const days = at.map((t) => day(Date.parse(t))).sort();
+  return { as_of: days[days.length - 1] ?? null, ...syncingField(syncing, SPENDS) };
+}
 
 /**
  * Whether the stored transactions a total would be built on couldn't all be
@@ -327,7 +360,7 @@ function spendingMonth(categories: readonly SummaryCategory[], total: number, s:
   }));
 }
 
-async function spendingView(theirs: Ctx, s: SpendingShare, today: string): Promise<SpendingView | Unreadable> {
+async function spendingView(theirs: Ctx, s: SpendingShare, today: string, day: OwnerDay, reads: Reads): Promise<SpendingView | Unreadable> {
   const bank = await assembleBankRows(theirs, { sync: false, readOnly: true });
   const finished = await finishActivity(theirs, bank.payload, bank.hidden);
   if (transactionsDamaged(bank.sources, finished.manual_unread, finished.unread_notes.length)) return UNREADABLE;
@@ -362,12 +395,22 @@ async function spendingView(theirs: Ctx, s: SpendingShare, today: string): Promi
       ...(sum.exclusion_unknown > 0 ? { exclusions_unknown: true as const } : {}),
     });
   }
-  const incomplete = finished.incomplete.length > 0 || bank.sources.some((x) => x.coverage !== 'complete') || (await spendingShort(theirs, noTransactionsView(bank.payload), months, today));
+  // Never for a bank whose every account that would count here is hidden:
+  // none of its transactions are missing from this, and saying so would say
+  // it exists.
+  const syncing = await reads.syncing();
+  const told = bank.sources.filter((x) => syncing.speaksOf(x.item_id, SPENDS));
+  const without = noTransactionsView(bank.payload);
+  const incomplete =
+    notLinked(finished.incomplete, bank.sources).length > 0 ||
+    told.some((x) => x.coverage !== 'complete') ||
+    (await spendingShort(theirs, { ...without, without: without.without.filter((w) => !w.item_id || syncing.speaksOf(w.item_id, SPENDS)) }, months, today));
   return {
     detail: s.detail,
     by: s.by,
     currency,
     ...(counting.conversion ? { converted: SHARE_CONVERSION } : {}),
+    ...broughtIn(bank.sources, syncing, day),
     months,
     ...(incomplete ? { may_be_incomplete: true as const } : {}),
     ...(bank.own_read.exclusions ? {} : { exclusions_unread: true as const }),
@@ -403,14 +446,23 @@ function budgetLine(name: string, spent: number, limit: number, s: BudgetsShare)
   };
 }
 
-async function budgetsView(theirs: Ctx, s: BudgetsShare, today: string): Promise<BudgetsView | Unreadable> {
+async function budgetsView(theirs: Ctx, s: BudgetsShare, today: string, day: OwnerDay, shared: Reads): Promise<BudgetsView | Unreadable> {
   const thisMonth = today.slice(0, 7);
   // Both months from one read of the transactions, as the Budgets tab reads
   // a month, the income pool left unread: it is never shown, and its setting
   // changes no budget's carry.
   // Spending in other currencies at the ECB's rates alone (see THE OWNER'S
   // HOME CURRENCY).
-  const reads = await readBudgetMonths(theirs, { months: [thisMonth, addMonths(thisMonth, -1)], today: thisMonth, pool: false, publicRates: true });
+  // And no gap for a bank whose bank accounts and cards are all hidden, as
+  // spending's.
+  const syncing = await shared.syncing();
+  const reads = await readBudgetMonths(theirs, {
+    months: [thisMonth, addMonths(thisMonth, -1)],
+    today: thisMonth,
+    pool: false,
+    publicRates: true,
+    speaksOf: (item_id) => syncing.speaksOf(item_id, SPENDS),
+  });
   const { activity } = reads[0];
   // The notes too, as spending's: rows imported from files that can't be
   // read leave a month short.
@@ -451,6 +503,7 @@ async function budgetsView(theirs: Ctx, s: BudgetsShare, today: string): Promise
     by: s.by,
     currency: reads[0].currency,
     ...(conv.length > 0 ? { converted: SHARE_CONVERSION } : {}),
+    ...broughtIn(activity.bank.sources, syncing, day),
     months,
     ...(filing ? { filing_unread: true as const } : {}),
   };
@@ -459,7 +512,7 @@ async function budgetsView(theirs: Ctx, s: BudgetsShare, today: string): Promise
 // ---- Holdings ----
 
 async function holdingsView(theirs: Ctx, s: HoldingsShare, reads: Reads): Promise<HoldingsView | Unreadable> {
-  const [listed, held, settings] = await Promise.all([reads.accounts(), readHoldings(theirs), allocationSettingsStore.get(theirs)]);
+  const [listed, held, settings, syncing] = await Promise.all([reads.accounts(), readHoldings(theirs), allocationSettingsStore.get(theirs), reads.syncing()]);
   // An account that couldn't be read could be an investment one: no
   // allocation is shown rather than one short of it.
   if (listed.missing_accounts.length > 0 || !held.complete) return UNREADABLE;
@@ -502,16 +555,15 @@ async function holdingsView(theirs: Ctx, s: HoldingsShare, reads: Reads): Promis
     const one = alloc.noBalance === 1;
     notes.push(`${one ? '1 investment account has' : `${alloc.noBalance} investment accounts have`} no balance yet and no position, so ${one ? 'it isn’t' : 'they aren’t'} counted.`);
   }
-  // The days the figures are from, newest and oldest: the positions last
-  // recorded, and the balances. Positions from long before a balance are
-  // said by their day.
+  // The days the figures are from: the positions last recorded, and the
+  // balances. The newest is said.
   const days = [...held.accounts.filter((h) => countedIds.has(h.account_id)).map((h) => h.as_of), ...counted.map((a) => a.as_of)].filter((d): d is string => !!d).sort();
   return {
     detail: s.detail,
     currency,
     ...(converting?.converted ? { converted: SHARE_CONVERSION } : {}),
     as_of: days[days.length - 1] ?? null,
-    from: days[0] ?? null,
+    ...syncingField(syncing, (a) => isInvestmentType(a.type)),
     ...(amounts ? { total: tidy(alloc.total) } : {}),
     classes: lines(alloc.classes as Record<Slot, number>, SLOTS, CLASS_NAMES),
     buckets: lines(alloc.buckets, BUCKET_SLOTS, BUCKET_NAMES),
@@ -542,10 +594,11 @@ async function holdingsView(theirs: Ctx, s: HoldingsShare, reads: Reads): Promis
 
 /** A goal as it is shared: progress and when it will be reached, never the
  *  rate behind it, nor what each month needs or is short by. */
-function goalLine(g: ApiGoal, s: GoalsShare): GoalLine {
+function goalLine(g: ApiGoal, s: GoalsShare, syncing: Syncing): GoalLine {
   const tracked = g.state === 'tracked' && g.saved !== null;
   const p = g.projection;
   const pct = tracked ? pctOf(g.saved!, g.target) : null;
+  const stopped = tracked && g.account_id ? syncing.account(g.account_id) : undefined;
   return {
     name: g.name,
     state: g.state as GoalLine['state'],
@@ -565,6 +618,7 @@ function goalLine(g: ApiGoal, s: GoalsShare): GoalLine {
           }
         : null,
     as_of: tracked ? g.saved_as_of : null,
+    ...(stopped ? { syncing: stopped } : {}),
     ...(g.state === 'ended' && g.account_lifecycle ? { ended_on: g.account_lifecycle.date } : {}),
   };
 }
@@ -574,14 +628,14 @@ function goalLine(g: ApiGoal, s: GoalsShare): GoalLine {
  *  for the record of showings); null when none of those chosen is shown, so
  *  the share says nothing of goals, as one whose accounts are all hidden says
  *  nothing of accounts. */
-async function goalsView(theirs: Ctx, s: GoalsShare): Promise<{ view: GoalsView; facts: FactGoal[]; shown: string[] } | null> {
-  const read = await readGoals(theirs);
+async function goalsView(theirs: Ctx, s: GoalsShare, reads: Reads): Promise<{ view: GoalsView; facts: FactGoal[]; shown: string[] } | null> {
+  const [read, syncing] = await Promise.all([readGoals(theirs), reads.syncing()]);
   const chosen = new Set(s.goals);
   // A goal deleted since is gone; an archived one counts nothing and is left
   // out; one on a hidden account is left out while it is hidden.
   const goals = read.goals.filter((g) => chosen.has(g.id) && !g.archived && g.state !== 'hidden');
   if (goals.length === 0) return null;
-  const lines = goals.map((g) => goalLine(g, s));
+  const lines = goals.map((g) => goalLine(g, s, syncing));
   return {
     view: { detail: s.detail, goals: lines },
     facts: goals.map((g, i) => ({ name: g.name, projected: lines[i].outlook?.completion != null, account_id: g.account_id })),
@@ -590,6 +644,13 @@ async function goalsView(theirs: Ctx, s: GoalsShare): Promise<{ view: GoalsView;
 }
 
 // ---- All of them ----
+
+/** The owner's connections (readSyncing), read when first asked for and
+ *  once: for a projection's accounts and kinds together. */
+export function syncingOnce(theirs: Ctx, now: number): () => Promise<Syncing> {
+  let read: Promise<Syncing> | null = null;
+  return () => (read ??= readSyncing(theirs, now));
+}
 
 /** What a share's kinds show (SharedViews), in the order kinds are listed;
  *  for the preview's warnings only, the goals behind them; and for the record
@@ -601,7 +662,8 @@ export type ProjectedViews = { views: SharedViews; goalFacts: FactGoal[]; read: 
  * Each kind `views` shares, projected from the owner's data (see the
  * header), all at once. `balancesShown` is the accounts whose balances the
  * share of accounts shows (lib/sharing.ts, as it is read beside these),
- * which alone a net worth with its accounts lists.
+ * which alone a net worth with its accounts lists; `syncing`, what it read of
+ * the owner's connections, so that is read once.
  * Undefined when it shares none, or none shows anything (goals whose every
  * one chosen is archived, gone or on a hidden account). A kind whose data
  * can't be read is Unreadable, and the rest are shown; anything else
@@ -611,7 +673,7 @@ export async function projectViews(
   theirs: Ctx,
   views: ShareViews,
   now: number,
-  opts: { balancesShown?: PromiseLike<ReadonlySet<string>> | ReadonlySet<string> } = {}
+  opts: { balancesShown?: PromiseLike<ReadonlySet<string>> | ReadonlySet<string>; syncing?: () => Promise<Syncing> } = {}
 ): Promise<ProjectedViews | undefined> {
   const kinds = sharedKinds(views);
   if (kinds.length === 0) return undefined;
@@ -621,8 +683,9 @@ export async function projectViews(
   // Read once for the kinds that both need them: the accounts, for a net
   // worth with its accounts and for holdings.
   let accounts: Promise<ApiAccounts> | null = null;
-  const reads: Reads = { accounts: () => (accounts ??= readAccounts(theirs)) };
-  const today = views.spending || views.budgets ? await ownerToday(theirs, now) : '';
+  const reads: Reads = { accounts: () => (accounts ??= readAccounts(theirs)), syncing: opts.syncing ?? syncingOnce(theirs, now) };
+  const day = views.spending || views.budgets ? await ownerDays(theirs) : null;
+  const today = day?.(now) ?? '';
   const read = async (kind: ViewKind): Promise<void> => {
     try {
       switch (kind) {
@@ -630,16 +693,16 @@ export async function projectViews(
           out.net_worth = await netWorthView(theirs, views.net_worth!, reads, opts.balancesShown ?? new Set());
           break;
         case 'spending':
-          out.spending = await spendingView(theirs, views.spending!, today);
+          out.spending = await spendingView(theirs, views.spending!, today, day!, reads);
           break;
         case 'holdings':
           out.holdings = await holdingsView(theirs, views.holdings!, reads);
           break;
         case 'budgets':
-          out.budgets = await budgetsView(theirs, views.budgets!, today);
+          out.budgets = await budgetsView(theirs, views.budgets!, today, day!, reads);
           break;
         case 'goals': {
-          const goals = await goalsView(theirs, views.goals!);
+          const goals = await goalsView(theirs, views.goals!, reads);
           if (goals) {
             out.goals = goals.view;
             goalFacts = goals.facts;

@@ -89,6 +89,8 @@ const { connectWithoutTransactions } = await import('./api-fixture');
 const { encrypt } = await import('@/lib/crypto');
 const { recordDirectory } = await import('@/lib/links');
 const { saveManualAccount } = await import('@/lib/manual');
+const { noticesStore, syncsStore } = await import('@/lib/connection-records');
+const { setAccountHidden } = await import('@/lib/hidden');
 
 const route = async (path: string, method: string, body?: unknown, query = '') => {
   const mod: any = await import(`@/app/api/${path}/route`);
@@ -133,14 +135,14 @@ const ownerData = () => {
 };
 
 /** The bank's stored rows as the fixture keeps them, with `extra` beside them. */
-async function chaseTxnsWith(extra: Record<string, unknown>[]) {
+async function chaseTxnsWith(extra: Record<string, unknown>[], synced_at = SYNCED_AT) {
   const accounts = {
     acc_chk: { name: 'Checking', official_name: null, type: 'depository', subtype: 'checking', mask: '1111', balances: null },
     acc_card: { name: 'Card', official_name: null, type: 'credit', subtype: 'credit card', mask: '2222', balances: null },
     acc_save: { name: 'Savings', official_name: null, type: 'depository', subtype: 'savings', mask: '3333', balances: null },
   };
   const txns = Object.fromEntries([...CHASE_TXNS, ...extra].map((t: any) => [t.transaction_id, t]));
-  await fake.set(ctxKey('txns:item_chase'), await encodeJsonBlob(ctx, { schema_version: 2, cursor: 'c1', accounts, txns, synced_at: SYNCED_AT }));
+  await fake.set(ctxKey('txns:item_chase'), await encodeJsonBlob(ctx, { schema_version: 2, cursor: 'c1', accounts, txns, synced_at }));
 }
 
 /** Ends ahead, as the drawer sends them. */
@@ -218,7 +220,7 @@ describe('net worth', () => {
     expect(nw.total).toBe(1250 - 310 + 20_500 + 300_000 + 40);
     const own = await readNetWorth(ctx);
     expect(nw.total).toBe(own.totals[0].net_worth);
-    expect(nw).toMatchObject({ detail: 'total', currency: 'USD', as_of: TODAY, from: daysAgo(2), other_currencies: [], without_balance: 0 });
+    expect(nw).toMatchObject({ detail: 'total', currency: 'USD', as_of: TODAY, other_currencies: [], without_balance: 0 });
     expect(nw.history).toBeUndefined();
     expect(nw.accounts).toEqual([
       { label: 'Broker IRA ••4444', balance: 20_500, currency: 'USD', debt: false, as_of: daysAgo(2) },
@@ -451,8 +453,9 @@ describe('holdings', () => {
     ]);
     expect(h.buckets).toEqual([{ slot: 'tax-deferred', name: 'Tax-deferred', pct: 100, label: '100%', amount: 20_500 }]);
     expect(h.positions).toEqual([{ ticker: 'VTI', name: 'Vanguard Total Stock Market ETF', class: 'US stocks', pct: 98, label: '98%', amount: 20_000 }]);
-    // The newest and the oldest day it is from: the positions', and the balance's.
-    expect(h.from <= h.as_of).toBe(true);
+    // The newest day it is from, and never an older one beside it.
+    expect(h.as_of).toBeTruthy();
+    expect(h.from).toBeUndefined();
     expect(h.notes.join(' ')).toContain('Unclassified');
     const text = JSON.stringify(await partnerSees());
     for (const never of ['acc_ira', 'IRA', 'Broker', '4444', 'sec_vti', '15000', '"quantity"', '"price"', 'cost']) expect(text).not.toContain(never);
@@ -969,6 +972,326 @@ describe('the owner’s own month', () => {
     // A zone this runtime doesn't know leaves the UTC day.
     await weeklySettingStore.set(ctx, { v: 1, enabled: false, weekday: 1, time_zone: 'Mars/Olympus_Mons', updated_at: NOW.toISOString() });
     expect((await partnerViews()).spending.months[0].month).toBe(MONTH);
+  });
+});
+
+describe('as of when, and whether it has stopped syncing', () => {
+  const ALL = {
+    net_worth: { detail: 'total', accounts: false },
+    spending: { detail: 'shares', by: 'group' },
+    holdings: { detail: 'shares', positions: false },
+    budgets: { detail: 'progress', by: 'group' },
+  };
+  const FROZEN = daysAgo(12);
+  /** A linked bank's record of a break, as the daily job keeps it. */
+  const broke = (item_id: string, since: string, state: 'needs_reauth' | 'outage' | 'partial' = 'needs_reauth') =>
+    noticesStore.set(ctx, item_id, { episode: 'e2', since: `${since}T13:00:00.000Z`, state, notified_at: null, reminded_at: null });
+  const working = (item_id: string) => noticesStore.remove(ctx, item_id);
+  /** Chase last synced at `at`: its balances and its transactions. */
+  const chaseSynced = async (at: string) => {
+    await syncsStore.set(ctx, 'item_chase', { at });
+    await chaseTxnsWith([], at);
+  };
+  /** A connection of the owner's with these accounts, last answered at `at`. */
+  const connect = async (item_id: string, accounts: { account_id: string; type: string }[], at: string) => {
+    await fake.hset(ctxKey('plaid:items'), { [item_id]: JSON.stringify({ item_id, institution_name: 'SECRET-BANK', encrypted_access_token: await encrypt(ctx, 'x') }) });
+    await fake.hset(ctxKey('accounts:meta'), {
+      [item_id]: await encrypt(ctx, JSON.stringify(accounts.map((a) => ({ name: 'SECRET-ACCOUNT', subtype: null, mask: '9999', limit: null, official_name: null, currency: 'USD', ...a })))),
+    });
+    await fake.set(ctxKey(`txns:${item_id}`), await encodeJsonBlob(ctx, { schema_version: 2, cursor: 'c', accounts: {}, txns: {}, synced_at: at }));
+    await syncsStore.set(ctx, item_id, { at });
+  };
+  const syncingOf = (v: any) => Object.fromEntries(Object.entries(v).map(([k, x]: any) => [k, x.syncing]));
+
+  test('spending and budgets carry the day their banks last brought transactions in, never the time, in the owner’s own days', async () => {
+    await working('item_broker');
+    await shareViews(ALL);
+    let v = await partnerViews();
+    for (const kind of ['spending', 'budgets']) expect(v[kind]).toMatchObject({ as_of: SYNCED_AT.slice(0, 10) });
+    // The time is when the owner opened their app: not theirs to give away.
+    expect(JSON.stringify(v)).not.toMatch(/T\d\d:/);
+    expect(syncingOf(v)).toEqual({ net_worth: undefined, spending: undefined, holdings: undefined, budgets: undefined });
+    // Two banks, from different days: the newest, and nothing of the other,
+    // which may be one whose account the viewer isn't shown.
+    await connect('item_second', [{ account_id: 'acc_second', type: 'credit' }], `${daysAgo(5)}T09:00:00.000Z`);
+    v = await partnerViews();
+    for (const kind of ['spending', 'budgets']) expect(v[kind].as_of).toBe(SYNCED_AT.slice(0, 10));
+    for (const kind of ['net_worth', 'spending', 'holdings', 'budgets']) expect(Object.keys(v[kind])).not.toContain('from');
+    expect(JSON.stringify([v.spending, v.budgets])).not.toContain(daysAgo(5));
+    // Old, from a bank that works: dated, and never called stopped.
+    expect(v.spending.syncing).toBeUndefined();
+    // As the owner counts days: in a zone where that moment is another date
+    // than by UTC, whatever the hour this runs at.
+    const synced = Date.parse(SYNCED_AT);
+    const [time_zone, hours] = new Date(synced).getUTCHours() >= 10 ? ['Pacific/Kiritimati', 14] : ['Pacific/Pago_Pago', -11];
+    const theirDay = new Date(synced + hours * 3_600_000).toISOString().slice(0, 10);
+    expect(theirDay).not.toBe(SYNCED_AT.slice(0, 10));
+    await weeklySettingStore.set(ctx, { v: 1, enabled: false, weekday: 1, time_zone, updated_at: NOW.toISOString() });
+    expect((await partnerViews()).spending.as_of).toBe(theirDay);
+  });
+
+  test('a loan’s or an investment account’s bank dates no spending, nor does its stopping freeze any', async () => {
+    await connect('item_loan', [{ account_id: 'acc_loan', type: 'loan' }], `${daysAgo(40)}T09:00:00.000Z`);
+    await broke('item_loan', daysAgo(39));
+    await shareViews(ALL);
+    const v = await partnerViews();
+    expect(v.spending.as_of).toBe(SYNCED_AT.slice(0, 10));
+    expect(v.spending.syncing).toBeUndefined();
+    expect(v.budgets.syncing).toBeUndefined();
+  });
+
+  test('with nothing linked, no day is given and nothing is called stopped', async () => {
+    for (const id of ['item_chase', 'item_broker']) await fake.hdel(ctxKey('plaid:items'), id);
+    await shareViews({ spending: ALL.spending });
+    const { spending } = await partnerViews();
+    expect(spending).toMatchObject({ as_of: null });
+    expect(spending.syncing).toBeUndefined();
+  });
+
+  test('some of it stopped, or all of it: each kind by the accounts it counts', async () => {
+    // As seeded, the broker needs signing in to again: all of the holdings,
+    // some of the net worth, none of the spending.
+    await shareViews(ALL);
+    expect(syncingOf(await partnerViews())).toEqual({ net_worth: 'maybe_old', spending: undefined, holdings: 'stopped', budgets: undefined });
+    // The bank too: what is entered by hand on the wallet still comes in.
+    await chaseSynced(`${FROZEN}T09:00:00.000Z`);
+    await broke('item_chase', daysAgo(11));
+    let v = await partnerViews();
+    expect(syncingOf(v)).toEqual({ net_worth: 'maybe_old', spending: 'maybe_old', holdings: 'stopped', budgets: 'maybe_old' });
+    // Without the wallet and the house, nothing does.
+    for (const id of ['manual_wallet', 'manual_house']) await fake.hdel(ctxKey('manual:accounts'), id);
+    v = await partnerViews();
+    expect(syncingOf(v)).toEqual({ net_worth: 'stopped', spending: 'stopped', holdings: 'stopped', budgets: 'stopped' });
+    for (const kind of ['spending', 'budgets']) expect(v[kind]).toMatchObject({ as_of: FROZEN });
+    // The preview says exactly the same.
+    expect((await previewOf()).body.view.views).toEqual(v);
+  });
+
+  test('says nothing else of how the owner’s banks are doing: which, how many, why, or since when', async () => {
+    await saveGoals();
+    await connect('item_second', [{ account_id: 'acc_second', type: 'credit' }], `${daysAgo(5)}T09:00:00.000Z`);
+    await broke('item_second', daysAgo(4), 'outage');
+    const before = ownerData();
+    for (const [spending, budgets] of [
+      [{ detail: 'shares', by: 'group' }, { detail: 'progress', by: 'group' }],
+      [{ detail: 'amounts', by: 'category' }, { detail: 'amounts', by: 'category' }],
+    ]) {
+      await shareViews({ ...ALL, spending, budgets, goals: { detail: 'progress', goals: [GOAL(5)] } });
+      const v = await partnerViews();
+      // Every field of each, at its narrowest and its widest: one word more.
+      expect(Object.keys(v.spending).sort()).toEqual(['as_of', 'by', 'currency', 'detail', 'months', 'syncing']);
+      expect(Object.keys(v.budgets).sort()).toEqual(['as_of', 'by', 'currency', 'detail', 'months', 'syncing']);
+      expect(syncingOf(v)).toMatchObject({ net_worth: 'maybe_old', spending: 'maybe_old', budgets: 'maybe_old', holdings: 'stopped' });
+      expect(v.goals.goals[0]).toMatchObject({ name: 'Retire', syncing: 'stopped' });
+      expect(JSON.stringify(v)).not.toMatch(/SECRET|Chase|Broker|item_|acc_|9999|needs_reauth|outage|episode|"since"|last_ok|T\d\d:/);
+    }
+    // And reading it changed nothing of the owner's but the record of showings.
+    const after = ownerData();
+    const changed = Object.keys(after).filter((k) => after[k] !== before[k]);
+    expect(changed.filter((k) => !k.includes('sharing-access-log'))).toEqual([]);
+  });
+
+  test('a hidden bank that stopped, or one whose accounts all ended, is not given away, nor dates anything', async () => {
+    await working('item_broker');
+    await connect('item_gone', [{ account_id: 'acc_gone', type: 'credit' }], `${daysAgo(30)}T09:00:00.000Z`);
+    await broke('item_gone', daysAgo(29));
+    await shareViews(ALL);
+    expect((await partnerViews()).spending).toMatchObject({ syncing: 'maybe_old' });
+    await setAccountHidden(ctx, 'acc_gone', 'credit', true);
+    let v = await partnerViews();
+    expect(syncingOf(v)).toEqual({ net_worth: undefined, spending: undefined, holdings: undefined, budgets: undefined });
+    for (const kind of ['spending', 'budgets']) expect(v[kind].as_of).toBe(SYNCED_AT.slice(0, 10));
+    await setAccountHidden(ctx, 'acc_gone', 'credit', false);
+    await markEnded(ctx, 'acc_gone', { state: 'closed', on: daysAgo(20) }, { type: 'credit', label: { name: 'Old card', institution: 'Old', mask: null }, item_id: 'item_gone' });
+    v = await partnerViews();
+    expect(syncingOf(v)).toEqual({ net_worth: undefined, spending: undefined, holdings: undefined, budgets: undefined });
+    expect(v.spending.as_of).toBe(SYNCED_AT.slice(0, 10));
+  });
+
+  // Newer than all that counts, so its day would be the one said.
+  test('a hidden, an ended or a loan’s bank that synced today leaves spending and budgets at the day of the banks that count', async () => {
+    await working('item_broker');
+    await chaseSynced(`${FROZEN}T09:00:00.000Z`);
+    await shareViews({ spending: ALL.spending, budgets: ALL.budgets });
+    const days = async () => Object.values(await partnerViews()).map((v: any) => v.as_of);
+    const today = new Date(NOW.getTime() - 60_000).toISOString();
+    expect(await days()).toEqual([FROZEN, FROZEN]);
+    await connect('item_other', [{ account_id: 'acc_other', type: 'credit' }], today);
+    expect(await days()).toEqual([today.slice(0, 10), today.slice(0, 10)]);
+    await setAccountHidden(ctx, 'acc_other', 'credit', true);
+    expect(await days()).toEqual([FROZEN, FROZEN]);
+    await setAccountHidden(ctx, 'acc_other', 'credit', false);
+    await markEnded(ctx, 'acc_other', { state: 'closed', on: daysAgo(20) }, { type: 'credit', label: { name: 'Old card', institution: 'Old', mask: null }, item_id: 'item_other' });
+    expect(await days()).toEqual([FROZEN, FROZEN]);
+    await connect('item_loan', [{ account_id: 'acc_loan', type: 'loan' }], today);
+    expect(await days()).toEqual([FROZEN, FROZEN]);
+  });
+
+  test('a bank that answered since it broke, and lately, has not stopped; one that answered days ago has; an account missing from one that answers is no stop', async () => {
+    await working('item_broker');
+    await shareViews({ spending: ALL.spending });
+    const spending = async () => (await partnerViews()).spending.syncing;
+    // Reconnected two hours ago: its record goes with the next daily run.
+    await broke('item_chase', daysAgo(6));
+    expect(await spending()).toBeUndefined();
+    // It answered once since, three days ago, and hasn't again.
+    await syncsStore.set(ctx, 'item_chase', { at: `${daysAgo(3)}T09:00:00.000Z` });
+    expect(await spending()).toBe('maybe_old');
+    await syncsStore.remove(ctx, 'item_chase');
+    expect(await spending()).toBe('maybe_old');
+    await broke('item_chase', daysAgo(6), 'partial');
+    expect(await spending()).toBeUndefined();
+  });
+
+  test('how a bank is doing that can’t be read is said, never taken for working; what is known to have stopped still is', async () => {
+    await working('item_broker');
+    await fake.hset(ctxKey('connection-notices'), { item_chase: 'garbage' });
+    await shareViews(ALL, { acc_chk: 'balance', acc_card: 'exists' });
+    const [seen] = await quietly(partnerSees);
+    expect(syncingOf(seen.views)).toEqual({ net_worth: 'maybe_old', spending: 'maybe_old', holdings: undefined, budgets: 'maybe_old' });
+    expect(seen.accounts.find((a: any) => a.id === 'acc_chk').syncing).toBe('maybe_old');
+    expect(seen.accounts.find((a: any) => a.id === 'acc_card').syncing).toBeUndefined();
+    await broke('item_broker', daysAgo(3));
+    expect(syncingOf(await quietly(partnerViews))).toMatchObject({ net_worth: 'maybe_old', holdings: 'stopped', spending: 'maybe_old' });
+  });
+
+  test('a shared account says it stopped, only where its balance is shown: one shared as existing says nothing of it', async () => {
+    await share({ accounts: { acc_ira: 'balance', acc_chk: 'balance', manual_house: 'balance' } });
+    const row = async (id: string) => (await partnerSees())[0].accounts.find((a: any) => a.id === id);
+    expect(await row('acc_ira')).toMatchObject({ syncing: 'stopped', as_of: daysAgo(2) });
+    expect((await row('acc_chk')).syncing).toBeUndefined();
+    expect((await row('manual_house')).syncing).toBeUndefined();
+    await share({ accounts: { acc_ira: 'exists', acc_chk: 'none', manual_house: 'none' } });
+    expect(await row('acc_ira')).toEqual({ id: 'acc_ira', label: expect.stringContaining('IRA'), level: 'exists', balance: null, currency: null, as_of: null, debt: false });
+  });
+});
+
+describe('a hidden account beside a shared one at a bank a connector feeds', () => {
+  const CONN = 'conn_00000000-0000-4000-8000-00000000c0aa';
+  const ID = (n: number) => `manual_00000000-0000-4000-8000-00000000000${n}`;
+  const NOON = NOW.toISOString();
+  const connection = async (last: Record<string, unknown> = {}) => {
+    const { connectionsStore } = await import('@/lib/connectors/store');
+    await connectionsStore.set(ctx, CONN, {
+      version: 1,
+      connector: 'simplefin',
+      host: 'bridge.example',
+      created_at: NOON,
+      last_fetch: { at: NOON, failure: null, problems: [], missing: [], added: 0, updated: 0, pending: 0, unreadable: 0, ...last },
+      last_answer_at: NOON,
+      tracked: [1, 2].map((n) => ({ remote_id: `R${n}`, account_id: ID(n) })),
+      available: [],
+      history: { from: daysAgo(400), to: TODAY, complete: true },
+    } as any);
+  };
+  const account = async (n: number, more: Record<string, unknown> = {}) => {
+    const { connectorAccountsStore } = await import('@/lib/connectors/store');
+    await connectorAccountsStore.set(ctx, ID(n), {
+      version: 1, account_id: ID(n), connection_id: CONN, connector: 'simplefin', remote_id: `R${n}`, name: `Fed ${n}`,
+      institution_name: 'My Bank', institution_key: 'name:my bank', institution_ref: '0123456789abcdef', type: 'depository', subtype: null,
+      currency: 'USD', reported_balance: 250, reported_available: null, balance_at: NOON, fetched_at: NOON, ok_at: NOON, created_at: NOON, ...more,
+    } as any);
+  };
+
+  test('a bank a connector feeds dates spending only by an account that is spending’s', async () => {
+    await noticesStore.remove(ctx, 'item_broker');
+    const old = `${daysAgo(12)}T09:00:00.000Z`;
+    await syncsStore.set(ctx, 'item_chase', { at: old });
+    await chaseTxnsWith([], old);
+    await connection();
+    await shareViews({ spending: { detail: 'shares', by: 'group' } });
+    const day = async () => (await quietly(partnerViews)).spending.as_of;
+    await account(1);
+    expect(await day()).toBe(TODAY);
+    await account(1, { type: 'investment' });
+    expect(await day()).toBe(daysAgo(12));
+  });
+
+  test('has no part in how it is doing or in its day: everything reads as without it, whatever is wrong with it', async () => {
+    await noticesStore.remove(ctx, 'item_broker');
+    await connection();
+    await account(1);
+    const views = { net_worth: { detail: 'total', accounts: false }, spending: { detail: 'shares', by: 'group' }, budgets: { detail: 'progress', by: 'group' } };
+    expect((await shareViews(views, { [ID(1)]: 'balance' })).status).toBe(200);
+    const seen = async () => JSON.stringify(await quietly(partnerSees));
+    const without = await seen();
+    expect(without).not.toMatch(/"syncing"|"may_be_incomplete":true/);
+    const old = (days: number) => ({ balance_at: `${daysAgo(days)}T09:00:00.000Z`, ok_at: `${daysAgo(days)}T09:00:00.000Z` });
+    const problem = { problems: [{ message: 'SECRET', accounts: [ID(2)], side: 'connector' }] };
+    for (const [what, more, last] of [
+      ['its balance is old', old(20), {}],
+      ['it is fine, from two days ago', old(2), {}],
+      ['it never came in', { ok_at: null }, {}],
+      ['its own problem', {}, problem],
+    ] as const) {
+      await setAccountHidden(ctx, ID(2), 'depository', false);
+      await account(2, more);
+      await connection(last);
+      // Shown, it does have a part in it.
+      expect([what, (await seen()) === without]).toEqual([what, false]);
+      await setAccountHidden(ctx, ID(2), 'depository', true);
+      expect([what, await seen()]).toEqual([what, without]);
+    }
+  });
+});
+
+describe('a bank whose every account that would count is hidden', () => {
+  const at = new Date(NOW.getTime() - 9 * DAY).toISOString();
+  const gone = (accounts: { account_id: string; type: string }[], refused?: { code: string }) => connectWithoutTransactions(fake, { item_id: 'item_gone', name: 'SECRET-BANK', accounts, refused });
+  const stored = async (more: Record<string, unknown>) =>
+    fake.set(ctxKey('txns:item_gone'), await encodeJsonBlob(ctx, { schema_version: 2, cursor: 'c', accounts: {}, txns: {}, synced_at: at, ...more }));
+  const CARD = { account_id: 'acc_gone', type: 'credit' };
+  const WAYS: [string, (accounts: { account_id: string; type: string }[]) => Promise<unknown>][] = [
+    ['it stopped syncing', async (a) => {
+      await gone(a);
+      await stored({});
+      await noticesStore.set(ctx, 'item_gone', { episode: 'e2', since: at, state: 'needs_reauth', notified_at: null, reminded_at: null });
+    }],
+    ['it hasn’t synced yet', (a) => gone(a)],
+    ['its older transactions are still coming in', async (a) => {
+      await gone(a);
+      await stored({ importing: true });
+    }],
+    ['Plaid refuses its transactions', (a) => gone(a, { code: 'PRODUCTS_NOT_SUPPORTED' })],
+    ['how it is doing can’t be read', async (a) => {
+      await gone(a);
+      await stored({});
+      await fake.hset(ctxKey('connection-notices'), { item_gone: 'garbage' });
+    }],
+  ];
+  const seen = async () => JSON.stringify(await quietly(partnerViews));
+  const shareBoth = async () => {
+    await noticesStore.remove(ctx, 'item_broker');
+    await shareViews({ spending: { detail: 'amounts', by: 'group' }, budgets: { detail: 'amounts', by: 'group' } });
+  };
+
+  for (const [what, setup] of WAYS) {
+    test(`is given away by no note when ${what}: spending and budgets read exactly as without it`, async () => {
+      await shareBoth();
+      const without = await seen();
+      expect(without).not.toContain('"may_be_incomplete":true');
+      await setup([CARD]);
+      // Shown, it is said.
+      const shown = await seen();
+      expect(shown).not.toBe(without);
+      expect(shown).toContain('"may_be_incomplete":true');
+      await setAccountHidden(ctx, 'acc_gone', 'credit', true);
+      expect(await seen()).toBe(without);
+      // Beside an account there that is no spending's, too.
+      await setup([CARD, { account_id: 'acc_gone_ira', type: 'investment' }]);
+      expect(await seen()).toBe(without);
+      // One card there still shown: said again.
+      await setup([CARD, { account_id: 'acc_gone_2', type: 'credit' }]);
+      expect(await seen()).toContain('"may_be_incomplete":true');
+    });
+  }
+
+  test('one there that ended still counts before its end, so its month still says it may be off', async () => {
+    await shareBoth();
+    await WAYS[0][1]([CARD, { account_id: 'acc_gone_2', type: 'credit' }]);
+    await setAccountHidden(ctx, 'acc_gone', 'credit', true);
+    await markEnded(ctx, 'acc_gone_2', { state: 'closed', on: TODAY }, { type: 'credit', label: { name: 'Old card', institution: 'Old', mask: null }, item_id: 'item_gone' });
+    expect((await quietly(partnerViews)).budgets.months[1].may_be_incomplete).toBe(true);
   });
 });
 

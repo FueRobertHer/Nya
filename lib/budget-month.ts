@@ -49,6 +49,12 @@
 // it leaves no month short, however it is doing (a broken connection to a
 // closed card, say), as a report counts it (lib/report/build.ts).
 //
+// SHOWN TO SOMEONE ELSE (`speaksOf`, a budgets share, lib/share-views.ts). A
+// connection whose bank accounts and cards are all hidden leaves no month
+// short of anything shown, and a note for it would say it exists: it is in no
+// gap, and a hidden account beside others at a SimpleFIN bank has no part in
+// how that bank is doing.
+//
 // TWO READERS. The app's (readAppBudgets, then `app`) migrates budgets and
 // notes the budget set in the record (lib/budget-months-store.ts noteMonths),
 // so a change made elsewhere is pinned to the month it was first seen. The
@@ -156,6 +162,18 @@ async function firstManualDay(ctx: Ctx, leftOut: ReadonlySet<string>): Promise<s
   return first;
 }
 
+/** Of what the assembly says isn't all in, what no linked connection of
+ *  `sources` accounts for: a SimpleFIN connection's banks, and those a restore
+ *  brought back. */
+export function notLinked(incomplete: readonly Incomplete[], sources: readonly BankSource[]): Incomplete[] {
+  const others = [...incomplete];
+  for (const s of sources) {
+    const at = s.coverage === 'complete' ? -1 : others.findIndex((i) => i.institution_name === s.institution_name && i.coverage === s.coverage);
+    if (at >= 0) others.splice(at, 1);
+  }
+  return others;
+}
+
 /**
  * The stored rows from `since` on (lib/activity.ts, never syncing), with what
  * says whether each month is complete (see HONEST GAPS). `grow` is the app's
@@ -163,9 +181,11 @@ async function firstManualDay(ctx: Ctx, leftOut: ReadonlySet<string>): Promise<s
  * stored set doesn't have yet, which it is grown by, as the Activity tab
  * grows it; without it nothing is written.
  */
-export async function readMonthActivity(ctx: Ctx, opts: { since: string; includeHidden?: boolean; grow?: boolean }): Promise<MonthActivity> {
+export async function readMonthActivity(ctx: Ctx, opts: { since: string; includeHidden?: boolean; grow?: boolean; speaksOf?: (item_id: string) => boolean }): Promise<MonthActivity> {
   const bank = await assembleBankRows(ctx, { sync: false, readOnly: true, includeHidden: opts.includeHidden, withAccountIds: true, since: opts.since });
   const leftOut = opts.includeHidden ? new Set<string>() : bank.hidden;
+  // The connections whose gaps are said (see SHOWN TO SOMEONE ELSE).
+  const said = opts.speaksOf ? bank.sources.filter((s) => opts.speaksOf!(s.item_id)) : bank.sources;
   // When each account ended, through the links the hidden set was read by.
   const endDay = endDays(bank.lifecycle);
   // LENIENT, for this display only, as a report reads them: what the files
@@ -180,7 +200,7 @@ export async function readMonthActivity(ctx: Ctx, opts: { since: string; include
     finishActivity(ctx, bank.payload, leftOut, { since: opts.since, grow: !!opts.grow }),
     // LENIENT, for this display only, as the read-only API reads them: what
     // can't be read is said by the assembly's own notes.
-    connectorBanksReport(ctx),
+    connectorBanksReport(ctx, Date.now(), opts.speaksOf ? leftOut : undefined),
     // LENIENT, for this display only: how each connection is doing, as the
     // read-only API reads it (lib/api-read.ts connectionFacts). What can't be
     // read makes every month uncertain, never complete.
@@ -228,7 +248,7 @@ export async function readMonthActivity(ctx: Ctx, opts: { since: string; include
   // SimpleFIN connection reaches whose card says so; never one that holds no
   // bank account or card (lib/month-coverage.ts stoppedConnections).
   const quiet = quietItemIds(view);
-  const linked = bank.sources.map((s) => {
+  const linked = said.map((s) => {
     const state = notices?.entries.get(s.item_id)?.state;
     const last = health?.syncs.get(s.item_id)?.at ?? null;
     return { item_id: s.item_id, institution_name: s.institution_name, ...(state ? { health: { state, last_ok_at: last } } : {}) };
@@ -249,7 +269,7 @@ export async function readMonthActivity(ctx: Ctx, opts: { since: string; include
   if (health === null || notices === null) unread.push({ what: 'How each bank connection is doing' });
   else {
     const damaged = new Set([...health.unread, ...notices.unreadable, ...notices.unrecognised]);
-    for (const s of bank.sources) if (damaged.has(s.item_id) && !s.no_transactions) unread.push({ what: `How ${s.institution_name} is doing`, until: itemEndedBy(s.item_id) });
+    for (const s of said) if (damaged.has(s.item_id) && !s.no_transactions) unread.push({ what: `How ${s.institution_name} is doing`, until: itemEndedBy(s.item_id) });
   }
 
   // Transactions, never rows: a split one's parts are one (lib/spending.ts transactionCounter).
@@ -271,14 +291,10 @@ export async function readMonthActivity(ctx: Ctx, opts: { since: string; include
   // The connections whose transactions aren't all in: a linked one that
   // hasn't synced yet with its files (lib/rollover.ts Filed), and the rest
   // (a SimpleFIN connection's banks) as the assembly says them.
-  const linkedIncomplete = bank.sources.flatMap((s) =>
+  const linkedIncomplete = said.flatMap((s) =>
     s.coverage === 'complete' ? [] : [{ institution_name: s.institution_name, coverage: s.coverage, ...(unsynced.has(s.item_id) ? filesOf(s.item_id) : {}) }]
   );
-  const others = [...finished.incomplete];
-  for (const l of linkedIncomplete) {
-    const at = others.findIndex((i) => i.institution_name === l.institution_name && i.coverage === l.coverage);
-    if (at >= 0) others.splice(at, 1);
-  }
+  const others = notLinked(finished.incomplete, bank.sources);
 
   // Each connection whose transactions don't come in with what its files
   // cover, as the app's transactions route sends them (lib/history-import/
@@ -311,11 +327,11 @@ export async function readMonthActivity(ctx: Ctx, opts: { since: string; include
       stopped,
       // Where each bank's spending begins: its bank accounts' and cards' first
       // row, not a loan's first payment (lib/transactions.ts first_spending_date).
-      first: bank.sources.flatMap((s) => {
+      first: said.flatMap((s) => {
         const day = s.first_spending_date === undefined ? s.first_date : s.first_spending_date;
         return day && !s.no_transactions && s.coverage !== 'missing' ? [{ institution: s.institution_name, day, ...filesOf(s.item_id) }] : [];
       }),
-      without: bank.sources.flatMap((s) =>
+      without: said.flatMap((s) =>
         s.no_transactions === 'refused' || s.no_transactions === 'no_consent'
           ? [{ institution: s.institution_name, reason: s.no_transactions, until: itemEndedBy(s.item_id), ...filesOf(s.item_id) }]
           : []
@@ -442,7 +458,7 @@ export async function readBudgetMonth(ctx: Ctx, opts: { month: string; today: st
  */
 export async function readBudgetMonths(
   ctx: Ctx,
-  opts: { months: readonly string[]; today: string; includeHidden?: boolean; pool?: false; plain?: true; publicRates?: true }
+  opts: { months: readonly string[]; today: string; includeHidden?: boolean; pool?: false; plain?: true; publicRates?: true; speaksOf?: (item_id: string) => boolean }
 ): Promise<BudgetMonthRead[]> {
   const { today } = opts;
   const window = windowStart();
@@ -456,7 +472,7 @@ export async function readBudgetMonths(
   // only the year is read for it.
   const from = opts.months.map((m) => (m > today ? m : neededFrom(stored, income, m))).sort()[0];
   const since = from !== undefined && `${from}-01` < window ? `${from}-01` : window;
-  const activity = await readMonthActivity(ctx, { since, includeHidden: opts.includeHidden });
+  const activity = await readMonthActivity(ctx, { since, includeHidden: opts.includeHidden, speaksOf: opts.speaksOf });
   // A share's (`publicRates`): at the ECB's rates alone, never the person's own.
   const [{ budgets: budgetsNow, taxonomy }, fx] = await Promise.all([
     budgetsForReading(ctx, activity.taxonomy),

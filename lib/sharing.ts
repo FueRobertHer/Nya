@@ -136,12 +136,13 @@ import { rememberedAccountsByItem, type RememberedAccount } from './last-known';
 import { UnreadableEntriesError } from './repo';
 import { accessLogStore, withShowing, keptShowings, shownByDay, type AccessLog, type Showing } from './access-log';
 import { ACCESS_LOG_DAYS, isLevel, RECORD_FIRST_DAYS, SHARED_TXN_DAYS, SHARE_END_MAX_DAYS, type Level, type RecordProblem, type RecordSummary } from './share-rules';
-import { parseViews, sharedKinds, viewsChangeProblem, viewsOfChange, isUnreadable, type ShareViews, type SharedViews, type ViewsRead } from './share-kinds';
+import { parseViews, sharedKinds, viewsChangeProblem, viewsOfChange, isUnreadable, type ShareViews, type SharedSyncing, type SharedViews, type ViewsRead } from './share-kinds';
 import { inferences, type FactAccount, type FactGoal, type Inference } from './share-inference';
 // dataUnreadable: whether an error says the owner's stored data can't be
 // decoded, as opposed to storage being out of reach; one rule for the
 // accounts here and the other kinds there.
-import { dataUnreadable, investmentAccountIds, projectViews, shareableGoals } from './share-views';
+import { dataUnreadable, investmentAccountIds, projectViews, shareableGoals, syncingOnce } from './share-views';
+import type { Syncing } from './share-syncing';
 
 export type { Level } from './share-rules';
 export type Share = {
@@ -1120,6 +1121,11 @@ export type SharedAccount = {
    *  time the bank gave one SimpleFIN feeds, to the hour), or a YYYY-MM-DD (a
    *  snapshot's day). shortDate reads both. */
   as_of: string | null;
+  /** Its balance, and its transactions, aren't being brought up to date any
+   *  more, or whether they are couldn't be read (lib/share-syncing.ts).
+   *  Absent while they are, on one that ended, and at the exists level,
+   *  which says nothing of how it is doing. */
+  syncing?: SharedSyncing;
   /** Money owed (a card, a loan) rather than held. */
   debt: boolean;
   /** At the transactions level: the last SHARED_TXN_DAYS days of them, newest
@@ -1266,12 +1272,13 @@ async function projectShare(c: Conn, owner: string, now: number): Promise<Projec
   // The accounts, and the other kinds beside them, read at once. A net worth
   // with its accounts lists only those whose balances the accounts show
   // (lib/share-views.ts), so it waits for them once its own reads are done.
-  const shownAccounts = sharedAccounts(theirs, share, now);
+  const syncing = syncingOnce(theirs, now);
+  const shownAccounts = sharedAccounts(theirs, share, now, syncing);
   const balancesShown = shownAccounts.then(
     (list) => new Set(list.filter((a) => a.level !== 'exists' && a.balance !== null && !a.ended).map((a) => a.id)),
     () => new Set<string>()
   );
-  const [accounts, other] = await Promise.all([shownAccounts, projectViews(theirs, share.views, now, { balancesShown })]);
+  const [accounts, other] = await Promise.all([shownAccounts, projectViews(theirs, share.views, now, { balancesShown, syncing })]);
   if (accounts.length === 0 && !other) return null;
   return {
     view: { accounts, expires_at: share.expires_at, ...(other ? { views: other.views } : {}) },
@@ -1283,7 +1290,7 @@ async function projectShare(c: Conn, owner: string, now: number): Promise<Projec
 
 /** The accounts `share` shows of what is in `theirs` (see projectShare), or
  *  none, reading nothing, when it shares no account. */
-async function sharedAccounts(theirs: Ctx, share: Share, now: number): Promise<SharedAccount[]> {
+async function sharedAccounts(theirs: Ctx, share: Share, now: number, syncing: () => Promise<Syncing>): Promise<SharedAccount[]> {
   if (Object.keys(share.accounts).length === 0) return [];
   // Re-checked against what they can share now: hidden or gone since is out,
   // except an account that ended, which shows as ended (see the header),
@@ -1363,6 +1370,8 @@ async function sharedAccounts(theirs: Ctx, share: Share, now: number): Promise<S
     }
   }
 
+  // Read only for an account whose balance is shown.
+  const doing = granted.some(([id, level]) => level !== 'exists' && !ended.has(id)) ? await syncing() : null;
   const accounts: SharedAccount[] = [];
   for (const [id, level] of granted) {
     const m = manual.get(id);
@@ -1401,6 +1410,7 @@ async function sharedAccounts(theirs: Ctx, share: Share, now: number): Promise<S
       const last = measured[measured.length - 1];
       if (last) ({ value: balance, date: as_of } = last);
     }
+    const stopped = level === 'exists' ? undefined : doing?.account(id);
     accounts.push({
       id,
       label: still.get(id)!,
@@ -1408,6 +1418,7 @@ async function sharedAccounts(theirs: Ctx, share: Share, now: number): Promise<S
       balance,
       currency: level === 'exists' ? null : m ? (m.currency ?? 'USD') : (currencies.get(id) ?? null),
       as_of,
+      ...(stopped ? { syncing: stopped } : {}),
       debt: DEBT_TYPES.has((m ? m.type : types[id]) ?? ''),
       ...(level === 'transactions'
         ? unreadableBooks.has(id)
