@@ -95,6 +95,9 @@ const FULL_WIDTH = 560;
 /** On a chart whose names wrap: the least height a node keeps to be tapped,
  *  and the lines a payer's name may take. */
 const TAP_HEIGHT = 44;
+/** And the most height its amounts take for having many groups, which keeps
+ *  thin bands from vanishing without the chart growing past use. */
+const MAX_FLOW_HEIGHT = 2 * SANKEY_DEFAULTS.minPlotHeight;
 const PAYER_LINES = 3;
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -340,7 +343,8 @@ export default function CashFlowSankey({
   const middleGroups = useMemo(() => graph.nodes.filter((n) => n.column === 2).length, [graph]);
   const { layout, wrapped } = useMemo(() => {
     const plain = layoutSankey(graph.nodes, graph.links, layoutAt(width, middleGroups));
-    if (width >= FULL_WIDTH) return { layout: plain, wrapped: null };
+    // A zoomed out page can measure its 560px as a hair under.
+    if (width >= FULL_WIDTH - 1) return { layout: plain, wrapped: null };
     // A label's width comes from the columns alone, so its lines can be worked
     // out first, and the chart laid out again with the height each needs.
     const maxWidth = new Map(plain.nodes.map((b) => [b.id, b.label?.maxWidth ?? 0]));
@@ -349,7 +353,10 @@ export default function CashFlowSankey({
       const label = n.side === 'none' ? null : wrapped.get(n.id);
       return { ...n, room: label ? Math.max(TAP_HEIGHT, linesOf(label) * LABEL_LINE + 4) : 0 };
     });
-    return { layout: layoutSankey(nodes, graph.links, { width, labelHeight: LABEL_LINE, flowHeight: SANKEY_DEFAULTS.minPlotHeight }), wrapped };
+    // The bands are no thinner than names on one line would leave them.
+    const plainFlow = plain.scale * Math.max(0, ...plain.nodes.map((n) => n.value));
+    const flowHeight = Math.min(MAX_FLOW_HEIGHT, Math.max(SANKEY_DEFAULTS.minPlotHeight, plainFlow));
+    return { layout: layoutSankey(nodes, graph.links, { width, labelHeight: LABEL_LINE, flowHeight }), wrapped };
   }, [graph, width, middleGroups, room]);
   const said = useMemo(
     () => cashFlowNotes({ flow, period, rows: txns, read: notes, incomplete, stopped, view: withoutTransactions, today, day: (at) => formatInstantDay(at, { sentence: true }) ?? at.slice(0, 10) }),

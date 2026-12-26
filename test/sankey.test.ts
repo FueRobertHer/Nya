@@ -270,6 +270,9 @@ describe('text on several lines', () => {
 
   test('a word too long for a line is broken inside; past the lines allowed, the last is cut', () => {
     expect(wrapText('Donaudampfschifffahrt', 60, 12).join('')).toBe('Donaudampfschifffahrt');
+    // Never inside an emoji made of several.
+    const family = '👨‍👩‍👧‍👦';
+    expect(wrapText(family.repeat(3), textWidth(family, 12) + 1, 12)).toEqual([family, family, family]);
     const cut = wrapText('one two three four five six seven', 40, 12, 2);
     expect(cut).toHaveLength(2);
     expect(cut[1].endsWith('…')).toBe(true);

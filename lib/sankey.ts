@@ -315,6 +315,10 @@ export function fitText(text: string, maxWidth: number, size = 10): string {
   return '';
 }
 
+/** What a reader sees as one character: an emoji made of several, a letter
+ *  with its marks. */
+const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+
 /**
  * Text on as few lines as it needs in `maxWidth`, broken at its spaces, or
  * inside a word too long for a line of its own. Past `maxLines`, the last
@@ -331,7 +335,7 @@ export function wrapText(text: string, maxWidth: number, size = 10, maxLines = I
     }
     if (line) lines.push(line);
     line = '';
-    for (const ch of word) {
+    for (const { segment: ch } of graphemes.segment(word)) {
       if (!fits(line + ch)) {
         if (!line) return [];
         lines.push(line);

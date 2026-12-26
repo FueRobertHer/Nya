@@ -278,6 +278,23 @@ describe('the chart', () => {
     expect(labels(sankey({ txns: EVERY }, 324))).toContainEqual({ lines: ['Travel and', 'entertainment'], below: false });
   });
 
+  test('names wrap up to the full width, which a zoomed out page can measure a pixel under', () => {
+    expect(labels(sankey({ txns: EVERY, taxonomy: longSet }, WIDE - 2)).map((l) => l.lines.join(' '))).toContain(LONG);
+    expect(sankey({ txns: EVERY, taxonomy: longSet }, WIDE - 1)).toContain('…</tspan>');
+  });
+
+  test('many groups make a phone’s chart taller, never its bands thinner than one line each leaves them', () => {
+    const kinds = ['general merchandise', 'groceries', 'restaurants', 'rent and utilities', 'travel', 'medical', 'general services', 'transportation', 'entertainment', 'personal care', 'home improvement', 'bank fees', 'government and non profit'];
+    const spread = (n: number) => kinds.slice(0, n).map((kind, i) => row(day(2), `Shop ${i}`, 100, kind));
+    // Each category in a group of its own, as someone could set them up.
+    const own = { ...taxonomy, groups: [...taxonomy.groups, ...taxonomy.categories.map((c, i) => ({ id: `own${i}`, name: `Group ${i}`, kind: taxonomy.groups.find((g) => g.id === c.group)!.kind, order: 100 + i }))], categories: taxonomy.categories.map((c, i) => ({ ...c, group: `own${i}` })) };
+    // The middle bar holds every amount, so it is the tallest.
+    const flowHeight = (n: number) => Math.max(...[...sankey({ txns: spread(n), taxonomy: own }, 254).matchAll(/class="sankey-bar"[^>]* height="([\d.]+)"/g)].map((m) => Number(m[1])));
+    expect(flowHeight(4)).toBeCloseTo(168, 5);
+    expect(flowHeight(13)).toBeGreaterThan(200);
+    expect(flowHeight(13)).toBeLessThanOrEqual(336);
+  });
+
   test('a payer’s name, which can be a bank’s whole line, stops at three lines on a phone', () => {
     const name = 'International Brotherhood of Electrical Workers Pension Benefit Fund Disbursement Account';
     const [payer] = labels(sankey({ txns: [row(day(1), name, -3000, 'income')] }, 254));
