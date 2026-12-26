@@ -110,6 +110,12 @@ describe('its points and rows', () => {
     expect(html.indexOf('<details')).toBeGreaterThan(html.lastIndexOf('class="list-row"'));
   });
 
+  test('today’s rows are headed by Today, whatever else today is', () => {
+    const html = card({ ...PLAN, assets: 5_000_000, targetAge: 38, items: [mk('Kid', 'child', at(40), { yearly: 1_000, until: { years: 5 } })] });
+    const heads = [...html.matchAll(/<(h4|p) class="section-label plan-line-label[^"]*">(.*?)<\/\1>/g)].map((m) => [m[1], m[2].replace(/<[^>]+>/g, '')]);
+    expect(heads.slice(0, 3)).toEqual([['h4', 'Today, 40'], ['p', 'You stopped at 38'], ['p', 'You’re at FI']]);
+  });
+
   test('the where line follows the plan’s start', () => {
     expect(text(card({ ...PLAN, items: [ROOF] }))).toContain('The stress test counts costs, windfalls and income, from 55, where it starts.');
     expect(text(card({ ...PLAN, items: [ROOF], start: 'assets' }))).toContain('The stress test counts costs, windfalls and income, from 40, where it starts.');

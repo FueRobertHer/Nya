@@ -1168,6 +1168,14 @@ button:active:not(:disabled):not([aria-disabled="true"]):not([class*="cl-"]) {
   left: calc(var(--inset) + 16px - 1.5px);
 }
 
+/* Forced colors drop the gradient, not a border. */
+@media (forced-colors: active) {
+  .plan-line :is(.plan-line-label, .plan-line-gap, .list-row, .row-notes)::before {
+    border-left: 3px dotted;
+    background: none;
+  }
+}
+
 .plan-line .plan-line-label.today::before {
   top: 50%;
 }

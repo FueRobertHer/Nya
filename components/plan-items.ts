@@ -285,8 +285,8 @@ export function reachesStart(x: PlanItem, ages: { start: number; end: number | n
 
 /** A Timeline row's sub: how it starts when its point doesn't say it (an
  *  offset, a start before today, or a milestone it follows), how it ends or
- *  repeats (some years with the age they end at, `end`, in your ages as the
- *  points are: "For 14 years, to 52"), "before tax", and "counts in your FI date" exactly when the walk
+ *  repeats (some years with the age they end at, from `end`, an age of yours:
+ *  "For 14 years, to 52", "For 5 years, to your partner’s 40"), "before tax", and "counts in your FI date" exactly when the walk
  *  counts it. A milestone's is what reaches it (`reached`, a share's
  *  threshold when it was; `stop`, the stop as resolved). */
 export function rowSub(x: PlanItem, plan: Facts, money: Money, at: { start: number | null; end?: number | null; inWalk: boolean; reached?: number | null; stop?: number | null }): string {
@@ -297,7 +297,8 @@ export function rowSub(x: PlanItem, plan: Facts, money: Money, at: { start: numb
   else if (x.from.offset !== 0 || before) parts.push(whenWords(x.from, x, plan, money));
   const end = endWords(x, plan, money);
   const lasts = x.until !== null && 'years' in x.until && !ONCE_KINDS.includes(x.kind) && x.kind !== 'loan-end';
-  if (end) parts.push(lasts && at.end != null ? `${end}, to ${at.end}` : end);
+  const theirs = x.owner === 'partner' && plan.age !== null && plan.partnerAge !== null ? plan.age - plan.partnerAge : null;
+  if (end) parts.push(lasts && at.end != null ? `${end}, to ${theirs !== null ? `your partner’s ${at.end - theirs}` : at.end}` : end);
   if (x.beforeTax) parts.push('before tax');
   if (at.inWalk) parts.push('counts in your FI date');
   return cap(parts.map(lower).join(' · '));
@@ -376,7 +377,8 @@ export function itemSentence(x: PlanItem, plan: Facts, money: Money): string {
 export type TimelineLine = {
   kind: 'today' | 'fi' | 'stop' | 'both' | 'age';
   text: string;
-  /** FI, already reached. */
+  /** FI, already reached: not an FI that only rounds to today, nor D9's stop
+   *  that lasts from today, which doesn't say the FI number is reached. */
   reached?: boolean;
 };
 
@@ -408,8 +410,10 @@ export type TimelineLayout = {
 };
 
 /** Why FI isn't on the line, naming it: "FI: not before age 100 at this
- *  savings rate", "No FI date: a cost it can't pay from its investments". */
-function fiNotText(when: FiWhen): string {
+ *  savings rate", "No FI date: a cost it can't pay from its investments". With
+ *  D9 no stop lasts, whatever the savings, so it says by when, as the card does. */
+function fiNotText(when: FiWhen, f: PlanFigures): string {
+  if (when.kind === 'never' && f.resolution.searched === 'lasts') return `FI: not by ${Math.max(PLAN_TO_AGE, f.plan.age ?? 0)}`;
   const said = lifeChoiceText(when, { kind: 'none' });
   return when.kind === 'never' || when.kind === 'said' ? `FI: ${lower(said)}` : said;
 }
@@ -449,7 +453,7 @@ export function timelinePoints(plan: FirePlanV2, f: PlanFigures | null, money: M
   const notReached = new Map<string, TimelineOff>();
   const fiNot = () => {
     let p = notReached.get('fi');
-    if (!p) notReached.set('fi', (p = { key: 'fi-not', label: fiNotText(fi.when), items: [] }));
+    if (!p) notReached.set('fi', (p = { key: 'fi-not', label: fiNotText(fi.when, f), items: [] }));
     return p;
   };
 
@@ -535,7 +539,7 @@ export function timelinePoints(plan: FirePlanV2, f: PlanFigures | null, money: M
   // D9's stop found is today: said only while the stop is still to come, as
   // "You stop at 40" says it already.
   const couldStop = fi.when.kind === 'now' && fi.when.lasting;
-  if ((fi.now || (fi.age !== null && fi.age <= today)) && !(couldStop && stopped)) todayLines.push({ kind: 'fi', text: couldStop ? 'You could stop now' : 'You’re at FI', reached: true });
+  if ((fi.now || (fi.age !== null && fi.age <= today)) && !(couldStop && stopped)) todayLines.push({ kind: 'fi', text: couldStop ? 'You could stop now' : 'You’re at FI', reached: fi.now && !couldStop });
   const points: TimelinePoint[] = [{ key: 'today', age: today, gap: null, lines: todayLines, items: todayItems }];
 
   // A milestone leads its point, what is timed on it under it.

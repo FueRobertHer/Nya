@@ -307,6 +307,19 @@ describe('the points', () => {
     expect(timelinePoints(f.plan, never, money).notReached[0].label).toBe('FI: not reached at this savings rate');
   });
 
+  test('the check is for an FI number reached: not one that rounds to today, nor a stop that lasts from today', () => {
+    const f = figures({});
+    const fiLine = (over: Partial<PlanFigures['view']>, searched?: 'lasts') => {
+      const g: PlanFigures = { ...f, view: { ...f.view, ...over }, resolution: { ...f.resolution, ...(searched && { searched }) } };
+      const layout = timelinePoints(f.plan, g, money);
+      return layout.points[0].lines.find((l) => l.kind === 'fi') ?? layout.notReached[0].label;
+    };
+    expect(fiLine({ yearsToFi: 0, fiAge: 40 })).toEqual({ kind: 'fi', text: 'You’re at FI', reached: true });
+    expect(fiLine({ yearsToFi: 0.4, fiAge: 40.4 })).toEqual({ kind: 'fi', text: 'You’re at FI', reached: false });
+    expect(fiLine({ yearsToFi: 0, fiAge: 40 }, 'lasts')).toEqual({ kind: 'fi', text: 'You could stop now', reached: false });
+    expect(fiLine({ yearsToFi: Infinity, fiAge: null }, 'lasts')).toBe('FI: not by 95');
+  });
+
   test('a balance never reached is last, and an item waiting on it with no age is unplaced', () => {
     const items = [mk('t', 'spending', { anchor: { at: 'balance', amount: 900_000_000 }, offset: 0 }, { yearly: 1_000 })];
     const f = figures({ items });
@@ -331,6 +344,8 @@ describe('how long a row lasts', () => {
     const plan = { ...base, items: [kid] };
     expect(rowSub(kid, plan, money, { start: 40, end: 54, inWalk: true })).toBe('For 14 years, to 54 · counts in your FI date');
     expect(rowSub(kid, plan, money, { start: null, end: null, inWalk: false })).toBe('For 14 years');
+    // A partner's is in their age, as an end at an age is said.
+    expect(rowSub({ ...kid, kind: 'part-time', owner: 'partner' }, { ...plan, partnerAge: 38 }, money, { start: 40, end: 54, inWalk: false })).toBe('For 14 years, to your partner’s 52');
     expect(rowSub({ ...kid, until: at(54) }, plan, money, { start: 40, end: 54, inWalk: false })).toBe('Until 54');
     expect(rowSub({ ...kid, kind: 'other-income', until: null }, plan, money, { start: 40, end: null, inWalk: false })).toBe('For good');
   });

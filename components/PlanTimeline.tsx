@@ -545,8 +545,9 @@ export function TimelineCard({
               )}
               <div className="plan-timeline-point">
                 {p.lines.map((l, n) => {
-                  // The line over the rows heads them; any other is only said.
-                  const Tag = p.items.length > 0 && n === p.lines.length - 1 ? 'h4' : 'p';
+                  // The first line heads the rows, so today's are always under
+                  // Today; any other is only said.
+                  const Tag = p.items.length > 0 && n === 0 ? 'h4' : 'p';
                   return (
                     <Tag key={l.kind} className={`section-label plan-line-label ${l.kind}`}>
                       <LineMark line={l} />
