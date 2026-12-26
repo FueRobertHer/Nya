@@ -12,6 +12,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import type { SettingsSectionId, SettingsView } from '@/lib/dashboard-tab';
 import EmptyState from './EmptyState';
+import { BANK } from './Icon';
 import type { RowBadge } from './settings-rows';
 
 // The ids and what the address holds are in lib/dashboard-tab.ts, which the
@@ -62,8 +63,9 @@ export function ConnectionsEmpty({ kind, onGoToAccounts, onAdd }: { kind: 'on-ac
         <EmptyState
           heading="h2"
           id="connections-empty-title"
+          icon={BANK}
           title="No bank connections yet"
-          line="Connect a bank to keep its balances and transactions up to date on their own."
+          line="Start with the bank you use most. Its balances and transactions then update on their own."
           action={{ label: 'Add an account', onSelect: onAdd, opens: true }}
         />
       </section>

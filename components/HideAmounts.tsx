@@ -8,10 +8,7 @@ import { useEffect } from 'react';
 import { flushSync } from 'react-dom';
 import { MASK, spoken } from '@/lib/format';
 import { setHideAmounts, showFigures, useAmountsHidden } from './hide-amounts';
-
-const EYE = 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12ZM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z';
-const EYE_OFF =
-  'M9.9 4.24A9.1 9.1 0 0 1 12 4c6.5 0 10 8 10 8a18.5 18.5 0 0 1-2.16 3.19M6.6 6.6A18.4 18.4 0 0 0 2 12s3.5 8 10 8a9.7 9.7 0 0 0 5.4-1.6M14.12 14.12a3 3 0 1 1-4.24-4.24M2 2l20 20';
+import { EYE, EYE_OFF, Icon } from './Icon';
 
 /**
  * The switch. Its name says what it does and stays the same, as a toggle
@@ -35,9 +32,7 @@ export function HideAmountsButton({ hidden, onPress }: { hidden: boolean; onPres
       aria-label="Hide amounts"
       title={hidden ? 'Show amounts' : 'Hide amounts'}
     >
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d={hidden ? EYE_OFF : EYE} />
-      </svg>
+      <Icon shape={hidden ? EYE_OFF : EYE} />
     </button>
   );
 }

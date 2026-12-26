@@ -238,14 +238,14 @@ describe('the empty state', () => {
     const html = card(PLAN);
     const t = text(html);
     expect(html).toContain('Nothing on your Timeline yet</h4>');
-    expect(t).toContain('Add what you expect, or try it in a copy:');
+    expect(t).toContain('Start with the next big change you expect:');
     expect([...html.matchAll(/class="chip"[^>]*>([^<]+)</g)].map((m) => m[1])).toEqual(['Income', 'Part-time work', 'Buy a home', 'A cost']);
     expect(text(card(PLAN, { copyName: 'Stop at 52' }))).toContain('Add what you expect to this copy:');
   });
 
   test('with no age, the one button is the ask, and no chips', () => {
     const html = card({ ...PLAN, age: null });
-    expect(text(html)).toContain('An item is placed by age. Add your age');
+    expect(text(html)).toContain('Add your age first, so each item has a place. Add your age');
     expect(html).not.toContain('class="chip"');
   });
 
@@ -266,7 +266,7 @@ describe('the empty state', () => {
     await fill(form, 'Your age', '40');
     await press(button(form, 'Save'));
     await settle(400);
-    expect(tab.timeline()!.textContent).toContain('Add what you expect');
+    expect(tab.timeline()!.textContent).toContain('Start with the next big change you expect');
     expect((dom.document.activeElement as { textContent: string }).textContent).toBe('Add');
     await tab.unmount();
   }, 20_000);

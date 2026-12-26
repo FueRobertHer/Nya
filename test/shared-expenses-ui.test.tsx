@@ -137,11 +137,11 @@ describe('the card', () => {
     expect(said).toContain('About $24.00 owed to you in all, at the latest exchange rates: an estimate');
   });
 
-  test('the first time: the empty state, what it is for, and Add someone as its one primary', () => {
+  test('the first time: the empty state, where to start, and Add someone as its one primary', () => {
     const html = renderToStaticMarkup(<SharedExpensesCard shared={shared(cardOf({ people: [], items: [], shares: [], balances: {} }))} txns={[]} facts={null} tags={[]} taxonomy={null} currency="USD" />);
     const empty = html.slice(html.indexOf('<div class="empty-state">'));
     // A heading of its own (the panel's first: Activity's cards are h2), in place of the card's title.
-    expect(empty).toStartWith('<div class="empty-state"><h2>No shared expenses yet</h2><p class="helper">Keep track of what people owe you and what you owe them.</p>');
+    expect(empty).toContain('</span><h2>No shared expenses yet</h2><p class="helper">Start with someone you split costs with, and see who owes what.</p>');
     expect(html).not.toContain('inst-header');
     expect(empty).toContain('<button type="button" class="btn" aria-haspopup="dialog">Add someone</button>');
     // One Add someone, filled; Settings still offered, and how the money moves still said, at the foot.

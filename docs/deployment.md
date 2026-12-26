@@ -236,7 +236,7 @@ Plaid Link and Clerk load scripts, frames and connections that only a live sessi
    - open the account menu, **Manage account**, each page of the account window (Data & privacy included), then sign out from it;
    - **Connect a bank or card** and finish Plaid Link with an ordinary institution (in sandbox: any, with `user_good` / `pass_good`) and with one that signs in on the bank's own site in a pop-up (in sandbox: Platypus OAuth Bank), then, with `PLAID_BROKERAGE_LINK=1`, **Connect a brokerage or retirement account** once too;
    - **Reconnect** and **Add or remove accounts** on a connected institution;
-   - the Activity tab (merchant logos and category icons) and the Budgets tab;
+   - the Activity tab (merchant logos) and the Budgets tab;
    - the **Application** tab: the service worker is registered.
 5. Read the console. Each violation is a line starting `[Report Only] Refused to load ...` (or `... to connect to`, `... to frame`) naming the URL and the directive. A clean pass has none. For each one from Plaid, Clerk or the app itself, add its host to the matching directive in `lib/security-headers.ts`, saying where it comes from, deploy, and go through the flows again.
 
