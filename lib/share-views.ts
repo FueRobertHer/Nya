@@ -74,12 +74,14 @@
 // reach says nothing of the data, and throws (lib/sharing.ts then shows
 // nothing of the share, as for its accounts).
 //
-// AS OF WHEN, AND WHETHER IT HAS STOPPED. Each kind says the days its figures
-// are from: a net worth, holdings and a goal by the balances and positions
+// AS OF WHEN, AND WHETHER IT HAS STOPPED. Each kind says the newest day its
+// figures are from: a net worth, holdings and a goal by the balances and positions
 // they count, spending and budgets by when the banks they count last brought
 // transactions in, as a day of the owner's, never the hour (that is when they
-// opened the app). And each says when it, or some of it, isn't syncing any
-// more (lib/share-syncing.ts), in words that name no bank.
+// opened the app). And each says when it isn't syncing any more, or may be out
+// of date (lib/share-syncing.ts), in words that name no bank. A total counts
+// accounts the viewer isn't shown, so nothing here says that part of one is
+// older, or has stopped: that would tell of them.
 //
 // THE OWNER'S HOME CURRENCY (decision 5). Once the owner has chosen one, a
 // net worth (and its history), spending or holdings share is in it,
@@ -194,8 +196,8 @@ async function ownerDays(theirs: Ctx): Promise<OwnerDay> {
   return (at) => (setting ? dayIn(at, setting.time_zone) : null) ?? new Date(at).toISOString().slice(0, 10);
 }
 
-/** What `counts` picks isn't syncing, or some of it (SharedSyncing), as a
- *  view's field; nothing while it is. */
+/** What `counts` picks isn't syncing, or may be out of date (SharedSyncing),
+ *  as a view's field; nothing while it is. */
 const syncingField = (syncing: Syncing, counts: Counts) => {
   const state = syncing.of(counts);
   return state ? { syncing: state } : {};
@@ -223,7 +225,6 @@ async function netWorthView(theirs: Ctx, s: NetWorthShare, reads: Reads, balance
         currency: now.base_currency!,
         total: now.totals.length > 0 ? base.net_worth : null,
         as_of: now.balances_to,
-        from: now.balances_from,
         other_currencies: base.left_out.map((l) => ({ currency: l.currency, accounts: l.accounts })),
         without_balance: now.accounts_without_balance,
         converted: SHARE_CONVERSION,
@@ -233,7 +234,6 @@ async function netWorthView(theirs: Ctx, s: NetWorthShare, reads: Reads, balance
         currency: main?.currency ?? null,
         total: main ? main.net_worth : null,
         as_of: now.balances_to,
-        from: now.balances_from,
         other_currencies: others.map((t) => ({ currency: t.currency ?? '', accounts: t.accounts })),
         without_balance: now.accounts_without_balance,
       };
@@ -276,10 +276,10 @@ const SPENDS: Counts = (a) => a.type !== 'loan' && !isInvestmentType(a.type);
  *  (see AS OF WHEN): over the banks with a bank account or card that counts,
  *  never one whose every account is hidden or has ended, nor one whose
  *  transactions don't come in at all. */
-function broughtIn(sources: readonly BankSource[], syncing: Syncing, day: OwnerDay): Pick<SpendingView, 'as_of' | 'from' | 'syncing'> {
+function broughtIn(sources: readonly BankSource[], syncing: Syncing, day: OwnerDay): Pick<SpendingView, 'as_of' | 'syncing'> {
   const at = [...sources.flatMap((x) => (x.synced_at && !x.no_transactions && syncing.holds(x.item_id, SPENDS) ? [x.synced_at] : [])), ...syncing.fedAt(SPENDS)];
   const days = at.map((t) => day(Date.parse(t))).sort();
-  return { as_of: days[days.length - 1] ?? null, from: days[0] ?? null, ...syncingField(syncing, SPENDS) };
+  return { as_of: days[days.length - 1] ?? null, ...syncingField(syncing, SPENDS) };
 }
 
 /**
@@ -555,16 +555,14 @@ async function holdingsView(theirs: Ctx, s: HoldingsShare, reads: Reads): Promis
     const one = alloc.noBalance === 1;
     notes.push(`${one ? '1 investment account has' : `${alloc.noBalance} investment accounts have`} no balance yet and no position, so ${one ? 'it isn’t' : 'they aren’t'} counted.`);
   }
-  // The days the figures are from, newest and oldest: the positions last
-  // recorded, and the balances. Positions from long before a balance are
-  // said by their day.
+  // The days the figures are from: the positions last recorded, and the
+  // balances. The newest is said.
   const days = [...held.accounts.filter((h) => countedIds.has(h.account_id)).map((h) => h.as_of), ...counted.map((a) => a.as_of)].filter((d): d is string => !!d).sort();
   return {
     detail: s.detail,
     currency,
     ...(converting?.converted ? { converted: SHARE_CONVERSION } : {}),
     as_of: days[days.length - 1] ?? null,
-    from: days[0] ?? null,
     ...syncingField(syncing, (a) => isInvestmentType(a.type)),
     ...(amounts ? { total: tidy(alloc.total) } : {}),
     classes: lines(alloc.classes as Record<Slot, number>, SLOTS, CLASS_NAMES),

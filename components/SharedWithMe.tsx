@@ -40,7 +40,7 @@ export type SharedAccount = {
   currency: string | null;
   as_of: string | null;
   /** It isn't being brought up to date any more, or that couldn't be read. */
-  syncing?: Exclude<SharedSyncing, 'some_stopped'>;
+  syncing?: SharedSyncing;
   debt: boolean;
   /** At the transactions level, the last SHARED_TXN_DAYS days of them, each in
    *  its own currency (null: the main one); or, instead, that a manual

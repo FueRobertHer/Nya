@@ -220,7 +220,7 @@ describe('net worth', () => {
     expect(nw.total).toBe(1250 - 310 + 20_500 + 300_000 + 40);
     const own = await readNetWorth(ctx);
     expect(nw.total).toBe(own.totals[0].net_worth);
-    expect(nw).toMatchObject({ detail: 'total', currency: 'USD', as_of: TODAY, from: daysAgo(2), other_currencies: [], without_balance: 0 });
+    expect(nw).toMatchObject({ detail: 'total', currency: 'USD', as_of: TODAY, other_currencies: [], without_balance: 0 });
     expect(nw.history).toBeUndefined();
     expect(nw.accounts).toEqual([
       { label: 'Broker IRA ••4444', balance: 20_500, currency: 'USD', debt: false, as_of: daysAgo(2) },
@@ -453,8 +453,9 @@ describe('holdings', () => {
     ]);
     expect(h.buckets).toEqual([{ slot: 'tax-deferred', name: 'Tax-deferred', pct: 100, label: '100%', amount: 20_500 }]);
     expect(h.positions).toEqual([{ ticker: 'VTI', name: 'Vanguard Total Stock Market ETF', class: 'US stocks', pct: 98, label: '98%', amount: 20_000 }]);
-    // The newest and the oldest day it is from: the positions', and the balance's.
-    expect(h.from <= h.as_of).toBe(true);
+    // The newest day it is from, and never an older one beside it.
+    expect(h.as_of).toBeTruthy();
+    expect(h.from).toBeUndefined();
     expect(h.notes.join(' ')).toContain('Unclassified');
     const text = JSON.stringify(await partnerSees());
     for (const never of ['acc_ira', 'IRA', 'Broker', '4444', 'sec_vti', '15000', '"quantity"', '"price"', 'cost']) expect(text).not.toContain(never);
@@ -1006,14 +1007,17 @@ describe('as of when, and whether it has stopped syncing', () => {
     await working('item_broker');
     await shareViews(ALL);
     let v = await partnerViews();
-    for (const kind of ['spending', 'budgets']) expect(v[kind]).toMatchObject({ as_of: SYNCED_AT.slice(0, 10), from: SYNCED_AT.slice(0, 10) });
+    for (const kind of ['spending', 'budgets']) expect(v[kind]).toMatchObject({ as_of: SYNCED_AT.slice(0, 10) });
     // The time is when the owner opened their app: not theirs to give away.
     expect(JSON.stringify(v)).not.toMatch(/T\d\d:/);
     expect(syncingOf(v)).toEqual({ net_worth: undefined, spending: undefined, holdings: undefined, budgets: undefined });
-    // Two banks, from different days: the newest, and the oldest.
+    // Two banks, from different days: the newest, and nothing of the other,
+    // which may be one whose account the viewer isn't shown.
     await connect('item_second', [{ account_id: 'acc_second', type: 'credit' }], `${daysAgo(5)}T09:00:00.000Z`);
     v = await partnerViews();
-    for (const kind of ['spending', 'budgets']) expect(v[kind]).toMatchObject({ as_of: SYNCED_AT.slice(0, 10), from: daysAgo(5) });
+    for (const kind of ['spending', 'budgets']) expect(v[kind].as_of).toBe(SYNCED_AT.slice(0, 10));
+    for (const kind of ['net_worth', 'spending', 'holdings', 'budgets']) expect(Object.keys(v[kind])).not.toContain('from');
+    expect(JSON.stringify([v.spending, v.budgets])).not.toContain(daysAgo(5));
     // Old, from a bank that works: dated, and never called stopped.
     expect(v.spending.syncing).toBeUndefined();
     // As the owner counts days: in a zone where that moment is another date
@@ -1031,7 +1035,7 @@ describe('as of when, and whether it has stopped syncing', () => {
     await broke('item_loan', daysAgo(39));
     await shareViews(ALL);
     const v = await partnerViews();
-    expect(v.spending).toMatchObject({ from: SYNCED_AT.slice(0, 10) });
+    expect(v.spending.as_of).toBe(SYNCED_AT.slice(0, 10));
     expect(v.spending.syncing).toBeUndefined();
     expect(v.budgets.syncing).toBeUndefined();
   });
@@ -1040,7 +1044,7 @@ describe('as of when, and whether it has stopped syncing', () => {
     for (const id of ['item_chase', 'item_broker']) await fake.hdel(ctxKey('plaid:items'), id);
     await shareViews({ spending: ALL.spending });
     const { spending } = await partnerViews();
-    expect(spending).toMatchObject({ as_of: null, from: null });
+    expect(spending).toMatchObject({ as_of: null });
     expect(spending.syncing).toBeUndefined();
   });
 
@@ -1048,17 +1052,17 @@ describe('as of when, and whether it has stopped syncing', () => {
     // As seeded, the broker needs signing in to again: all of the holdings,
     // some of the net worth, none of the spending.
     await shareViews(ALL);
-    expect(syncingOf(await partnerViews())).toEqual({ net_worth: 'some_stopped', spending: undefined, holdings: 'stopped', budgets: undefined });
+    expect(syncingOf(await partnerViews())).toEqual({ net_worth: 'maybe_old', spending: undefined, holdings: 'stopped', budgets: undefined });
     // The bank too: what is entered by hand on the wallet still comes in.
     await chaseSynced(`${FROZEN}T09:00:00.000Z`);
     await broke('item_chase', daysAgo(11));
     let v = await partnerViews();
-    expect(syncingOf(v)).toEqual({ net_worth: 'some_stopped', spending: 'some_stopped', holdings: 'stopped', budgets: 'some_stopped' });
+    expect(syncingOf(v)).toEqual({ net_worth: 'maybe_old', spending: 'maybe_old', holdings: 'stopped', budgets: 'maybe_old' });
     // Without the wallet and the house, nothing does.
     for (const id of ['manual_wallet', 'manual_house']) await fake.hdel(ctxKey('manual:accounts'), id);
     v = await partnerViews();
     expect(syncingOf(v)).toEqual({ net_worth: 'stopped', spending: 'stopped', holdings: 'stopped', budgets: 'stopped' });
-    for (const kind of ['spending', 'budgets']) expect(v[kind]).toMatchObject({ as_of: FROZEN, from: FROZEN });
+    for (const kind of ['spending', 'budgets']) expect(v[kind]).toMatchObject({ as_of: FROZEN });
     // The preview says exactly the same.
     expect((await previewOf()).body.view.views).toEqual(v);
   });
@@ -1075,9 +1079,9 @@ describe('as of when, and whether it has stopped syncing', () => {
       await shareViews({ ...ALL, spending, budgets, goals: { detail: 'progress', goals: [GOAL(5)] } });
       const v = await partnerViews();
       // Every field of each, at its narrowest and its widest: one word more.
-      expect(Object.keys(v.spending).sort()).toEqual(['as_of', 'by', 'currency', 'detail', 'from', 'months', 'syncing']);
-      expect(Object.keys(v.budgets).sort()).toEqual(['as_of', 'by', 'currency', 'detail', 'from', 'months', 'syncing']);
-      expect(syncingOf(v)).toMatchObject({ net_worth: 'some_stopped', spending: 'some_stopped', budgets: 'some_stopped', holdings: 'stopped' });
+      expect(Object.keys(v.spending).sort()).toEqual(['as_of', 'by', 'currency', 'detail', 'months', 'syncing']);
+      expect(Object.keys(v.budgets).sort()).toEqual(['as_of', 'by', 'currency', 'detail', 'months', 'syncing']);
+      expect(syncingOf(v)).toMatchObject({ net_worth: 'maybe_old', spending: 'maybe_old', budgets: 'maybe_old', holdings: 'stopped' });
       expect(v.goals.goals[0]).toMatchObject({ name: 'Retire', syncing: 'stopped' });
       expect(JSON.stringify(v)).not.toMatch(/SECRET|Chase|Broker|item_|acc_|9999|needs_reauth|outage|episode|"since"|last_ok|T\d\d:/);
     }
@@ -1092,16 +1096,16 @@ describe('as of when, and whether it has stopped syncing', () => {
     await connect('item_gone', [{ account_id: 'acc_gone', type: 'credit' }], `${daysAgo(30)}T09:00:00.000Z`);
     await broke('item_gone', daysAgo(29));
     await shareViews(ALL);
-    expect((await partnerViews()).spending).toMatchObject({ from: daysAgo(30), syncing: 'some_stopped' });
+    expect((await partnerViews()).spending).toMatchObject({ syncing: 'maybe_old' });
     await setAccountHidden(ctx, 'acc_gone', 'credit', true);
     let v = await partnerViews();
     expect(syncingOf(v)).toEqual({ net_worth: undefined, spending: undefined, holdings: undefined, budgets: undefined });
-    for (const kind of ['spending', 'budgets']) expect(v[kind].from).toBe(SYNCED_AT.slice(0, 10));
+    for (const kind of ['spending', 'budgets']) expect(v[kind].as_of).toBe(SYNCED_AT.slice(0, 10));
     await setAccountHidden(ctx, 'acc_gone', 'credit', false);
     await markEnded(ctx, 'acc_gone', { state: 'closed', on: daysAgo(20) }, { type: 'credit', label: { name: 'Old card', institution: 'Old', mask: null }, item_id: 'item_gone' });
     v = await partnerViews();
     expect(syncingOf(v)).toEqual({ net_worth: undefined, spending: undefined, holdings: undefined, budgets: undefined });
-    expect(v.spending.from).toBe(SYNCED_AT.slice(0, 10));
+    expect(v.spending.as_of).toBe(SYNCED_AT.slice(0, 10));
   });
 
   test('a bank that answered since it broke, and lately, has not stopped; one that answered days ago has; an account missing from one that answers is no stop', async () => {
@@ -1113,9 +1117,9 @@ describe('as of when, and whether it has stopped syncing', () => {
     expect(await spending()).toBeUndefined();
     // It answered once since, three days ago, and hasn't again.
     await syncsStore.set(ctx, 'item_chase', { at: `${daysAgo(3)}T09:00:00.000Z` });
-    expect(await spending()).toBe('some_stopped');
+    expect(await spending()).toBe('maybe_old');
     await syncsStore.remove(ctx, 'item_chase');
-    expect(await spending()).toBe('some_stopped');
+    expect(await spending()).toBe('maybe_old');
     await broke('item_chase', daysAgo(6), 'partial');
     expect(await spending()).toBeUndefined();
   });
@@ -1125,11 +1129,11 @@ describe('as of when, and whether it has stopped syncing', () => {
     await fake.hset(ctxKey('connection-notices'), { item_chase: 'garbage' });
     await shareViews(ALL, { acc_chk: 'balance', acc_card: 'exists' });
     const [seen] = await quietly(partnerSees);
-    expect(syncingOf(seen.views)).toEqual({ net_worth: 'unread', spending: 'unread', holdings: undefined, budgets: 'unread' });
-    expect(seen.accounts.find((a: any) => a.id === 'acc_chk').syncing).toBe('unread');
+    expect(syncingOf(seen.views)).toEqual({ net_worth: 'maybe_old', spending: 'maybe_old', holdings: undefined, budgets: 'maybe_old' });
+    expect(seen.accounts.find((a: any) => a.id === 'acc_chk').syncing).toBe('maybe_old');
     expect(seen.accounts.find((a: any) => a.id === 'acc_card').syncing).toBeUndefined();
     await broke('item_broker', daysAgo(3));
-    expect(syncingOf(await quietly(partnerViews))).toMatchObject({ net_worth: 'some_stopped', holdings: 'stopped', spending: 'unread' });
+    expect(syncingOf(await quietly(partnerViews))).toMatchObject({ net_worth: 'maybe_old', holdings: 'stopped', spending: 'maybe_old' });
   });
 
   test('a shared account says it stopped, only where its balance is shown: one shared as existing says nothing of it', async () => {

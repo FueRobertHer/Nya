@@ -52,7 +52,6 @@ const VIEWS: SharedViews = {
     currency: 'USD',
     total: 321_480,
     as_of: '2026-10-20',
-    from: '2026-10-18',
     other_currencies: [{ currency: 'EUR', accounts: 1 }],
     without_balance: 0,
     history: [
@@ -70,7 +69,6 @@ const VIEWS: SharedViews = {
     by: 'category',
     currency: 'USD',
     as_of: '2026-10-20',
-    from: '2026-10-20',
     months: [
       {
         month: '2026-10',
@@ -95,7 +93,6 @@ const VIEWS: SharedViews = {
     detail: 'amounts',
     currency: 'USD',
     as_of: '2026-10-20',
-    from: '2026-10-18',
     total: 20_500,
     classes: [
       { slot: 'us-stocks', name: 'US stocks', pct: 98, label: '98%', amount: 20_000 },
@@ -110,7 +107,6 @@ const VIEWS: SharedViews = {
     by: 'category',
     currency: 'USD',
     as_of: '2026-10-20',
-    from: '2026-10-20',
     months: [
       {
         month: '2026-10',
@@ -190,7 +186,6 @@ describe('on the card of the one it is shared with', () => {
       'Rent',
       'US stocks',
       'Tax-deferred',
-      'positions and balances from Oct 18 on',
       'VTI',
       '$42.50 of $100.00',
       'This month, October 2026',
@@ -237,7 +232,6 @@ describe('on the card of the one it is shared with', () => {
           by: 'group',
           currency: 'USD',
           as_of: '2026-10-20',
-          from: '2026-10-20',
           months: [{ month: '2026-10', so_far: true, groups: [{ name: 'Housing', pct: 88, label: '88%' }, { name: 'Food', pct: 0, label: '<1%' }], left_out: null }],
         },
         budgets: {
@@ -245,7 +239,6 @@ describe('on the card of the one it is shared with', () => {
           by: 'group',
           currency: 'USD',
           as_of: '2026-10-20',
-          from: '2026-10-20',
           months: [{ month: '2026-10', total: { name: 'All budgets', pct: 69, label: '69%', over: false }, groups: [{ name: 'Food', pct: 112, label: '112%', over: true }], left_out: null, may_be_incomplete: false }],
         },
         goals: { detail: 'progress', goals: [{ ...(VIEWS.goals as GoalsView).goals[0], saved: undefined, target: undefined }] },
@@ -269,7 +262,6 @@ describe('on the card of the one it is shared with', () => {
           by: 'group',
           currency: 'USD',
           as_of: '2026-10-20',
-          from: '2026-10-20',
           months: [{ month: '2026-10', total: { name: 'All budgets', pct: 0, label: '<1%', over: false }, groups: [{ name: 'Fun', pct: 0, label: '0%', over: false }], left_out: null, may_be_incomplete: false }],
         },
         // A goal with nothing saved yet.
@@ -279,7 +271,6 @@ describe('on the card of the one it is shared with', () => {
           detail: 'shares',
           currency: 'USD',
           as_of: '2026-10-20',
-          from: '2026-10-20',
           classes: [
             { slot: 'us-stocks', name: 'US stocks', pct: 100, label: '>99%' },
             { slot: 'cash', name: 'Cash', pct: 0, label: '<1%' },
@@ -339,7 +330,7 @@ describe('on the card of the one it is shared with', () => {
   });
 
   test('a net worth with no balance yet says so once; two goals of one name are both shown', () => {
-    const none = text(card({ net_worth: { detail: 'total', currency: null, total: null, as_of: null, from: null, other_currencies: [], without_balance: 1 } }));
+    const none = text(card({ net_worth: { detail: 'total', currency: null, total: null, as_of: null, other_currencies: [], without_balance: 1 } }));
     expect(none.match(/No balance yet/g)).toHaveLength(1);
     expect(none).toContain('1 account has no balance yet');
     const goals = (VIEWS.goals as GoalsView).goals;
@@ -377,7 +368,7 @@ describe('each caveat at the level the owner’s own screens give it, under its 
     // naming each kind, never an amount.
     expect(html).toContain('<summary class="notice caution">');
     expect(text(html)).toContain('2 notes: currencies not converted and accounts with no balance');
-    const one = card({ net_worth: { detail: 'total', currency: null, total: null, as_of: null, from: null, other_currencies: [], without_balance: 1 } });
+    const one = card({ net_worth: { detail: 'total', currency: null, total: null, as_of: null, other_currencies: [], without_balance: 1 } });
     expect(levelOf(one, '1 account has no balance yet, so it isn’t in this total.')).toBe('caution');
   });
 
@@ -501,61 +492,59 @@ describe('as of when, and whether it has stopped syncing', () => {
   const goal = (VIEWS.goals as GoalsView).goals[0];
   const SAYS = /sync|nothing new is coming in|out of date/i;
 
-  test('spending and budgets say the day they are from, and the oldest part of it when it isn’t the same', () => {
+  test('each kind says the day it is from, and never that part of it is older', () => {
+    for (const [kind, v] of [['net_worth', nw], ['spending', sp], ['holdings', ho], ['budgets', bu]] as const) {
+      // An older day, were one ever sent, is not drawn.
+      const said = text(card({ [kind]: { ...v, as_of: '2026-10-18', from: '2026-08-03' } } as any));
+      expect(said).toContain('As of Oct 18');
+      expect(said).not.toMatch(/Aug 3|some of it only|balances from/);
+    }
     for (const [kind, v, figure] of [['spending', sp, 'October 2026'], ['budgets', bu, 'This month, October 2026']] as const) {
-      const html = card({ [kind]: { ...v, as_of: '2026-10-18', from: '2026-10-11' } });
-      expect(before(html, 'As of Oct 18, some of it only as of Oct 11', figure)).toBe(true);
-      expect(text(card({ [kind]: { ...v, as_of: '2026-10-18', from: '2026-10-18' } }))).toContain('As of Oct 18');
-      expect(text(card({ [kind]: { ...v, as_of: '2026-10-18', from: '2026-10-18' } }))).not.toContain('some of it only as of');
+      const html = card({ [kind]: { ...v, as_of: '2026-10-18' } });
+      expect(before(html, 'As of Oct 18', figure)).toBe(true);
       // Nothing to date: all of it entered by hand.
-      expect(text(card({ [kind]: { ...v, as_of: null, from: null } }))).not.toMatch(/as of/i);
+      expect(text(card({ [kind]: { ...v, as_of: null } }))).not.toMatch(/as of/i);
     }
     // Said with no month to show, too.
-    expect(text(card({ spending: { ...sp, months: [], as_of: '2026-10-18', from: '2026-10-18' } }))).toContain('As of Oct 18');
+    expect(text(card({ spending: { ...sp, months: [], as_of: '2026-10-18' } }))).toContain('As of Oct 18');
   });
 
   test('a day of the owner’s still to come here, their clock ahead of this one, is today', () => {
     for (const [kind, v] of [['net_worth', nw], ['spending', sp], ['holdings', ho], ['budgets', bu]] as const) {
-      const said = text(card({ [kind]: { ...v, as_of: '2026-10-21', from: '2026-10-20', syncing: 'stopped' } }));
+      const said = text(card({ [kind]: { ...v, as_of: '2026-10-21', syncing: 'stopped' } }));
       expect(said).toMatch(/As of today/);
-      expect(said).toContain('This stopped syncing today');
+      expect(said).toContain('Stopped syncing today');
       expect(said).not.toMatch(/Oct 21|tomorrow/);
     }
-    // One day here, so not said as two.
-    expect(text(card({ spending: { ...sp, as_of: '2026-10-21', from: '2026-10-20' } }))).not.toContain('some of it only');
   });
 
   test('while all of it is syncing, nothing is said of it, however old', () => {
     expect(text(card())).not.toMatch(SAYS);
-    expect(text(card({ spending: { ...sp, as_of: '2026-08-01', from: '2026-08-01' } }))).not.toMatch(SAYS);
+    expect(text(card({ spending: { ...sp, as_of: '2026-08-01' } }))).not.toMatch(SAYS);
   });
 
-  test('stopped, each kind says since when: nothing after it in a balance, and what may be missing of transactions, which can still be imported', () => {
-    for (const [kind, v, after] of [
-      ['net_worth', nw, 'nothing after that is in it'],
-      ['spending', sp, 'anything after that may be missing'],
-      ['holdings', ho, 'nothing after that is in it'],
-      ['budgets', bu, 'anything after that may be missing'],
-    ] as const) {
-      const of = (more: object) => card({ [kind]: { ...v, syncing: 'stopped', ...more } });
-      expect(levelOf(of({ as_of: '2026-09-12', from: '2026-09-12' }), `This hasn’t synced since Sep 12, so ${after}.`)).toBe('caution');
-      expect(levelOf(of({ as_of: '2026-10-20', from: '2026-10-20' }), 'This stopped syncing today, so nothing new is coming in.')).toBe('caution');
-      expect(levelOf(of({ as_of: null, from: null }), 'This isn’t syncing, so nothing new is coming in.')).toBe('caution');
+  test('stopped, each kind says since when, in a few words', () => {
+    for (const [kind, v] of [['net_worth', nw], ['spending', sp], ['holdings', ho], ['budgets', bu]] as const) {
+      const of = (as_of: string | null) => card({ [kind]: { ...v, syncing: 'stopped', as_of } });
+      expect(levelOf(of('2026-09-12'), 'Not synced since Sep 12')).toBe('caution');
+      expect(levelOf(of('2026-10-20'), 'Stopped syncing today')).toBe('caution');
+      expect(levelOf(of(null), 'Not syncing')).toBe('caution');
     }
   });
 
-  test('some of it stopped, or that couldn’t be read: a caution, saying what that does to the figure', () => {
-    for (const [kind, v, off] of [['net_worth', nw, 'out of date'], ['spending', sp, 'missing'], ['holdings', ho, 'out of date'], ['budgets', bu, 'missing']] as const) {
-      expect(levelOf(card({ [kind]: { ...v, syncing: 'some_stopped' } }), `Some of this isn’t syncing, so part of it may be ${off}.`)).toBe('caution');
-      expect(levelOf(card({ [kind]: { ...v, syncing: 'unread' } }), `Whether this is still syncing couldn’t be read just now, so part of it may be ${off}.`)).toBe('caution');
+  test('part of it stopped, or that couldn’t be read: a caution that it may be out of date, and nothing of a part', () => {
+    for (const [kind, v] of [['net_worth', nw], ['spending', sp], ['holdings', ho], ['budgets', bu]] as const) {
+      const html = card({ [kind]: { ...v, syncing: 'maybe_old' } });
+      expect(levelOf(html, 'May be out of date')).toBe('caution');
+      expect(text(html)).not.toMatch(/some of this|part of it|syncing/i);
     }
   });
 
   test('it sits under spending’s total, above its categories, and above both months of the budgets', () => {
-    expect(before(card({ spending: { ...sp, syncing: 'some_stopped' } }), 'October 2026', 'Some of this isn’t syncing')).toBe(true);
-    expect(before(card({ budgets: { ...bu, syncing: 'some_stopped' } }), 'Some of this isn’t syncing', 'This month, October 2026')).toBe(true);
+    expect(before(card({ spending: { ...sp, syncing: 'maybe_old' } }), 'October 2026', 'May be out of date')).toBe(true);
+    expect(before(card({ budgets: { ...bu, syncing: 'maybe_old' } }), 'May be out of date', 'This month, October 2026')).toBe(true);
     // With no month to show it is said still.
-    expect(levelOf(card({ spending: { ...sp, as_of: '2026-09-12', from: '2026-09-12', months: [], syncing: 'stopped' } }), 'anything after that may be missing')).toBe('caution');
+    expect(levelOf(card({ spending: { ...sp, as_of: '2026-09-12', months: [], syncing: 'stopped' } }), 'Not synced since Sep 12')).toBe('caution');
   });
 
   test('gathered with another note, its line still names it', () => {
@@ -565,27 +554,27 @@ describe('as of when, and whether it has stopped syncing', () => {
   });
 
   test('an account and a goal say it in a word beside their day, and one that is fine says nothing', () => {
-    const row = (syncing?: 'stopped' | 'unread') =>
+    const row = (syncing?: 'stopped' | 'maybe_old') =>
       renderToStaticMarkup(<SharedAccountItem a={{ id: 'a', label: 'Joint', level: 'balance', balance: 5, currency: 'USD', as_of: '2026-09-12', debt: false, ...(syncing && { syncing }) } as any} open={false} onToggle={() => {}} />);
-    const goals = (syncing?: 'stopped' | 'unread') => card({ goals: { detail: 'amounts', goals: [{ ...goal, ...(syncing && { syncing }) }] } });
+    const goals = (syncing?: 'stopped' | 'maybe_old') => card({ goals: { detail: 'amounts', goals: [{ ...goal, ...(syncing && { syncing }) }] } });
     for (const draw of [row, goals]) {
       expect(draw('stopped')).toContain('<span class="badge warn">Not syncing</span>');
-      expect(draw('unread')).toContain('<span class="badge warn">May be out of date</span>');
+      expect(draw('maybe_old')).toContain('<span class="badge warn">May be out of date</span>');
       expect(draw()).not.toContain('badge warn');
     }
     expect(text(row('stopped'))).toContain('Sep 12 Not syncing');
   });
 
   test('what a version from before these answered, with no day and no word of it, still draws', () => {
-    const old = (v: any) => Object.fromEntries(Object.entries(v).filter(([k]) => k !== 'as_of' && k !== 'from'));
+    const old = (v: any) => Object.fromEntries(Object.entries(v).filter(([k]) => k !== 'as_of'));
     const html = card({ spending: old(sp), budgets: old(bu) } as any);
     expect(text(html)).toContain('October 2026');
     expect(text(html)).not.toMatch(/as of|undefined|Invalid|sync/i);
   });
 
   test('with amounts hidden, the day and the caution stay, and no figure with them', () => {
-    const html = hidden(() => card({ spending: { ...sp, as_of: '2026-09-12', from: '2026-09-12', syncing: 'stopped' } }));
-    expect(levelOf(html, 'This hasn’t synced since Sep 12, so anything after that may be missing.')).toBe('caution');
+    const html = hidden(() => card({ spending: { ...sp, as_of: '2026-09-12', syncing: 'stopped' } }));
+    expect(levelOf(html, 'Not synced since Sep 12')).toBe('caution');
     expect(decode(html)).not.toMatch(AMOUNT);
   });
 });
@@ -989,14 +978,13 @@ test('the card for a kind lists itself under its own name, whoever’s it is', (
 describe('a share in the owner’s home currency', () => {
   test('says it is converted at the ECB’s rates, never a rate nor anyone’s own; what has none is named as having no public rate', () => {
     const views: SharedViews = {
-      net_worth: { detail: 'total', currency: 'EUR', total: 1000, as_of: '2026-09-14', from: '2026-09-14', other_currencies: [{ currency: 'AED', accounts: 1 }], without_balance: 0, converted: { rates: 'ecb' } },
+      net_worth: { detail: 'total', currency: 'EUR', total: 1000, as_of: '2026-09-14', other_currencies: [{ currency: 'AED', accounts: 1 }], without_balance: 0, converted: { rates: 'ecb' } },
       spending: {
         detail: 'shares',
         by: 'group',
         currency: 'EUR',
         converted: { rates: 'ecb' },
         as_of: '2026-09-14',
-        from: '2026-09-14',
         months: [{ month: '2026-09', so_far: true, groups: [{ name: 'Food', pct: 100, label: '100%' }], left_out: null }],
       },
       budgets: {
@@ -1005,7 +993,6 @@ describe('a share in the owner’s home currency', () => {
         currency: 'USD',
         converted: { rates: 'ecb' },
         as_of: '2026-09-14',
-        from: '2026-09-14',
         months: [{ month: '2026-09', total: { name: 'All budgets', pct: 50, label: '50%', over: false }, groups: [], left_out: null, may_be_incomplete: false }],
       },
     };

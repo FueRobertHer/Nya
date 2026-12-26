@@ -15,12 +15,15 @@
 // (its owner hasn't opened the app), is not stopped: its as-of day says it.
 //
 // SAID OF THE SHARED THING ALONE. What comes out of here says that the thing
-// shared, or some of it, isn't syncing: never which bank, how many, since
-// when, or why. An account that is hidden or has ended is in no answer, as it
-// is in no figure, so a hidden bank that broke is not given away.
+// shared isn't syncing, or may be out of date: never which bank, how many,
+// since when, or why, nor that it is only part of it: a total counts accounts
+// the viewer isn't shown, and "some of it stopped" would tell of one. That
+// part of it stopped, and that it couldn't be read, are one answer. An account
+// that is hidden or has ended is in no answer, as it is in no figure, so a
+// hidden bank that broke is not given away.
 //
 // WHAT CAN'T BE READ. A connection whose record can't be read may have
-// stopped: 'unread', never taken for one that works.
+// stopped: 'maybe_old', never taken for one that works.
 
 import type { Ctx } from './containers';
 import { getItems } from './storage';
@@ -46,7 +49,7 @@ export type Syncing = {
   /** Of everything counted from the accounts `counts` picks. */
   of: (counts: Counts) => SharedSyncing | undefined;
   /** Of one account. */
-  account: (account_id: string) => 'stopped' | 'unread' | undefined;
+  account: (account_id: string) => SharedSyncing | undefined;
   /** Whether a linked connection holds an account `counts` picks, or can't be
    *  known not to: whether its last sync dates what is counted. */
   holds: (item_id: string, counts: Counts) => boolean;
@@ -113,13 +116,12 @@ export async function readSyncing(theirs: Ctx, now: number = Date.now()): Promis
       // state is never said of them as known.
       const states = holders.map((s): State => (s.accounts === null && s.state === 'stopped' ? 'unread' : s.state));
       if (states.length > 0 && states.every((s) => s === 'stopped')) return 'stopped';
-      if (states.includes('stopped')) return 'some_stopped';
-      return states.includes('unread') ? 'unread' : undefined;
+      return states.some((s) => s !== 'ok') ? 'maybe_old' : undefined;
     },
     account(account_id) {
       const known = sources.find((s) => s.accounts?.some((a) => a.account_id === account_id));
-      if (known) return known.state === 'ok' ? undefined : known.state;
-      return sources.some((s) => s.accounts === null && s.state !== 'ok') ? 'unread' : undefined;
+      if (known) return known.state === 'ok' ? undefined : known.state === 'stopped' ? 'stopped' : 'maybe_old';
+      return sources.some((s) => s.accounts === null && s.state !== 'ok') ? 'maybe_old' : undefined;
     },
     holds: (item_id, counts) => sources.some((s) => s.id === item_id && holding(s, counts)),
     speaksOf(item_id, counts) {

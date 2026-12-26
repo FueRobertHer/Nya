@@ -1125,7 +1125,7 @@ export type SharedAccount = {
    *  more, or whether they are couldn't be read (lib/share-syncing.ts).
    *  Absent while they are, on one that ended, and at the exists level,
    *  which says nothing of how it is doing. */
-  syncing?: Exclude<SharedSyncing, 'some_stopped'>;
+  syncing?: SharedSyncing;
   /** Money owed (a card, a loan) rather than held. */
   debt: boolean;
   /** At the transactions level: the last SHARED_TXN_DAYS days of them, newest

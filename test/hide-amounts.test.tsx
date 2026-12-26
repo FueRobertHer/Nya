@@ -1162,7 +1162,6 @@ const SCREENS: Record<string, () => React.ReactElement> = {
               currency: 'USD',
               total: 321_480.25,
               as_of: '2026-09-27',
-              from: '2026-09-26',
               other_currencies: [],
               without_balance: 0,
               history: [
@@ -1177,14 +1176,12 @@ const SCREENS: Record<string, () => React.ReactElement> = {
               by: 'category',
               currency: 'USD',
               as_of: '2026-09-27',
-              from: '2026-09-27',
               months: [{ month: '2026-09', so_far: true, total: 1357.5, groups: [{ name: 'Housing', pct: 88, label: '88%', amount: 1200, categories: [{ name: 'Rent', pct: 88, label: '88%', amount: 1200 }] }], left_out: null }],
             },
             holdings: {
               detail: 'amounts',
               currency: 'USD',
               as_of: '2026-09-27',
-              from: '2026-09-27',
               total: 20_500,
               classes: [{ slot: 'us-stocks', name: 'US stocks', pct: 100, label: '100%', amount: 20_500 }],
               buckets: [{ slot: 'roth', name: 'Roth', pct: 100, label: '100%', amount: 20_500 }],
@@ -1196,7 +1193,6 @@ const SCREENS: Record<string, () => React.ReactElement> = {
               by: 'group',
               currency: 'USD',
               as_of: '2026-09-27',
-              from: '2026-09-27',
               months: [
                 {
                   month: '2026-09',

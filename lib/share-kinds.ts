@@ -271,11 +271,13 @@ export type SharedConversion = { rates: 'ecb' };
 /**
  * Whether what is shown is still being brought up to date, when it isn't or
  * may not be (lib/share-syncing.ts); absent while it is. 'stopped': none of
- * it is, so it stays as it was; 'some_stopped': some of it isn't; 'unread':
- * that couldn't be read. Of the shared thing alone: never which bank, how
- * many, since when or why.
+ * it is, so it stays as it was; 'maybe_old': it may be out of date, for part
+ * of it stopped or because that couldn't be read, and never which of the two:
+ * a total counts accounts the viewer isn't shown, so "some of it stopped",
+ * beside an account that is fine, would tell of another one. Of the shared
+ * thing alone: never which bank, how many, since when or why.
  */
-export type SharedSyncing = 'stopped' | 'some_stopped' | 'unread';
+export type SharedSyncing = 'stopped' | 'maybe_old';
 
 /** One account behind a net worth: as its own share labels it, with its
  *  newest measured balance (Plaid's sign: a card's or a loan's is owed). */
@@ -299,9 +301,9 @@ export type NetWorthView = {
   /** Each account's newest measured balance added up, in `currency`. Null
    *  with no account to count. */
   total: number | null;
-  /** The newest and the oldest day among the balances added up. */
+  /** The newest day among the balances added up; never that others are
+   *  older, which would tell of accounts the viewer isn't shown. */
   as_of: string | null;
-  from: string | null;
   syncing?: SharedSyncing;
   /** Accounts left out of the total for being in another currency, by currency. */
   other_currencies: { currency: string; accounts: number }[];
@@ -353,11 +355,11 @@ export type SpendingView = {
   /** Converted into the owner's home currency, as their Activity tab counts
    *  it: each month's `left_out` is then what has no rate. */
   converted?: SharedConversion;
-  /** The newest and the oldest day, in the owner's own days (as their months
-   *  are), that a bank whose transactions count here last brought them in.
-   *  Null when none did: what is entered by hand has no such day. */
+  /** The newest day, in the owner's own days (as their months are), that a
+   *  bank whose transactions count here last brought them in; never an older
+   *  one beside it (see NetWorthView). Null when none did: what is entered by
+   *  hand has no such day. */
   as_of: string | null;
-  from: string | null;
   syncing?: SharedSyncing;
   /** Newest first. */
   months: SpendingMonth[];
@@ -389,10 +391,9 @@ export type HoldingsView = {
   currency: string | null;
   /** Converted into the owner's home currency at the newest rates. */
   converted?: SharedConversion;
-  /** The newest and the oldest day among the positions last recorded and the
-   *  balances counted. */
+  /** The newest day among the positions last recorded and the balances
+   *  counted (see NetWorthView). */
   as_of: string | null;
-  from: string | null;
   syncing?: SharedSyncing;
   /** At "amounts": everything counted. */
   total?: number;
@@ -439,7 +440,6 @@ export type BudgetsView = {
   converted?: SharedConversion;
   /** As spending's. */
   as_of: string | null;
-  from: string | null;
   syncing?: SharedSyncing;
   /** This month, then last month. */
   months: BudgetsMonth[];
@@ -467,7 +467,7 @@ export type GoalLine = {
   /** The day of the balance it counts. */
   as_of: string | null;
   /** Whether its account is still being brought up to date, while tracked. */
-  syncing?: Exclude<SharedSyncing, 'some_stopped'>;
+  syncing?: SharedSyncing;
   /** The day its account ended, for 'ended'. */
   ended_on?: string;
 };

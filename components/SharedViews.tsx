@@ -167,29 +167,18 @@ function dayHere(day: string): string {
   return shortDate(day > today ? today : day);
 }
 
-/** That a figure, or some of it, isn't being brought up to date any more
- *  (lib/share-kinds.ts SharedSyncing), in the words the owner's own screens
- *  have for a bank that isn't syncing (lib/month-coverage.ts) and never which
- *  bank: a caution, as there, since the figure is real but dated. `off`: what
- *  that makes of the rest. Transactions can still be entered or imported from
- *  a file after a bank stops, so of them it never says there are none. */
-function syncingCaveat(v: { as_of: string | null; syncing?: SharedSyncing }, off: 'missing' | 'out of date'): Caveat[] {
+/** That a figure isn't being brought up to date any more, or may be out of
+ *  date (lib/share-kinds.ts SharedSyncing): a caution, as the owner's own
+ *  screens have for a bank that isn't syncing, since the figure is real but
+ *  dated. A few words, one line at 320px, and never which bank, nor that it is
+ *  only part of the figure. */
+function syncingCaveat(v: { as_of: string | null; syncing?: SharedSyncing }): Caveat[] {
   if (!v.syncing) return [];
   const day = v.as_of ? dayHere(v.as_of) : null;
-  const after = off === 'missing' ? 'anything after that may be missing' : 'nothing after that is in it';
   const [summary, body] =
-    v.syncing === 'stopped'
-      ? [
-          'not syncing',
-          day === null
-            ? 'This isn’t syncing, so nothing new is coming in.'
-            : day === 'today'
-              ? 'This stopped syncing today, so nothing new is coming in.'
-              : `This hasn’t synced since ${day}, so ${after}.`,
-        ]
-      : v.syncing === 'some_stopped'
-        ? ['some of it not syncing', `Some of this isn’t syncing, so part of it may be ${off}.`]
-        : ['whether it is syncing', `Whether this is still syncing couldn’t be read just now, so part of it may be ${off}.`];
+    v.syncing === 'maybe_old'
+      ? ['may be out of date', 'May be out of date']
+      : ['not syncing', day === null ? 'Not syncing' : day === 'today' ? 'Stopped syncing today' : `Not synced since ${day}`];
   return [{ key: 'syncing', severity: 'caution', summary, body }];
 }
 
@@ -199,16 +188,14 @@ export function SyncingBadge({ syncing }: { syncing: SharedSyncing | undefined }
   return (
     <>
       {' '}
-      <span className="badge warn">{syncing === 'unread' ? 'May be out of date' : 'Not syncing'}</span>
+      <span className="badge warn">{syncing === 'maybe_old' ? 'May be out of date' : 'Not syncing'}</span>
     </>
   );
 }
 
 /** When the transactions behind spending and budgets last came in. */
-function BroughtIn({ v }: { v: { as_of: string | null; from: string | null } }) {
-  if (!v.as_of) return null;
-  const [newest, oldest] = [dayHere(v.as_of), dayHere(v.from ?? v.as_of)];
-  return <p className="helper">{`As of ${newest}${oldest !== newest ? `, some of it only as of ${oldest}` : ''}`}</p>;
+function BroughtIn({ v }: { v: { as_of: string | null } }) {
+  return v.as_of ? <p className="helper">{`As of ${dayHere(v.as_of)}`}</p> : null;
 }
 
 // ---- Net worth ----
@@ -236,7 +223,7 @@ function netWorthCaveats(v: NetWorthView): Caveat[] {
       summary: v.without_balance === 1 ? 'an account with no balance' : 'accounts with no balance',
       body: `${v.without_balance === 1 ? '1 account has' : `${v.without_balance} accounts have`} no balance yet, so ${v.without_balance === 1 ? 'it isn’t' : 'they aren’t'} in this total.`,
     });
-  return [...out, ...syncingCaveat(v, 'out of date'), ...convertedCaveat(v.currency, v.converted)];
+  return [...out, ...syncingCaveat(v), ...convertedCaveat(v.currency, v.converted)];
 }
 
 function NetWorthKind({ v }: { v: NetWorthView }) {
@@ -244,7 +231,7 @@ function NetWorthKind({ v }: { v: NetWorthView }) {
   return (
     <>
       <Figure
-        lead={<span className="helper">{v.as_of ? `As of ${dayHere(v.as_of)}${v.from && v.from !== v.as_of ? `, balances from ${shortDate(v.from)} on` : ''}` : ''}</span>}
+        lead={<span className="helper">{v.as_of ? `As of ${dayHere(v.as_of)}` : ''}</span>}
         value={v.total === null ? 'No balance yet' : <Masked>{formatMoney(v.total, v.currency)}</Masked>}
       />
       <TotalCaveats items={netWorthCaveats(v)} />
@@ -289,7 +276,7 @@ const filingCaveat = (unread: boolean | undefined): Caveat[] =>
  *  (`m` undefined) there is no figure to be converted, so that isn't said. */
 function spendingCaveats(v: SpendingView, m: SpendingView['months'][number] | undefined): Caveat[] {
   return [
-    ...syncingCaveat(v, 'missing'),
+    ...syncingCaveat(v),
     ...(v.may_be_incomplete ? [{ key: 'may-be-short', severity: 'caution' as const, summary: 'a month may be short', body: 'Some transactions aren’t all in yet, so a month may be short.' }] : []),
     ...filingCaveat(v.filing_unread),
     ...(m?.left_out ? [{ key: 'left-out', severity: 'info' as const, summary: 'other currencies left out', body: m.left_out }] : []),
@@ -414,7 +401,7 @@ const holdingsSummary = (n: string) =>
 /** What the figures don't count, under them, and that they are converted. */
 function holdingsCaveats(v: HoldingsView): Caveat[] {
   return [
-    ...syncingCaveat(v, 'out of date'),
+    ...syncingCaveat(v),
     ...v.notes.filter((n) => !holdingsInfo(n)).map((n) => ({ key: `note:${n}`, severity: 'caution' as const, summary: holdingsSummary(n), body: n })),
     ...convertedCaveat(v.currency, v.converted),
   ];
@@ -426,9 +413,7 @@ function HoldingsKind({ v }: { v: HoldingsView }) {
     <>
       <Figure
         lead={
-          <span className="helper">
-            {v.as_of ? `As of ${dayHere(v.as_of)}${v.from && v.from !== v.as_of ? `, positions and balances from ${shortDate(v.from)} on` : ''}` : 'Nothing recorded yet'}
-          </span>
+          <span className="helper">{v.as_of ? `As of ${dayHere(v.as_of)}` : 'Nothing recorded yet'}</span>
         }
         value={amounts && v.total !== undefined ? <Masked>{formatMoney(v.total, v.currency)}</Masked> : null}
       />
@@ -555,7 +540,7 @@ function BudgetsKind({ v }: { v: BudgetsView }) {
       {/* What bears on both months, said once, above them: that they aren't
           syncing, how they file that couldn't be read, and that spending is
           converted. */}
-      <TotalCaveats items={[...syncingCaveat(v, 'missing'), ...filingCaveat(v.filing_unread), ...convertedCaveat(v.currency, v.converted, 'Spending in other currencies counts converted into')]} />
+      <TotalCaveats items={[...syncingCaveat(v), ...filingCaveat(v.filing_unread), ...convertedCaveat(v.currency, v.converted, 'Spending in other currencies counts converted into')]} />
       {v.months.map((m, i) => (
         <div key={m.month} className="stack tight">
           <h5 className="incoming-kind-sub">{`${i === 0 ? 'This month' : 'Last month'}, ${monthLabel(m.month)}`}</h5>
