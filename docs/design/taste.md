@@ -92,3 +92,11 @@ Four rounds of drawings, at real size and beside the logo.
 
 - **Supports:** an icon has to be recognized at first glance and at its real size, and shouldn't be taken for another app's.
 - **Doesn't show:** that every icon in the app should be solid (the tabs at rest are in line), or a view on the menus' thin icons, which weren't shown.
+
+### 2026-12-26: the Timeline drawn as a line
+
+- **Options:** rows evenly spaced, spaced by years, or even with long gaps named; FI and the stop as a target and a bar, a band and a divider, or two badges; things that last in words, as bars, or with their ends on the line; the two paragraphs closed under the title, closed at the foot, or said where each happens. Each at phone width beside the card as it was.
+- **Chose:** even rows with long gaps named, a green target and a plain bar, words with the end age, and the paragraphs closed at the foot. An icon on every row.
+- **Why, in their words:** "Go with your picks." No reason given.
+- **Supports:** the line in principle, liked in the visual review, still holds once drawn in full.
+- **Doesn't show:** which of the picks they'd have made unprompted, since all were the suggestion and answered together.

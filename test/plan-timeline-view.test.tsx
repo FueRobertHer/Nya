@@ -15,6 +15,7 @@ const { planOf } = await import('@/lib/fire/plan-v2');
 const { DEFAULT_PLAN } = await import('@/lib/fire/plan');
 const { itemFromExpense, itemFromIncome, withItem, withoutItem } = await import('@/lib/fire/items');
 const { EVENT_PART_TEXT } = await import('@/components/plan-scenario-text');
+const { FLAG } = await import('@/components/Icon');
 const { askAgesText } = await import('@/components/plan-text');
 const { MASK, setAmountsHidden } = await import('@/lib/format');
 type PlanItem = import('@/lib/fire/items').PlanItem;
@@ -63,13 +64,13 @@ describe('its points and rows', () => {
 
   test('in order, a point holding items a heading over its own list, one with nothing a line of the same look', () => {
     const html = card(p);
-    const heads = [...html.matchAll(/<(h4|p) class="section-label">(.*?)<\/\1>/g)].map((m) => [m[1], m[2].replace(/<[^>]+>/g, '').replace('&#x27;', "'")]);
-    // Nothing today, so no point for it.
-    expect(heads[0]).toEqual(['h4', 'At 45']);
-    expect(heads.map(([, l]) => l).join(' | ')).toMatch(/^At 45 \| Invested assets reach \$600,000 · \d+ on your steady path \| FI around \d+ \| You stop at 55.* \| Part-time work ends at 60 \| At 67/);
+    const heads = [...html.matchAll(/<(h4|p) class="section-label plan-line-label[^"]*">(.*?)<\/\1>/g)].map((m) => [m[1], m[2].replace(/<[^>]+>/g, '').replace('&#x27;', "'")]);
+    // Nothing today, but the line starts there.
+    expect(heads[0]).toEqual(['p', 'Today, 40']);
+    expect(heads.map(([, l]) => l).join(' | ')).toMatch(/^Today, 40 \| At 45 \| Invested assets reach \$600,000 · \d+ on your steady path \| FI around \d+ \| You stop at 55.* \| Part-time work ends at 60 \| At 67/);
     // The card's h3, each point's h4 under it, and none empty.
     expect(html).toContain('<h3 id="plan-timeline-title" tabindex="-1">Timeline</h3>');
-    expect(html).not.toMatch(/<h4 class="section-label"><\/h4>/);
+    expect(html).not.toMatch(/<h4[^>]*>(<[^>]*>)*<\/h4>/);
     // A point with no items is said, not headed.
     expect(heads.find(([, l]) => l.startsWith('FI around'))?.[0]).toBe('p');
     expect(heads.find(([, l]) => l === 'At 45')?.[0]).toBe('h4');
@@ -86,10 +87,27 @@ describe('its points and rows', () => {
     // A cost has no owner to name.
     expect(t).toContain('Roof Counts in your FI date $30,000 spent once');
     expect(html.match(/class="list-row"/g)?.length).toBe(6);
-    expect(html.match(/<svg/g)?.length).toBe(6);
+    // Each row has its kind's icon, unsaid, and its chevron.
+    const icons = [...html.matchAll(/<span class="list-row-icon"><svg [^>]*aria-hidden="true"[^>]*>(.*?)<\/svg><\/span>/g)].map((m) => m[1]);
+    expect(icons.length).toBe(6);
+    // By kind: the two of other income share one.
+    expect(new Set(icons).size).toBe(5);
+    expect(html.match(/class="list-row".*?<\/button>/g)?.every((r) => r.match(/<svg/g)?.length === 2)).toBe(true);
     // At 67 it starts long after FI, so it moves nothing there.
     expect(text(card({ ...PLAN, items: [SOCIAL] }))).toContain('Social Security For good $24,000 comes in a year');
     expect(text(card({ ...PLAN, items: [SOCIAL] }))).not.toContain('Social Security, you');
+  });
+
+  test('FI and the stop are marked, a long gap is named, and what counts where is closed at the foot', () => {
+    const html = card(p);
+    expect(html).toMatch(/plan-line-label fi"><span class="plan-line-mark fi" aria-hidden="true"><svg/);
+    expect(html).toContain('<h4 class="section-label plan-line-label stop"><span class="plan-line-mark stop" aria-hidden="true"></span>');
+    // Between the rows, never read out: the ages around it say it.
+    const roof = card({ ...PLAN, items: [ROOF, SOCIAL] });
+    expect(text(roof)).toMatch(/You stop at 55 12 years At 67/);
+    expect(roof).toMatch(/<p class="plan-line-gap" aria-hidden="true">/);
+    expect(html).toContain('<details class="why"><summary>What counts where?</summary>');
+    expect(html.indexOf('<details')).toBeGreaterThan(html.lastIndexOf('class="list-row"'));
   });
 
   test('the where line follows the plan’s start', () => {
@@ -182,7 +200,7 @@ describe('a row’s notes', () => {
 describe('a milestone', () => {
   const fund = (amount: number) => mk('Travel fund', 'milestone', { anchor: { at: 'balance', amount }, offset: 0 });
   const TRAVEL = mk('Travel more', 'spending', { anchor: { at: 'item', id: 'Travel fund', edge: 'start' }, offset: 0 }, { yearly: 5_000 });
-  const heads = (html: string) => [...html.matchAll(/<(h4|p) class="section-label">(.*?)<\/\1>/g)].map((m) => m[2].replace(/<[^>]+>/g, ''));
+  const heads = (html: string) => [...html.matchAll(/<(h4|p) class="section-label plan-line-label[^"]*">(.*?)<\/\1>/g)].map((m) => m[2].replace(/<[^>]+>/g, ''));
 
   test('leads with a flag, says it is one to a screen reader, has no amount, and what is timed on it goes under its point', () => {
     const html = card({ ...PLAN, items: [ROOF, fund(600_000), TRAVEL, mk('At 50', 'milestone', at(50))] });
@@ -191,7 +209,8 @@ describe('a milestone', () => {
     expect(point).toBeDefined();
     // The milestone first under its point, then what waits on it.
     expect(t).toContain(`${point} Milestone: Travel fund Invested assets reach $600,000 Travel more Starts at Travel fund · for good`);
-    expect(html.match(/class="list-row-icon"/g)?.length).toBe(2);
+    // A flag on each milestone, and on nothing else.
+    expect(html.split(FLAG[0].d).length - 1).toBe(2);
     expect(html).toContain('<span class="visually-hidden">Milestone: </span>Travel fund');
     // No value: only the cost and the change in spending have one.
     expect(html.match(/list-row-value/g)?.length).toBe(2);

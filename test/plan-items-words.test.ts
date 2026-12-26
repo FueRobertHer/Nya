@@ -237,15 +237,18 @@ describe('a stop now that lasts', () => {
   });
 
   test('the Timeline’s today says it too, but not beside a stop that is today already', () => {
-    expect(timelinePoints(rich, lasts, money).points[0].label).toBe('Today, 40 · you could stop now');
-    expect(timelinePoints(rich, now, money).points[0].label).toBe('Today, 40 · you’re at FI');
+    expect(timelinePoints(rich, lasts, money).points.map(said)[0]).toBe('Today, 40 | You could stop now');
+    expect(timelinePoints(rich, now, money).points.map(said)[0]).toBe('Today, 40 | You’re at FI');
     const atFi = figures({ assets: 5_000_000, stopAtFi: true });
     expect(atFi.resolution.stop).toBe(40);
     const atFiLasts: PlanFigures = { ...atFi, resolution: { ...atFi.resolution, searched: 'lasts' } };
-    expect(timelinePoints({ ...rich, stopAtFi: true }, atFiLasts, money).points[0].label).toBe('Today, 40 · you stop at 40');
-    expect(timelinePoints({ ...rich, stopAtFi: true }, atFi, money).points[0].label).toBe('Today, 40 · you stop at 40 · you’re at FI');
+    expect(timelinePoints({ ...rich, stopAtFi: true }, atFiLasts, money).points.map(said)[0]).toBe('Today, 40 | You stop at 40');
+    expect(timelinePoints({ ...rich, stopAtFi: true }, atFi, money).points.map(said)[0]).toBe('Today, 40 | You stop at 40 | You’re at FI');
   });
 });
+
+/** A point's lines as they read, one after the other. */
+const said = (p: { lines: { text: string }[] }) => p.lines.map((l) => l.text).join(' | ');
 
 describe('the points', () => {
   test('today, the stop, FI and ages, in order, each item under its start', () => {
@@ -259,7 +262,7 @@ describe('the points', () => {
     const f = figures({ partnerAge: 38, items });
     expect(fiWhen(f)).toEqual({ kind: 'age', age: 46 });
     const layout = timelinePoints(plan, f, money);
-    expect(layout.points.map((p) => [p.label, p.items])).toEqual([
+    expect(layout.points.map((p) => [said(p), p.items])).toEqual([
       ['Today, 40', [3]],
       ['At 45', [0]],
       ['FI around 46', []],
@@ -274,7 +277,34 @@ describe('the points', () => {
     const items = [mk('pt', 'part-time', on('stop'), { until: at(60), yearly: 20_000 })];
     const f = figures({ stopAtFi: true, items });
     const layout = timelinePoints({ ...base, stopAtFi: true, items }, f, money);
-    expect(layout.points.map((p) => p.label)).toEqual([`You stop at FI, around ${f.resolution.stop}`]);
+    expect(layout.points.map(said)).toEqual(['Today, 40', `You stop at FI, around ${f.resolution.stop}`]);
+    expect(layout.points[1].lines[0].kind).toBe('both');
+  });
+
+  test('today is always there, and a gap of 10 years or more is named, not 9', () => {
+    const items = [mk('a', 'one-off', at(59), { once: 1 }), mk('b', 'one-off', at(69), { once: 1 })];
+    const plan = { ...base, items };
+    const { points } = timelinePoints(plan, figures({ items }), money);
+    expect(points.map((p) => [p.age, p.gap])).toEqual([[40, null], [46, null], [50, null], [59, null], [69, 10]]);
+    expect(points[0].items).toEqual([]);
+  });
+
+  test('FI and the stop in one year are two lines, FI first, and what else names the year is a third', () => {
+    const items = [mk('m', 'milestone', { anchor: { at: 'share', percent: 100 }, offset: 0 })];
+    const f = figures({ targetAge: 46, items });
+    const at46 = timelinePoints({ ...base, targetAge: 46, items }, f, money).points.find((p) => p.age === 46)!;
+    expect(at46.lines).toEqual([{ kind: 'fi', text: 'FI around 46' }, { kind: 'stop', text: 'You stop at 46' }, ...(at46.items.length > 0 ? [{ kind: 'age' as const, text: '46 on your steady path' }] : [])]);
+  });
+
+  test('FI past age 100, or never, is said off the line, first, naming FI', () => {
+    const far = mk('far', 'spending', { anchor: { at: 'balance', amount: 900_000_000 }, offset: 0 }, { yearly: 1_000 });
+    const f = figures({ items: [far] });
+    const late: PlanFigures = { ...f, view: { ...f.view, yearsToFi: 65, fiAge: 105 } };
+    const layout = timelinePoints(f.plan, late, money);
+    expect(layout.notReached.map((p) => p.label)).toEqual(['FI: not before age 100 at this savings rate', 'Invested assets reach $900,000,000 · not by 95']);
+    expect(layout.points.map(said).join()).not.toContain('FI');
+    const never: PlanFigures = { ...f, view: { ...f.view, yearsToFi: Infinity, fiAge: null } };
+    expect(timelinePoints(f.plan, never, money).notReached[0].label).toBe('FI: not reached at this savings rate');
   });
 
   test('a balance never reached is last, and an item waiting on it with no age is unplaced', () => {
@@ -292,6 +322,17 @@ describe('the points', () => {
     const layout = timelinePoints(plan, f, money);
     expect(layout.unplaced).toEqual([0]);
     expect(unplacedText(items[0], f.resolution.why[0], plan)).toBe('Waits on your stop: set it in Household.');
+  });
+});
+
+describe('how long a row lasts', () => {
+  test('some years say the age they end at; an end that names itself, or is for good, is as it was', () => {
+    const kid = mk('kid', 'child', at(40), { yearly: 9_000, until: { years: 14 } });
+    const plan = { ...base, items: [kid] };
+    expect(rowSub(kid, plan, money, { start: 40, end: 54, inWalk: true })).toBe('For 14 years, to 54 · counts in your FI date');
+    expect(rowSub(kid, plan, money, { start: null, end: null, inWalk: false })).toBe('For 14 years');
+    expect(rowSub({ ...kid, until: at(54) }, plan, money, { start: 40, end: 54, inWalk: false })).toBe('Until 54');
+    expect(rowSub({ ...kid, kind: 'other-income', until: null }, plan, money, { start: 40, end: null, inWalk: false })).toBe('For good');
   });
 });
 
@@ -496,10 +537,10 @@ describe('a milestone in words', () => {
     const f = figures({ items: [at44, m] });
     const [b, mark] = f.resolution.ages as { start: number }[];
     expect(mark.start).toBe(b.start);
-    const labels = timelinePoints(f.plan, f, money).points.map((p) => p.label);
+    const labels = timelinePoints(f.plan, f, money).points.map(said);
     expect(labels).toContain(`Invested assets reach $800,000 · ${b.start} on your steady path`);
     const alone = figures({ items: [m] });
-    expect(timelinePoints(alone.plan, alone, money).points.map((p) => p.label)).toContain(`${mark.start} on your steady path`);
+    expect(timelinePoints(alone.plan, alone, money).points.map(said)).toContain(`${mark.start} on your steady path`);
   });
 
   test('one never reached: its followers wait on it, under its own point, last', () => {
@@ -532,7 +573,7 @@ describe('a share of the FI number and Coast FI in words', () => {
     const f = figures({ items: [share(60), coast] });
     expect(f.resolution.ages).toEqual([{ start: 42, end: null }, { start: 43, end: null }]);
     expect(f.resolution.reachedAt).toEqual([600_000, 1_000_000 / 1.05 ** 7]);
-    const labels = timelinePoints(f.plan, f, money).points.map((p) => [p.label, p.items]);
+    const labels = timelinePoints(f.plan, f, money).points.map((p) => [said(p), p.items]);
     expect(labels).toContainEqual(['42 on your steady path', [0]]);
     expect(labels).toContainEqual(['43 on your steady path', [1]]);
     const early = figures({ targetAge: 45, items: [coast, { ...more, from: { anchor: { at: 'item', id: 'coast', edge: 'start' }, offset: 0 } }] });
