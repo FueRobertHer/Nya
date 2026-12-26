@@ -3098,6 +3098,10 @@ span.meter-fill {
   height: 22px;
 }
 
+.txn-logo-fallback.emoji {
+  font-size: var(--fs-4);
+}
+
 .txn-text {
   min-width: 0;
 }

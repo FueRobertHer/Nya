@@ -133,7 +133,7 @@ The app's own set (since 2026-12-26, #398, #405 and #406), drawn to go with the 
 
 - **Where it is.** The header's hide amounts and refresh, and ⋯, at `--icon` (20px). The tab bar's five at `--icon-tab` (24px), in line at rest and solid for the current tab. A transaction's category in Activity, 22px in the 32px tile. An empty screen's, 32px in a 48px tile.
 - **An icon never says something the words don't.** It is hidden from a screen reader, and the words beside it, or its button's name, say the same. So one icon stands for transfers both ways, and the row's words say which.
-- **A category's icon** (`components/category-icons.ts`) follows the category the row is filed in, whoever filed it: the emoji the category was given, else the icon of the Plaid category it began as (a rename or a move keeps it), else the first letter of its name. A question mark is for a row with no category. No picture is loaded from Plaid for it.
+- **A category's icon** (`components/category-icons.ts`) follows the category the row is filed in, whoever filed it: the emoji the category was given, else the icon of the Plaid category it began as (a rename or a move keeps it), else the first letter of its name. A question mark is for a row with no category, or in the category those are filed in (Other). No picture is loaded from Plaid for it.
 - **Not in the set yet.** Actions in menus and account sheets, and level marks and chevrons, keep their thin line icons.
 
 ## Components

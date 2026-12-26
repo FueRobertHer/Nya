@@ -4,7 +4,7 @@ import ClerkAccount, { deleteAccountPart } from './ClerkAccount';
 import { Brand } from './Brand';
 import { useRouter } from 'next/navigation';
 import { Icon, REFRESH } from './Icon';
-import { TAB_ICONS } from './tab-icons';
+import TabBar from './TabBar';
 import { ConnectionsEmpty, SETTINGS_TITLES, SettingsScreen, type SettingsSection, type SettingsView } from './Settings';
 import { connectionsRow, connectionsShown, dataRow, preferencesRow, transactionsRow } from './settings-rows';
 import { themeLabel, useTheme } from './theme';
@@ -69,7 +69,7 @@ import { useBackStep } from './back-step';
 import { replaceAddress } from '@/lib/back-stack';
 import { CoverageNote, TrustLinks } from './TrustLinks';
 import { SettingsSkeleton, TabSkeleton } from './LoadingSkeletons';
-import { TABS, parseSettings, parseTab, settingsHref, tabHref, type Tab } from '@/lib/dashboard-tab';
+import { parseSettings, parseTab, settingsHref, tabHref, type Tab } from '@/lib/dashboard-tab';
 import ConnectButtons, { SwitchingLink } from './ConnectButtons';
 import AddAccountSheet from './AddAccountSheet';
 import { focusAfterHide } from './account-parts';
@@ -213,14 +213,6 @@ function ActionIcon({ d }: { d: string }) {
     </svg>
   );
 }
-
-const TAB_LABELS: Record<Tab, string> = {
-  home: 'Home',
-  accounts: 'Accounts',
-  activity: 'Activity',
-  budgets: 'Budgets',
-  plan: 'Plan',
-};
 
 /** Every feature switch off: what a page sent without them (a test) shows. */
 const NO_FLAGS: ClientFlags = { restore: false, 'restore-carry-on': false, lunchflow: false, 'brokerage-link': false, 'api-writes': false, 'home-page': false };
@@ -2928,26 +2920,17 @@ export default function Dashboard({
       />
 
       {connected && !loading && (
-        <nav className="tab-bar" aria-label="Sections">
-          {TABS.map((t) => (
-            <button
-              key={t}
-              className={tab === t && !settings ? 'active' : ''}
-              aria-current={tab === t && !settings ? 'page' : undefined}
-              onClick={() => {
-                // Each tab starts at its top: the page scroll would otherwise
-                // carry over from one tab to the next. A tab also closes
-                // Settings, which shows in place of the tabs.
-                if (t !== tab || settings) window.scrollTo(0, 0);
-                setSettings(null);
-                setTab(t);
-              }}
-            >
-              <Icon shape={TAB_ICONS[t][tab === t && !settings ? 'solid' : 'line']} />
-              {TAB_LABELS[t]}
-            </button>
-          ))}
-        </nav>
+        <TabBar
+          current={settings ? null : tab}
+          onPick={(t) => {
+            // Each tab starts at its top: the page scroll would otherwise
+            // carry over from one tab to the next. A tab also closes
+            // Settings, which shows in place of the tabs.
+            if (t !== tab || settings) window.scrollTo(0, 0);
+            setSettings(null);
+            setTab(t);
+          }}
+        />
       )}
 
       {/* Forms and confirmations open in a drawer (components/Sheet.tsx), as

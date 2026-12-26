@@ -1841,8 +1841,8 @@ function TxnLogo({ src, mark }: { src: string | null; mark: Mark }) {
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
   const tile = (
-    <span className="txn-logo txn-logo-fallback" aria-hidden="true">
-      {"icon" in mark ? <Icon shape={mark.icon} /> : mark.text}
+    <span className={`txn-logo txn-logo-fallback${"emoji" in mark ? " emoji" : ""}`} aria-hidden="true">
+      {"icon" in mark ? <Icon shape={mark.icon} /> : "emoji" in mark ? mark.emoji : mark.text}
     </span>
   );
   if (!src || failed) return tile;

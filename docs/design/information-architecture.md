@@ -351,6 +351,7 @@ Components that only serve other components (a picker, a chart, a row, a notice)
 - ProfileWindow: the name, address and icon of Nya's Data & privacy page (DeleteAccount) in Clerk's account window, which the avatar menu's Manage account opens (ClerkAccount).
 - ConfirmSheet: a confirmation asked from a card (Settings' Currency, Defaults and Review queue): its question in a small sheet, Cancel with focus and the action in its footer, a failure kept there.
 - ConnectionsEmpty (in `components/Settings.tsx`): Settings > Connections when it has no card to list, for the dashboard: every connection on the Accounts tab (Go to Accounts), or none at all (an EmptyState, Add an account). Which one, and each row's line or badge, `components/settings-rows.ts` decides.
+- TabBar: the dashboard's five tabs at its foot, the current one solid (none while Settings shows).
 - Icon: the app's own icons, one way to draw them: the header's, ⋯ and the empty screens' in `components/Icon.tsx`, the tab bar's in `components/tab-icons.ts`, and a transaction's category in `components/category-icons.ts`, on Activity's rows with no merchant logo.
 - Menu: an object's ⋯ menu of rare actions (the account sheet's, the transaction sheet's, the institution card's, a report's). An item may be a link to a file to save (a report's Download as CSV).
 - PageHeader: the one header of the pages outside the tabs (the public pages through InfoPage, Your data, Reports, the admin's pages): the logo as the link back into the app (Reports' back to Activity), and Reports' hide amounts at its other end.

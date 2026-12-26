@@ -10,8 +10,8 @@
 import { PLAID, PLAID_PRIMARIES, TEXT, categoryById, categoryForKey, displayName, plaidText, textKey, type Category, type CategoryIndex } from '@/lib/categories';
 import type { Shape } from './Icon';
 
-/** A drawing, or a letter or an emoji. */
-export type Mark = { icon: Shape } | { text: string };
+/** A drawing, an emoji, or a letter. */
+export type Mark = { icon: Shape } | { emoji: string } | { text: string };
 
 const TRANSFER: Shape = [{ d: 'M1 6.1A0.5 0.5 0 0 1 1.5 5.6L13.5 5.6A0.5 0.5 0 0 0 14 5.1L14 2.89A0.4 0.4 0 0 1 14.6 2.55L21.6 6.58A0.6 0.6 0 0 1 21.6 7.62L14.6 11.65A0.4 0.4 0 0 1 14 11.31L14 9.1A0.5 0.5 0 0 0 13.5 8.6L1.5 8.6A0.5 0.5 0 0 1 1 8.1ZM23 15.9A0.5 0.5 0 0 0 22.5 15.4L10.5 15.4A0.5 0.5 0 0 1 10 14.9L10 12.69A0.4 0.4 0 0 0 9.4 12.35L2.4 16.38A0.6 0.6 0 0 0 2.4 17.42L9.4 21.45A0.4 0.4 0 0 0 10 21.11L10 18.9A0.5 0.5 0 0 1 10.5 18.4L22.5 18.4A0.5 0.5 0 0 0 23 17.9Z' }];
 
@@ -35,7 +35,8 @@ const PRIMARY_ICONS: Readonly<Record<string, Shape>> = {
   LOAN_PAYMENTS: [{ d: 'M2 4.5A0.5 0.5 0 0 1 2.5 4L5.5 4L5.5 2.5A0.5 0.5 0 0 1 6 2L8 2A0.5 0.5 0 0 1 8.5 2.5L8.5 4L15.5 4L15.5 2.5A0.5 0.5 0 0 1 16 2L18 2A0.5 0.5 0 0 1 18.5 2.5L18.5 4L21.5 4A0.5 0.5 0 0 1 22 4.5L22 8A0.5 0.5 0 0 1 21.5 8.5L2.5 8.5A0.5 0.5 0 0 1 2 8ZM2 11A0.5 0.5 0 0 1 2.5 10.5L21.5 10.5A0.5 0.5 0 0 1 22 11L22 21.5A0.5 0.5 0 0 1 21.5 22L2.5 22A0.5 0.5 0 0 1 2 21.5ZM7 15.6L8.5 14.1L11 16.6L15.7 11.9L17.2 13.4L11 19.6Z' }],
 };
 
-/** A row that says nothing of its category: a question mark. */
+/** A row that says nothing of its category, or is in the category those are
+ *  filed in (Other, unless renamed): a question mark. */
 const UNSAID: Shape = [{ d: 'M2 2.5c0 -0.28 0.22 -0.5 0.5 -0.5h19c0.28 0 0.5 0.22 0.5 0.5v19c0 0.28 -0.22 0.5 -0.5 0.5h-19c-0.28 0 -0.5 -0.22 -0.5 -0.5zM9 9.5v-1.5h6v3h-4v4h2v-2h4v-7h-10v3.5zM13 16.5h-2v2h2z' }];
 
 /** The words each of Plaid's categories is written as, for a row or a
@@ -44,7 +45,7 @@ const PRIMARY_BY_WORDS = new Map(Object.keys(PLAID_PRIMARIES).map((p) => [plaidT
 
 // An icon may be a few characters (lib/categories.ts ICON_MAX); a tile holds
 // one emoji, so any other is left to the name's letter.
-const EMOJI = /^(?:\p{RI}{2}|\p{ExtPict}(?:\uFE0F|\p{EMod}|\u200D\p{ExtPict})*)/u;
+const EMOJI = /^(?:\p{RI}{2}|[0-9#*]\uFE0F?\u20E3|\p{ExtPict}(?:\uFE0F|\p{EMod}|[\u{E0020}-\u{E007F}]|\u200D\p{ExtPict})*)/u;
 
 /** The mark of a name with nothing drawn for it: its first letter. */
 export function letterMark(name: string): Mark {
@@ -70,7 +71,7 @@ export function categoryMark(ix: CategoryIndex | null, t: { category: string | n
   const c = ix && (t.category_id ? categoryById(ix, t.category_id) : categoryForKey(ix, TEXT, words));
   if (c) {
     const emoji = c.icon?.match(EMOJI)?.[0];
-    if (emoji) return { text: emoji };
+    if (emoji) return { emoji };
     const icon = c.id === ix.taxonomy.uncategorized ? UNSAID : drawnFor(c);
     return icon ? { icon } : letterMark(displayName(c.name));
   }

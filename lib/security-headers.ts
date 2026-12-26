@@ -22,7 +22,7 @@
 //   Plaid Link (Plaid's documented policy for Link on the web): its script and
 //     iframe on cdn.plaid.com, and the API host for PLAID_ENV. Plaid also lists
 //     cdn.plaid.com as default-src, so it is allowed for images and fonts too.
-//   Plaid's images: merchant and counterparty logos and category icons, which
+//   Plaid's images: merchant and counterparty logos, which
 //     transactions carry as URLs (lib/transactions.ts, components/MonthBreakdown.tsx,
 //     components/BudgetsTab.tsx). Hosts from Plaid's API reference.
 //   Clerk: its Frontend API, whose host
