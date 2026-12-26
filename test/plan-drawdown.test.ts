@@ -5,6 +5,10 @@ import type { MixSlot } from '@/lib/fire/tax/mix';
 import type { IncomeRow } from '@/lib/fire/compile';
 import { DEFAULT_TAX_CHOICES } from '@/lib/fire/tax-choices';
 import { DEFAULT_TAX_FACTS } from '@/lib/fire/tax-facts';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import type { PlanDetail } from '@/lib/fire/plan-detail';
+import { DrawdownCard } from '@/components/PlanDrawdown';
 import { markRows } from '@/components/DrawdownChart';
 import { wholeMoney } from '@/components/plan-text';
 import { assumptionsWorked, EARLY_ACCESS_WHY, healthPace, STAGE_TAX_NOTE, stagePenalties, stagePercentLine, detailLines, healthSub, honestyNotes, householdLine, householdNotes, lawLabel, medicaidNote, medicaidYears, onAca, fiLines, stageHelper, stageSentence, stageSources, stageTitle, survivorLine, WITH_EACH_YEARS_TAX, yearBadges, yearRuns, yearHelper, yearSections, yearSub, yearTitle, yearValueLabel, type YearContext } from '@/components/plan-drawdown';
@@ -315,6 +319,14 @@ describe('what a detailed plan says it can’t know', () => {
     expect(assumptionsWorked(plan, rate, { inflation: 0.03 }, 0.021, money)).toBe('4% withdrawal · 5% growth · 3% inflation · health costs 2.1 points above inflation');
     expect(assumptionsWorked({ ...plan, partTimeIncome: 12_000 }, rate, { inflation: 0.03 }, 0.021, money)).toContain('$12,000 part-time');
     expect(assumptionsWorked(plan, rate, { inflation: 0.03 }, 0.021, money)).not.toContain('tax');
+  });
+
+  test('Year by year says it is hypothetical only while the stress test above it has no answer to say it with', () => {
+    const detail = { start: run(), law: { year: 2026 }, notes: [] } as unknown as PlanDetail;
+    const card = (sayHypothetical: boolean) => renderToStaticMarkup(createElement(DrawdownCard, { detail, growth: 0.05, money, rmdAge: 75, joint: true, onStage: () => {}, sayHypothetical }));
+    expect(card(false)).toContain('<p class="plan-definition">Uses 2026 tax law.</p>');
+    expect(card(false)).not.toContain('ypothetical');
+    expect(card(true)).toContain('<p class="plan-definition">Uses 2026 tax law. Hypothetical: not a prediction, and not advice.</p>');
   });
 
   test('the small lines', () => {

@@ -700,6 +700,9 @@ describe('the simulation card', () => {
     // The rate and its line, over the result, held hidden with it; one status.
     expect(html).toContain('<section class="stack hero drawdown-hero drawdown-pending"');
     expect(html.indexOf('drawdown-line')).toBeLessThan(start);
+    // Only the starts are hidden: the cards under it leave saying this to it.
+    expect(html).toMatch(/<p class="helper drawdown-line">of [^<]*<\/p><p class="plan-definition">Hypothetical: not a prediction, and not advice\.<\/p>/);
+    expect(html.match(/drawdown-line/g)).toHaveLength(1);
     expect(html.match(/role="status"/g)).toHaveLength(1);
     expect(render(plan({ horizon: 30 }))).not.toContain('plan-result-pending');
     expect(render(plan({ horizon: 30 }))).not.toContain('drawdown-pending');
@@ -995,14 +998,14 @@ describe('the grid', () => {
     expect(text(why)).toContain('Each length starts in every month that leaves all of it inside the data, so a longer one has fewer, earlier starts: 30 years, 1,470 starts');
   });
 
-  // The screen review: "Hypothetical, from US history" twice in one view.
+  // The screen review: that it is hypothetical, twice in one view.
   test('the grid says its figures are hypothetical only while the stress test above it has no answer to say it with', () => {
     const p = plan({ horizon: 30 });
     const e = enginePlan(p, fiView(p, measured));
     if (!('sim' in e)) throw new Error('expected a simulation');
     const grid = (say: boolean) =>
       renderToStaticMarkup(<GridCard plan={p} cells={null} rates={[0.04]} years={[30]} current={{ rate: 0.04, years: 30 }} startBalance={1} money={money} sayHypothetical={say} />);
-    const LABEL = 'Hypothetical, from US history: not a prediction, and not advice.';
+    const LABEL = 'Hypothetical: not a prediction, and not advice.';
     // An answer: the stress test says it, the grid doesn't.
     const answered: Outcome = { result: simulate(p.method, e.sim, usMarket()) };
     expect(simulationAnswered(e, answered)).toBe(true);
