@@ -11,7 +11,9 @@
 // excluded; every total is in one currency and says what it left out in
 // others: lib/spending.ts); top spending, rolled up to
 // your category groups (components/CategoryRollup.tsx), draws as single-hue
-// horizontal bars (magnitude lives in length, not color); and finally the
+// horizontal bars (magnitude lives in length, not color), over a row each for
+// spending by tag, by place, and online or in store
+// (components/SpendingWays.tsx); and finally the
 // searchable transaction list, each row a button that opens its sheet
 // (components/TransactionSheet.tsx), where a manual row can be edited, any
 // row given another of your categories, and any row excluded from budgets
@@ -45,7 +47,7 @@ import type { Tag } from "@/lib/tags";
 import TagChips from "./TagChips";
 import TagFilter from "./TagFilter";
 import ChipSelect from "./ChipSelect";
-import SpendByTag from "./SpendByTag";
+import SpendingWays from "./SpendingWays";
 import type { TagChange } from "./TxnTagsNote";
 import { accountFilterKey, categoryFilterKey, searchEntries } from "./txn-search";
 import CashFlowSankey, { FlowShown } from "./CashFlowSankey";
@@ -1107,6 +1109,10 @@ export default function MonthBreakdown({
     );
   }
 
+  // The other ways to see the same spending, in Top spending's card.
+  const ways = (
+    <SpendingWays txns={countedPeriod} tags={tags} places={topCities} online={channelSplit.online} inStore={channelSplit.inStore} currency={currency} />
+  );
   const maxCat = categories.length > 0 ? categories[0][1] : 1;
   // A total that looks finished but may not be says so, under the total.
   // SimpleFIN's and Lunch Flow's rows come without categories: said while any counts.
@@ -1305,6 +1311,7 @@ export default function MonthBreakdown({
                   <div className="inst-total">by group, {caption}</div>
                 </div>
                 <CategoryRollup taxonomy={taxonomy} byCategory={byCategoryId} currency={currency} />
+                {ways}
               </div>
             )}
 
@@ -1330,67 +1337,7 @@ export default function MonthBreakdown({
                     </div>
                   ))}
                 </div>
-              </div>
-            )}
-
-            <SpendByTag txns={countedPeriod} tags={tags} currency={currency} caption={caption} />
-
-            {(channelSplit.online > 0 || channelSplit.inStore > 0) && (
-              <div className="card">
-                <div className="inst-header">
-                  <div className="inst-name">Online vs in-store</div>
-                  <div className="inst-total">{caption}</div>
-                </div>
-                {(() => {
-                  const total = channelSplit.online + channelSplit.inStore;
-                  const rows: [string, number][] = [
-                    ["Online", channelSplit.online],
-                    ["In store", channelSplit.inStore],
-                  ];
-                  return (
-                    <div className="cat-list">
-                      {rows.map(([label, sum]) => (
-                        <div className="cat-row" key={label}>
-                          <span className="cat-name">{label}</span>
-                          <div className="cat-track">
-                            <div
-                              className="cat-bar"
-                              style={{ width: `${total > 0 ? (sum / total) * 100 : 0}%` }}
-                            />
-                          </div>
-                          <span className="cat-val">
-                            <Masked>{formatMoney(sum, currency)}</Masked>
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  );
-                })()}
-              </div>
-            )}
-
-            {topCities.length > 0 && (
-              <div className="card">
-                <div className="inst-header">
-                  <div className="inst-name">Where you spent</div>
-                  <div className="inst-total">{caption}</div>
-                </div>
-                <div className="cat-list">
-                  {topCities.map(([place, sum]) => (
-                    <div className="cat-row" key={place}>
-                      <span className="cat-name">{place}</span>
-                      <div className="cat-track">
-                        <div
-                          className="cat-bar"
-                          style={{ width: `${(sum / topCities[0][1]) * 100}%` }}
-                        />
-                      </div>
-                      <span className="cat-val">
-                        <Masked>{formatMoney(sum, currency)}</Masked>
-                      </span>
-                    </div>
-                  ))}
-                </div>
+                {ways}
               </div>
             )}
 
