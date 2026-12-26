@@ -998,8 +998,8 @@ button:active:not(:disabled):not([aria-disabled="true"]):not([class*="cl-"]) {
 }
 
 /* A row's leading icon, for a status (Home's Needs attention): a tinted
-   square whose shape says the level too, never color alone. A Timeline
-   milestone's flag uses it neutral, with no level. */
+   square whose shape says the level too, never color alone. The Plan's
+   Timeline uses it neutral, for a kind, with no level. */
 .list-row-icon {
   display: grid;
   place-items: center;
@@ -1077,21 +1077,225 @@ button:active:not(:disabled):not([aria-disabled="true"]):not([class*="cl-"]) {
   padding: 0 var(--inset) var(--sp-3);
 }
 
-/* The Plan's Timeline (components/PlanTimeline.tsx): each point's rows run to
-   the card's edges, and to its foot when the card ends in rows; a last point
-   with nothing under it keeps the card's padding. */
-.plan-timeline-point > .section-label {
-  margin-bottom: var(--sp-2);
+/* The Plan's Timeline (components/PlanTimeline.tsx), drawn as a line: solid
+   gold to today, then dots, as the path chart's line is. Each point's rows run
+   to the card's edges, each item's icon on the line. The line is drawn a piece
+   at a time, behind each label, row, note and named gap, so it ends at the
+   last mark whatever comes under it. What isn't on the path (.off) follows,
+   with no line. --mark is the circles' width, and the column they share:
+   small, so the words get the room. */
+.plan-timeline {
+  --mark: 22px;
 }
 
-.plan-timeline-point > .list-rows {
+.plan-timeline .plan-timeline-point > .list-rows {
   margin-inline: calc(-1 * var(--inset));
   margin-bottom: 0;
 }
 
-.plan-timeline:has(> .stack > .plan-timeline-point:last-child) {
-  padding-bottom: 0;
-  overflow: hidden;
+.plan-timeline .list-row {
+  position: relative;
+  gap: var(--sp-2);
+}
+
+.plan-timeline .list-row:focus-visible {
+  outline-offset: -2px;
+}
+
+.plan-timeline .list-row-icon {
+  position: relative;
+  width: var(--mark);
+  height: var(--mark);
+  border-radius: var(--r-pill);
+}
+
+.plan-timeline .list-row-icon > svg {
+  width: 14px;
+  height: 14px;
+}
+
+.plan-timeline .row-notes {
+  position: relative;
+  padding-left: calc(var(--inset) + var(--mark) + var(--sp-2));
+}
+
+/* The rows' hairline starts at their words, clear of the line. */
+.plan-timeline .plan-timeline-point > .list-rows > li + li {
+  position: relative;
+  border-top: 0;
+}
+
+.plan-timeline .plan-timeline-point > .list-rows > li + li::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: calc(var(--inset) + var(--mark) + var(--sp-2));
+  border-top: 1px solid var(--border-subtle);
+}
+
+.plan-line-label.section-label,
+.plan-line-gap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: 36px;
+  margin: 0;
+}
+
+.plan-line-label.today {
+  min-height: 40px;
+  color: var(--text-1);
+}
+
+.plan-line-label:is(.fi, .both, .stop) {
+  min-height: var(--tap);
+  color: var(--text-1);
+  font-family: var(--font-display);
+  font-size: var(--fs-4);
+  line-height: var(--lh-tight);
+}
+
+.plan-line-label:is(.fi, .both) {
+  min-height: 56px;
+  font-size: var(--fs-5);
+}
+
+.plan-line-gap {
+  color: var(--text-2);
+  font-size: var(--fs-1);
+}
+
+/* The dots, a whole number to each piece, so pieces meet evenly. */
+.plan-line :is(.plan-line-label, .plan-line-gap, .list-row, .row-notes)::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  left: calc(var(--mark) / 2 - 1.5px);
+  width: 3px;
+  background: radial-gradient(circle, var(--text-3) 1.2px, transparent 1.5px) 0 0 / 3px 7px no-repeat round;
+}
+
+.plan-line :is(.list-row, .row-notes)::before {
+  left: calc(var(--inset) + var(--mark) / 2 - 1.5px);
+}
+
+/* Forced colors drop the gradient, not a border. */
+@media (forced-colors: active) {
+  .plan-line :is(.plan-line-label, .plan-line-gap, .list-row, .row-notes)::before {
+    border-left: 3px dotted;
+    background: none;
+  }
+}
+
+.plan-line .plan-line-label.today::before {
+  top: 50%;
+}
+
+.plan-line > :last-child > .plan-line-label:last-child::before,
+.plan-line > :last-child > .list-rows > li:last-child > .list-row::before {
+  bottom: 50%;
+}
+
+.plan-line > :last-child > .list-rows > li:last-child > .row-notes::before {
+  display: none;
+}
+
+/* A mark, over the line, with a little of the card around it. Drawn in
+   borders and shapes, which forced colors keep. */
+.plan-line-mark {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--mark);
+}
+
+.plan-line .list-row-icon,
+.plan-line-mark:is(.today, .age)::before,
+.plan-line-mark > svg {
+  box-shadow: 0 0 0 3px var(--surface);
+}
+
+@media (hover: hover) {
+  .plan-line .list-row:hover:not([aria-disabled="true"]) .list-row-icon {
+    box-shadow: 0 0 0 3px var(--elevated);
+  }
+}
+
+.plan-line-mark.age::before {
+  content: "";
+  border: 4.5px solid var(--text-3);
+  border-radius: var(--r-pill);
+}
+
+.plan-line-mark.today::before {
+  content: "";
+  border: 7px solid var(--data);
+  border-radius: var(--r-pill);
+}
+
+/* Behind you: from the top of the line to today. */
+.plan-line-mark.today::after {
+  content: "";
+  position: absolute;
+  bottom: 50%;
+  left: calc(50% - 2px);
+  height: 20px;
+  border-left: 4px solid var(--data);
+}
+
+/* FI's target, a little over the circles. */
+.plan-line-mark > svg {
+  width: 24px;
+  height: 24px;
+  margin-inline: -1px;
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  color: var(--pos);
+}
+
+.plan-line-mark.stop::before,
+.plan-line-mark.both::after {
+  content: "";
+  width: var(--mark);
+  border-top: 4px solid var(--text-1);
+  border-radius: 2px;
+}
+
+.plan-line-mark.both {
+  gap: var(--sp-1);
+}
+
+.plan-line-mark.gap > svg {
+  width: 16px;
+  height: 16px;
+  margin-inline: 0;
+  border-radius: 0;
+  box-shadow: none;
+  color: var(--text-3);
+}
+
+/* FI, not reached: an empty target, off the line. */
+.plan-line-mark.none {
+  height: var(--mark);
+  border: 2px dashed var(--text-3);
+  border-radius: var(--r-pill);
+}
+
+:is(.plan-line, .plan-timeline-point) + .plan-timeline-point.off {
+  margin-inline: calc(-1 * var(--inset));
+  padding: var(--sp-3) var(--inset) 0;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.plan-timeline > .stack > .why {
+  margin-left: calc(-1 * var(--sp-2));
+}
+
+.plan-timeline .why-body {
+  padding-left: var(--sp-2);
 }
 
 /* This month's FI line arrives after Home paints, or not at all: until a

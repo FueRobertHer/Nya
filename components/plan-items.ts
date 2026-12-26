@@ -285,17 +285,20 @@ export function reachesStart(x: PlanItem, ages: { start: number; end: number | n
 
 /** A Timeline row's sub: how it starts when its point doesn't say it (an
  *  offset, a start before today, or a milestone it follows), how it ends or
- *  repeats, "before tax", and "counts in your FI date" exactly when the walk
+ *  repeats (some years with the age they end at, from `end`, an age of yours:
+ *  "For 14 years, to 52", "For 5 years, to your partner’s 40"), "before tax", and "counts in your FI date" exactly when the walk
  *  counts it. A milestone's is what reaches it (`reached`, a share's
  *  threshold when it was; `stop`, the stop as resolved). */
-export function rowSub(x: PlanItem, plan: Facts, money: Money, at: { start: number | null; inWalk: boolean; reached?: number | null; stop?: number | null }): string {
+export function rowSub(x: PlanItem, plan: Facts, money: Money, at: { start: number | null; end?: number | null; inWalk: boolean; reached?: number | null; stop?: number | null }): string {
   if (x.kind === 'milestone') return milestoneWords(x, plan, money, at);
   const parts: string[] = [];
   const before = at.start !== null && plan.age !== null && at.start < plan.age;
   if (onMilestone(x.from, plan)) parts.push(`Starts ${lower(whenWords(x.from, x, plan, money))}`);
   else if (x.from.offset !== 0 || before) parts.push(whenWords(x.from, x, plan, money));
   const end = endWords(x, plan, money);
-  if (end) parts.push(end);
+  const lasts = x.until !== null && 'years' in x.until && !ONCE_KINDS.includes(x.kind) && x.kind !== 'loan-end';
+  const theirs = x.owner === 'partner' && plan.age !== null && plan.partnerAge !== null ? plan.age - plan.partnerAge : null;
+  if (end) parts.push(lasts && at.end != null ? `${end}, to ${theirs !== null ? `your partner’s ${at.end - theirs}` : at.end}` : end);
   if (x.beforeTax) parts.push('before tax');
   if (at.inWalk) parts.push('counts in your FI date');
   return cap(parts.map(lower).join(' · '));
@@ -369,23 +372,51 @@ export function itemSentence(x: PlanItem, plan: Facts, money: Money): string {
 // ---------------------------------------------------------------------------
 // The points in time.
 
+/** One line of a point, with its own mark: today, FI, the stop, FI and the
+ *  stop as one (stop when I reach FI), or any other age. */
+export type TimelineLine = {
+  kind: 'today' | 'fi' | 'stop' | 'both' | 'age';
+  text: string;
+  /** FI, already reached: not an FI that only rounds to today, nor D9's stop
+   *  that lasts from today, which doesn't say the FI number is reached. */
+  reached?: boolean;
+};
+
 export type TimelinePoint = {
   key: string;
-  label: string;
+  age: number;
+  /** The years since the point before it, when they are GAP_YEARS or more:
+   *  rows are evenly spaced, so a long gap is named. */
+  gap: number | null;
+  lines: TimelineLine[];
   /** The items under it, by their place in the plan. */
   items: number[];
 };
 
+/** What the steady path never reaches: off the line. */
+export type TimelineOff = { key: string; label: string; items: number[] };
+
+export const GAP_YEARS = 10;
+
 export type TimelineLayout = {
-  /** In order of the steady path's years; a point with nothing under it is
-   *  a marker (the stop, FI). */
+  /** In order of the steady path's years, today first; a point with nothing
+   *  under it is a marker (today, the stop, FI). */
   points: TimelinePoint[];
-  /** Balances and milestones the steady path never reaches, last, with
+  /** FI, balances and milestones the steady path never reaches, last, with
    *  their items: a milestone's, it and what is timed on it. */
-  notReached: TimelinePoint[];
+  notReached: TimelineOff[];
   /** Items that can't be placed, in the order they were added. */
   unplaced: number[];
 };
+
+/** Why FI isn't on the line, naming it: "FI: not before age 100 at this
+ *  savings rate", "No FI date: a cost it can't pay from its investments". With
+ *  D9 no stop lasts, whatever the savings, so it says by when, as the card does. */
+function fiNotText(when: FiWhen, f: PlanFigures): string {
+  if (when.kind === 'never' && f.resolution.searched === 'lasts') return `FI: not by ${Math.max(PLAN_TO_AGE, f.plan.age ?? 0)}`;
+  const said = lifeChoiceText(when, { kind: 'none' });
+  return when.kind === 'never' || when.kind === 'said' ? `FI: ${lower(said)}` : said;
+}
 
 /** The age FI is said at, as the answer rounds it, or why there is none. */
 function fiAt(f: PlanFigures): { age: number | null; now: boolean; when: FiWhen } {
@@ -396,9 +427,10 @@ function fiAt(f: PlanFigures): { age: number | null; now: boolean; when: FiWhen 
 }
 
 /** The Timeline's points (timeline.md "The points"): each year that names
- *  something, one label joined with " · " (today, the stop, FI, balance
- *  anchors, item edges, then a plain age only when nothing else names
- *  it), each item under the year it starts. With no age there are no
+ *  something, FI and the stop each a line of its own, then one line for the
+ *  rest joined with " · " (balance anchors, item edges, then a plain age
+ *  only when nothing else names it), each item under the year it starts.
+ *  Today is always there: the line starts at it. With no age there are no
  *  points, and every item is listed in the order it was added. */
 export function timelinePoints(plan: FirePlanV2, f: PlanFigures | null, money: Money): TimelineLayout {
   const all = plan.items.map((_, i) => i);
@@ -418,10 +450,10 @@ export function timelinePoints(plan: FirePlanV2, f: PlanFigures | null, money: M
   };
   const todayItems: number[] = [];
   const unplaced: number[] = [];
-  const notReached = new Map<string, TimelinePoint>();
+  const notReached = new Map<string, TimelineOff>();
   const fiNot = () => {
     let p = notReached.get('fi');
-    if (!p) notReached.set('fi', (p = { key: 'fi-not', label: lifeChoiceText(fi.when, { kind: 'none' }), items: [] }));
+    if (!p) notReached.set('fi', (p = { key: 'fi-not', label: fiNotText(fi.when, f), items: [] }));
     return p;
   };
 
@@ -498,17 +530,17 @@ export function timelinePoints(plan: FirePlanV2, f: PlanFigures | null, money: M
   const fiFuture = fi.age !== null && fi.age > today;
   if (stopFuture) year(stop!);
   if (fiFuture) year(fi.age!);
-  if ((fi.when.kind === 'never' || fi.when.kind === 'short') && !plan.stopAtFi) fiNot();
+  const noFi = fi.when.kind === 'never' || fi.when.kind === 'short' || fi.when.kind === 'said';
+  if (noFi && !plan.stopAtFi) fiNot();
 
-  const points: TimelinePoint[] = [];
-  const todayParts = [`Today, ${today}`];
+  const todayLines: TimelineLine[] = [{ kind: 'today', text: `Today, ${today}` }];
   const stopped = stop !== null && stop <= today;
-  if (stopped) todayParts.push(stop < today ? `you stopped at ${stop}` : `you stop at ${stop}`);
+  if (stopped) todayLines.push({ kind: 'stop', text: stop < today ? `You stopped at ${stop}` : `You stop at ${stop}` });
   // D9's stop found is today: said only while the stop is still to come, as
-  // "you stop at 40" says it already.
+  // "You stop at 40" says it already.
   const couldStop = fi.when.kind === 'now' && fi.when.lasting;
-  if ((fi.now || (fi.age !== null && fi.age <= today)) && !(couldStop && stopped)) todayParts.push(couldStop ? 'you could stop now' : 'you’re at FI');
-  if (todayItems.length > 0 || todayParts.length > 1) points.push({ key: 'today', label: todayParts.join(' · '), items: todayItems });
+  if ((fi.now || (fi.age !== null && fi.age <= today)) && !(couldStop && stopped)) todayLines.push({ kind: 'fi', text: couldStop ? 'You could stop now' : 'You’re at FI', reached: fi.now && !couldStop });
+  const points: TimelinePoint[] = [{ key: 'today', age: today, gap: null, lines: todayLines, items: todayItems }];
 
   // A milestone leads its point, what is timed on it under it.
   const first = (i: number) => (plan.items[i].kind === 'milestone' ? 0 : 1);
@@ -518,22 +550,29 @@ export function timelinePoints(plan: FirePlanV2, f: PlanFigures | null, money: M
 
   for (const age of [...byYear.keys()].sort((p, q) => p - q)) {
     const y = byYear.get(age)!;
-    const parts: string[] = [];
+    const lines: TimelineLine[] = [];
     const isStop = stopFuture && age === stop;
     const isFi = fiFuture && age === fi.age;
-    if (isStop) parts.push(plan.stopAtFi ? `You stop at FI, around ${age}` : `You stop at ${age}`);
-    if (isFi && !(isStop && plan.stopAtFi)) parts.push(`FI around ${age}`);
-    parts.push(...y.balances);
+    if (isStop && plan.stopAtFi) lines.push({ kind: 'both', text: `You stop at FI, around ${age}` });
+    else {
+      if (isFi) lines.push({ kind: 'fi', text: `FI around ${age}` });
+      if (isStop) lines.push({ kind: 'stop', text: `You stop at ${age}` });
+    }
+    const parts = [...y.balances];
     if (y.mark && y.balances.length === 0) parts.push(`${age} on your steady path`);
     parts.push(...y.edges);
-    if (parts.length === 0) parts.push(y.partner && shift !== null ? `At ${age} · your partner’s ${age - shift}` : `At ${age}`);
-    points.push({ key: `age:${age}`, label: parts.join(' · '), items: y.items });
+    if (parts.length === 0 && lines.length === 0) parts.push(y.partner && shift !== null ? `At ${age} · your partner’s ${age - shift}` : `At ${age}`);
+    if (parts.length > 0) lines.push({ kind: 'age', text: parts.join(' · ') });
+    const since = age - points[points.length - 1].age;
+    points.push({ key: `age:${age}`, age, gap: since >= GAP_YEARS ? since : null, lines, items: y.items });
   }
   // Under stop when I reach FI with no answer, the stop isn't placed either.
-  if (plan.stopAtFi && stop === null && (fi.when.kind === 'never' || fi.when.kind === 'short')) {
-    notReached.set('fi', { ...fiNot(), label: `You stop at FI: ${lifeChoiceText(fi.when, { kind: 'none' }).replace(/^./, (c) => c.toLowerCase())}` });
+  if (plan.stopAtFi && stop === null && noFi) {
+    notReached.set('fi', { ...fiNot(), label: `You stop at FI: ${lower(lifeChoiceText(fi.when, { kind: 'none' }))}` });
   }
-  return { points, notReached: [...notReached.values()], unplaced };
+  // FI first: the others are timed on their own amounts.
+  const off = [...notReached.values()].sort((p, q) => Number(q.key === 'fi-not') - Number(p.key === 'fi-not'));
+  return { points, notReached: off, unplaced };
 }
 
 /** Why an item isn't placed, under Not placed yet, or on its row. */
@@ -563,7 +602,7 @@ export function unplacedText(x: PlanItem, why: Unplaced | null, plan: Facts): st
   }
 }
 
-/** The lines under the Timeline's heading, one for each place its kinds count. */
+/** The Timeline's What counts where?, one line for each place its kinds count. */
 export function whereItCountsText(startAge: number | null): readonly [string, string] {
   const from = startAge === null ? 'where it starts' : `${startAge}, where it starts`;
   return ['Your FI date counts costs, windfalls, changes in pay, work that starts before you stop and other money in, until you reach it.', `The stress test counts costs, windfalls and income, from ${from}.`];
