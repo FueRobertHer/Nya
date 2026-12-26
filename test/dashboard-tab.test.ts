@@ -115,17 +115,17 @@ describe('where it is read and written', () => {
     expect(page).toContain('adminOps={admin ? await adminOps() : null}');
   });
 
-  test('the dashboard replaces the address as the tab or Settings changes, never pushing a history entry', () => {
+  test('the dashboard replaces the address as the tab or Settings changes, never pushing an entry of its own nor writing past the module that keeps the entries for Back (lib/back-stack.ts)', () => {
     const dashboard = read('components/Dashboard.tsx').replace(/\r\n/g, '\n');
     expect(dashboard).toContain('useState<Tab>(initialTab)');
     expect(dashboard).toContain('useState<SettingsView | null>(initialSettings)');
-    expect(dashboard).toContain('const href = settingsHref(settings, tabHref(tab, window.location.href));');
-    expect(dashboard).toContain("window.history.replaceState(null, '', href)");
+    expect(dashboard).toContain('replaceAddress(settingsHref(settings, tabHref(tab, window.location.href)));');
+    expect(dashboard).not.toContain('replaceState');
     expect(dashboard).toContain('}, [tab, settings]);');
     expect(dashboard).not.toContain('pushState');
     // The address it came with is read before anything writes over it.
     const read1 = dashboard.indexOf('setSettings(parseSettings(query, { admin }));');
-    const write = dashboard.indexOf('const href = settingsHref(');
+    const write = dashboard.indexOf('replaceAddress(settingsHref(');
     expect(read1).toBeGreaterThan(-1);
     expect(read1).toBeLessThan(write);
   });

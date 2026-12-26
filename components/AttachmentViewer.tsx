@@ -26,6 +26,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { amountsHidden, formatMoney, onDay, spoken } from '@/lib/format';
+import { useBackStep } from './back-step';
 import { Masked } from './HideAmounts';
 import { useAmountsHidden } from './hide-amounts';
 import { deleteFile, fileUrl, moveFile, renameFile, saveFile, sizeWords, looseWords, type FileView } from './attachment-client';
@@ -208,6 +209,10 @@ export default function AttachmentViewer({
     };
   }, [open]);
 
+  // Escape, and the system's Back: out of a step to the file, else closed.
+  const back = () => (step.kind !== 'view' ? setStep({ kind: 'view' }) : onClose());
+  useBackStep(open, back, { steps: step.kind !== 'view' ? 2 : 1 });
+
   const all = useMemo(() => (rows ? candidates(rows, f?.place.on === 'transaction' ? f.place.transaction_id : null) : []), [rows, f]);
   const found = useMemo(() => findCandidates(all, query), [all, query]);
 
@@ -233,8 +238,7 @@ export default function AttachmentViewer({
   const onKey = (e: React.KeyboardEvent) => {
     if (e.key === 'Escape') {
       e.stopPropagation();
-      if (step.kind !== 'view') setStep({ kind: 'view' });
-      else onClose();
+      back();
       return;
     }
     if (step.kind !== 'view' || (e.target as HTMLElement).tagName === 'INPUT') return;

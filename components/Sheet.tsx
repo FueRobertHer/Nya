@@ -2,7 +2,9 @@
 
 // A drawer: a sheet up from the bottom on phones, a panel from the right on
 // wider screens (styles in app/globals.css). Closes on the backdrop or the
-// close button; Escape goes back a level if there is one, else closes. While
+// close button; Escape and the system's Back (components/back-step.ts) go
+// back a level if there is one, else close it. On phones its handle or header
+// dragged down closes it too (components/sheet-drag.ts). While
 // open the page behind it doesn't scroll, focus moves into it, Tab and
 // Shift+Tab stay inside it, and focus goes back to where it was when it
 // closes (if that is still on the page; if not, to what the control's owner
@@ -11,6 +13,9 @@
 
 import { Children, createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { backStack } from '@/lib/back-stack';
+import { useBackStep } from './back-step';
+import { useSheetDrag } from './sheet-drag';
 
 // The slide-out transition: --dur-base in app/globals.css (the guard checks
 // they match), so it comes off the page as it finishes sliding.
@@ -204,6 +209,8 @@ export function Sheet({
   const [shown, setShown] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
+  const backdrop = useRef<HTMLDivElement>(null);
+  const dragged = useSheetDrag({ open, onClose, panel, backdrop });
 
   // A footer the body's levels give (SheetFooter): drawn while one claims it.
   const [claims, setClaims] = useState(0);
@@ -221,6 +228,12 @@ export function Sheet({
       return () => cancelAnimationFrame(frame);
     }
     setShown(false);
+    // Closed by a Back the browser drew itself (iOS's edge swipe): already
+    // slid away, so it doesn't slide again.
+    if (backStack()?.drawn()) {
+      setMounted(false);
+      return;
+    }
     const timer = setTimeout(() => setMounted(false), CLOSE_MS);
     return () => clearTimeout(timer);
   }, [open]);
@@ -228,6 +241,8 @@ export function Sheet({
   // Escape, read through a ref so the listener isn't re-added each render.
   const escape = useRef(onClose);
   escape.current = onBack ?? onClose;
+  // Back does as Escape does, so a sheet that won't close (saving) stays.
+  useBackStep(open, () => escape.current(), { steps: onBack ? 2 : 1 });
 
   // Once it is on the page: lock the page behind, take focus, listen for
   // Escape and Tab.
@@ -275,10 +290,10 @@ export function Sheet({
   if (!mounted) return null;
   return (
     <>
-      <div className="sheet-backdrop" data-open={shown} onClick={onClose} aria-hidden="true" />
+      <div className="sheet-backdrop" data-open={shown} onClick={onClose} aria-hidden="true" ref={backdrop} />
       <div className={wide ? "sheet sheet-wide" : "sheet"} data-open={shown} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={panel}>
-        <div className="sheet-handle" aria-hidden="true" />
-        <div className="sheet-header">
+        <div className="sheet-handle" aria-hidden="true" {...dragged} />
+        <div className="sheet-header" {...dragged}>
           {onBack && (
             <button className="sheet-icon-btn" onClick={onBack} aria-label={backLabel}>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
