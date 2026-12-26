@@ -144,12 +144,14 @@ describe('Spending’s period', () => {
     const three = caption('last-3-months');
     const [strip] = v.all((e) => e.getAttribute('class') === 'month-figures');
     expect(strip.findAll((e) => e.getAttribute('class') === 'month-figures-caption')[0]?.textContent).toBe(`In and out, ${three}`);
-    for (const card of ['Income vs spend', 'Top spending', 'Online vs in-store', 'Where you spent', 'Spending by tag']) {
+    for (const card of ['Income vs spend', 'Top spending']) {
       const [header] = v.all((e) => e.getAttribute('class') === 'inst-header' && e.textContent.startsWith(card));
       expect([card, header?.textContent.includes(three)]).toEqual([card, true]);
     }
-    expect(v.text()).toContain(`Austin, TX${money(620)}`);
-    expect(v.text()).toContain(`In store${money(620)}`);
+    // The rows under Top spending sum what its header names.
+    expect(v.text()).toContain(`By tagFood run ${money(20)}`);
+    expect(v.text()).toContain(`By placeAustin, TX ${money(620)}`);
+    expect(v.text()).toContain(`In store ${money(620)}`);
     // Income vs spend runs from the period's first day.
     const [chart] = v.all((e) => (e.getAttribute('class') ?? '').split(' ').includes('chart-svg'));
     const first = new Date(`${back(2)}-01T12:00:00Z`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC', ...(back(2).slice(0, 4) !== today.slice(0, 4) ? { year: 'numeric' as const } : {}) });

@@ -232,6 +232,7 @@ footer.doc-foot { color: var(--pg-muted); font-size: 13px; border-top: 1px solid
 /* Tab bar */
 .app .tabbar { position: absolute; left: 0; right: 0; bottom: 0; height: 58px; background: var(--glass); border-top: 1px solid var(--border-subtle); display: grid; grid-template-columns: repeat(5, 1fr); backdrop-filter: blur(16px); }
 .app .tab { position: relative; display: grid; justify-items: center; align-content: center; gap: 2px; font-size: 12px; color: var(--text-3); }
+.app:not(.old) .tab svg { width: 24px; height: 24px; }
 .app .tab.on { color: var(--accent); font-weight: 700; }
 .app .tab.on::before { content: ""; position: absolute; top: -1px; left: 50%; width: 32px; height: 3px; margin-left: -16px; border-radius: 0 0 999px 999px; background: var(--accent); }
 
@@ -277,16 +278,28 @@ footer.doc-foot { color: var(--pg-muted); font-size: 13px; border-top: 1px solid
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
     <symbol id="nya-logo" viewBox="0 0 2382.4 644.4"><path fill="var(--brand-mark)" fill-rule="evenodd" d="M13.33 644.44A13.33 13.33 0 0 1 0 631.11L0 491.11A13.33 13.33 0 0 1 13.33 477.78L153.33 477.78A13.33 13.33 0 0 1 166.67 491.11L166.67 631.11A13.33 13.33 0 0 1 153.33 644.44ZM235.56 644.44A13.33 13.33 0 0 1 222.22 631.11L222.22 324.44A13.33 13.33 0 0 1 235.56 311.11L375.56 311.11A13.33 13.33 0 0 1 388.89 324.44L388.89 631.11A13.33 13.33 0 0 1 375.56 644.44ZM457.78 644.44A13.33 13.33 0 0 1 444.44 631.11L444.44 33.37A9.44 9.44 0 0 1 461.93 28.42L530.08 139.16A11.11 11.11 0 0 0 539.54 144.44L599.35 144.44A11.11 11.11 0 0 0 608.81 139.16L676.96 28.42A9.44 9.44 0 0 1 694.44 33.37L694.44 631.11A13.33 13.33 0 0 1 681.11 644.44Z"/><path fill="var(--text-1)" fill-rule="evenodd" d="M842.44 644.44A12 12 0 0 1 830.44 632.44L830.44 156.44A12 12 0 0 1 842.44 144.44L1075.44 144.44A235 235 0 0 1 1310.44 379.44L1310.44 632.44A12 12 0 0 1 1298.44 644.44L1206.44 644.44A12 12 0 0 1 1194.44 632.44L1194.44 367.44A119 119 0 0 0 1075.44 248.44L1016.44 248.44A70 70 0 0 0 946.44 318.44L946.44 632.44A12 12 0 0 1 934.44 644.44ZM1366.44 156.44A12 12 0 0 1 1378.44 144.44L1470.44 144.44A12 12 0 0 1 1482.44 156.44L1482.44 274.44A70 70 0 0 0 1552.44 344.44L1700.44 344.44A30 30 0 0 0 1730.44 314.44L1730.44 156.44A12 12 0 0 1 1742.44 144.44L1834.44 144.44A12 12 0 0 1 1846.44 156.44L1846.44 429.44A215 215 0 0 1 1631.44 644.44L1378.44 644.44A12 12 0 0 1 1366.44 632.44L1366.44 556.44A12 12 0 0 1 1378.44 544.44L1633.44 544.44A97 97 0 0 0 1730.44 447.44L1730.44 447.44A3 3 0 0 0 1727.44 444.44L1516.44 444.44A150 150 0 0 1 1366.44 294.44ZM2370.44 644.44A12 12 0 0 0 2382.44 632.44L2382.44 379.44A235 235 0 0 0 2147.44 144.44L1914.44 144.44A12 12 0 0 0 1902.44 156.44L1902.44 232.44A12 12 0 0 0 1914.44 244.44L2169.44 244.44A97 97 0 0 1 2266.44 341.44L2266.44 341.44A3 3 0 0 1 2263.44 344.44L2051.44 344.44A149 149 0 0 0 1902.44 493.44L1902.44 495.44A149 149 0 0 0 2051.44 644.44ZM2067.44 544.44A49 49 0 0 1 2018.44 495.44L2018.44 493.44A49 49 0 0 1 2067.44 444.44L2260.44 444.44A6 6 0 0 1 2266.44 450.44L2266.44 538.44A6 6 0 0 1 2260.44 544.44Z"/></symbol>
-    <symbol id="i-home" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5M5 9.5V21h14V9.5"/></symbol>
-    <symbol id="i-acct" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5.5" width="19" height="13" rx="2"/><path d="M2.5 10h19"/></symbol>
-    <symbol id="i-act" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></symbol>
-    <symbol id="i-bud" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 12V3M12 12l6.4 6.4"/></symbol>
-    <symbol id="i-plan" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></symbol>
-    <symbol id="i-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
-    <symbol id="i-ref" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.35-5.65M20 4v4h-4"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd"><path d="M3 21V10.8L12 2.9L21 10.8V21ZM10 21V15H14V21" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+    <symbol id="i-home-on" viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd"><path d="M11.67 1.89A0.5 0.5 0 0 1 12.33 1.89L21.83 10.25A0.5 0.5 0 0 1 22 10.63L22 21.5A0.5 0.5 0 0 1 21.5 22L2.5 22A0.5 0.5 0 0 1 2 21.5L2 10.63A0.5 0.5 0 0 1 2.17 10.25ZM9.5 22L9.5 15A0.5 0.5 0 0 1 10 14.5L14 14.5A0.5 0.5 0 0 1 14.5 15L14.5 22Z"/></symbol>
+    <symbol id="i-acct" viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd"><path d="M2 5H22V20H2ZM2 10H22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+    <symbol id="i-acct-on" viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd"><path d="M1 4.5A0.5 0.5 0 0 1 1.5 4L22.5 4A0.5 0.5 0 0 1 23 4.5L23 8A0.5 0.5 0 0 1 22.5 8.5L1.5 8.5A0.5 0.5 0 0 1 1 8ZM1 11A0.5 0.5 0 0 1 1.5 10.5L22.5 10.5A0.5 0.5 0 0 1 23 11L23 20.5A0.5 0.5 0 0 1 22.5 21L1.5 21A0.5 0.5 0 0 1 1 20.5ZM4 16A0.5 0.5 0 0 1 4.5 15.5L9.5 15.5A0.5 0.5 0 0 1 10 16L10 17.5A0.5 0.5 0 0 1 9.5 18L4.5 18A0.5 0.5 0 0 1 4 17.5Z"/></symbol>
+    <symbol id="i-act" viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd"><path d="M4 3H20V20.4L17.3 17.9L14.7 20.4L12 17.9L9.3 20.4L6.7 17.9L4 20.4ZM8 8H16M8 12.5H16" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+    <symbol id="i-act-on" viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd"><path d="M3 2.5A0.5 0.5 0 0 1 3.5 2L20.5 2A0.5 0.5 0 0 1 21 2.5L21 20.79A0.5 0.5 0 0 1 20.15 21.15L18 19L15 22L12 19L9 22L6 19L3.85 21.15A0.5 0.5 0 0 1 3 20.79ZM7 6.5A0.5 0.5 0 0 1 7.5 6L16.5 6A0.5 0.5 0 0 1 17 6.5L17 7.7A0.5 0.5 0 0 1 16.5 8.2L7.5 8.2A0.5 0.5 0 0 1 7 7.7ZM7 11.5A0.5 0.5 0 0 1 7.5 11L16.5 11A0.5 0.5 0 0 1 17 11.5L17 12.7A0.5 0.5 0 0 1 16.5 13.2L7.5 13.2A0.5 0.5 0 0 1 7 12.7Z"/></symbol>
+    <symbol id="i-bud" viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd"><path d="M10 4.6A8.7 8.7 0 1 0 19.4 14H10ZM14 2.9A7.6 7.6 0 0 1 21.1 10H14Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+    <symbol id="i-bud-on" viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd"><path d="M10.5 3.6A9.5 9.5 0 1 0 20.4 13.5H11A.5 .5 0 0 1 10.5 13ZM13 1.6A9.6 9.6 0 0 1 22.4 11H13.5A.5 .5 0 0 1 13 10.5Z"/></symbol>
+    <symbol id="i-plan" viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd"><path d="M2 5.6L8.7 3L15.3 5.6L22 3V18.4L15.3 21L8.7 18.4L2 21Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M2.4 16C6.8 15.8 9.4 14.4 11 11.8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path d="M12.35 9.6a1.45 1.45 0 1 0 2.9 0a1.45 1.45 0 1 0 -2.9 0ZM16.35 7.9a1.45 1.45 0 1 0 2.9 0a1.45 1.45 0 1 0 -2.9 0Z"/></symbol>
+    <symbol id="i-plan-on" viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd"><path d="M1 5.53A0.5 0.5 0 0 1 1.31 5.07L8.51 2.08A0.5 0.5 0 0 1 8.89 2.08L15.11 4.62A0.5 0.5 0 0 0 15.49 4.62L22.31 1.88A0.5 0.5 0 0 1 23 2.34L23 18.47A0.5 0.5 0 0 1 22.69 18.93L15.49 21.92A0.5 0.5 0 0 1 15.11 21.92L8.89 19.38A0.5 0.5 0 0 0 8.51 19.38L1.69 22.12A0.5 0.5 0 0 1 1 21.66L1 17.71C6.65 17.41 10.01 16.11 12.07 12.47L9.73 11.13C8 14.18 4.81 14.79 1 15.01ZM12.25 9.2a1.75 1.75 0 1 0 3.5 0a1.75 1.75 0 1 0 -3.5 0ZM16.85 7.2a1.75 1.75 0 1 0 3.5 0a1.75 1.75 0 1 0 -3.5 0Z"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd"><path d="M1.5 12Q6 5 12 5Q18 5 22.5 12Q18 19 12 19Q6 19 1.5 12Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M8.6 12c0 -1.88 1.52 -3.4 3.4 -3.4c1.88 0 3.4 1.52 3.4 3.4c0 1.88 -1.52 3.4 -3.4 3.4c-1.88 0 -3.4 -1.52 -3.4 -3.4z"/></symbol>
+    <symbol id="i-ref" viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd"><path d="M19.5 14.5A8 8 0 1 1 17.7 6.3" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M20.29 2.21c0.12 -0.12 0.21 -0.08 0.21 0.09v7.4c0 0.17 -0.13 0.3 -0.3 0.3h-7.4c-0.17 0 -0.21 -0.09 -0.09 -0.21z"/></symbol>
+    <symbol id="i-home-was" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5M5 9.5V21h14V9.5"/></symbol>
+    <symbol id="i-acct-was" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5.5" width="19" height="13" rx="2"/><path d="M2.5 10h19"/></symbol>
+    <symbol id="i-act-was" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></symbol>
+    <symbol id="i-bud-was" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 12V3M12 12l6.4 6.4"/></symbol>
+    <symbol id="i-plan-was" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></symbol>
+    <symbol id="i-eye-was" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-ref-was" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.35-5.65M20 4v4h-4"/></symbol>
     <symbol id="i-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></symbol>
     <symbol id="i-left" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 6-6 6 6 6"/></symbol>
-    <symbol id="i-dots" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></symbol>
+    <symbol id="i-dots" viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd"><path d="M3 10.5c0 -0.28 0.22 -0.5 0.5 -0.5h3c0.28 0 0.5 0.22 0.5 0.5v3c0 0.28 -0.22 0.5 -0.5 0.5h-3c-0.28 0 -0.5 -0.22 -0.5 -0.5zM10 10.5c0 -0.28 0.22 -0.5 0.5 -0.5h3c0.28 0 0.5 0.22 0.5 0.5v3c0 0.28 -0.22 0.5 -0.5 0.5h-3c-0.28 0 -0.5 -0.22 -0.5 -0.5zM17 10.5c0 -0.28 0.22 -0.5 0.5 -0.5h3c0.28 0 0.5 0.22 0.5 0.5v3c0 0.28 -0.22 0.5 -0.5 0.5h-3c-0.28 0 -0.5 -0.22 -0.5 -0.5z"/></symbol>
     <symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></symbol>
     <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
     <symbol id="i-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 21h20L12 3Z"/><path d="M12 10v5M12 18h.01"/></symbol>
@@ -334,7 +347,7 @@ footer.doc-foot { color: var(--pg-muted); font-size: 13px; border-top: 1px solid
       <figure class="shot">
         <div class="phone"><div class="app screen old" aria-label="Home before">
           <div class="scroll">
-            <div class="topbar"><span class="brand"><span class="logo"></span>Nya</span><span class="ibtn"><svg><use href="#i-eye"/></svg></span><span class="ibtn"><svg><use href="#i-ref"/></svg></span><span class="avatar"></span></div>
+            <div class="topbar"><span class="brand"><span class="logo"></span>Nya</span><span class="ibtn"><svg><use href="#i-eye-was"/></svg></span><span class="ibtn"><svg><use href="#i-ref-was"/></svg></span><span class="avatar"></span></div>
             <div class="ocard">
               <div class="olabel">Net Worth</div>
               <div class="ototal">$1,275,289.77</div>
@@ -358,7 +371,7 @@ footer.doc-foot { color: var(--pg-muted); font-size: 13px; border-top: 1px solid
               <div class="oinsight">Spending is tracking 8% below September's pace</div>
             </div>
           </div>
-          <nav class="tabbar"><span class="tab on"><svg><use href="#i-home"/></svg>Home</span><span class="tab"><svg><use href="#i-acct"/></svg>Accounts</span><span class="tab"><svg><use href="#i-act"/></svg>Activity</span><span class="tab"><svg><use href="#i-bud"/></svg>Budgets</span><span class="tab"><svg><use href="#i-plan"/></svg>Plan</span></nav>
+          <nav class="tabbar"><span class="tab on"><svg><use href="#i-home-was"/></svg>Home</span><span class="tab"><svg><use href="#i-acct-was"/></svg>Accounts</span><span class="tab"><svg><use href="#i-act-was"/></svg>Activity</span><span class="tab"><svg><use href="#i-bud-was"/></svg>Budgets</span><span class="tab"><svg><use href="#i-plan-was"/></svg>Plan</span></nav>
         </div></div>
         <figcaption><b>BEFORE</b>Notes stack under the total in one color; the backup instruction is for the deployment owner but shows to everyone.</figcaption>
       </figure>
@@ -388,7 +401,7 @@ footer.doc-foot { color: var(--pg-muted); font-size: 13px; border-top: 1px solid
               <div class="row"><div class="main"><span class="title small">FI in about 11.4 years · 62% there</span></div><svg class="chev"><use href="#i-chev"/></svg></div>
             </div>
           </div>
-          <nav class="tabbar"><span class="tab on"><svg><use href="#i-home"/></svg>Home</span><span class="tab"><svg><use href="#i-acct"/></svg>Accounts</span><span class="tab"><svg><use href="#i-act"/></svg>Activity</span><span class="tab"><svg><use href="#i-bud"/></svg>Budgets</span><span class="tab"><svg><use href="#i-plan"/></svg>Plan</span></nav>
+          <nav class="tabbar"><span class="tab on"><svg><use href="#i-home-on"/></svg>Home</span><span class="tab"><svg><use href="#i-acct"/></svg>Accounts</span><span class="tab"><svg><use href="#i-act"/></svg>Activity</span><span class="tab"><svg><use href="#i-bud"/></svg>Budgets</span><span class="tab"><svg><use href="#i-plan"/></svg>Plan</span></nav>
         </div></div>
         <figcaption><b>AFTER</b>Critical caveats in full and in red on the total, things to do in one list, quiet facts last.</figcaption>
       </figure>
@@ -429,7 +442,7 @@ footer.doc-foot { color: var(--pg-muted); font-size: 13px; border-top: 1px solid
               <div class="notice info"><svg><use href="#i-info"/></svg><span style="flex:1">2 notes: how these are estimated and pay before it reaches a bank</span><svg><use href="#i-chev"/></svg></div>
             </div>
           </div>
-          <nav class="tabbar"><span class="tab on"><svg><use href="#i-home"/></svg>Home</span><span class="tab"><svg><use href="#i-acct"/></svg>Accounts</span><span class="tab"><svg><use href="#i-act"/></svg>Activity</span><span class="tab"><svg><use href="#i-bud"/></svg>Budgets</span><span class="tab"><svg><use href="#i-plan"/></svg>Plan</span></nav>
+          <nav class="tabbar"><span class="tab on"><svg><use href="#i-home-on"/></svg>Home</span><span class="tab"><svg><use href="#i-acct"/></svg>Accounts</span><span class="tab"><svg><use href="#i-act"/></svg>Activity</span><span class="tab"><svg><use href="#i-bud"/></svg>Budgets</span><span class="tab"><svg><use href="#i-plan"/></svg>Plan</span></nav>
         </div></div>
         <figcaption><b>ALL WELL</b>Nothing needs you, so there is no Needs attention list at all; an information note stays neutral.</figcaption>
       </figure>
@@ -451,7 +464,7 @@ footer.doc-foot { color: var(--pg-muted); font-size: 13px; border-top: 1px solid
               <div class="row"><span class="row-ico warn"><svg><use href="#i-clock"/></svg></span><div class="main"><span class="title">Nightly backup failed</span><span class="sub">Last saved Oct 20 · check the backup cron in Vercel</span></div></div>
             </div>
           </div>
-          <nav class="tabbar"><span class="tab on"><svg><use href="#i-home"/></svg>Home</span><span class="tab"><svg><use href="#i-acct"/></svg>Accounts</span><span class="tab"><svg><use href="#i-act"/></svg>Activity</span><span class="tab"><svg><use href="#i-bud"/></svg>Budgets</span><span class="tab"><svg><use href="#i-plan"/></svg>Plan</span></nav>
+          <nav class="tabbar"><span class="tab on"><svg><use href="#i-home-on"/></svg>Home</span><span class="tab"><svg><use href="#i-acct"/></svg>Accounts</span><span class="tab"><svg><use href="#i-act"/></svg>Activity</span><span class="tab"><svg><use href="#i-bud"/></svg>Budgets</span><span class="tab"><svg><use href="#i-plan"/></svg>Plan</span></nav>
         </div></div>
         <figcaption><b>NEEDS ATTENTION, SCROLLED</b>Critical first, then caution, then information. The admin sees the backup instruction; everyone else sees an amber "The nightly backup failed" line on the Net worth card. Below: "Link Chase's new checking to its earlier history".</figcaption>
       </figure>
@@ -494,7 +507,7 @@ footer.doc-foot { color: var(--pg-muted); font-size: 13px; border-top: 1px solid
               <div class="row"><div class="main"><span class="title">Savings ••0071</span><span class="sub">Savings · synced yesterday</span></div><div class="end"><span class="money">$16,095.40</span></div><svg class="chev"><use href="#i-chev"/></svg></div>
             </div>
           </div>
-          <nav class="tabbar"><span class="tab"><svg><use href="#i-home"/></svg>Home</span><span class="tab on"><svg><use href="#i-acct"/></svg>Accounts</span><span class="tab"><svg><use href="#i-act"/></svg>Activity</span><span class="tab"><svg><use href="#i-bud"/></svg>Budgets</span><span class="tab"><svg><use href="#i-plan"/></svg>Plan</span></nav>
+          <nav class="tabbar"><span class="tab"><svg><use href="#i-home"/></svg>Home</span><span class="tab on"><svg><use href="#i-acct-on"/></svg>Accounts</span><span class="tab"><svg><use href="#i-act"/></svg>Activity</span><span class="tab"><svg><use href="#i-bud"/></svg>Budgets</span><span class="tab"><svg><use href="#i-plan"/></svg>Plan</span></nav>
         </div></div>
         <figcaption><b>ACCOUNTS</b>The problem sits on the card it concerns, in red, with the action beside it. Below the fold: a manual group, then Hidden (2), Accounts that ended (1), Shared with me.</figcaption>
       </figure>
@@ -519,7 +532,7 @@ footer.doc-foot { color: var(--pg-muted); font-size: 13px; border-top: 1px solid
             <div class="row"><span class="row-ico">⇄</span><div class="main"><span class="title">Switching from another app</span><span class="sub">Monarch, YNAB, Lunch Money, Actual, ZeroSum</span></div><svg class="chev"><use href="#i-chev"/></svg></div>
             <span class="why disclose">Which should I use?</span>
           </div>
-          <nav class="tabbar"><span class="tab"><svg><use href="#i-home"/></svg>Home</span><span class="tab on"><svg><use href="#i-acct"/></svg>Accounts</span><span class="tab"><svg><use href="#i-act"/></svg>Activity</span><span class="tab"><svg><use href="#i-bud"/></svg>Budgets</span><span class="tab"><svg><use href="#i-plan"/></svg>Plan</span></nav>
+          <nav class="tabbar"><span class="tab"><svg><use href="#i-home"/></svg>Home</span><span class="tab on"><svg><use href="#i-acct-on"/></svg>Accounts</span><span class="tab"><svg><use href="#i-act"/></svg>Activity</span><span class="tab"><svg><use href="#i-bud"/></svg>Budgets</span><span class="tab"><svg><use href="#i-plan"/></svg>Plan</span></nav>
         </div></div>
         <figcaption><b>ADD ACCOUNT SHEET</b>Every way in, one line each. The coverage explanation (which service reaches which countries) is behind "Which should I use?".</figcaption>
       </figure>
@@ -570,7 +583,7 @@ footer.doc-foot { color: var(--pg-muted); font-size: 13px; border-top: 1px solid
             <div>Enable payment details</div>
             <div class="danger">Disconnect…</div>
           </div>
-          <nav class="tabbar"><span class="tab"><svg><use href="#i-home"/></svg>Home</span><span class="tab on"><svg><use href="#i-acct"/></svg>Accounts</span><span class="tab"><svg><use href="#i-act"/></svg>Activity</span><span class="tab"><svg><use href="#i-bud"/></svg>Budgets</span><span class="tab"><svg><use href="#i-plan"/></svg>Plan</span></nav>
+          <nav class="tabbar"><span class="tab"><svg><use href="#i-home"/></svg>Home</span><span class="tab on"><svg><use href="#i-acct-on"/></svg>Accounts</span><span class="tab"><svg><use href="#i-act"/></svg>Activity</span><span class="tab"><svg><use href="#i-bud"/></svg>Budgets</span><span class="tab"><svg><use href="#i-plan"/></svg>Plan</span></nav>
         </div></div>
         <figcaption><b>INSTITUTION MENU</b>Rare connection actions. Disconnect is last, red, and still asks you to type the name. SimpleFIN and Lunch Flow add Refresh, Choose accounts and Answer here.</figcaption>
       </figure>
@@ -613,7 +626,7 @@ footer.doc-foot { color: var(--pg-muted); font-size: 13px; border-top: 1px solid
               <div class="row"><span class="row-ico">A</span><div class="main"><span class="title">Amazon</span><span class="sub"><span class="unsure"></span><span class="line">Shopping · Plaid Checking, Tartan Bank</span></span></div><div class="end"><span class="money">-$48.20</span></div></div>
             </div>
           </div>
-          <nav class="tabbar"><span class="tab"><svg><use href="#i-home"/></svg>Home</span><span class="tab"><svg><use href="#i-acct"/></svg>Accounts</span><span class="tab on"><svg><use href="#i-act"/></svg>Activity</span><span class="tab"><svg><use href="#i-bud"/></svg>Budgets</span><span class="tab"><svg><use href="#i-plan"/></svg>Plan</span></nav>
+          <nav class="tabbar"><span class="tab"><svg><use href="#i-home"/></svg>Home</span><span class="tab"><svg><use href="#i-acct"/></svg>Accounts</span><span class="tab on"><svg><use href="#i-act-on"/></svg>Activity</span><span class="tab"><svg><use href="#i-bud"/></svg>Budgets</span><span class="tab"><svg><use href="#i-plan"/></svg>Plan</span></nav>
         </div></div>
         <figcaption><b>TRANSACTIONS</b>The first transaction is on the first screen. In, Out and Net are one strip under the bar, on the page and signed, said once on the tab. The filters are chips; with the queue on, the review bar under them heads "12 to review" beside Card Mode. The month's row is Budgets' own: under the name a line held for This month, empty on the month the tab opens on, so stepping months never moves the list. Adding and importing a transaction are in the Transactions card's ⋯.</figcaption>
       </figure>
@@ -653,9 +666,9 @@ footer.doc-foot { color: var(--pg-muted); font-size: 13px; border-top: 1px solid
             </div>
             <div class="card flush"><div class="row"><div class="main"><span class="title">Reports</span><span class="sub">Tax year, runway, year over year</span></div><svg class="chev"><use href="#i-chev"/></svg></div></div>
           </div>
-          <nav class="tabbar"><span class="tab"><svg><use href="#i-home"/></svg>Home</span><span class="tab"><svg><use href="#i-acct"/></svg>Accounts</span><span class="tab on"><svg><use href="#i-act"/></svg>Activity</span><span class="tab"><svg><use href="#i-bud"/></svg>Budgets</span><span class="tab"><svg><use href="#i-plan"/></svg>Plan</span></nav>
+          <nav class="tabbar"><span class="tab"><svg><use href="#i-home"/></svg>Home</span><span class="tab"><svg><use href="#i-acct"/></svg>Accounts</span><span class="tab on"><svg><use href="#i-act-on"/></svg>Activity</span><span class="tab"><svg><use href="#i-bud"/></svg>Budgets</span><span class="tab"><svg><use href="#i-plan"/></svg>Plan</span></nav>
         </div></div>
-        <figcaption><b>SPENDING</b>One period for every card: its length here, its last month the bar's. The strip under the switch sums it, naming the span when it is longer than the month; the cash flow has no figures of its own. Below: net by month, income vs spend, tags, online vs in-store, places. Tapping a flow jumps to Transactions, filtered.</figcaption>
+        <figcaption><b>SPENDING</b>One period for every card: its length here, its last month the bar's. The strip under the switch sums it, naming the span when it is longer than the month; the cash flow has no figures of its own. Below: net by month, income vs spend, top spending with tags, places and online or in store as rows under it. Tapping a flow jumps to Transactions, filtered.</figcaption>
       </figure>
 
       <figure class="shot">
@@ -724,7 +737,7 @@ footer.doc-foot { color: var(--pg-muted); font-size: 13px; border-top: 1px solid
             <div class="btn-row"><span class="btn secondary sm"><svg width="14" height="14"><use href="#i-plus"/></svg>Add budget</span></div>
             <div class="card flush"><div class="row"><div class="main"><span class="title">My income is irregular</span></div><span class="muted small">Off</span><svg class="chev"><use href="#i-chev"/></svg></div></div>
           </div>
-          <nav class="tabbar"><span class="tab"><svg><use href="#i-home"/></svg>Home</span><span class="tab"><svg><use href="#i-acct"/></svg>Accounts</span><span class="tab"><svg><use href="#i-act"/></svg>Activity</span><span class="tab on"><svg><use href="#i-bud"/></svg>Budgets</span><span class="tab"><svg><use href="#i-plan"/></svg>Plan</span></nav>
+          <nav class="tabbar"><span class="tab"><svg><use href="#i-home"/></svg>Home</span><span class="tab"><svg><use href="#i-acct"/></svg>Accounts</span><span class="tab"><svg><use href="#i-act"/></svg>Activity</span><span class="tab on"><svg><use href="#i-bud-on"/></svg>Budgets</span><span class="tab"><svg><use href="#i-plan"/></svg>Plan</span></nav>
         </div></div>
         <figcaption><b>MONTH</b>A group opens in place to its categories; tap a budget to edit it in a sheet. The add form and the income setting no longer sit open under the list. Over and nearly over are amber, told apart by the word.</figcaption>
       </figure>
@@ -757,7 +770,7 @@ footer.doc-foot { color: var(--pg-muted); font-size: 13px; border-top: 1px solid
               <div class="row"><div class="main"><span class="title">Rent</span><span class="sub">planned · Monthly</span></div><div class="end money">-$1,800.00</div></div>
             </div>
           </div>
-          <nav class="tabbar"><span class="tab"><svg><use href="#i-home"/></svg>Home</span><span class="tab"><svg><use href="#i-acct"/></svg>Accounts</span><span class="tab"><svg><use href="#i-act"/></svg>Activity</span><span class="tab on"><svg><use href="#i-bud"/></svg>Budgets</span><span class="tab"><svg><use href="#i-plan"/></svg>Plan</span></nav>
+          <nav class="tabbar"><span class="tab"><svg><use href="#i-home"/></svg>Home</span><span class="tab"><svg><use href="#i-acct"/></svg>Accounts</span><span class="tab"><svg><use href="#i-act"/></svg>Activity</span><span class="tab on"><svg><use href="#i-bud-on"/></svg>Budgets</span><span class="tab"><svg><use href="#i-plan"/></svg>Plan</span></nav>
         </div></div>
         <figcaption><b>UPCOMING</b>The month's row stays, empty, so the segments don't move and nothing repeats the tab. One notice at the top for what the bills, income and planned items may be missing, with a badge on each card it bears on. Warns below opens the warning in a sheet. Bills, income, planned items and card payments due in one dated list over the forecast's range, or as a calendar. Recurring and Planned sit at the foot, their rows opening their sheets.</figcaption>
       </figure>
@@ -780,7 +793,7 @@ footer.doc-foot { color: var(--pg-muted); font-size: 13px; border-top: 1px solid
             </div>
             <div class="card flush"><div class="row"><div class="main"><span class="title">Archived goals</span></div><span class="muted small">3</span><svg class="chev"><use href="#i-chev"/></svg></div></div>
           </div>
-          <nav class="tabbar"><span class="tab"><svg><use href="#i-home"/></svg>Home</span><span class="tab"><svg><use href="#i-acct"/></svg>Accounts</span><span class="tab"><svg><use href="#i-act"/></svg>Activity</span><span class="tab on"><svg><use href="#i-bud"/></svg>Budgets</span><span class="tab"><svg><use href="#i-plan"/></svg>Plan</span></nav>
+          <nav class="tabbar"><span class="tab"><svg><use href="#i-home"/></svg>Home</span><span class="tab"><svg><use href="#i-acct"/></svg>Accounts</span><span class="tab"><svg><use href="#i-act"/></svg>Activity</span><span class="tab on"><svg><use href="#i-bud-on"/></svg>Budgets</span><span class="tab"><svg><use href="#i-plan"/></svg>Plan</span></nav>
         </div></div>
         <figcaption><b>GOALS</b>The month's row stays, empty, as on Upcoming. Saving toward something and paying something down, side by side. The payoff plan used to be a button on Accounts.</figcaption>
       </figure>
@@ -797,7 +810,7 @@ footer.doc-foot { color: var(--pg-muted); font-size: 13px; border-top: 1px solid
         <li>A choice you're weighing is a copy; what you expect is a plan item, of any kind (since E2 of the tax plan, 2026-11-04). The Timeline on Your path holds them, and Add to your Timeline offers eight templates (a cost, a change in spending, a home, income, a windfall, a change in pay, part-time work, and a milestone, a point you name that moves no money, which other items can start or end on). Picking one asks for your own figures and says what is possible as it is typed; Try it in a copy makes a whole plan beside yours, listed in the Plans sheet.</li>
         <li>Words: "financial independence" and the FI terms stay as labels, plain words carry the meaning ("growth after inflation", "how much you'd draw each year", "you could stop saving now"), and nothing says "retire early".</li>
         <li>Each input is one row; how it was worked out is in its sheet behind Why?. Caveats stay on the figure: critical ones in full, lesser ones as one line that says how many and what kind.</li>
-        <li>Every result keeps a short "Hypothetical, from US history" label; the full text and data sources are said once, in About these numbers.</li>
+        <li>Drawdown says once, under the stress test's figure, "Hypothetical: not a prediction, and not advice.", and a sheet over it says it for itself (since 2026-12-26; every result had its own label before); the full text and data sources are said once, in About these numbers.</li>
         <li>Since E1 of the tax plan, the plan's one-offs and income count in the FI date (D15), and the answer's line says so.</li>
       </ul>
     </div>
@@ -816,20 +829,20 @@ footer.doc-foot { color: var(--pg-muted); font-size: 13px; border-top: 1px solid
               <div class="small muted">Growing a steady 5% a year after inflation, with one-offs and income in their years.</div>
               <div class="meter pos"><i style="width:62%"></i></div>
               <div class="xs muted"><span class="money">$1,209,400</span> of <span class="money">$1,950,000</span> invested</div>
+              <div style="display:flex;align-items:flex-start;justify-content:space-between"><div><b class="money">$5,701,000</b> <span class="small muted">projected</span><div class="small muted">at 55, at a steady 5% a year after inflation</div></div><svg width="16" height="16" viewBox="0 0 16 16" role="img" aria-label="About this chart" style="color:var(--text-2)"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.3"/><circle cx="8" cy="5" r="0.9" fill="currentColor"/><path d="M8 7.2v4.3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></div>
               <svg class="chart" style="width:100%;margin-inline:0" viewBox="0 0 300 110" role="img" aria-label="Invested assets grow from $1.2M at 34, reach the $1.95M FI number around 39, and are about $5.7M at 55, then, drawing your spending, about $30M at 95, at a steady 5% a year after inflation">
                 <path class="area" d="M0,92.5 L24.6,90.3 L54.1,86.7 L78.7,83.2 L103.3,79.4 L152.5,72 L201.6,59.8 L250.8,40 L300,8 L300,96 L0,96Z"/>
                 <line class="grid" x1="0" y1="96" x2="300" y2="96"/>
                 <line x1="0" y1="90.3" x2="103.3" y2="90.3" stroke="var(--text-3)" stroke-width="1"/>
                 <line x1="103.3" y1="8" x2="103.3" y2="96" stroke="var(--text-3)" stroke-width="1"/>
                 <polyline class="line" style="stroke-width:3" stroke-dasharray="0 6.5" stroke-linecap="round" points="0,92.5 24.6,90.3 54.1,86.7 78.7,83.2 103.3,79.4 152.5,72 201.6,59.8 250.8,40 300,8"/>
-                <text class="tick lg" x="103.3" y="85" text-anchor="end">FI number</text>
                 <circle cx="4" cy="92.3" r="4" fill="var(--data)"/>
                 <circle cx="24.6" cy="90.3" r="4" fill="var(--pos)"/>
+                <circle cx="103.3" cy="79.4" r="4" fill="var(--data)"/>
                 <text class="tick lg" x="0" y="110">34</text><text class="tick lg" x="107.3" y="110">stop 55</text><text class="tick lg" x="298" y="110" text-anchor="end">95</text>
               </svg>
+              <div class="small muted" style="display:flex;flex-wrap:wrap;gap:4px 14px"><span><svg width="16" height="4" viewBox="0 0 16 4" aria-hidden="true"><line x1="2" x2="14" y1="2" y2="2" stroke="var(--data)" stroke-width="3" stroke-dasharray="0 5" stroke-linecap="round"/></svg> Projected</span><span><svg width="16" height="4" viewBox="0 0 16 4" aria-hidden="true"><line x1="2" x2="14" y1="2" y2="2" stroke="var(--text-3)" stroke-width="1"/></svg> FI number</span></div>
               <div class="seg" role="radiogroup" aria-label="Range"><span>To 55</span><span class="on">Whole path</span></div>
-              <div class="xs t3">At a steady 5% a year after inflation. Real markets don’t move steadily; Drawdown shows how much that matters.</div>
-              <div class="xs t3">Your FI number leaves out Social Security from 67; this path counts it.</div>
               <span class="why">Show as a table</span>
             </div>
             <div class="card flush">
@@ -842,9 +855,9 @@ footer.doc-foot { color: var(--pg-muted); font-size: 13px; border-top: 1px solid
               <div class="row"><div class="main"><span class="title">Assumptions</span><span class="sub">4% withdrawal · 5% growth after inflation · 0% tax</span></div><svg class="chev"><use href="#i-chev"/></svg></div>
             </div>
           </div>
-          <nav class="tabbar"><span class="tab"><svg><use href="#i-home"/></svg>Home</span><span class="tab"><svg><use href="#i-acct"/></svg>Accounts</span><span class="tab"><svg><use href="#i-act"/></svg>Activity</span><span class="tab"><svg><use href="#i-bud"/></svg>Budgets</span><span class="tab on"><svg><use href="#i-plan"/></svg>Plan</span></nav>
+          <nav class="tabbar"><span class="tab"><svg><use href="#i-home"/></svg>Home</span><span class="tab"><svg><use href="#i-acct"/></svg>Accounts</span><span class="tab"><svg><use href="#i-act"/></svg>Activity</span><span class="tab"><svg><use href="#i-bud"/></svg>Budgets</span><span class="tab on"><svg><use href="#i-plan-on"/></svg>Plan</span></nav>
         </div></div>
-        <figcaption><b>YOUR PATH</b>The answer is against your own stop age, so FI after it reads "3 years after you stop at 55". The chart has one line, the FI number, an FI marker and your stop age; what-ifs are copies, made from the Timeline below it, not pins. Since P of the tax plan it opens on Whole path: the line runs on past the stop to the plan's end, drawing your spending, as dots from today, since all of it is projected, with the FI number over the saving years only, and "To 55" (your own stop age) shows the saving years alone; under it, what the FI number leaves out that the path counts. Once the stop has come, the chart is the drawdown from today, with no switch. Home's FI line says the same words. The answer is on the page, not in a card, with how it is worked out in one line under it, said once (no Years to FI row); with no age typed, a ghost "Add your age" line under it asks for it, and What if… asks the same way before its choices. Under it, the figures it rests on, each a row that opens its sheet, where Why? says how it was worked out; what qualifies a figure is under its row, one note in full or a line that opens to every note (built in 6c); Assumptions opens one sheet of every rate and setting the plan uses (6d).</figcaption>
+        <figcaption><b>YOUR PATH</b>The answer is against your own stop age, so FI after it reads "3 years after you stop at 55". The chart has one line, the FI number, an FI marker and your stop age; what-ifs are copies, made from the Timeline below it, not pins. Since P of the tax plan it opens on Whole path: the line runs on past the stop to the plan's end, drawing your spending, as dots from today, since all of it is projected, with the FI number over the saving years only, and "To 55" (your own stop age) shows the saving years alone. Over it a readout, resting on the balance at the stop, follows a finger or the arrow keys; under it a legend names the lines, with what was recorded in solid gold and the saved plan as a thin grey line once there is one; the info button says what the steady growth leaves out and what the FI number leaves out that the path counts. Once the stop has come, the chart is the drawdown from today, with no switch. Home's FI line says the same words. The answer is on the page, not in a card, with how it is worked out in one line under it, said once (no Years to FI row); with no age typed, a ghost "Add your age" line under it asks for it, and What if… asks the same way before its choices. Under it, the figures it rests on, each a row that opens its sheet, where Why? says how it was worked out; what qualifies a figure is under its row, one note in full or a line that opens to every note (built in 6c); Assumptions opens one sheet of every rate and setting the plan uses (6d).</figcaption>
       </figure>
 
       <figure class="shot">
@@ -874,7 +887,7 @@ footer.doc-foot { color: var(--pg-muted); font-size: 13px; border-top: 1px solid
               <div class="row"><div class="main"><span class="title"><span class="money">$4,600</span> ahead of it</span><span class="sub">Hypothetical: a steady return and steady prices</span></div></div>
             </div>
           </div>
-          <nav class="tabbar"><span class="tab"><svg><use href="#i-home"/></svg>Home</span><span class="tab"><svg><use href="#i-acct"/></svg>Accounts</span><span class="tab"><svg><use href="#i-act"/></svg>Activity</span><span class="tab"><svg><use href="#i-bud"/></svg>Budgets</span><span class="tab on"><svg><use href="#i-plan"/></svg>Plan</span></nav>
+          <nav class="tabbar"><span class="tab"><svg><use href="#i-home"/></svg>Home</span><span class="tab"><svg><use href="#i-acct"/></svg>Accounts</span><span class="tab"><svg><use href="#i-act"/></svg>Activity</span><span class="tab"><svg><use href="#i-bud"/></svg>Budgets</span><span class="tab on"><svg><use href="#i-plan-on"/></svg>Plan</span></nav>
         </div></div>
         <figcaption><b>YOUR PATH, SCROLLED</b>The Timeline holds everything the plan has, on the points in time that place it: what starts on a point is listed under it, and each row opens its sheet. It replaced What if…, Income and one-offs and Life events in E2 of the tax plan.</figcaption>
       </figure>
@@ -940,10 +953,11 @@ footer.doc-foot { color: var(--pg-muted); font-size: 13px; border-top: 1px solid
               <div><span class="badge warn">An input may be low</span></div>
               <div class="hero-label">Stress test</div>
               <div class="hero money">94%</div>
-              <div class="small muted">of 1,350 historical starts (Jan 1871 to Jun 1983) lasted 40 years, from 55</div>
-              <div class="xs t3">Hypothetical, from US history: not a prediction, and not advice.</div>
+              <div class="small muted">of 1,350 historical starts lasted 40 years, from 55 to 95</div>
+              <div class="xs t3">Hypothetical: not a prediction, and not advice.</div>
               <div class="notice info"><svg><use href="#i-info"/></svg><span>Starting from your FI number, <span class="money">$1,950,000</span>, not the <span class="money">$5,700,000</span> you’d have at 55.</span></div>
               <svg class="chart" viewBox="0 0 300 100" aria-hidden="true"><path d="M0,70 C80,60 160,40 300,10 L300,80 C160,90 80,88 0,78Z" fill="var(--data-tint)"/><path d="M0,74 C80,66 160,56 300,40" fill="none" stroke="var(--data)" stroke-width="2"/><line class="grid" x1="0" y1="96" x2="300" y2="96"/></svg>
+              <span class="why disclose">How this is worked out</span>
               <span class="why disclose">Worst starting years</span>
             </div>
             <div class="card flush">
@@ -951,7 +965,7 @@ footer.doc-foot { color: var(--pg-muted); font-size: 13px; border-top: 1px solid
               <div class="row"><div class="main"><span class="title">About these numbers</span></div><svg class="chev"><use href="#i-chev"/></svg></div>
             </div>
           </div>
-          <nav class="tabbar"><span class="tab"><svg><use href="#i-home"/></svg>Home</span><span class="tab"><svg><use href="#i-acct"/></svg>Accounts</span><span class="tab"><svg><use href="#i-act"/></svg>Activity</span><span class="tab"><svg><use href="#i-bud"/></svg>Budgets</span><span class="tab on"><svg><use href="#i-plan"/></svg>Plan</span></nav>
+          <nav class="tabbar"><span class="tab"><svg><use href="#i-home"/></svg>Home</span><span class="tab"><svg><use href="#i-acct"/></svg>Accounts</span><span class="tab"><svg><use href="#i-act"/></svg>Activity</span><span class="tab"><svg><use href="#i-bud"/></svg>Budgets</span><span class="tab on"><svg><use href="#i-plan-on"/></svg>Plan</span></nav>
         </div></div>
         <figcaption><b>DRAWDOWN, IN A COPY</b>The stress test is the segment's hero, on the page (since P of the tax plan): the rate at the hero size, one line naming the starts, their length and the start age, and no method meta. Under it, a note when it starts from other than what the steady path has at the stop (a caution, as before, when it starts with more). The band stays here, not on Your path: a fan that starts at the stop age would suggest markets only matter after it. The grid by withdrawal rate and length is a card under it (scrolled past here). Assumptions is one row that opens the sheet holding every setting the plan uses, at Drawdown's part; About these numbers opens the full statement and the data, said once (built in 6d). Each card the notice is about has its badge. The back arrow returns to your plan; the copy's card, with how it differs from your plan, Make this your plan and Plans (3), sits under the bar above every segment (scrolled past here). When the spending or the invested assets the test uses may be low, the segment opens with one notice saying so (6c): Your path says it on the FI number and under the rows, and Portfolio's allocation reads holdings and says what it is short of itself.</figcaption>
       </figure>
@@ -965,9 +979,8 @@ footer.doc-foot { color: var(--pg-muted); font-size: 13px; border-top: 1px solid
             <div class="hero-page">
               <div class="hero-label">Stress test</div>
               <div class="hero money">82%</div>
-              <div class="small muted">of 1,290 historical starts (Jan 1871 to Jun 1978) lasted 45 years, from 50</div>
-              <div class="small muted">With each year’s tax.</div>
-              <div class="xs t3">Hypothetical, from US history and 2026 tax law: not a prediction, and not investment or tax advice.</div>
+              <div class="small muted">of 1,290 historical starts lasted 45 years, from 50 to 95</div>
+              <div class="xs t3">Hypothetical: not a prediction, and not advice.</div>
             </div>
             <div class="card flush">
               <div class="card-header"><h2>Year by year, at a steady 5% after inflation</h2></div>
@@ -991,7 +1004,7 @@ footer.doc-foot { color: var(--pg-muted); font-size: 13px; border-top: 1px solid
               <div class="row"><div class="main"><span class="title">Fill the 22% bracket</span><span class="sub">A credit in 1 of 16 years</span></div><span class="money small">Runs short at 79 · $1,140,589</span></div>
               <div class="row"><div class="main"><span class="title">ACA limit, then the 12% bracket</span><span class="sub">A credit in 16 of 16 years</span></div><span class="money small">$3,244,721 · $573,380</span></div>
               <div class="row"><div class="main"><span class="sub">Each rule here keeps your stop, your start and what’s timed on them where they are now, so the rules compare like with like. A rule’s own sheet shows what it comes to once used.</span></div></div>
-              <div class="row"><div class="main"><span class="sub">Left at 95 after tax, then tax and health costs. Hypothetical, 2026 tax law, steady growth, health costs 2.1 points a year faster than prices. Not tax advice.</span></div></div>
+              <div class="row"><div class="main"><span class="sub">Left at 95 after tax, then tax and health costs. Uses 2026 tax law, steady growth, and health costs rising 2.1 points a year faster than prices.</span></div></div>
               <div class="row"><div class="main"><span class="title">Tune to a goal</span><span class="sub">Each rule’s settings worked out for a goal you pick</span></div><svg class="chev"><use href="#i-chev"/></svg></div>
             </div>
             <div class="card flush">
@@ -999,7 +1012,7 @@ footer.doc-foot { color: var(--pg-muted); font-size: 13px; border-top: 1px solid
               <div class="row"><div class="main"><span class="title">About these numbers</span></div><svg class="chev"><use href="#i-chev"/></svg></div>
             </div>
           </div>
-          <nav class="tabbar"><span class="tab"><svg><use href="#i-home"/></svg>Home</span><span class="tab"><svg><use href="#i-acct"/></svg>Accounts</span><span class="tab"><svg><use href="#i-act"/></svg>Activity</span><span class="tab"><svg><use href="#i-bud"/></svg>Budgets</span><span class="tab on"><svg><use href="#i-plan"/></svg>Plan</span></nav>
+          <nav class="tabbar"><span class="tab"><svg><use href="#i-home"/></svg>Home</span><span class="tab"><svg><use href="#i-acct"/></svg>Accounts</span><span class="tab"><svg><use href="#i-act"/></svg>Activity</span><span class="tab"><svg><use href="#i-bud"/></svg>Budgets</span><span class="tab on"><svg><use href="#i-plan-on"/></svg>Plan</span></nav>
         </div></div>
         <figcaption><b>DRAWDOWN, WORKED OUT</b>T3 to T5 of the tax plan. How you draw and Compare conversions come after Year by year: rows here, a table on the page, nothing marked best. In the flat model one row, Work out tax from your accounts, sits in Year by year's place. Worked out, the hero says each year’s tax is in it, with one label for its history and its tax law; Year by year is the balances by tax bucket with marks at 59½, 65, Social Security and the RMD age, the stages as rows opening their years, and what is left at the end. Your figures gains Health coverage and Tax after you stop, and your FI number comes from these years.</figcaption>
       </figure>
@@ -1013,9 +1026,8 @@ footer.doc-foot { color: var(--pg-muted); font-size: 13px; border-top: 1px solid
             <div class="hero-page">
               <div class="hero-label">Stress test</div>
               <div class="hero money">84%</div>
-              <div class="small muted">of 1,290 historical starts (Jan 1871 to Jun 1978) lasted 45 years, from 50</div>
-              <div class="small muted">With each year’s tax.</div>
-              <div class="xs t3">Hypothetical, from US history and 2026 tax law: not a prediction, and not investment or tax advice.</div>
+              <div class="small muted">of 1,290 historical starts lasted 45 years, from 50 to 95</div>
+              <div class="xs t3">Hypothetical: not a prediction, and not advice.</div>
             </div>
             <div class="notice done"><svg><use href="#i-check"/></svg><span>Your plan now converts up to the ACA limit, then the 12% bracket, until 64, and starts from <span class="money">$1,912,400</span>, not <span class="money">$1,950,000</span>.</span></div>
             <div><span class="btn secondary">Undo</span></div>
@@ -1029,7 +1041,7 @@ footer.doc-foot { color: var(--pg-muted); font-size: 13px; border-top: 1px solid
               <div class="row"><div class="main"><span class="title">Roth conversions</span><span class="sub">ACA limit, then the 12% bracket, until 64</span></div><svg class="chev"><use href="#i-chev"/></svg></div>
             </div>
           </div>
-          <nav class="tabbar"><span class="tab"><svg><use href="#i-home"/></svg>Home</span><span class="tab"><svg><use href="#i-acct"/></svg>Accounts</span><span class="tab"><svg><use href="#i-act"/></svg>Activity</span><span class="tab"><svg><use href="#i-bud"/></svg>Budgets</span><span class="tab on"><svg><use href="#i-plan"/></svg>Plan</span></nav>
+          <nav class="tabbar"><span class="tab"><svg><use href="#i-home"/></svg>Home</span><span class="tab"><svg><use href="#i-acct"/></svg>Accounts</span><span class="tab"><svg><use href="#i-act"/></svg>Activity</span><span class="tab"><svg><use href="#i-bud"/></svg>Budgets</span><span class="tab on"><svg><use href="#i-plan-on"/></svg>Plan</span></nav>
         </div></div>
         <figcaption><b>DRAWDOWN, AFTER USE</b>Use in your plan, from a rule's own sheet in Tune to a goal, closes the drawer and says what it did on Drawdown, under the answer and above the cards, so it stays when tax can't be worked out once used: a done notice naming the rule your plan now has, its order where that changed, and what moved (the stop, the start), with focus on it. Undo, under it, saves the rule that was there before and says so in a status line ("Undone: your plan makes no conversions, as before."), with focus moving to it; refused, it says why under it, and Undo stays while the plan still has the rule Use gave it. A copy says "This copy"; a copy that takes your plan's tax settings gets the notice without Undo, as a save can't give that back. Any other save, another plan shown or a change to the household takes the notice away. Amounts in it are hidden with the rest.</figcaption>
       </figure>

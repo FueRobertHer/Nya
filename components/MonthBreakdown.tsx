@@ -11,7 +11,9 @@
 // excluded; every total is in one currency and says what it left out in
 // others: lib/spending.ts); top spending, rolled up to
 // your category groups (components/CategoryRollup.tsx), draws as single-hue
-// horizontal bars (magnitude lives in length, not color); and finally the
+// horizontal bars (magnitude lives in length, not color), over a row each for
+// spending by tag, by place, and online or in store
+// (components/SpendingWays.tsx); and finally the
 // searchable transaction list, each row a button that opens its sheet
 // (components/TransactionSheet.tsx), where a manual row can be edited, any
 // row given another of your categories, and any row excluded from budgets
@@ -45,7 +47,7 @@ import type { Tag } from "@/lib/tags";
 import TagChips from "./TagChips";
 import TagFilter from "./TagFilter";
 import ChipSelect from "./ChipSelect";
-import SpendByTag from "./SpendByTag";
+import SpendingWays from "./SpendingWays";
 import type { TagChange } from "./TxnTagsNote";
 import { accountFilterKey, categoryFilterKey, searchEntries } from "./txn-search";
 import CashFlowSankey, { FlowShown } from "./CashFlowSankey";
@@ -73,6 +75,8 @@ import SelectBar, { BoxCheck, BoxDash } from "./SelectBar";
 import { canSelect, rangeOf, selectAllName, selectedWords, selectRowName } from "./txn-select";
 import { useAmountsHidden } from "./hide-amounts";
 import { categoryOptions } from "./txn-rows";
+import { categoryMark, letterMark, type Mark } from "./category-icons";
+import { Icon } from "./Icon";
 
 // What a row and its sheet say of a transaction (components/txn-words.ts),
 // re-exported for code that imported them from here.
@@ -594,6 +598,7 @@ export default function MonthBreakdown({
     return { excludedCount: excluded.size, hiddenCount: hidden.size, unknownCount: unknown.size, sharedCount: shared.size };
   }, [scopeTxns]);
 
+  const categoryIx = useMemo(() => (taxonomy ? indexTaxonomy(taxonomy) : null), [taxonomy]);
   const pairedLoans = useMemo(() => pairedPlaidLoanIds(counted.rows), [counted.rows]);
 
   const { moneyIn, moneyOut, loanPaymentsTotal, categories, byCategoryId } = useMemo(() => {
@@ -1107,6 +1112,10 @@ export default function MonthBreakdown({
     );
   }
 
+  // The other ways to see the same spending, in Top spending's card.
+  const ways = (
+    <SpendingWays txns={countedPeriod} tags={tags} places={topCities} online={channelSplit.online} inStore={channelSplit.inStore} currency={currency} />
+  );
   const maxCat = categories.length > 0 ? categories[0][1] : 1;
   // A total that looks finished but may not be says so, under the total.
   // SimpleFIN's and Lunch Flow's rows come without categories: said while any counts.
@@ -1305,6 +1314,7 @@ export default function MonthBreakdown({
                   <div className="inst-total">by group, {caption}</div>
                 </div>
                 <CategoryRollup taxonomy={taxonomy} byCategory={byCategoryId} currency={currency} />
+                {ways}
               </div>
             )}
 
@@ -1330,67 +1340,7 @@ export default function MonthBreakdown({
                     </div>
                   ))}
                 </div>
-              </div>
-            )}
-
-            <SpendByTag txns={countedPeriod} tags={tags} currency={currency} caption={caption} />
-
-            {(channelSplit.online > 0 || channelSplit.inStore > 0) && (
-              <div className="card">
-                <div className="inst-header">
-                  <div className="inst-name">Online vs in-store</div>
-                  <div className="inst-total">{caption}</div>
-                </div>
-                {(() => {
-                  const total = channelSplit.online + channelSplit.inStore;
-                  const rows: [string, number][] = [
-                    ["Online", channelSplit.online],
-                    ["In store", channelSplit.inStore],
-                  ];
-                  return (
-                    <div className="cat-list">
-                      {rows.map(([label, sum]) => (
-                        <div className="cat-row" key={label}>
-                          <span className="cat-name">{label}</span>
-                          <div className="cat-track">
-                            <div
-                              className="cat-bar"
-                              style={{ width: `${total > 0 ? (sum / total) * 100 : 0}%` }}
-                            />
-                          </div>
-                          <span className="cat-val">
-                            <Masked>{formatMoney(sum, currency)}</Masked>
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  );
-                })()}
-              </div>
-            )}
-
-            {topCities.length > 0 && (
-              <div className="card">
-                <div className="inst-header">
-                  <div className="inst-name">Where you spent</div>
-                  <div className="inst-total">{caption}</div>
-                </div>
-                <div className="cat-list">
-                  {topCities.map(([place, sum]) => (
-                    <div className="cat-row" key={place}>
-                      <span className="cat-name">{place}</span>
-                      <div className="cat-track">
-                        <div
-                          className="cat-bar"
-                          style={{ width: `${(sum / topCities[0][1]) * 100}%` }}
-                        />
-                      </div>
-                      <span className="cat-val">
-                        <Masked>{formatMoney(sum, currency)}</Masked>
-                      </span>
-                    </div>
-                  ))}
-                </div>
+                {ways}
               </div>
             )}
 
@@ -1639,7 +1589,8 @@ export default function MonthBreakdown({
                         // its target.
                         const can = canSelect(t);
                         const on = can && chosen.has(t.transaction_id);
-                        const logo = <TxnLogo src={t.logo_url || t.category_icon_url} name={t.name} />;
+                        // A split one is in its parts' categories, not one of its own.
+                        const logo = <TxnLogo src={t.logo_url} mark={t.split_parts ? letterMark(shownName(t)) : categoryMark(categoryIx, t)} />;
                         const body = (
                           <>
                             <span className="list-row-text">
@@ -1884,21 +1835,20 @@ export default function MonthBreakdown({
   );
 }
 
-/** Merchant logo with a clean neutral monogram visible while lazy-loading or if loading fails. */
-function TxnLogo({ src, name }: { src: string | null; name: string }) {
+/** A row's tile: the merchant's logo, and without one, or while it loads,
+ *  `mark` (components/category-icons.ts). */
+function TxnLogo({ src, mark }: { src: string | null; mark: Mark }) {
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
-  const initial = name.slice(0, 1).toUpperCase();
-  if (!src || failed) {
-    return (
-      <span className="txn-logo txn-logo-fallback" aria-hidden="true">
-        {initial}
-      </span>
-    );
-  }
+  const tile = (
+    <span className={`txn-logo txn-logo-fallback${"emoji" in mark ? " emoji" : ""}`} aria-hidden="true">
+      {"icon" in mark ? <Icon shape={mark.icon} /> : "emoji" in mark ? mark.emoji : mark.text}
+    </span>
+  );
+  if (!src || failed) return tile;
   return (
     <span className="txn-logo-wrap" aria-hidden="true">
-      <span className="txn-logo txn-logo-fallback">{initial}</span>
+      {tile}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         className={`txn-logo txn-logo-img${loaded ? " loaded" : ""}`}

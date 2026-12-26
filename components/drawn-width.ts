@@ -32,6 +32,29 @@ export function labelWidth(text: string): number {
   return w;
 }
 
+/** A readout figure's width, roughly and never under: 15px at weight 600, a
+ *  digit, a currency sign or a minus about 9.5px, a letter 11px, a comma or
+ *  a point 4.5px. */
+function figureWidth(text: string): number {
+  let w = 0;
+  for (const c of text) w += /[.,'\s]/.test(c) ? 4.5 : /[A-Za-z]/.test(c) ? 11 : 9.5;
+  return w;
+}
+
+/** A readout of two figures, each after its line's sample. */
+const READOUT_GAP = 8;
+const KEYED = 22;
+
+/** The readout's class over a chart of two lines. Where the longest figures
+ *  of the two might not fit side by side at `width`, it keeps room for the
+ *  second line at every point and at rest, so the chart never moves under the
+ *  finger; `keyed` when each figure follows its line's sample. */
+export function readoutClass(width: number, lines: readonly (readonly number[])[], money: (n: number) => string, keyed = true): string {
+  const widest = (values: readonly number[]) => Math.max(...[Math.min(...values), Math.max(...values)].map((v) => figureWidth(money(v))));
+  const needed = lines.reduce((w, values) => w + widest(values) + (keyed ? KEYED : 0), READOUT_GAP * (lines.length - 1));
+  return `chart-readout chart-readout-stable${lines.length > 1 && needed > width ? ' chart-readout-tall' : ''}`;
+}
+
 /** A chart's labels along its axis are at least this far apart, edge to edge. */
 export const MIN_LABEL_GAP = 6;
 

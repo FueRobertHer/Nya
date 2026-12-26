@@ -3,7 +3,8 @@
 import ClerkAccount, { deleteAccountPart } from './ClerkAccount';
 import { Brand } from './Brand';
 import { useRouter } from 'next/navigation';
-import { HeaderIcon, REFRESH } from './HeaderIcon';
+import { Icon, REFRESH } from './Icon';
+import TabBar from './TabBar';
 import { ConnectionsEmpty, SETTINGS_TITLES, SettingsScreen, type SettingsSection, type SettingsView } from './Settings';
 import { connectionsRow, connectionsShown, dataRow, preferencesRow, transactionsRow } from './settings-rows';
 import { themeLabel, useTheme } from './theme';
@@ -64,9 +65,11 @@ import { localDate, localMonth } from '@/lib/local-date';
 // figures (components/lazy-part.tsx).
 import { SharedWithMe, sharedWithMePart } from './SharedWithMeLoader';
 import { Sheet } from './Sheet';
+import { useBackStep } from './back-step';
+import { replaceAddress } from '@/lib/back-stack';
 import { CoverageNote, TrustLinks } from './TrustLinks';
 import { SettingsSkeleton, TabSkeleton } from './LoadingSkeletons';
-import { TABS, parseSettings, parseTab, settingsHref, tabHref, type Tab } from '@/lib/dashboard-tab';
+import { parseSettings, parseTab, settingsHref, tabHref, type Tab } from '@/lib/dashboard-tab';
 import ConnectButtons, { SwitchingLink } from './ConnectButtons';
 import AddAccountSheet from './AddAccountSheet';
 import { focusAfterHide } from './account-parts';
@@ -210,46 +213,6 @@ function ActionIcon({ d }: { d: string }) {
     </svg>
   );
 }
-
-
-
-const TAB_ICONS: Record<Tab, React.ReactNode> = {
-  home: (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M3 10.5 12 3l9 7.5M5 9.5V21h14V9.5" />
-    </svg>
-  ),
-  accounts: (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <rect x={2.5} y={5.5} width={19} height={13} rx={2} />
-      <path d="M2.5 10h19" />
-    </svg>
-  ),
-  activity: (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M4 6h16M4 12h16M4 18h10" />
-    </svg>
-  ),
-  budgets: (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <circle cx={12} cy={12} r={9} />
-      <path d="M12 12V3M12 12l6.4 6.4" />
-    </svg>
-  ),
-  plan: (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M3 17l6-6 4 4 8-8M15 7h6v6" />
-    </svg>
-  ),
-};
-
-const TAB_LABELS: Record<Tab, string> = {
-  home: 'Home',
-  accounts: 'Accounts',
-  activity: 'Activity',
-  budgets: 'Budgets',
-  plan: 'Plan',
-};
 
 /** Every feature switch off: what a page sent without them (a test) shows. */
 const NO_FLAGS: ClientFlags = { restore: false, 'restore-carry-on': false, lunchflow: false, 'brokerage-link': false, 'api-writes': false, 'home-page': false };
@@ -617,6 +580,9 @@ export default function Dashboard({
       target?.focus({ preventScroll: true });
     });
   }, []);
+  // The system's Back does as the arrow in Settings' bar does: a section to
+  // the list, the list closed. Behind any sheet opened over it.
+  useBackStep(settings !== null, () => (settings === 'list' ? closeSettings() : enterSettings('list')), { steps: settings === 'list' ? 1 : 2, under: true });
   // The Tags card is in Settings > Transactions: opened from a transaction's
   // sheet, on its drawer's list; closing Settings comes back to the row.
   const [tagsFocus, setTagsFocus] = useState(false);
@@ -903,11 +869,11 @@ export default function Dashboard({
   }, []);
 
   // The open tab, and Settings over it, kept in the address so a reload comes
-  // back to them: replaced, never pushed, so Back leaves the page as it always
-  // did. Declared after the effect above, which reads the address first.
+  // back to them: replaced, never a history entry of a tab's own. Written by
+  // what keeps Back's entries (lib/back-stack.ts), so it is never left on one
+  // about to go. Declared after the effect above, which reads the address first.
   useEffect(() => {
-    const href = settingsHref(settings, tabHref(tab, window.location.href));
-    if (href !== `${window.location.pathname}${window.location.search}${window.location.hash}`) window.history.replaceState(null, '', href);
+    replaceAddress(settingsHref(settings, tabHref(tab, window.location.href)));
   }, [tab, settings]);
 
   // Everything else loads in parallel with net worth (no waterfall): transactions
@@ -2352,7 +2318,7 @@ export default function Dashboard({
                 aria-label="Refresh"
                 title="Refresh"
               >
-                <HeaderIcon d={REFRESH} spin={refreshing || loading} />
+                <Icon shape={REFRESH} className={refreshing || loading ? 'spin' : undefined} />
               </button>
               <ClerkAccount clearDevice={clearDevice} onOpenSettings={openSettings} onOpenSharing={openSharing} />
             </div>
@@ -2954,26 +2920,17 @@ export default function Dashboard({
       />
 
       {connected && !loading && (
-        <nav className="tab-bar" aria-label="Sections">
-          {TABS.map((t) => (
-            <button
-              key={t}
-              className={tab === t && !settings ? 'active' : ''}
-              aria-current={tab === t && !settings ? 'page' : undefined}
-              onClick={() => {
-                // Each tab starts at its top: the page scroll would otherwise
-                // carry over from one tab to the next. A tab also closes
-                // Settings, which shows in place of the tabs.
-                if (t !== tab || settings) window.scrollTo(0, 0);
-                setSettings(null);
-                setTab(t);
-              }}
-            >
-              {TAB_ICONS[t]}
-              {TAB_LABELS[t]}
-            </button>
-          ))}
-        </nav>
+        <TabBar
+          current={settings ? null : tab}
+          onPick={(t) => {
+            // Each tab starts at its top: the page scroll would otherwise
+            // carry over from one tab to the next. A tab also closes
+            // Settings, which shows in place of the tabs.
+            if (t !== tab || settings) window.scrollTo(0, 0);
+            setSettings(null);
+            setTab(t);
+          }}
+        />
       )}
 
       {/* Forms and confirmations open in a drawer (components/Sheet.tsx), as

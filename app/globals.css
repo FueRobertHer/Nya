@@ -47,6 +47,7 @@
   --tap: 44px; /* minimum touch target */
   --row-min: 48px; /* minimum list row height */
   --icon: 20px;
+  --icon-tab: 24px;
   --content-max: 760px;
 
   /* Motion. One reduced-motion rule zeroes these (design-system.md). */
@@ -2332,13 +2333,29 @@ button:is(:disabled, [aria-disabled="true"]):where(:not([class*="cl-"])) {
   margin: 12px 0 0;
 }
 
-/* A card with nothing in it yet (components/EmptyState.tsx): a heading, one
-   line, and one primary action, the first step. What must still be said
+/* A card with nothing in it yet (components/EmptyState.tsx): the screen's icon,
+   a heading, one line, and one primary action, the first step. What must still be said
    there sits between the line and the action. */
 .empty-state {
   display: flex;
   flex-direction: column;
   gap: var(--sp-2);
+}
+
+.empty-state-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin-bottom: var(--sp-1);
+  border-radius: var(--r-md);
+  background: var(--elevated);
+  color: var(--text-2);
+}
+
+.empty-state-icon svg {
+  width: 32px;
+  height: 32px;
 }
 
 .empty-state > :is(h2, h3, h4) {
@@ -2421,8 +2438,8 @@ button:is(:disabled, [aria-disabled="true"]):where(:not([class*="cl-"])) {
 }
 
 .tab-bar svg {
-  width: 22px;
-  height: 22px;
+  width: var(--icon-tab);
+  height: var(--icon-tab);
 }
 
 /* --- net worth chart --- */
@@ -2465,6 +2482,38 @@ button:is(:disabled, [aria-disabled="true"]):where(:not([class*="cl-"])) {
   order: 3;
   flex: 0 0 100%;
   min-height: 16px;
+}
+
+/* Two figures that might not fit side by side (components/drawn-width.ts
+   readoutClass): room for a second line of figures at every point and at
+   rest, two lines of 1.25rem over the date's 1rem, with the date right under
+   the figures. */
+.chart-readout-tall {
+  min-height: 3.5rem;
+  align-content: flex-start;
+}
+
+/* A figure in the readout after its line's sample, or its area's swatch, as
+   the legend under the chart has it. */
+.chart-readout-keyed {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* A date line whose words can take two lines on a phone (the plan fan's
+   range): room for both at every year, so a scrub moves nothing. */
+.chart-readout-stable .chart-readout-date.two-lines {
+  min-height: 2lh;
+}
+
+/* A total's parts under it (Drawdown's four buckets), two to a line, so they
+   take the same two lines at every year and a scrub moves nothing. */
+.chart-readout-parts {
+  display: grid;
+  grid-template-columns: repeat(2, max-content);
+  gap: 0 14px;
+  font-variant-numeric: tabular-nums;
 }
 
 /* What the figure is, beside it on its line, on an investment account's
@@ -2521,8 +2570,8 @@ button:is(:disabled, [aria-disabled="true"]):where(:not([class*="cl-"])) {
 }
 
 /* Your path starts at the plot's edge: the dot there, today's or where FI is
-   reached, is drawn whole, into the page's gutter. (Drawdown's chart has the same
-   wrapper, and keeps inside its plot.) */
+   reached, is drawn whole, into the page's gutter. Drawdown's dot at its end is
+   too. */
 .plan-path .chart-svg {
   overflow: visible;
 }
@@ -2570,10 +2619,10 @@ button:is(:disabled, [aria-disabled="true"]):where(:not([class*="cl-"])) {
   font-size: var(--fs-1);
 }
 
-/* A rule's name in words at its left end, inside the plot (the cash
-   forecast's Zero and Warning): the plot carries no amounts. Drawn over the
-   lines with a halo in the card's color, so a line crossing it never hides
-   the word. */
+/* A line's name at its end, on Accounts > Investments' chart alone, which
+   places it clear of both lines (components/NetWorthChart.tsx placeNames):
+   every other chart names its lines in the legend. A halo in the color it
+   stands on keeps a rule from touching it. */
 .chart-rule-label {
   fill: var(--text-2);
   font-size: var(--fs-1);
@@ -2581,12 +2630,6 @@ button:is(:disabled, [aria-disabled="true"]):where(:not([class*="cl-"])) {
   stroke-width: 3px;
   stroke-linejoin: round;
   paint-order: stroke;
-}
-
-/* Your path's chart is on the page (the Plan's hero), not in a card: its
-   rule label's halo is the page's color. */
-.plan-path .chart-rule-label {
-  stroke: var(--canvas);
 }
 
 /* Accounts > Investments' lines are named at their ends the same way, on
@@ -2650,7 +2693,13 @@ button:is(:disabled, [aria-disabled="true"]):where(:not([class*="cl-"])) {
   margin-top: 6px;
 }
 
-/* Two-series legend (Income vs spend chart). */
+/* What moves the forecast's day, under its legend: clear of it. */
+.chart-legend + .chart-readout-split {
+  margin-top: var(--sp-1);
+}
+
+/* A chart's legend, always under its plot: each line or area by name, after
+   its sample. No name is written on the plot, where a line would cover it. */
 .chart-legend {
   display: flex;
   gap: 14px;
@@ -2671,14 +2720,8 @@ button:is(:disabled, [aria-disabled="true"]):where(:not([class*="cl-"])) {
   color: var(--text-2);
 }
 
-.chart-legend-dot {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-}
-
-/* A line's sample in its own dash (components/LegendLine.tsx), where two
-   lines are told apart by more than hue. */
+/* A line's sample in its own dash and width (components/LegendLine.tsx). An
+   area's is a swatch (.alloc-swatch). */
 .chart-legend-line {
   display: block;
   flex-shrink: 0;
@@ -2800,27 +2843,29 @@ button:is(:disabled, [aria-disabled="true"]):where(:not([class*="cl-"])) {
   gap: 10px;
 }
 
+/* The name and its amount over the bar, which has the row's whole width: a
+   long name wraps rather than being cut short (#400). */
 .cat-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 10px;
+  align-content: center;
+  gap: 4px 12px;
 }
 
 .cat-name {
-  flex: 0 0 34%;
   font-size: var(--fs-2);
-  color: var(--text);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  color: var(--text-1);
+  overflow-wrap: anywhere;
 }
 
 .cat-track {
-  flex: 1;
+  grid-column: 1 / -1;
+  grid-row: 2;
 }
 
 .cat-bar {
-  height: 14px;
+  height: 8px;
   min-width: 2px;
   /* The bright gold in both themes. On white it is under 3:1, so its edge is
      the deeper gold of light's lines; in dark the two are the same. */
@@ -2831,10 +2876,32 @@ button:is(:disabled, [aria-disabled="true"]):where(:not([class*="cl-"])) {
 }
 
 .cat-val {
-  flex: 0 0 auto;
   font-size: var(--fs-1);
-  color: var(--text-2);
+  color: var(--text-1);
   font-variant-numeric: tabular-nums;
+}
+
+/* The other ways to see the period's spending, as rows under Top spending's
+   bars in its card (components/SpendingWays.tsx). */
+.card > .list-rows.spending-ways {
+  margin-top: var(--sp-3);
+  margin-bottom: calc(-1 * var(--sp-3));
+}
+
+.spending-ways > li:first-child {
+  border-top: 1px solid var(--border-subtle);
+}
+
+.spending-way-body {
+  padding: 0 var(--inset) var(--sp-4);
+}
+
+.spending-way-body > .cat-list {
+  margin-top: 0;
+}
+
+.spending-way-body > .chart-note {
+  margin-bottom: 0;
 }
 
 .search-input {
@@ -3000,7 +3067,7 @@ span.meter-fill {
   font-weight: 600;
 }
 
-/* A merchant's logo, or its first letter. A logo sits on a white tile in
+/* A merchant's logo, or its category's icon, emoji or first letter. A logo sits on a white tile in
    both themes with a hairline edge, so a dark mark shows on a dark card. */
 .txn-logo {
   flex: 0 0 auto;
@@ -3023,6 +3090,16 @@ span.meter-fill {
   color: var(--text-2);
   background: var(--elevated);
   box-shadow: none;
+}
+
+/* Its category's icon (components/category-icons.ts). */
+.txn-logo-fallback svg {
+  width: 22px;
+  height: 22px;
+}
+
+.txn-logo-fallback.emoji {
+  font-size: var(--fs-4);
 }
 
 .txn-text {
@@ -3545,13 +3622,27 @@ span.meter-fill {
   transform: translateY(0);
 }
 
+/* The handle and the header drag the sheet down to close it
+   (components/sheet-drag.ts): no scroll starts on them, only a pinch. The
+   handle takes the drag across its whole row, over the pill it draws. */
+.sheet-handle,
+.sheet-header {
+  touch-action: pinch-zoom;
+}
+
 .sheet-handle {
+  padding-top: 8px;
+  flex-shrink: 0;
+}
+
+.sheet-handle::before {
+  content: "";
+  display: block;
   width: 36px;
   height: 5px;
+  margin: 0 auto;
   border-radius: var(--r-pill);
   background: var(--border);
-  margin: 8px auto 0;
-  flex-shrink: 0;
 }
 
 /* A wrapped title keeps the close button beside its first line. */
@@ -3657,6 +3748,7 @@ span.meter-fill {
   }
   .sheet-header {
     padding-top: 16px;
+    touch-action: auto;
   }
 }
 
@@ -4457,22 +4549,6 @@ button.danger-outline {
   font-weight: 600;
 }
 
-/* A line's key in the chart's legend and readout: a short stroke, since the
-   series are lines. */
-.payoff-key {
-  display: inline-block;
-  width: 14px;
-  height: 3px;
-  border-radius: 2px;
-  margin-right: 6px;
-  vertical-align: middle;
-  flex-shrink: 0;
-}
-
-.chart-legend-item .payoff-key {
-  margin-right: 0;
-}
-
 .payoff-steps {
   margin: 0;
   padding-left: 20px;
@@ -5195,11 +5271,17 @@ button.plan-edit:disabled {
 }
 
 /* The stress test as Drawdown's hero (the tax plan's P): while a new answer
-   is worked out, its last rate and the line under it are held hidden too,
+   is worked out, its last rate and starts are held hidden too,
    the label kept, and the result's one status says so. */
 .drawdown-hero.drawdown-pending .total-value,
 .drawdown-hero.drawdown-pending .drawdown-line {
   visibility: hidden;
+}
+
+/* What the stress test takes from Your path, on the page and not in a card:
+   the rows line up with the text over them. */
+.drawdown-from-path .list-row {
+  padding-inline: 0;
 }
 
 /* A detailed plan's answer while its search is out (the tax plan's T3): what it
@@ -5233,13 +5315,6 @@ button.plan-edit:disabled {
 .plan-legend {
   margin-top: 8px;
   flex-wrap: wrap;
-}
-
-.plan-legend-line {
-  width: 14px;
-  height: 2px;
-  border-radius: 1px;
-  background: var(--data);
 }
 
 .plan-legend-swatch {
@@ -5669,6 +5744,20 @@ button.plan-edit:disabled {
 /* --- allocation (components/AllocationCard.tsx), on the Plan tab, and the FI
    card on Home (components/FiProgressCard.tsx) --- */
 
+/* The sentence the allocation opens with: how far from the target, or the
+   largest part. The one line to read, so it is the card's largest. */
+.alloc-lead {
+  color: var(--text-1);
+  font-size: var(--fs-4);
+  font-weight: var(--fw-semibold);
+  line-height: var(--lh-tight);
+}
+
+/* Two of them, a line each: a sentence with a target takes two on a phone. */
+.alloc-lead > .skeleton {
+  width: 80%;
+}
+
 /* The whole as one bar, a segment per class in its color: a 2px gap of card
    between neighbours, rounded only at the bar's two ends. */
 .alloc-bar {
@@ -5746,7 +5835,8 @@ button.plan-edit:disabled {
   gap: 6px 14px;
 }
 
-.chart-legend-item .alloc-swatch {
+.chart-legend-item .alloc-swatch,
+.chart-readout-keyed .alloc-swatch {
   margin-right: 0;
 }
 
@@ -6560,6 +6650,11 @@ button.import-choice {
     display: none;
   }
 
+  /* The chart's figures in words, for paper: the screen has its readout. */
+  .runway-print-figures {
+    display: none;
+  }
+
   /* Its notices on the page keep the hero's edge (.hero .notice) with no
      cash to start from too, where there is no hero to hold them. */
   .runway-report .report-first .notice {
@@ -6852,10 +6947,13 @@ button.rollup-toggle {
 }
 
 .rollup-child {
-  padding: 3px 0 3px 14px;
+  padding: 3px 0;
 }
 
+/* Only the name is set in: the bar starts where its group's does, so the two
+   compare. */
 .rollup-child .cat-name {
+  padding-left: 14px;
   color: var(--text-2);
 }
 
@@ -7975,7 +8073,7 @@ label.txn-select-all {
   z-index: var(--z-tabbar);
   left: 0;
   right: 0;
-  bottom: calc(1px + 2 * var(--sp-2) + 22px + var(--sp-1) + var(--fs-1) * var(--lh-tight) + env(safe-area-inset-bottom));
+  bottom: calc(1px + 2 * var(--sp-2) + var(--icon-tab) + var(--sp-1) + var(--fs-1) * var(--lh-tight) + env(safe-area-inset-bottom));
   display: flex;
   align-items: center;
   gap: var(--sp-2);
@@ -8006,7 +8104,7 @@ label.txn-select-all {
 /* And a row that takes keyboard focus scrolls clear of both bars (the tab
    bar's height, as .select-bar's bottom has it, and this bar's). */
 html:has(.select-bar) {
-  scroll-padding-bottom: calc(1px + 2 * var(--sp-2) + 22px + var(--sp-1) + var(--fs-1) * var(--lh-tight) + 60px + 1px + env(safe-area-inset-bottom));
+  scroll-padding-bottom: calc(1px + 2 * var(--sp-2) + var(--icon-tab) + var(--sp-1) + var(--fs-1) * var(--lh-tight) + 60px + 1px + env(safe-area-inset-bottom));
 }
 
 /* Above the Activity list: which node's transactions it shows, and the way

@@ -11,7 +11,7 @@ import { useLayoutEffect, type ReactNode } from 'react';
 import { Brand } from './Brand';
 import { HideAmountsToggle } from './HideAmounts';
 import { Why } from './Why';
-import { HeaderIcon, REFRESH } from './HeaderIcon';
+import { Icon, REFRESH } from './Icon';
 import ActivityBar, { type ActivitySegment } from './ActivityBar';
 import BudgetsBar, { type BudgetsSegment } from './BudgetsBar';
 import AccountsSegments, { type AccountsSegment } from './AccountsSegments';
@@ -792,7 +792,7 @@ export function AppLoading({ tab = 'home', settings = null }: { tab?: Tab; setti
         <div className="top-actions">
           <HideAmountsToggle />
           <button className="icon-btn" disabled aria-label="Refresh" title="Refresh">
-            <HeaderIcon d={REFRESH} spin />
+            <Icon shape={REFRESH} className="spin" />
           </button>
           <div className="user-button-slot">
             <span className="skeleton user-button-skeleton" aria-hidden="true" />

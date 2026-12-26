@@ -52,3 +52,43 @@ Two rounds, each a mockup beside the page as it was.
 - **Chose:** the last. "the change to the dashed line isn't great", dots look "better in the home page but i can go either way in the app".
 - **Supports:** they want the app and the home page to feel like one product, and will let that go where a drawing looks better without it.
 - **Doesn't show:** that dots should replace dashes on the net worth and forecast charts, which weren't changed.
+
+### 2026-12-25: four look-alike bar cards on Spending
+
+- **Options:** one card with a switch between four views; Top spending kept, with one card switching between tag, place and online; and one card where Top spending stays open and tag, place and online are rows that say their answer closed. Each beside the screen as it was, at phone width.
+- **Chose:** the last.
+- **Why, in their words:** "go with C". No reason given; it was the suggestion.
+- **Supports:** on this screen, answers shown without a tap over a shorter page behind a switch.
+- **Doesn't show:** that they dislike switches elsewhere, or a view on the details that came with it (names over bars, 5 tags before Show all, every group shown), which were suggested and not answered one by one.
+
+### 2026-12-25: what the lines on Your path mean
+
+- **Shown:** the plan's line left out where it would sit under the recorded one, with sentences under the chart saying so.
+- **Said:** "This looks terrible. It adds so much more text. why not utilize more icons and legends and also hover/scrubbing on the chart to reveal more info?"
+- **Supports:** a chart explains itself with a legend and by being slid along, not with paragraphs under it.
+- **Doesn't show:** a view on what replaced it (a band for the plan, a readout, an info button), which they hadn't seen yet.
+
+### 2026-12-26: Your path beside the app's other charts
+
+- **Options:** recorded in ink over a pale band for the plan; recorded in gold over the band; recorded in gold with the plan a thin grey line, each with every other chart on one sheet beside it.
+- **Chose:** the last, and the other charts brought into line: legends under the plot, no names or amounts on it, no hints on how to slide.
+- **Why, in their words:** "I want consistency across the app."
+- **Supports:** one way of drawing the same thing on every chart, even at a cost: the plan's line is covered where it matches what was recorded.
+- **Doesn't show:** a view on dots meaning the projection on Your path and the second scenario elsewhere, which was left as it is.
+
+### 2026-12-26: one icon set for the tabs, Activity, the header and empty screens
+
+Four rounds of drawings, at real size and beside the logo.
+
+| Shown | Chose | Why, in their words |
+|---|---|---|
+| Solid, blocky icons for categories; the tab bar in line, solid for the current tab | Yes | "I agree with the recommendation you provided for the rest" |
+| Plan as a flag | No | "I couldn't identify the flag at first glance" |
+| Plan as a mountain | No | "it seems off" |
+| Plan as a folded map, close to Monarch Money's own icon | Only if it isn't the same | "I don't mind the map as long as it is not identical" |
+| Plan as a map with a route and an X, a chart, a sprout, a telescope or a pin | None | "Not living any of the plan icons" |
+| Plan as a map without folds, its line turning to dots | Yes. Mixing the map with the line and dots was their idea | "a mix of the original map with line and dot" |
+| Shopping as a bag | No: a storefront instead | "still kind of looks like a lock" |
+
+- **Supports:** an icon has to be recognized at first glance and at its real size, and shouldn't be taken for another app's.
+- **Doesn't show:** that every icon in the app should be solid (the tabs at rest are in line), or a view on the menus' thin icons, which weren't shown.

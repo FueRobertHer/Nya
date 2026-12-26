@@ -45,7 +45,8 @@ afterAll(() => {
 
 const { default: Dashboard } = await import('@/components/Dashboard');
 const { HideAmountsToggle } = await import('@/components/HideAmounts');
-const { GEAR, HeaderIcon, REFRESH } = await import('@/components/HeaderIcon');
+const { GEAR } = await import('@/components/ClerkAccount');
+const { Icon, REFRESH } = await import('@/components/Icon');
 const { HomeSkeleton } = await import('@/components/LoadingSkeletons');
 // Every lazyPart (components/lazy-part.tsx): the parts whose code the
 // dashboard loads when first needed, or once Home has its figures
@@ -115,7 +116,7 @@ function serverRender(initialSettings: SettingsView | null, admin: boolean) {
 const HEADER_ACTIONS =
   '<div class="top-actions">' +
   renderToStaticMarkup(<HideAmountsToggle />) +
-  `<button class="icon-btn" disabled="" aria-label="Refresh" title="Refresh">${renderToStaticMarkup(<HeaderIcon d={REFRESH} spin />)}</button>` +
+  `<button class="icon-btn" disabled="" aria-label="Refresh" title="Refresh">${renderToStaticMarkup(<Icon shape={REFRESH} className="spin" />)}</button>` +
   '<div class="user-button-slot"><span class="skeleton user-button-skeleton" aria-hidden="true"></span></div>' +
   '</div></div>';
 

@@ -74,7 +74,8 @@ describe('the answer, with lastsIn and without', () => {
     // The stress test from 51: 82% of historical starts, the run the search found to last.
     await pick(tab.container, 'Drawdown');
     await settle(400);
-    expect(tab.text()).toMatch(/82\.5%\s*of 1,302 historical starts \(Jan 1871 to Jun 1979\) lasted 44 years, from 51/);
+    expect(tab.text()).toMatch(/82\.5%\s*of 1,302 historical starts lasted 44 years, from 51 to 95/);
+    expect(tab.text()).toContain('The starts run from Jan 1871 to Jun 1979.');
     await tab.unmount();
   }, 40_000);
 

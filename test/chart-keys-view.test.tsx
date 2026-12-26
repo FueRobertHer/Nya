@@ -3,7 +3,7 @@ import { installDom, trackRoots, FakeEvent, type FakeElement, fakeClock } from '
 
 // The charts read by the keys as the net worth chart is
 // (components/chart-keys.ts): Income vs spend, the cash forecast, the payoff
-// plan, the plan's fan, the runway and the allocation's history. Each plot is
+// plan, the plan's fan, the runway, the allocation's history, Your path and Drawdown's buckets. Each plot is
 // a slider in the tab order, named by its summary and described by a line of
 // help; the arrows move the readout a point at a time, exactly as a finger
 // does, Home and End go to the ends, and Escape or leaving the plot puts it
@@ -26,6 +26,8 @@ const { default: ForecastChart, fmtDay } = await import('@/components/ForecastCh
 const { NO_INPUTS, PayoffPanel, monthLabel } = await import('@/components/DebtPayoff');
 const { default: PlanFanChart } = await import('@/components/PlanFanChart');
 const { default: RunwayChart } = await import('@/components/RunwayChart');
+const { default: DrawdownChart } = await import('@/components/DrawdownChart');
+const { default: PlanPathChart } = await import('@/components/PlanPathChart');
 const { AllocationHistoryChart } = await import('@/components/AllocationCard');
 const { reportDay } = await import('@/components/ReportView');
 const { dayName } = await import('@/components/plan-text');
@@ -36,6 +38,7 @@ type Txn = import('@/components/MonthBreakdown').Txn;
 type ForecastEvent = import('@/lib/forecast').ForecastEvent;
 type DebtInstitutionInput = import('@/lib/payoff').DebtInstitutionInput;
 type RunwayProjection = import('@/lib/report/runway').RunwayProjection;
+type DrawdownYear = import('@/lib/fire/drawdown').DrawdownYear;
 type SeriesDay = import('@/lib/allocation/series').SeriesDay;
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -113,6 +116,45 @@ const MIX_DAYS: SeriesDay[] = ['2026-10-01', '2026-10-08', '2026-10-15'].map((da
 // Rent on the 15th is its lowest: the end of that day, point 7.
 const LOW = FORECAST.days.findIndex((d) => d.date === '2026-10-15') + 1;
 
+// Your path: two recorded months against the plan, the second today, then to
+// the stop at 43 and on to 46.
+const PATH = {
+  points: [{ age: 40, balance: 300_000 }, { age: 41, balance: 400_000 }, { age: 42, balance: 500_000, inHand: 600_000 }, { age: 43, balance: 700_000 }],
+  today: 40,
+  stopAge: 43,
+  fiNumber: 1_000_000,
+  fiAge: null,
+  growth: 0.05,
+  currency: 'USD',
+  recorded: {
+    from: '2024-01-01',
+    savedDay: '2024-01-01',
+    recorded: [{ age: 38, balance: 200_000 }, { age: 39, balance: 210_000 }, { age: 40, balance: 300_000 }],
+    planned: [{ age: 38, balance: 200_000.3 }, { age: 39, balance: 222_500 }, { age: 40, balance: 280_000 }],
+    days: ['2024-01-01', '2025-01-01', '2026-01-01'],
+  },
+  after: { points: [{ age: 43, balance: 700_000 }, { age: 44, balance: 690_000 }, { age: 45, balance: 680_000 }, { age: 46, balance: 670_000 }], endAge: 46, runsOutAt: null, leftOut: { items: [], events: false }, withEvents: false },
+  range: 'whole' as const,
+  ticks: [{ age: 44, label: '44', short: '44' }, { age: 45, label: 'Social Security 45', short: '45' }],
+};
+// Drawdown's buckets: four years from 60, each closing where the next opens,
+// with nothing in the HSA, which so has no part to say.
+const bucketsAt = (i: number) => ({ taxable: 90_000 - i * 20_000, deferred: 500_000, roth: 200_000 + i * 10_000, hsa: 0 });
+const DRAWN_YEARS = Array.from({ length: 4 }, (_, i) => ({ age: 60 + i, start: bucketsAt(i), end: bucketsAt(i + 1) })) as unknown as DrawdownYear[];
+const drawdown = (years = DRAWN_YEARS) => <DrawdownChart years={years} marks={[]} money={(n) => formatMoney(n, 'USD')} />;
+
+const PATH_SAYS = [
+  '$200,000 recorded, Jan 1, 2024 · level with your plan',
+  '$210,000 recorded, Jan 1, 2025 · $12,500 behind your plan',
+  `$300,000 recorded, ${dayName('2026-01-01')} · $20,000 ahead of your plan`,
+  '$400,000 projected, at 41 · 40% of your FI number',
+  '$500,000 projected, at 42 · $600,000 after windfall and costs',
+  '$700,000 projected, at 43, your stop · 70% of your FI number',
+  '$690,000 projected, at 44 · after you stop',
+  '$680,000 projected, at 45 · Social Security',
+  '$670,000 projected, at 46 · after you stop',
+];
+
 /** Each chart, the point it rests on, and what its readout says at a point. */
 const CHARTS: { name: string; node: () => React.ReactNode; rest: 'first' | 'last' | number; at: (i: number) => string }[] = [
   {
@@ -151,6 +193,18 @@ const CHARTS: { name: string; node: () => React.ReactNode; rest: 'first' | 'last
     rest: 'last',
     at: (i) => dayName(MIX_DAYS[i].date),
   },
+  {
+    name: 'Your path',
+    node: () => <PlanPathChart {...PATH} />,
+    rest: 5,
+    at: (i) => PATH_SAYS[i].split(/ (?:recorded|projected), /)[1],
+  },
+  {
+    name: 'Drawdown’s buckets',
+    node: () => drawdown(),
+    rest: 'last',
+    at: (i) => `at ${60 + i}`,
+  },
 ];
 
 afterEach(() => setAmountsHidden(false));
@@ -165,6 +219,7 @@ function mount(node: React.ReactNode) {
   return {
     host,
     plot,
+    rerender: (next: React.ReactNode) => act(() => root.render(next)),
     /** The readout over the plot, as one line. */
     readout: () =>
       host
@@ -252,6 +307,44 @@ for (const c of CHARTS) {
   });
 }
 
+// The chart is under its readout, so a line more on a day than at rest moves
+// it down under the finger, as the forecast's what-if and the runway did.
+describe('the readout is as tall on every point as at rest', () => {
+  const WHAT_IF = buildForecast(2400, [ev('2026-10-15', -1500, 'Rent'), { ...ev('2026-10-12', -300, 'Sofa'), source: 'what-if' }], '2026-10-09', 10, 0, 'USD');
+  for (const [name, node] of [
+    ['the forecast under a what-if', () => <ForecastChart forecast={FORECAST} whatIf={WHAT_IF} currency="USD" threshold={0} />],
+    ['the runway', () => <RunwayChart projection={PROJECTION} currency="USD" />],
+    ['Income vs spend', () => <MonthFlowChart txns={ROWS} from="2026-09-01" to="2026-09-05" currency="USD" />],
+  ] as const)
+    test(`${name}: one line of figures, then one of when`, () => {
+      const v = mount(node());
+      const lines = () => {
+        const readout = v.host.findAll((e) => (e.getAttribute('class') ?? '').split(' ').includes('chart-readout'))[0];
+        expect(readout.getAttribute('class')).toContain('chart-readout-stable');
+        return readout.findAll((e) => e.getAttribute('class') === 'chart-readout-date').length;
+      };
+      expect(lines()).toBe(1);
+      const end = last(v.plot());
+      v.key('Home');
+      for (let i = 0; i <= end; i++, v.key('ArrowRight')) expect(lines()).toBe(1);
+    });
+});
+
+// The sample or swatch before a figure is only drawn, so its name is in words.
+test('each figure in a readout of several says which line it is', () => {
+  const WHAT_IF = buildForecast(2400, [ev('2026-10-12', -300, 'Sofa')], '2026-10-09', 10, 0, 'USD');
+  for (const [node, names] of [
+    [<ForecastChart forecast={FORECAST} whatIf={WHAT_IF} currency="USD" threshold={0} />, ['With the purchase', 'Forecast']],
+    [<RunwayChart projection={PROJECTION} currency="USD" />, ['With income', 'Without income']],
+    [<MonthFlowChart txns={ROWS} from="2026-09-01" to="2026-09-05" currency="USD" />, ['In', 'Out']],
+    [<PayoffPanel institutions={[CHASE]} inputs={NO_INPUTS} onChange={() => {}} startMonth={START} />, ['Minimums only']],
+  ] as const) {
+    const v = mount(node);
+    v.key('Home');
+    for (const name of names) expect(v.readout()).toMatch(new RegExp(`${name}: \\$[\\d,]+`));
+  }
+});
+
 describe('the value is said once the keys rest', () => {
   test('Income vs spend: what came in and went out through the day, after the keys stop', async () => {
     const v = mount(CHARTS[0].node());
@@ -288,6 +381,78 @@ describe('the value is said once the keys rest', () => {
     await settle();
     expect(v.said()[0]).toBe('1');
     expect(v.said()[1]).toBe('Median $100,000 at the start (age 40), middle 80% $50,000 to $150,000');
+  });
+
+  test('Your path: a recorded day against the plan, then a year of the path, as the readout has it', async () => {
+    const v = mount(CHARTS[6].node());
+    expect(v.said()).toEqual(['6', '$700,000 projected at 43, at a steady 5% a year after inflation']);
+    v.key('Home');
+    // Still where it rested, whole, while the keys move.
+    expect(v.said()[1]).toStartWith('$700,000 projected at 43');
+    for (let i = 0; i < PATH_SAYS.length; i++) {
+      await settle();
+      expect(v.said()).toEqual([String(i + 1), PATH_SAYS[i]]);
+      v.key('ArrowRight');
+    }
+    v.key('Escape');
+    expect(v.readout()).toBe('$700,000projectedat 43, at a steady 5% a year after inflation');
+  });
+
+  test('Drawdown’s buckets: the total at an age and each bucket held, as the readout has them, masked with the amounts hidden', async () => {
+    const v = mount(drawdown());
+    const usd = (n: number) => formatMoney(n, 'USD');
+    expect(v.said()).toEqual(['5', `${usd(750_000)} at 64: Taxable ${usd(10_000)}, Tax-deferred ${usd(500_000)}, Roth ${usd(240_000)}`]);
+    v.key('Home');
+    await settle();
+    expect(v.said()).toEqual(['1', `${usd(790_000)} at 60: Taxable ${usd(90_000)}, Tax-deferred ${usd(500_000)}, Roth ${usd(200_000)}`]);
+    expect(v.readout()).toBe(`${usd(790_000)}at 60Taxable: ${usd(90_000)}Tax-deferred: ${usd(500_000)}Roth: ${usd(200_000)}`);
+    // Fewer years under a point left near the end: read at the last.
+    v.key('End');
+    v.rerender(drawdown(DRAWN_YEARS.slice(0, 2)));
+    expect(v.readout()).toContain('at 62');
+    // Every bucket empty from the start: a total, and no list after it.
+    const none = { taxable: 0, deferred: 0, roth: 0, hsa: 0 };
+    const empty = mount(drawdown([{ age: 60, start: none, end: none }] as unknown as DrawdownYear[]));
+    expect(empty.said()[1]).toBe(`${usd(0)} at 61`);
+    setAmountsHidden(true);
+    expect(mount(drawdown()).readout()).not.toMatch(/\d{3}/);
+  });
+
+  test('Your path: the year it runs out is said so, by the keys and at rest once the stop has come', () => {
+    const after = { ...PATH.after, endAge: 95, runsOutAt: 46 };
+    const v = mount(<PlanPathChart {...PATH} after={after} />);
+    v.key('End');
+    expect(v.readout()).toBe('$670,000projectedat 46 · runs out that year');
+    const stopped = mount(<PlanPathChart {...PATH} points={[{ age: 43, balance: 700_000 }]} today={43} recorded={null} after={after} />);
+    expect(stopped.readout()).toBe('$670,000projectedat 46 · runs out that year');
+  });
+
+  test('Your path: today’s start is its own place when the day recorded says another figure, or a windfall comes today', () => {
+    for (const [start, says] of [
+      [{ age: 40, balance: 900_000 }, '$900,000investedtoday, at 40 · 90% of your FI number'],
+      [{ age: 40, balance: 300_000, inHand: 350_000 }, '$300,000investedtoday, at 40 · $350,000 after windfall and costs'],
+    ] as const) {
+      const v = mount(<PlanPathChart {...PATH} points={[start, ...PATH.points.slice(1)]} />);
+      expect(v.readout()).toStartWith('$700,000projectedat 43');
+      v.key('Home');
+      v.key('ArrowRight');
+      v.key('ArrowRight');
+      expect(v.readout()).toStartWith('$300,000recorded');
+      v.key('ArrowRight');
+      expect(v.readout()).toBe(says);
+    }
+  });
+
+  test('Your path, amounts hidden: which side of the plan is said, and no figure', async () => {
+    setAmountsHidden(true);
+    const v = mount(CHARTS[6].node());
+    for (const k of ['Home', ...PATH_SAYS.slice(1).map(() => 'ArrowRight')]) {
+      v.key(k);
+      expect(v.readout()).not.toMatch(/\d,\d{3}/);
+    }
+    v.key('Home');
+    v.key('ArrowRight');
+    expect(v.readout()).toContain('behind your plan');
   });
 
   test('hidden amounts are said as hidden, never as bullets', async () => {

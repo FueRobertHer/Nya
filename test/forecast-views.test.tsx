@@ -135,8 +135,8 @@ describe('the forecast', () => {
 
   // The screen review: "$125K" sat on the line. Where its axis starts just
   // under zero (the case that once drew "−$0" as a tick), the plot has no
-  // gridline and no amount, and zero's rule is named in a word instead.
-  test('no money on its plot at a phone’s width: zero’s rule is named in a word, and every day is behind Show as a table', () => {
+  // gridline, no amount and no name: zero's rule is named in the legend.
+  test('no money on its plot at a phone’s width: zero’s rule is named in the legend, and every day is behind Show as a table', () => {
     const html = renderToStaticMarkup(
       <DrawnWidth.Provider value={248}>
         <ForecastCard institutions={[chase()]} series={series()} planned={EMPTY_PLANNED} today={TODAY} />
@@ -146,7 +146,8 @@ describe('the forecast', () => {
     expect(svg).not.toContain('chart-tick');
     expect(svg).not.toContain('stroke="var(--border-subtle)"');
     expect(text(svg)).not.toMatch(/\$/);
-    expect(svg).toMatch(/<text class="chart-rule-label" x="8" y="[\d.]+">Zero<\/text>/);
+    expect(svg).not.toContain('Zero');
+    expect(html).toMatch(/<span class="chart-legend-item"><svg [^>]*><line [^>]*><\/line><\/svg>Zero<\/span>/);
     expect(html).toContain('<summary>Show as a table</summary>');
   });
 

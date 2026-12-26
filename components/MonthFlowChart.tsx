@@ -4,8 +4,9 @@
 // tab's Spending is set to): cumulative income (up hue) and cumulative spend
 // (down hue) running day by day, so you can read where in the period
 // spending overtook (or stayed under) income. Dependency-free
-// inline SVG, same house style as NetWorthChart, but with two series it
-// carries a small legend, and the scrub readout shows both values at once.
+// inline SVG, same house style as NetWorthChart: no gridlines and no money on
+// the plot, only its baseline (the readout has the figures), a legend of its
+// two lines under it, and a scrub readout of both values at once.
 // It is drawn at its own width (components/drawn-width.ts), in today's
 // shape, so its text is the 12px it says on a phone and on a wide card.
 //
@@ -22,32 +23,22 @@
 import { useMemo, useState, type PointerEvent } from 'react';
 import { type Txn } from './MonthBreakdown';
 import { countsInTotals, totalsCurrency } from '@/lib/spending';
-import { formatDay, formatMoney, compactMoney, spoken } from '@/lib/format';
+import { formatDay, formatMoney, spoken } from '@/lib/format';
 import { Masked } from './HideAmounts';
+import { LegendLine } from './LegendLine';
 import { lastDayOf } from '@/lib/cash-flow';
 import { localDate } from '@/lib/local-date';
-import { FALLBACK_WIDTH, useDrawnWidth } from './drawn-width';
+import { FALLBACK_WIDTH, readoutClass, useDrawnWidth } from './drawn-width';
 import { keysHelp, useChartKeys } from './chart-keys';
 
 /** Its height for its width: 150 to 340, the shape it has always had. */
 const ASPECT = 150 / FALLBACK_WIDTH;
 const PAD_LEFT = 8;
 const PAD_RIGHT = 10;
-// Room over the top tick for its 12px figure.
-const PAD_TOP = 14;
+// Room over the lines' top for a dot's ring.
+const PAD_TOP = 8;
 // Room under the baseline's dots for the 12px dates.
 const PAD_BOTTOM = 24;
-
-function niceTicks(min: number, max: number): number[] {
-  const span = max - min || 1;
-  const rough = span / 2.5;
-  const mag = Math.pow(10, Math.floor(Math.log10(rough)));
-  const norm = rough / mag;
-  const step = (norm >= 5 ? 5 : norm >= 2 ? 2 : 1) * mag;
-  const out: number[] = [];
-  for (let v = Math.ceil(min / step) * step; v <= max + 1e-9; v += step) out.push(v);
-  return out;
-}
 
 /** The calendar day after `day`. */
 const nextDay = (day: string): string => new Date(Date.parse(`${day}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
@@ -131,14 +122,13 @@ export default function MonthFlowChart({
       inPath: line(cumIn),
       outPath: line(cumOut),
       baseY: H - PAD_BOTTOM,
-      ticks: niceTicks(lo, top),
       toDate,
       totalIn: ri,
       totalOut: ro,
     };
   }, [txns, first, last, today, currency, W, H]);
 
-  const { days, cumIn, cumOut, xs, y, inPath, outPath, baseY, ticks, toDate, totalIn, totalOut } = geo;
+  const { days, cumIn, cumOut, xs, y, inPath, outPath, baseY, toDate, totalIn, totalOut } = geo;
   const lastAt = days.length - 1;
   // With the year when the period reaches into another year than today's.
   const withYear = first.slice(0, 4) !== today.slice(0, 4) || last.slice(0, 4) !== today.slice(0, 4);
@@ -183,22 +173,15 @@ export default function MonthFlowChart({
 
   return (
     <div>
-      <div className="chart-legend">
-        <span className="chart-legend-item">
-          <span className="chart-legend-dot" style={{ background: 'var(--up)' }} />
-          In
-        </span>
-        <span className="chart-legend-item">
-          <span className="chart-legend-dot" style={{ background: 'var(--down)' }} />
-          Out
-        </span>
-      </div>
-
-      <div className="chart-readout">
+      {/* The two totals on one line, or with room kept for a second, and the day on its own, so a long day
+          can't wrap and move the chart under the finger. */}
+      <div className={readoutClass(W, [cumIn, cumOut], (n) => formatMoney(n, currency), false)}>
         <span className="chart-readout-value" style={{ color: 'var(--up)' }}>
+          <span className="visually-hidden">In: </span>
           <Masked>{formatMoney(cumIn[i], currency)}</Masked>
         </span>
         <span className="chart-readout-value" style={{ color: 'var(--down)' }}>
+          <span className="visually-hidden">Out: </span>
           <Masked>{formatMoney(cumOut[i], currency)}</Masked>
         </span>
         <span className="chart-readout-date">
@@ -217,14 +200,8 @@ export default function MonthFlowChart({
         onPointerDown={scrub}
         onPointerLeave={() => setActive(null)}
       >
-        {ticks.map((t) => (
-          <g key={t}>
-            <line x1={PAD_LEFT} x2={W - PAD_RIGHT} y1={y(t)} y2={y(t)} stroke="var(--border-subtle)" strokeWidth={1} />
-            <text className="chart-tick" x={PAD_LEFT} y={y(t) - 3}>
-              {compactMoney(t, currency)}
-            </text>
-          </g>
-        ))}
+        {/* Nothing came in or went out: the one rule, and no amount on the plot. */}
+        <line x1={PAD_LEFT} x2={W - PAD_RIGHT} y1={baseY} y2={baseY} stroke="var(--border-subtle)" strokeWidth={1} />
 
         <path d={outPath} fill="none" stroke="var(--down)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
         <path d={inPath} fill="none" stroke="var(--up)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
@@ -246,6 +223,16 @@ export default function MonthFlowChart({
       <p id={keys.helpId} className="visually-hidden">
         {keysHelp('day')}
       </p>
+      <div className="chart-legend">
+        <span className="chart-legend-item">
+          <LegendLine color="var(--up)" />
+          In
+        </span>
+        <span className="chart-legend-item">
+          <LegendLine color="var(--down)" />
+          Out
+        </span>
+      </div>
 
       {/* Every day's running totals, oldest first as the lines run. Rows
           render only while it is open, and through Masked each time, so hide

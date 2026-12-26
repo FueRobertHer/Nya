@@ -101,14 +101,14 @@ const REWORDED: Record<string, string> = {
 };
 
 /** The one empty line that is now an empty state's title and line
- *  (components/EmptyState.tsx, the screen review after step 5): the old
- *  sentence split, its "Add one below" gone with the button now in the same
- *  card. Not a warning, so its words may change; both parts must still be
+ *  (components/EmptyState.tsx, the screen review after step 5): its line now
+ *  says where to start (#405), its "Add one below" gone with the button now in
+ *  the same card. Not a warning, so its words may change; both parts must still be
  *  there, the line as helper text. Every warning is checked as before. */
 const NOW_AN_EMPTY_STATE: Record<string, { title: string; line: string }> = {
   'No budgets yet. Add one below to track spending against a monthly limit, for a category or a whole group.': {
     title: 'No budgets yet',
-    line: 'Track spending against a monthly limit, for a category or a whole group.',
+    line: 'Set a monthly limit for one category to start, such as eating out.',
   },
 };
 const inEmptyState = (html: string, text: string) => {
@@ -296,7 +296,7 @@ describe('the Spent card', () => {
     const card = empty.slice(0, empty.indexOf('</section>'));
     expect(card).toStartWith('<section class="card"');
     expect(card).toContain('<h3 id=');
-    expect(text(card)).toStartWith('No budgets yet Track spending against a monthly limit, for a category or a whole group.');
+    expect(text(card)).toStartWith('No budgets yet Set a monthly limit for one category to start, such as eating out.');
     // The Spent card's note on what the spending leaves out, kept, before the button.
     expect(text(card)).toEndWith("Note: 1 transaction in EUR isn't in these budgets, which are in USD. Add budget");
     // One button, filled: the screen's first step, not a tonal one outside the card.

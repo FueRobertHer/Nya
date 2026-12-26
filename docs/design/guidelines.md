@@ -46,7 +46,7 @@ Also:
 - A token at an alpha is `color-mix(in srgb, var(--token) N%, transparent)`, never the token's color restated as `rgba()`.
 - **Meaning, not decoration.** The accent acts, `--data` measures. `--accent` (blue in both themes) is for actions and the current selection; a chart's category may still be the tag blue where nobody would try to press it (design-system.md, Color is meaning). `--data` (gold in both themes) is for what Nya measures: chart lines and fills, meters, category bars; it is drawn only, never text, and the wash under a chart's one line is `ChartWash`, the only gradient besides the header's navy (design-system.md, Gradients). A bar or a meter is `--data-fill` with a `--data` edge. What goes in the header or Home's hero sits on light's navy band (`.band`), which has tokens of its own: use the tokens, and it follows. Green and red are for money in and out and for gain and loss (and green for the Accounts tab's "All synced"). Orange (`--warn`) is only for something that needs the person. Red is for a number that is wrong or short. The accent is close to body text in lightness, and gold to orange and coral, so neither carries a meaning alone: underline a link inside a sentence, and tell two chart lines apart by dash as well as color.
 - **Never color alone**: a state shown in color also has a word or an icon.
-- **Name a chart's lines by meaning, at their ends**: label each line directly where it ends, with the word for what it is (Balance, Deposits & withdrawals), not "the grey line" in a note.
+- **Name a chart's lines by meaning, in a legend under the plot**: each line's sample (`LegendLine`), or an area's swatch, then the word for what it is, not "the grey line" in a note. No names or money on a line chart's plot, and a readout as tall on every point as at rest, so the chart never moves under the finger (`readoutClass`, `components/drawn-width.ts`, keeps room where two figures might wrap). Each figure in a readout of several carries its line's name in `.visually-hidden` words, since its sample is only drawn.
 
 ## Type
 
@@ -80,10 +80,11 @@ The primitives in `app/globals.css` ([design-system.md](design-system.md#compone
 | An inline action (Edit, See all) | `.btn.ghost` | `.link-btn` |
 | One full-width button | `.btn.btn-block` | |
 | Icon button | `.icon-btn` | |
+| An icon | `Icon` with one of its shapes ([Icons](design-system.md#icons)), beside words or in a named button | a new inline `<svg>` |
 | Confirming a destructive action, inside a sheet | `.btn.danger` | `button.danger` |
 | A group of buttons | `.btn-row` | `.button-pair`, `.card-actions` |
 | Helper text | `.helper` | `.panel-note` |
-| Empty state: a card with nothing in it yet | `EmptyState` (`.empty-state`): a heading, one line, up to five chips for the first steps, one filled primary | a `.empty-note` paragraph and a tonal button apart from it |
+| Empty state: a card with nothing in it yet | `EmptyState` (`.empty-state`): the screen's icon, a heading, one line, up to five chips for the first steps, one filled primary | a `.empty-note` paragraph and a tonal button apart from it |
 | A line saying a list or a figure is empty, inside a card that has more | `.empty-note` | |
 | Content still loading | `.skeleton` (`.skeleton.block` for a box), on the real component's classes | `.spinner` in an empty card |
 | Critical notice (a number is wrong or short) | `.notice.critical` | `.error` |

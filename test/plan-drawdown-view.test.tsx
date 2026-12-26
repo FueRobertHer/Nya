@@ -332,7 +332,7 @@ describe('a copy’s card', () => {
 });
 
 describe('marks on Whole path', () => {
-  const summary = (tab: Tab) => tab.container.findAll((e) => e.getAttribute('role') === 'img' && (e.getAttribute('aria-label') ?? '').includes('Invested assets'))[0]?.getAttribute('aria-label') ?? '';
+  const summary = (tab: Tab) => tab.container.findAll((e) => e.getAttribute('role') === 'slider' && (e.getAttribute('aria-label') ?? '').includes('Invested assets'))[0]?.getAttribute('aria-label') ?? '';
   const ticks = (tab: Tab) => tab.container.findAll((e) => e.tagName === 'text' || e.tagName === 'TEXT').map((e) => e.textContent);
 
   test('a detailed plan marks the ages its rules change at, and none on To the stop', async () => {
@@ -408,7 +408,7 @@ describe('the way in', () => {
       const typed = await said({ start: 'custom', startBalance: 777_000 });
       expect(typed).toContain('with the $777,000 you typed, for 40 years');
       expect(typed.match(/With each year’s tax\./g)?.length).toBe(1);
-      expect(typed.match(/Hypothetical, from US history and 2026 tax law/g)?.length).toBe(1);
+      expect(typed.match(/Hypothetical: not a prediction, and not advice/g)?.length).toBe(1);
     }, 30_000);
     test('what you’d have at the stop', async () => {
       expect(await said({ start: 'at-stop' })).toMatch(/with the \$[\d,]+ you’d have then, for \d+ years/);
@@ -421,6 +421,32 @@ describe('the way in', () => {
     }, 30_000);
   });
 
+  test('with no answer from the stress test, Year by year says it is hypothetical, and the grid doesn’t again', async () => {
+    const { runPlanJob } = await import('@/lib/fire/jobs');
+    const { usMarket } = await import('@/lib/fire/us-market');
+    const real = globalThis.Worker;
+    globalThis.Worker = class {
+      onmessage: ((e: { data: unknown }) => void) | null = null;
+      onerror = null;
+      terminate() {}
+      postMessage(m: { id: number; job: Parameters<typeof runPlanJob>[0] }) {
+        setTimeout(() => this.onmessage?.({ data: { id: m.id, result: m.job.kind === 'simulate' ? { ok: false, error: 'It couldn’t run.' } : runPlanJob(m.job, usMarket()) } }), 0);
+      }
+    } as unknown as typeof Worker;
+    try {
+      const tab = await detailed();
+      await settle(500);
+      const page = tab.container.findAll((e) => e.getAttribute('role') === 'tabpanel' && (e.textContent ?? '').includes('Year by year'))[0].textContent!;
+      expect(page).toContain('each starting with');
+      expect(page).not.toMatch(/historical starts lasted/);
+      expect(page.match(/Hypothetical/g)).toHaveLength(1);
+      expect(page).toContain('Uses 2026 tax law. Hypothetical: not a prediction, and not advice.');
+      await tab.unmount();
+    } finally {
+      globalThis.Worker = real;
+    }
+  }, 30_000);
+
   test('Work it out shows the years, the hero’s words and no way in', async () => {
     const tab = await detailed();
     expect(tab.dialog()).toBeNull();
@@ -429,7 +455,11 @@ describe('the way in', () => {
     expect(tab.text()).toContain('With each year’s tax.');
     expect(tab.text()).not.toContain('from the steady years below');
     expect(tab.text()).toContain('Your spending, health coverage and tax come to about');
-    expect(tab.text()).toContain('Hypothetical, from US history and 2026 tax law: not a prediction, and not investment or tax advice.');
+    // Said once on the page, by the stress test's figure; the cards say only the law they use.
+    expect(tab.text()).toContain('Hypothetical: not a prediction, and not advice.');
+    const page = tab.container.findAll((e) => e.getAttribute('role') === 'tabpanel' && (e.textContent ?? '').includes('Year by year'))[0];
+    expect(page.textContent!.match(/hypothetical|advice/gi)).toEqual(['Hypothetical', 'advice']);
+    expect(tab.text()).toContain('Uses 2026 tax law.');
     expect(tab.text()).toContain('Go to Your path');
     await tab.unmount();
   }, 30_000);

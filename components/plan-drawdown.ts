@@ -32,11 +32,11 @@ export const STATE_NAMES: Record<StateCode, string> = {
 
 export const FILING_NAMES: Record<Filing, string> = { single: 'Single', joint: 'Married, filing jointly' };
 
-/** On each result. */
-export const lawLabel = (year: number) => `Hypothetical, ${year} tax law. Not tax advice.`;
+/** On Drawdown's page, where one line by the main figure says it is hypothetical. */
+export const lawUsed = (year: number) => `Uses ${year} tax law.`;
 
-/** The hero's label on a detailed plan: the two things it rests on, in one line. */
-export const hypotheticalDrawdown = (year: number) => `Hypothetical, from US history and ${year} tax law: not a prediction, and not investment or tax advice.`;
+/** On a sheet with worked-out tax: a sheet covers the page, so it says it itself. */
+export const lawLabel = (year: number) => `Hypothetical, ${year} tax law. Not tax advice.`;
 
 /** The end of the setup: every start works out its own years. */
 export const WITH_EACH_YEARS_TAX = 'With each year’s tax.';
