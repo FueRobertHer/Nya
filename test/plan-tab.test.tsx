@@ -489,7 +489,7 @@ describe('the simulation card', () => {
     const LINE = '<p class="plan-definition">History as it ran: your accounts’ own growth (5.1% together) counts only in the steady years. Assumptions can move history by it.</p>';
     expect(asRan).toContain(LINE);
     expect(asRan.indexOf(LINE)).toBeGreaterThan(asRan.indexOf('It counts as lasting'));
-    expect(asRan.indexOf(LINE)).toBeLessThan(asRan.indexOf('Hypothetical, from US history'));
+    expect(asRan.indexOf(LINE)).toBeLessThan(asRan.indexOf('Worst starting years'));
     expect(asRan).not.toContain('notice caution');
     const farMove: HistoryMove = { on: true, blend: 0.072, rate: 0.05, together: 0.022, buckets: null };
     const far = render(p, measured, { history: farMove });
@@ -530,7 +530,8 @@ describe('the simulation card', () => {
     expect(html).not.toContain('class="card');
     expect(html).not.toContain('class="meta"');
     expect(t).toContain('Stop working at 65 with $1,000,000 (your FI number), withdrawing 4% of it, $40,000 a year after tax, your spending now, for 30 years (to age 95)');
-    expect(t).toContain(`${successText(r.successRate, 1)} of ${r.paths.toLocaleString('en-US')} historical starts (${monthName(r.firstStart!)} to ${monthName(r.lastStart!)}) lasted 30 years, from 65`);
+    expect(t).toContain(`${successText(r.successRate, 1)} of ${r.paths.toLocaleString('en-US')} historical starts lasted 30 years, from 65 to 95 Hypothetical, from US history: not a prediction, and not advice.`);
+    expect(t).toContain(`The starts run from ${monthName(r.firstStart!)} to ${monthName(r.lastStart!)}.`);
     expect(t).toContain('It counts as lasting if every year’s withdrawal is paid in full, for all 30 years.');
     expect(html).toMatch(/<details class="why"><summary>How this is worked out<\/summary>/);
     expect(html).toContain('<p class="plan-definition">Hypothetical, from US history: not a prediction, and not advice.</p>');
@@ -545,6 +546,35 @@ describe('the simulation card', () => {
     expect(html).not.toContain('Change');
   });
 
+  // Issue 403: less gray text after the answer.
+  test('the method and the percentiles are behind How this is worked out; that it is hypothetical, and a rate above the FI number’s, never are', () => {
+    // What is on screen with nothing opened.
+    const shut = (html: string) => text(html.replace(/<details.*?<\/details>/gs, ''));
+    const p = plan({ targetAge: 65, horizon: 30 });
+    const r = simulate('historical', (enginePlan(p, fiView(p, measured)) as { sim: Parameters<typeof simulate>[1] }).sim, us);
+    const html = render(p);
+    expect(shut(html)).toContain('Hypothetical, from US history: not a prediction, and not advice.');
+    for (const s of ['Stop working at 65', 'It counts as lasting', 'percentile', 'Jan 1871']) {
+      expect(text(html)).toContain(s);
+      expect(shut(html)).not.toContain(s);
+    }
+    // The ending balances once, in the chart's own line: they are its last point.
+    expect([r.balance.p10[30], r.balance.p50[30], r.balance.p90[30]]).toEqual([r.ending.p10, r.ending.p50, r.ending.p90]);
+    expect(shut(html).split(`Median ${money(r.ending.p50)}`)).toHaveLength(2);
+    expect(shut(html)).toContain(`middle 80%: ${money(r.ending.p10)} to ${money(r.ending.p90)}`);
+    expect(text(html)).not.toContain('Ending balance');
+    expect(shut(render(p, measured, { detail: { t: 0.1, lawYear: 2026 } }))).toContain('Hypothetical, from US history and 2026 tax law: not a prediction, and not investment or tax advice.');
+    const own = { spending: 60_000, savings: 10_000, assets: 600_000 };
+    const above = render(plan({ age: 45, start: 'assets', horizon: 30 }), own);
+    expect(shut(above)).toContain('That is a 10% withdrawal rate, above the 4% your FI number assumes.');
+    expect(text(above).split('Stop working today')).toHaveLength(2);
+    expect(shut(render(plan({ age: 45, start: 'assets', horizon: 30 }), own, { detail: { t: 0.1, lawYear: 2026 } }))).toContain('That’s above the 4% your FI number assumes.');
+    // Still said, and still shut away, while the first answer is worked out.
+    const first = render(p, measured, { noOutcome: true });
+    expect(text(first)).toContain('Stop working at 65');
+    expect(shut(first)).not.toContain('Stop working at 65');
+  });
+
   test('what it takes from Your path, in its words; the badge when the notice is about it', () => {
     const p = plan({
       age: 40,
@@ -556,8 +586,9 @@ describe('the simulation card', () => {
     const html = render(p, measured, { badge: 'Inputs may be low' });
     const t = text(html);
     expect(html).toContain('<h4 class="plan-heading">From Your path</h4>');
-    expect(t).toContain('Social Security: $24,000 comes in a year, at 67, for good.');
-    expect(t).toContain('Roof: $30,000 spent once, at 70.');
+    // What, when and how much, each in its place, as the Timeline's rows have them.
+    expect(t).toContain('Social Security At 67 · for good $24,000 comes in a year');
+    expect(t).toContain('Roof At 70 $30,000 spent once');
     expect(html).toContain('<div class="plan-card-badge"><span class="badge warn">Inputs may be low</span></div>');
   });
 
@@ -659,8 +690,8 @@ describe('the simulation card', () => {
     expect(html).toContain('plan-result plan-result-pending');
     expect(html).toContain('role="status">Working out the new answer');
     const start = html.indexOf('plan-result plan-result-pending');
-    expect(html.indexOf('Ending balance')).toBeGreaterThan(start);
-    expect(html.indexOf('plan-assumptions')).toBeGreaterThan(start);
+    expect(html.indexOf('Median $')).toBeGreaterThan(start);
+    expect(html.indexOf('drawdown-from-path')).toBeGreaterThan(start);
     // The rate and its line, over the result, held hidden with it; one status.
     expect(html).toContain('<section class="stack hero drawdown-hero drawdown-pending"');
     expect(html.indexOf('drawdown-line')).toBeLessThan(start);

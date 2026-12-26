@@ -330,6 +330,26 @@ export function coastNotReachedText(f: Pick<PlanFigures, 'plan'> & Parameters<ty
   return 'What you have doesn’t grow to your FI number by your stop with nothing more added.';
 }
 
+/** When an item comes and for how long, then what its amount is: "at 67", "for
+ *  good", "before tax", "fixed". */
+function whenParts(x: PlanItem, plan: Facts, money: Money): string[] {
+  const parts = [lower(whenWords(x.from, x, plan, money))];
+  const end = endWords(x, plan, money);
+  if (end) parts.push(lower(end));
+  if (x.beforeTax) parts.push('before tax');
+  if (INCOME_KINDS.includes(x.kind) && !x.inflationAdjusted) parts.push('fixed');
+  return parts;
+}
+
+/** The same under its name in a row beside its amount (itemAmount): "At 67 · for
+ *  good · before tax". A home's row has what it costs once, so the change in
+ *  spending after it is said here. */
+export function itemWhen(x: PlanItem, plan: Facts, money: Money): string {
+  const parts = whenParts(x, plan, money);
+  if (x.kind === 'home' && (x.once ?? 0) > 0 && x.yearly) parts.push(`then spending ${money(Math.abs(x.yearly))} a year ${x.yearly < 0 ? 'less' : 'more'}`);
+  return cap(parts.join(' · '));
+}
+
 /** An item in one line, for how a copy differs and Also change it in:
  *  "$18,000 comes in a year, at your partner’s 67, for good, before tax"; a
  *  milestone's is what reaches it, "when invested assets reach $1,265,000". */
@@ -343,12 +363,7 @@ export function itemSentence(x: PlanItem, plan: Facts, money: Money): string {
   } else {
     amount = `${money(v.amount)} ${v.line}`;
   }
-  const parts = [amount, lower(whenWords(x.from, x, plan, money))];
-  const end = endWords(x, plan, money);
-  if (end) parts.push(lower(end));
-  if (x.beforeTax) parts.push('before tax');
-  if (INCOME_KINDS.includes(x.kind) && !x.inflationAdjusted) parts.push('fixed');
-  return parts.join(', ');
+  return [amount, ...whenParts(x, plan, money)].join(', ');
 }
 
 // ---------------------------------------------------------------------------

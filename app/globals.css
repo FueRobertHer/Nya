@@ -5226,6 +5226,12 @@ button.plan-edit:disabled {
   visibility: hidden;
 }
 
+/* What the stress test takes from Your path, on the page and not in a card:
+   the rows line up with the text over them. */
+.drawdown-from-path .list-row {
+  padding-inline: 0;
+}
+
 /* A detailed plan's answer while its search is out (the tax plan's T3): what it
    said keeps its place, dimmed, under the one line that says so, since it is close
    and the forms still act on it. Also Home's FI row. */
