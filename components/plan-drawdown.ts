@@ -35,9 +35,6 @@ export const FILING_NAMES: Record<Filing, string> = { single: 'Single', joint: '
 /** On each result. */
 export const lawLabel = (year: number) => `Hypothetical, ${year} tax law. Not tax advice.`;
 
-/** The hero's label on a detailed plan: the two things it rests on, in one line. */
-export const hypotheticalDrawdown = (year: number) => `Hypothetical, from US history and ${year} tax law: not a prediction, and not investment or tax advice.`;
-
 /** The end of the setup: every start works out its own years. */
 export const WITH_EACH_YEARS_TAX = 'With each year’s tax.';
 
