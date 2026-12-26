@@ -5693,6 +5693,19 @@ button.plan-edit:disabled {
 /* --- allocation (components/AllocationCard.tsx), on the Plan tab, and the FI
    card on Home (components/FiProgressCard.tsx) --- */
 
+/* The sentence the allocation opens with: how far from the target, or the
+   largest part. The one line to read, so it is the card's largest. */
+.alloc-lead {
+  color: var(--text-1);
+  font-size: var(--fs-4);
+  font-weight: var(--fw-semibold);
+  line-height: var(--lh-tight);
+}
+
+.alloc-lead > .skeleton {
+  width: 80%;
+}
+
 /* The whole as one bar, a segment per class in its color: a 2px gap of card
    between neighbours, rounded only at the bar's two ends. */
 .alloc-bar {

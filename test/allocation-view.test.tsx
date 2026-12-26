@@ -18,7 +18,7 @@ import AllocationCard, {
   readSplit,
   type AllocationState,
 } from '@/components/AllocationCard';
-import { CLASS_COLORS, mixBasisText, mixLeftOutText, mixText, noMixText, pointsText, tenthPct } from '@/components/allocation-text';
+import { CLASS_COLORS, leadText, mixBasisText, mixLeftOutText, mixText, noMixText, pointsText, tenthPct } from '@/components/allocation-text';
 import { AssumptionsForm } from '@/components/PlanForms';
 import { allocate, planMix, type AllocAccount, type AllocHolding, type AllocInstitution } from '@/lib/allocation/allocation';
 import { CLASS_NAMES, SLOTS } from '@/lib/allocation/classes';
@@ -275,6 +275,78 @@ describe('drift', () => {
     expect([tenthPct(0.03), tenthPct(99.97), tenthPct(100), tenthPct(0), tenthPct(54.25), tenthPct(-0.02)]).toEqual(['<0.1%', '>99.9%', '100%', '0%', '54.3%', '>-0.1%']);
     expect(pointsText(1)).toBe('+1 point');
     expect(pointsText(-2.25)).toBe('-2.3 points');
+  });
+});
+
+describe('the sentence it opens with', () => {
+  const of = (hs: AllocHolding[], over: Partial<AllocInstitution> = {}, balance = hs.reduce((s, x) => s + (x.value ?? 0), 0)) =>
+    allocate({ institutions: [inst('Vanguard', [acct('b', { balance })], over)], holdings: hs, settings: null, currency: 'USD' });
+  const mm = (v: number) => hold('b', 'VMFXX', v, { security_type: 'mutual fund' });
+  const T = { 'us-stocks': 60, 'intl-stocks': 20, bonds: 20 };
+  const mixed = (us: number, intl: number, bonds: number, cash = 0) => [hold('b', 'VTI', us), hold('b', 'VXUS', intl), hold('b', 'BND', bonds), ...(cash ? [mm(cash)] : [])];
+
+  test('names the class furthest over and the one furthest under, past 5 points, and never what to do about it', () => {
+    expect(leadText(of(mixed(72_000, 20_000, 7_000, 1_000)), T)).toBe('US stocks are 12 points over your target, and bonds are 13 points under.');
+    // One side only: the others are each within 5.
+    expect(leadText(of(mixed(68_000, 16_000, 16_000)), T)).toBe('US stocks are 8 points over your target.');
+    expect(leadText(of(mixed(64_000, 24_000, 12_000)), T)).toBe('Bonds are 8 points under your target.');
+    expect(leadText(of(mixed(50_000, 15_000, 15_000, 20_000)), T)).toBe('Cash is 20 points over your target, and US stocks are 10 points under.');
+    // Stocks as one share.
+    expect(leadText(of(mixed(70_000, 20_000, 10_000)), { stocks: 80, bonds: 20 })).toBe('Stocks are 10 points over your target, and bonds are 10 points under.');
+  });
+
+  test('close to target: within 5 points, 5 itself included', () => {
+    const CLOSE = 'Every class is within 5 points of your target.';
+    expect(leadText(of(mixed(60_000, 20_000, 20_000)), T)).toBe(CLOSE);
+    expect(leadText(of(mixed(65_000, 20_000, 15_000)), T)).toBe(CLOSE);
+    expect(leadText(of(mixed(65_100, 20_000, 14_900)), T)).toBe('US stocks are 5 points over your target, and bonds are 5 points under.');
+  });
+
+  test('no target: the largest part', () => {
+    expect(leadText(of(mixed(72_000, 20_000, 7_000, 1_000)), null)).toBe('US stocks are the largest part of your investments, at 72%.');
+    expect(leadText(of([hold('b', 'VTI', 100)]), null)).toBe('US stocks are all of your investments.');
+    expect(leadText(alloc(), null)).toBe('The largest part of your investments, 37%, isn’t classified yet.');
+    // Cash owed: no share past 100% said as a part.
+    expect(leadText(of([hold('b', 'VTI', 120_000), mm(-20_000)]), null)).toBe('US stocks are the largest part of your investments.');
+  });
+
+  test('what it can’t speak for is in the sentence: unclassified, not counted, or of no known region', () => {
+    const fund = hold('b', 'VFIFX', 100_000, { security_type: 'mutual fund', name: 'Vanguard Target Retirement 2050 Fund' });
+    const hs = mixed(72_000, 20_000, 8_000);
+    expect(leadText(of([...hs, fund]), T)).toBe('Of the 50% that is classified, US stocks are 12 points over your target, and bonds are 12 points under.');
+    expect(leadText(of(hs, { missing: 1 }), T)).toBe('Of what could be counted, US stocks are 12 points over your target, and bonds are 12 points under.');
+    expect(leadText(of([...hs, fund], { missing: 1 }), T)).toMatch(/^Of what could be counted and classified, US stocks/);
+    expect(leadText(of(hs, { missing: 1 }), null)).toBe('US stocks are the largest part of what could be counted, at 72%.');
+    expect(leadText(of([fund]), T)).toBe('None of your investments is classified yet.');
+    const single = hold('b', 'ACME', 20_000, { security_type: 'equity' });
+    expect(leadText(of([hold('b', 'VTI', 60_000), hold('b', 'BND', 20_000), single]), T)).toBe('International stocks are 20 points under your target, not counting stocks whose region isn’t known.');
+  });
+
+  test('nothing to say: no money, or a saved target that can’t be used', () => {
+    expect(leadText(of([]), T)).toBeNull();
+    expect(leadText(of(mixed(1, 1, 1)), { bonds: 90 })).toBeNull();
+  });
+
+  test('over everything else on the card; a placeholder while the target loads, nothing when it can’t be read', () => {
+    const card = (status: 'ready' | 'loading' | 'error') => {
+      const a = of(mixed(72_000, 20_000, 8_000));
+      const allocation: AllocationState = {
+        settings: { ...initialListState<AllocationSettings | null>(null), status, value: { ...EMPTY_SETTINGS, target: T }, error: status === 'error' ? 'Couldn’t load your settings.' : null },
+        load: async () => {},
+        save: async () => true,
+        withSettings: status === 'ready',
+        alloc: a,
+        mix: planMix(a, 0, []),
+      };
+      return renderToStaticMarkup(<AllocationCard allocation={allocation} plan={planOf(plan())} onUseMix={noop} institutions={institutions} balancesAsOf={null} />);
+    };
+    const ready = card('ready');
+    const at = ready.indexOf('<p class="alloc-lead">US stocks are 12 points over your target, and bonds are 12 points under.</p>');
+    expect(at).toBeGreaterThan(0);
+    expect(at).toBeLessThan(ready.indexOf('alloc-bar'));
+    expect(at).toBeLessThan(ready.indexOf('role="tablist"'));
+    expect(card('loading')).toContain('<p class="alloc-lead" aria-hidden="true"><span class="skeleton"></span></p>');
+    expect(card('error')).not.toContain('alloc-lead');
   });
 });
 

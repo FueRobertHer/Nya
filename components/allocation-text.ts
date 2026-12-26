@@ -22,9 +22,9 @@
 // the same colors from the start again. Identity never rests on color alone:
 // every swatch has its name beside it, and every figure is in a table.
 
-import { isMoney, shareLabel, type AccountGap, type AllocCaveat, type PlanMix } from '@/lib/allocation/allocation';
+import { drift, isMoney, shareLabel, shares, type AccountGap, type AllocCaveat, type Allocation, type Drift, type DriftSlot, type PlanMix } from '@/lib/allocation/allocation';
 import type { BucketSlot } from '@/lib/allocation/buckets';
-import { CLASS_WORDS, splitText, type Classified, type Slot, type UnclassifiedWhy } from '@/lib/allocation/classes';
+import { CLASS_WORDS, SLOTS, splitText, type Classified, type Slot, type Split, type UnclassifiedWhy } from '@/lib/allocation/classes';
 import { wholeMoney } from './plan-text';
 
 export const UNCLASSIFIED_COLOR = 'var(--border-input)';
@@ -159,6 +159,85 @@ export function tenthPct(p: number): string {
   if (p < 0 && r >= 0) return '>-0.1%';
   if (p < 100 && r >= 100) return '>99.9%';
   return `${r || 0}%`;
+}
+
+/** How far a class may be from its target, in points, before the sentence over
+ *  the allocation names it. Five is a common rule of thumb for a portfolio
+ *  that has moved enough to look at again, and it keeps the sentence quiet for
+ *  the small moves every portfolio has. The table under it still shows every
+ *  drift to a tenth. */
+export const CLOSE_POINTS = 5;
+
+/** A class as the subject of a sentence: "US stocks are", "cash is". */
+function classIs(slot: DriftSlot | Slot): string {
+  switch (slot) {
+    case 'all-stocks':
+      return 'stocks are';
+    case 'stocks':
+      return 'stocks whose region isn’t known are';
+    case 'other':
+      return 'other holdings are';
+    case 'cash':
+    case 'real-estate':
+    case 'crypto':
+      return `${CLASS_WORDS[slot]} is`;
+    default:
+      return `${CLASS_WORDS[slot]} are`;
+  }
+}
+
+/** The class furthest over its target (1) or under it (-1), past CLOSE_POINTS. */
+function furthest(d: Drift, way: 1 | -1): { slot: DriftSlot; points: number } | null {
+  let far: { slot: DriftSlot; points: number } | null = null;
+  for (const r of d.rows) {
+    const points = (r.diff ?? 0) * way;
+    if (oneDecimal(points) > CLOSE_POINTS && points > (far?.points ?? 0)) far = { slot: r.slot, points };
+  }
+  return far;
+}
+
+/**
+ * The sentence the allocation opens with: "US stocks are 12 points over your
+ * target, and bonds are 13 points under." It says the difference and stops:
+ * never what to buy or sell. What it can't speak for goes in the sentence,
+ * since the notes that say it in full are further down: money unclassified,
+ * money that couldn't be counted, and stocks with no target of their own.
+ * With no target, the largest part. Null when there is nothing to say: no
+ * money, or a saved target that can't be used (said where the target is).
+ */
+export function leadText(alloc: Allocation, target: Split | null): string | null {
+  const say = (s: string) => `${s.charAt(0).toUpperCase()}${s.slice(1)}.`;
+  const rows = shares(alloc.classes, SLOTS);
+  if (rows.length === 0) return null;
+  const short = alloc.caveats.length > 0 || alloc.otherCurrencies.length > 0 || alloc.unpriced > 0 || alloc.noBalance > 0 || alloc.unattributed > 0;
+  if (rows.every((r) => r.slot === 'unclassified')) return say(`${short ? 'none of what could be counted' : 'none of your investments'} is classified yet`);
+  if (!target) {
+    const top = rows.reduce((a, b) => (b.amount > a.amount ? b : a));
+    if (top.amount <= 0) return null;
+    // With money owed, a share can pass 100%, which no "part" is.
+    const label = rows.some((r) => r.amount < 0) ? null : top.label;
+    const whole = short ? 'what could be counted' : 'your investments';
+    if (top.slot === 'unclassified') return say(`the largest part of ${whole}${label ? `, ${label},` : ''} isn’t classified yet`);
+    return say(rows.length === 1 ? `${classIs(top.slot)} all of ${whole}` : `${classIs(top.slot)} the largest part of ${whole}${label ? `, at ${label}` : ''}`);
+  }
+  const d = drift(alloc, target);
+  if (!d) return null;
+  const some = isMoney(d.unclassified);
+  const part = Math.round((d.basis * 100) / alloc.total);
+  const of = !some ? (short ? 'of what could be counted, ' : '') : short ? 'of what could be counted and classified, ' : d.unclassified > 0 ? `of the ${shareLabel(d.basis, part, alloc.total)} that is classified, ` : 'of what is classified, ';
+  const noRegion = d.rows.some((r) => r.target === null) ? ', not counting stocks whose region isn’t known' : '';
+  const over = furthest(d, 1);
+  const under = furthest(d, -1);
+  const points = (n: number) => `${Math.round(n)} points`;
+  const said =
+    over && under
+      ? `${classIs(over.slot)} ${points(over.points)} over your target, and ${classIs(under.slot)} ${points(under.points)} under`
+      : over
+        ? `${classIs(over.slot)} ${points(over.points)} over your target`
+        : under
+          ? `${classIs(under.slot)} ${points(under.points)} under your target`
+          : `every class is within ${CLOSE_POINTS} points of your target`;
+  return say(`${of}${said}${noRegion}`);
 }
 
 /** The Plan's mix in words: "72% stocks, 20% bonds, 8% cash". */
