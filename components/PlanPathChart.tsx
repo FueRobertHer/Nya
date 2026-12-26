@@ -406,6 +406,10 @@ export default function PlanPathChart(props: PathChartProps) {
   // where FI's marker is.
   const restAt = { x: geo.x(stops[rest].age), y: geo.y(stops[rest].balance) };
   const restDot = at !== null || (geo.marker && Math.hypot(geo.marker.x - restAt.x, geo.marker.y - restAt.y) < MARKER_CLEAR) ? null : restAt;
+  // A windfall's words are the longest a point has, and can take a second line
+  // on a phone: room for it at every point then, so a scrub moves nothing.
+  // Prose runs about a seventh narrower than labelWidth's letters.
+  const twoLines = stops.some((s) => 'inHand' in s && s.inHand !== undefined && labelWidth(reading(props, after, s).when) * 0.9 > W);
   return (
     <div className="plan-path">
       <div className="chart-readout chart-readout-stable">
@@ -413,7 +417,7 @@ export default function PlanPathChart(props: PathChartProps) {
           <Masked>{read.value}</Masked>
         </span>
         <span className="chart-readout-what">{on === null ? 'projected' : read.what}</span>
-        <span className="chart-readout-date">
+        <span className={twoLines ? 'chart-readout-date two-lines' : 'chart-readout-date'}>
           <Masked>{on === null ? restWhen : read.when}</Masked>
         </span>
         <button type="button" className="chart-info-btn" aria-label="About this chart" aria-expanded={showInfo} aria-controls={infoId} onClick={() => setShowInfo((v) => !v)}>

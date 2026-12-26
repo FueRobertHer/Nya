@@ -2469,10 +2469,10 @@ button:is(:disabled, [aria-disabled="true"]):where(:not([class*="cl-"])) {
 
 /* Two figures that might not fit side by side (components/drawn-width.ts
    readoutClass): room for a second line of figures at every point and at
-   rest, two lines of 20px over the date's 16px, with the date right under
+   rest, two lines of 1.25rem over the date's 1rem, with the date right under
    the figures. */
 .chart-readout-tall {
-  min-height: 56px;
+  min-height: 3.5rem;
   align-content: flex-start;
 }
 

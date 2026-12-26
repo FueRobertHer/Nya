@@ -173,7 +173,7 @@ export default function MonthFlowChart({
 
   return (
     <div>
-      {/* The two totals on one line and the day on its own, so a long day
+      {/* The two totals on one line, or with room kept for a second, and the day on its own, so a long day
           can't wrap and move the chart under the finger. */}
       <div className={readoutClass(W, [cumIn, cumOut], (n) => formatMoney(n, currency), false)}>
         <span className="chart-readout-value" style={{ color: 'var(--up)' }}>

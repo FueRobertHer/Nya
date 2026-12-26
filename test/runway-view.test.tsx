@@ -93,12 +93,12 @@ describe('the runway, drawn', () => {
   });
 
   // Paper hides the readout and the table, and the plot has no money on it.
-  test('on paper the chart’s figures are in words, both ends of both lines', () => {
+  test('on paper the chart’s figures are in words, where both lines end, and the cash now only as the report has it', () => {
     const html = draw();
     const { chart } = projectRunway(runway(), three());
     const end = chart[chart.length - 1];
     const line = text(html.slice(html.indexOf('<p class="runway-print-figures">')).split('</p>')[0]);
-    expect(line.trim()).toBe(`Now $12,000.00. ${reportDay(end.date)}, estimated: ${formatMoney(end.with, 'USD')} with income, ${formatMoney(end.without, 'USD')} without income.`);
+    expect(line.trim()).toBe(`${reportDay(end.date)}, estimated: ${formatMoney(end.with, 'USD')} with income, ${formatMoney(end.without, 'USD')} without income.`);
     const css = readFileSync(join(ROOT, 'app', 'globals.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
     const print = css.indexOf('@media print');
     expect(css.slice(css.indexOf('@media screen {'), print)).toMatch(/\.runway-print-figures\s*\{\s*display: none;\s*\}/);

@@ -179,7 +179,7 @@ export default function ForecastChart({
 
   return (
     <div>
-      {/* Under a what-if both figures are on one line, each keyed by its
+      {/* Under a what-if both figures are on one line, or with room kept for a second, each keyed by its
           line's sample, and the day on its own: as tall at rest as on a day,
           so a scrub never moves the chart under the finger. */}
       <div className={readoutClass(W, (whatIf ? [forecast, whatIf] : [forecast]).map((f) => [f.start, ...f.days.map((d) => d.balance)]), (n) => formatMoney(n, currency))}>

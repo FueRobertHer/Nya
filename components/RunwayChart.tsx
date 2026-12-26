@@ -8,7 +8,7 @@
 // throughout, as every estimate is drawn: only the first point, the cash now,
 // is measured. Zero is drawn when either line comes near it, and the day each
 // runs out is marked. No gridlines and no money on the plot: the readout has
-// the figures (on paper, a line of words has both ends'), and the legend
+// the figures (on paper, a line of words says where both end), and the legend
 // under it names each line. Every point of both lines sits behind "Show as a
 // table", for anyone who can't read them.
 
@@ -98,7 +98,7 @@ export default function RunwayChart({ projection, currency }: { projection: Runw
 
   return (
     <div className="runway-chart">
-      {/* Both figures on one line, each keyed by its line's sample, and the
+      {/* Both figures on one line, or with room kept for a second, each keyed by its line's sample, and the
           day on its own: as tall at rest as on a day, so a scrub never moves
           the chart under the finger. */}
       <div className={readoutClass(W, [points.map((p) => p.with), points.map((p) => p.without)], (n) => formatMoney(n, currency))}>
@@ -125,10 +125,10 @@ export default function RunwayChart({ projection, currency }: { projection: Runw
           </>
         )}
       </div>
-      {/* Paper has no readout to drag and no table to open: the figures at
-          both ends of the lines, in words. */}
+      {/* Paper has no readout to drag and no table to open: where both
+          lines end, in words. The cash now is the report's own, over this. */}
       <p className="runway-print-figures">
-        Now <Masked>{formatMoney(points[0].with, currency)}</Masked>. {reportDay(last.date)}, estimated: <Masked>{formatMoney(last.with, currency)}</Masked> with income,{' '}
+        {reportDay(last.date)}, estimated: <Masked>{formatMoney(last.with, currency)}</Masked> with income,{' '}
         <Masked>{formatMoney(last.without, currency)}</Masked> without income.
       </p>
 
