@@ -8,7 +8,8 @@
 // throughout, as every estimate is drawn: only the first point, the cash now,
 // is measured. Zero is drawn when either line comes near it, and the day each
 // runs out is marked. No gridlines and no money on the plot: the readout has
-// the figures, and the legend under it names each line. Every point of both lines sits behind "Show as a
+// the figures (on paper, a line of words has both ends'), and the legend
+// under it names each line. Every point of both lines sits behind "Show as a
 // table", for anyone who can't read them.
 
 import { useMemo, useState, type PointerEvent } from 'react';
@@ -18,7 +19,7 @@ import { Masked } from './HideAmounts';
 import { LegendLine } from './LegendLine';
 import { reportDay } from './ReportView';
 import { keysHelp, useChartKeys } from './chart-keys';
-import { FALLBACK_WIDTH, useDrawnWidth } from './drawn-width';
+import { FALLBACK_WIDTH, readoutClass, useDrawnWidth } from './drawn-width';
 
 // Drawn at its own width (components/drawn-width.ts), in the shape it had
 // on its fixed 340 by 150 viewBox.
@@ -100,15 +101,17 @@ export default function RunwayChart({ projection, currency }: { projection: Runw
       {/* Both figures on one line, each keyed by its line's sample, and the
           day on its own: as tall at rest as on a day, so a scrub never moves
           the chart under the finger. */}
-      <div className="chart-readout chart-readout-stable">
+      <div className={readoutClass(W, [points.map((p) => p.with), points.map((p) => p.without)], (n) => formatMoney(n, currency))}>
         {shown ? (
           <>
             <span className="chart-readout-value chart-readout-keyed" style={{ color: tone(shown.with) }}>
               <LegendLine color="var(--data)" dash={WITH_DASH} />
+              <span className="visually-hidden">With income: </span>
               <Masked>{formatMoney(shown.with, currency)}</Masked>
             </span>
             <span className="chart-readout-value chart-readout-keyed" style={{ color: tone(shown.without) }}>
               <LegendLine color="var(--down)" dash={WITHOUT_DASH} />
+              <span className="visually-hidden">Without income: </span>
               <Masked>{formatMoney(shown.without, currency)}</Masked>
             </span>
             <span className="chart-readout-date">{shown.date === today ? 'now' : `${reportDay(shown.date)}, estimated`}</span>
@@ -122,6 +125,12 @@ export default function RunwayChart({ projection, currency }: { projection: Runw
           </>
         )}
       </div>
+      {/* Paper has no readout to drag and no table to open: the figures at
+          both ends of the lines, in words. */}
+      <p className="runway-print-figures">
+        Now <Masked>{formatMoney(points[0].with, currency)}</Masked>. {reportDay(last.date)}, estimated: <Masked>{formatMoney(last.with, currency)}</Masked> with income,{' '}
+        <Masked>{formatMoney(last.without, currency)}</Masked> without income.
+      </p>
 
       <svg
         ref={drawnRef}

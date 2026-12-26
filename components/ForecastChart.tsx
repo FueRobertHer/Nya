@@ -33,7 +33,7 @@ import type { Forecast } from '@/lib/forecast';
 import { formatDay, formatMoney, onDay, signedMoney, spoken } from '@/lib/format';
 import { shownName } from '@/lib/merchant-name';
 import { Masked } from './HideAmounts';
-import { FALLBACK_WIDTH, useDrawnWidth } from './drawn-width';
+import { FALLBACK_WIDTH, readoutClass, useDrawnWidth } from './drawn-width';
 import { LegendLine } from './LegendLine';
 import { keysHelp, useChartKeys } from './chart-keys';
 
@@ -182,17 +182,23 @@ export default function ForecastChart({
       {/* Under a what-if both figures are on one line, each keyed by its
           line's sample, and the day on its own: as tall at rest as on a day,
           so a scrub never moves the chart under the finger. */}
-      <div className="chart-readout chart-readout-stable">
+      <div className={readoutClass(W, (whatIf ? [forecast, whatIf] : [forecast]).map((f) => [f.start, ...f.days.map((d) => d.balance)]), (n) => formatMoney(n, currency))}>
         {value !== null ? (
           <>
             {altValue !== null && (
               <span className="chart-readout-value chart-readout-keyed" style={{ color: tone(altValue) }}>
                 <LegendLine color={ALT.color} dash={ALT.dash} />
+                <span className="visually-hidden">With the purchase: </span>
                 <Masked>{formatMoney(altValue, currency)}</Masked>
               </span>
             )}
             <span className="chart-readout-value chart-readout-keyed" style={{ color: tone(value) }}>
-              {altValue !== null && <LegendLine color={MAIN.color} dash={MAIN.dash} />}
+              {altValue !== null && (
+                <>
+                  <LegendLine color={MAIN.color} dash={MAIN.dash} />
+                  <span className="visually-hidden">Forecast: </span>
+                </>
+              )}
               <Masked>{formatMoney(value, currency)}</Masked>
             </span>
             <span className="chart-readout-date">{i === 0 ? 'now' : `${i === 1 ? 'end of today' : `end of ${fmtDay(day!.date)}`}, estimated`}</span>
@@ -200,7 +206,12 @@ export default function ForecastChart({
         ) : (
           <>
             <span className="chart-readout-value chart-readout-keyed" style={{ color: tone(shownLow.balance) }}>
-              {whatIf && <LegendLine color={ALT.color} dash={ALT.dash} />}
+              {whatIf && (
+                <>
+                  <LegendLine color={ALT.color} dash={ALT.dash} />
+                  <span className="visually-hidden">With the purchase: </span>
+                </>
+              )}
               <Masked>{formatMoney(shownLow.balance, currency)}</Masked>
             </span>
             <span className="chart-readout-date">

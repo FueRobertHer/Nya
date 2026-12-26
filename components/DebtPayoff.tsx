@@ -16,7 +16,7 @@ import { Sheet } from './Sheet';
 import { Masked } from './HideAmounts';
 import { LegendLine } from './LegendLine';
 import { Notice } from './TotalCaveats';
-import { FALLBACK_WIDTH, useDrawnWidth } from './drawn-width';
+import { FALLBACK_WIDTH, readoutClass, useDrawnWidth } from './drawn-width';
 import { keysHelp, useChartKeys } from './chart-keys';
 import { fieldAmount, formatDay, formatInstantDay, formatMoney, hiddenFigure } from '@/lib/format';
 import { localMonth } from '@/lib/local-date';
@@ -1526,15 +1526,17 @@ function PayoffChart({
   });
   return (
     <div>
-      {/* Two figures on one line and the date on its own, so a long figure
-          can't wrap and move the chart under the finger while scrubbing. */}
-      <div className="chart-readout chart-readout-stable">
+      {/* Two figures on one line, or with room kept for a second, and the date
+          on its own, so a scrub never moves the chart under the finger. */}
+      <div className={readoutClass(W, [planVals, baseVals], fmt)}>
         <span className="chart-readout-value chart-readout-keyed">
           <LegendLine color={PLAN_COLOR} />
+          <span className="visually-hidden">{planLabel}: </span>
           <Masked>{fmt(planVals[i])}</Masked>
         </span>
         <span className="chart-readout-value chart-readout-keyed">
           <LegendLine color={BASELINE_COLOR} />
+          <span className="visually-hidden">Minimums only: </span>
           <Masked>{fmt(baseVals[i])}</Masked>
         </span>
         <span className="chart-readout-date">{i === 0 ? 'owed now' : `owed in ${monthLabel(addMonths(start, i))}`}</span>

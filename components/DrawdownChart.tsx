@@ -116,7 +116,7 @@ export default function DrawdownChart({ years, marks, money }: { years: readonly
     count: points.length,
     active: active === null ? null : at,
     setActive,
-    say: (k) => `${money(totalOf(points[k].balances))} at ${points[k].age}: ${areas.map((a) => `${BUCKET_NAMES[a.slot]} ${money(points[k].balances[a.key])}`).join(', ')}`,
+    say: (k) => `${money(totalOf(points[k].balances))} at ${points[k].age}${areas.map((a, n) => `${n === 0 ? ':' : ','} ${BUCKET_NAMES[a.slot]} ${money(points[k].balances[a.key])}`).join('')}`,
   });
 
   function scrub(e: PointerEvent<SVGSVGElement>) {
@@ -137,6 +137,7 @@ export default function DrawdownChart({ years, marks, money }: { years: readonly
             {areas.map((a) => (
               <span key={a.key} className="chart-readout-keyed">
                 <span className="alloc-swatch" style={{ background: BUCKET_COLORS[a.slot] }} aria-hidden="true" />
+                <span className="visually-hidden">{BUCKET_NAMES[a.slot]}: </span>
                 <Masked>{money(read.balances[a.key])}</Masked>
               </span>
             ))}

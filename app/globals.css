@@ -2467,6 +2467,15 @@ button:is(:disabled, [aria-disabled="true"]):where(:not([class*="cl-"])) {
   min-height: 16px;
 }
 
+/* Two figures that might not fit side by side (components/drawn-width.ts
+   readoutClass): room for a second line of figures at every point and at
+   rest, two lines of 20px over the date's 16px, with the date right under
+   the figures. */
+.chart-readout-tall {
+  min-height: 56px;
+  align-content: flex-start;
+}
+
 /* A figure in the readout after its line's sample, or its area's swatch, as
    the legend under the chart has it. */
 .chart-readout-keyed {
@@ -6576,6 +6585,11 @@ button.import-choice {
   }
 
   .runway-print-caveats {
+    display: none;
+  }
+
+  /* The chart's figures in words, for paper: the screen has its readout. */
+  .runway-print-figures {
     display: none;
   }
 

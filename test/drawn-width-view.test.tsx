@@ -522,3 +522,19 @@ describe('the last charts on a fixed viewBox, drawn at their width', () => {
     });
   }
 });
+
+describe('a readout of two figures', () => {
+  const money = (currency: string) => (n: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(n);
+  const tall = async (width: number, lines: number[][], currency = 'USD', keyed = true) => (await import('@/components/drawn-width')).readoutClass(width, lines, money(currency), keyed).includes('chart-readout-tall');
+
+  test('keeps room for a second line only where the longest pair might not fit, whichever point is read', async () => {
+    // A 320px phone's card is 246px inside.
+    expect(await tall(246, [[900, 9000], [-2500, 9000]])).toBe(false);
+    expect(await tall(246, [[900, 123456.78], [900, -12345.67]], 'CAD')).toBe(true);
+    // A long figure at any point counts, not only at the ends.
+    expect(await tall(246, [[900, -112345.67, 900], [900, 123456.78, 900]])).toBe(true);
+    expect(await tall(600, [[900, 123456.78], [900, -12345.67]], 'CAD')).toBe(false);
+    // One figure never needs a second line.
+    expect(await tall(100, [[123456.78]])).toBe(false);
+  });
+});

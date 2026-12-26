@@ -330,6 +330,21 @@ describe('the readout is as tall on every point as at rest', () => {
     });
 });
 
+// The sample or swatch before a figure is only drawn, so its name is in words.
+test('each figure in a readout of several says which line it is', () => {
+  const WHAT_IF = buildForecast(2400, [ev('2026-10-12', -300, 'Sofa')], '2026-10-09', 10, 0, 'USD');
+  for (const [node, names] of [
+    [<ForecastChart forecast={FORECAST} whatIf={WHAT_IF} currency="USD" threshold={0} />, ['With the purchase', 'Forecast']],
+    [<RunwayChart projection={PROJECTION} currency="USD" />, ['With income', 'Without income']],
+    [<MonthFlowChart txns={ROWS} from="2026-09-01" to="2026-09-05" currency="USD" />, ['In', 'Out']],
+    [<PayoffPanel institutions={[CHASE]} inputs={NO_INPUTS} onChange={() => {}} startMonth={START} />, ['Minimums only']],
+  ] as const) {
+    const v = mount(node);
+    v.key('Home');
+    for (const name of names) expect(v.readout()).toMatch(new RegExp(`${name}: \\$[\\d,]+`));
+  }
+});
+
 describe('the value is said once the keys rest', () => {
   test('Income vs spend: what came in and went out through the day, after the keys stop', async () => {
     const v = mount(CHARTS[0].node());
@@ -390,11 +405,15 @@ describe('the value is said once the keys rest', () => {
     v.key('Home');
     await settle();
     expect(v.said()).toEqual(['1', `${usd(790_000)} at 60: Taxable ${usd(90_000)}, Tax-deferred ${usd(500_000)}, Roth ${usd(200_000)}`]);
-    expect(v.readout()).toBe(`${usd(790_000)}at 60${usd(90_000)}${usd(500_000)}${usd(200_000)}`);
+    expect(v.readout()).toBe(`${usd(790_000)}at 60Taxable: ${usd(90_000)}Tax-deferred: ${usd(500_000)}Roth: ${usd(200_000)}`);
     // Fewer years under a point left near the end: read at the last.
     v.key('End');
     v.rerender(drawdown(DRAWN_YEARS.slice(0, 2)));
     expect(v.readout()).toContain('at 62');
+    // Every bucket empty from the start: a total, and no list after it.
+    const none = { taxable: 0, deferred: 0, roth: 0, hsa: 0 };
+    const empty = mount(drawdown([{ age: 60, start: none, end: none }] as unknown as DrawdownYear[]));
+    expect(empty.said()[1]).toBe(`${usd(0)} at 61`);
     setAmountsHidden(true);
     expect(mount(drawdown()).readout()).not.toMatch(/\d{3}/);
   });

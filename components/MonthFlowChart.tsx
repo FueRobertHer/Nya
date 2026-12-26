@@ -28,7 +28,7 @@ import { Masked } from './HideAmounts';
 import { LegendLine } from './LegendLine';
 import { lastDayOf } from '@/lib/cash-flow';
 import { localDate } from '@/lib/local-date';
-import { FALLBACK_WIDTH, useDrawnWidth } from './drawn-width';
+import { FALLBACK_WIDTH, readoutClass, useDrawnWidth } from './drawn-width';
 import { keysHelp, useChartKeys } from './chart-keys';
 
 /** Its height for its width: 150 to 340, the shape it has always had. */
@@ -175,11 +175,13 @@ export default function MonthFlowChart({
     <div>
       {/* The two totals on one line and the day on its own, so a long day
           can't wrap and move the chart under the finger. */}
-      <div className="chart-readout chart-readout-stable">
+      <div className={readoutClass(W, [cumIn, cumOut], (n) => formatMoney(n, currency), false)}>
         <span className="chart-readout-value" style={{ color: 'var(--up)' }}>
+          <span className="visually-hidden">In: </span>
           <Masked>{formatMoney(cumIn[i], currency)}</Masked>
         </span>
         <span className="chart-readout-value" style={{ color: 'var(--down)' }}>
+          <span className="visually-hidden">Out: </span>
           <Masked>{formatMoney(cumOut[i], currency)}</Masked>
         </span>
         <span className="chart-readout-date">
