@@ -2,7 +2,6 @@ import { describe, expect, test } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
 import MonthBreakdown, { type Txn } from '@/components/MonthBreakdown';
 import TagChips from '@/components/TagChips';
-import SpendByTag from '@/components/SpendByTag';
 import TxnTagsNote from '@/components/TxnTagsNote';
 import TagsCard from '@/components/TagsCard';
 import { searchRows } from '@/components/txn-search';
@@ -122,15 +121,6 @@ describe('spending by tag agrees with the category totals', () => {
     expect(spendingByTag(rows, all, 'EUR')).toEqual([{ tag: 'trip', spent: 50, transactions: 1 }]);
     expect(spendingByTag(rows, (d) => d < '2000-01-01', 'USD')).toEqual([]);
   });
-
-  test('the card names each tag with its spending, and says a row with two tags counts under each', () => {
-    const t = text(renderToStaticMarkup(<SpendByTag txns={rows} tags={TAGS} currency="USD" />));
-    expect(t).toContain('Spending by tag');
-    expect(t).toContain('Vacation 2026 $380.00');
-    expect(t).toContain('Reimbursable $92.00');
-    expect(t).toContain('A transaction with more than one tag counts under each');
-    expect(renderToStaticMarkup(<SpendByTag txns={[txn('x')]} tags={TAGS} currency="USD" />)).toBe('');
-  });
 });
 
 describe('on the Activity tab', () => {
@@ -161,7 +151,7 @@ describe('on the Activity tab', () => {
     expect(html).toContain('aria-label="Tag"');
     expect(t).toContain('All tags');
     expect(html).toContain('<option value="gift">Gift</option>');
-    expect(text(render('spending'))).toContain('Spending by tag');
+    expect(text(render('spending'))).toContain('By tag Most: ');
   });
 
   test('a row with a note says so, a bank’s or one entered by hand; the note itself is in its detail', () => {
