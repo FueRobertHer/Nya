@@ -348,6 +348,11 @@ describe('the sentence it opens with', () => {
     // Another class's gap is known, and still said.
     expect(leadText(of([acme(60_000), hold('b', 'BND', 40_000)]), T)).toBe(`Bonds are 20 points over your target; 60% of your investments ${NOT_YET}`);
     expect(leadText(of([acme(80_000), hold('b', 'BND', 20_000)], { missing: 1 }), T)).toBe(`Of what could be counted, 80% ${NOT_YET}`);
+    // Never 100% while something else is there, nor past it with cash owed.
+    expect(leadText(of([acme(99_700), hold('b', 'BND', 300)]), T)).toContain(`>99% of your investments ${NOT_YET}`);
+    expect(leadText(of([acme(120_000), mm(-20_000)]), T)).toBe(
+      'Bonds are 20 points under your target; the region of some stocks isn’t known, so US and international stocks can’t be compared with your target yet.'
+    );
     // More than they could close: it stands.
     expect(leadText(of([hold('b', 'VTI', 20_000), acme(10_000), hold('b', 'BND', 70_000)]), T)).toBe('Bonds are 50 points over your target, and US stocks are 40 points under, not counting stocks whose region isn’t known.');
     // Few of them: the gap stands too.

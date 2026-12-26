@@ -240,7 +240,7 @@ export function leadText(alloc: Allocation, target: Split | null): string | null
   const unknown = d.rows.find((r) => r.target === null)?.actual ?? 0;
   const couldClose = (slot: DriftSlot, points: number) =>
     (slot === 'us-stocks' || slot === 'intl-stocks') && oneDecimal(unknown) > CLOSE_POINTS && oneDecimal(points - unknown) <= CLOSE_POINTS;
-  const noRegion = unknown > 0 ? ', not counting stocks whose region isn’t known' : '';
+  const noRegion = unknown !== 0 ? ', not counting stocks whose region isn’t known' : '';
   const over = furthest(d, 1);
   const under = furthest(d, -1, couldClose);
   const unsure = d.rows.some((r) => oneDecimal(-(r.diff ?? 0)) > CLOSE_POINTS && couldClose(r.slot, -(r.diff ?? 0)));
@@ -257,8 +257,10 @@ export function leadText(alloc: Allocation, target: Split | null): string | null
   const regional = [over, under].some((x) => x?.slot === 'us-stocks' || x?.slot === 'intl-stocks');
   if (unsure && !regional) {
     const rest = over || under ? `${said}; ` : '';
-    const share = `${Math.round(unknown)}%${of ? '' : ' of your investments'}`;
-    return say(`${of}${rest}${share} is in stocks whose region isn’t known, so US and international stocks can’t be compared with your target yet`);
+    // With money owed, a share can pass 100%, so it isn't said as one.
+    const share = rows.some((r) => r.amount < 0) ? null : shareLabel(unknown, Math.round(unknown), 100);
+    const why = share ? `${share}${of ? '' : ' of your investments'} is in stocks whose region isn’t known` : 'the region of some stocks isn’t known';
+    return say(`${of}${rest}${why}, so US and international stocks can’t be compared with your target yet`);
   }
   return say(`${of}${said}${noRegion}`);
 }

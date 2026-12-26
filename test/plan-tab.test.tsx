@@ -563,7 +563,12 @@ describe('the simulation card', () => {
     expect(shut(html).split(`Median ${money(r.ending.p50)}`)).toHaveLength(2);
     expect(shut(html)).toContain(`middle 80%: ${money(r.ending.p10)} to ${money(r.ending.p90)}`);
     expect(text(html)).not.toContain('Ending balance');
-    expect(shut(render(p, measured, { detail: { t: 0.1, lawYear: 2026 } }))).toContain('Hypothetical: not a prediction, and not advice.');
+    const taxed = render(p, measured, { detail: { t: 0.1, lawYear: 2026 } });
+    expect(shut(taxed)).toContain('Hypothetical: not a prediction, and not advice.');
+    // What it rests on is behind the tap.
+    expect(shut(taxed)).not.toContain('It uses US market history');
+    expect(taxed).toContain('It uses US market history and 2026 tax law.');
+    expect(html).toContain('It uses US market history.');
     const own = { spending: 60_000, savings: 10_000, assets: 600_000 };
     const above = render(plan({ age: 45, start: 'assets', horizon: 30 }), own);
     expect(shut(above)).toContain('That is a 10% withdrawal rate, above the 4% your FI number assumes.');
