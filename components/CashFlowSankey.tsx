@@ -387,22 +387,22 @@ export default function CashFlowSankey({
             return (
               <div className="chart-legend">
                 <span className="chart-legend-item">
-                  <span className="chart-legend-dot" style={{ background: 'var(--up)' }} />
+                  <span className="alloc-swatch" style={{ background: 'var(--up)' }} />
                   In{leftOver > 0 ? ', left over' : ''}
                 </span>
                 <span className="chart-legend-item">
-                  <span className="chart-legend-dot" style={{ background: 'var(--data)' }} />
+                  <span className="alloc-swatch" style={{ background: 'var(--data)' }} />
                   Spending
                 </span>
                 {flow.loan_payments.amount > 0 && (
                   <span className="chart-legend-item">
-                    <span className="chart-legend-dot" style={{ background: 'var(--tag-blue)' }} />
+                    <span className="alloc-swatch" style={{ background: 'var(--tag-blue)' }} />
                     Loan &amp; debt payments
                   </span>
                 )}
                 {deficit > 0 && (
                   <span className="chart-legend-item">
-                    <span className="chart-legend-dot" style={{ background: 'var(--down)' }} />
+                    <span className="alloc-swatch" style={{ background: 'var(--down)' }} />
                     From savings or debt
                   </span>
                 )}

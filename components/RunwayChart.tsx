@@ -7,43 +7,33 @@
 // (components/chart-keys.ts). Both lines are dashed
 // throughout, as every estimate is drawn: only the first point, the cash now,
 // is measured. Zero is drawn when either line comes near it, and the day each
-// runs out is marked. Every point of both lines sits behind "Show as a
+// runs out is marked. No gridlines and no money on the plot: the readout has
+// the figures (on paper, a line of words says where both end), and the legend
+// under it names each line. Every point of both lines sits behind "Show as a
 // table", for anyone who can't read them.
 
 import { useMemo, useState, type PointerEvent } from 'react';
 import type { RunwayProjection } from '@/lib/report/runway';
-import { compactMoney, formatMoney, spoken } from '@/lib/format';
+import { formatMoney, spoken } from '@/lib/format';
 import { Masked } from './HideAmounts';
 import { LegendLine } from './LegendLine';
 import { reportDay } from './ReportView';
 import { keysHelp, useChartKeys } from './chart-keys';
-import { FALLBACK_WIDTH, useDrawnWidth } from './drawn-width';
+import { FALLBACK_WIDTH, readoutClass, useDrawnWidth } from './drawn-width';
 
 // Drawn at its own width (components/drawn-width.ts), in the shape it had
 // on its fixed 340 by 150 viewBox.
 const ASPECT = 150 / FALLBACK_WIDTH;
 const PAD_LEFT = 8;
 const PAD_RIGHT = 10;
-const PAD_TOP = 12;
+// Room over the lines' top for a mark's ring.
+const PAD_TOP = 8;
 const PAD_BOTTOM = 20;
 // The two lines differ by dash as well as color: gold and coral are close
 // in lightness. Round caps lengthen each dash by the stroke's width, so
 // "0 4" draws dots.
 const WITH_DASH = '5 4';
 const WITHOUT_DASH = '0 4';
-
-// 2-3 clean tick values (1/2/5 x 10^n steps) inside [min, max].
-function niceTicks(min: number, max: number): number[] {
-  const span = max - min || 1;
-  const rough = span / 2.5;
-  const mag = Math.pow(10, Math.floor(Math.log10(rough)));
-  const norm = rough / mag;
-  const step = (norm >= 5 ? 5 : norm >= 2 ? 2 : 1) * mag;
-  const out: number[] = [];
-  // `+ 0` turns -0 into 0, so a tick at zero never reads "-$0".
-  for (let v = Math.ceil(min / step) * step; v <= max + 1e-9; v += step) out.push(v + 0);
-  return out;
-}
 
 /** Whole days from one calendar day to another. */
 const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
@@ -76,10 +66,10 @@ export default function RunwayChart({ projection, currency }: { projection: Runw
     const x = (d: number) => PAD_LEFT + (d / spanDays) * (W - PAD_LEFT - PAD_RIGHT);
     const y = (v: number) => PAD_TOP + (1 - (v - bottom) / (top - bottom)) * (H - PAD_TOP - PAD_BOTTOM);
     const path = (key: 'without' | 'with') => points.map((p, k) => `${k === 0 ? 'M' : 'L'}${x(days(p.date)).toFixed(1)},${y(p[key]).toFixed(1)}`).join('');
-    return { x, y, ticks: niceTicks(bottom, top), without: path('without'), with: path('with'), showZero };
+    return { x, y, without: path('without'), with: path('with'), showZero };
   }, [points, spanDays, W, H]);
 
-  const { x, y, ticks, showZero } = geo;
+  const { x, y, showZero } = geo;
   const marks = [
     { date: projection.without_income.runs_out, key: 'without' as const, color: 'var(--down)' },
     { date: projection.with_income.runs_out, key: 'with' as const, color: 'var(--data)' },
@@ -108,24 +98,21 @@ export default function RunwayChart({ projection, currency }: { projection: Runw
 
   return (
     <div className="runway-chart">
-      <div className="chart-legend">
-        <span className="chart-legend-item">
-          <LegendLine color="var(--data)" dash={WITH_DASH} />
-          With income
-        </span>
-        <span className="chart-legend-item">
-          <LegendLine color="var(--down)" dash={WITHOUT_DASH} />
-          Without income
-        </span>
-      </div>
-      <div className="chart-readout chart-readout-stable">
+      {/* Both figures on one line, or with room kept for a second, each keyed by its line's sample, and the
+          day on its own: as tall at rest as on a day, so a scrub never moves
+          the chart under the finger. */}
+      <div className={readoutClass(W, [points.map((p) => p.with), points.map((p) => p.without)], (n) => formatMoney(n, currency))}>
         {shown ? (
           <>
-            <span className="chart-readout-value" style={{ color: tone(shown.with) }}>
+            <span className="chart-readout-value chart-readout-keyed" style={{ color: tone(shown.with) }}>
+              <LegendLine color="var(--data)" dash={WITH_DASH} />
+              <span className="visually-hidden">With income: </span>
               <Masked>{formatMoney(shown.with, currency)}</Masked>
             </span>
-            <span className="chart-readout-date">
-              <Masked>{`without income ${formatMoney(shown.without, currency)}`}</Masked>
+            <span className="chart-readout-value chart-readout-keyed" style={{ color: tone(shown.without) }}>
+              <LegendLine color="var(--down)" dash={WITHOUT_DASH} />
+              <span className="visually-hidden">Without income: </span>
+              <Masked>{formatMoney(shown.without, currency)}</Masked>
             </span>
             <span className="chart-readout-date">{shown.date === today ? 'now' : `${reportDay(shown.date)}, estimated`}</span>
           </>
@@ -134,10 +121,16 @@ export default function RunwayChart({ projection, currency }: { projection: Runw
             <span className="chart-readout-value">
               <Masked>{formatMoney(points[0].with, currency)}</Masked>
             </span>
-            <span className="chart-readout-date">now; slide along the lines to read a day</span>
+            <span className="chart-readout-date">now</span>
           </>
         )}
       </div>
+      {/* Paper has no readout to drag and no table to open: where both
+          lines end, in words. The cash now is the report's own, over this. */}
+      <p className="runway-print-figures">
+        {reportDay(last.date)}, estimated: <Masked>{formatMoney(last.with, currency)}</Masked> with income,{' '}
+        <Masked>{formatMoney(last.without, currency)}</Masked> without income.
+      </p>
 
       <svg
         ref={drawnRef}
@@ -152,14 +145,6 @@ export default function RunwayChart({ projection, currency }: { projection: Runw
         onPointerDown={scrub}
         onPointerLeave={() => setActive(null)}
       >
-        {ticks.map((t) => (
-          <g key={t}>
-            <line x1={PAD_LEFT} x2={W - PAD_RIGHT} y1={y(t)} y2={y(t)} stroke="var(--border-subtle)" strokeWidth={1} />
-            <text className="chart-tick" x={PAD_LEFT} y={y(t) - 3}>
-              {compactMoney(t, currency)}
-            </text>
-          </g>
-        ))}
         {showZero && <line x1={PAD_LEFT} x2={W - PAD_RIGHT} y1={y(0)} y2={y(0)} stroke="var(--down)" strokeOpacity={0.6} strokeWidth={1} />}
         <path d={geo.with} fill="none" stroke="var(--data)" strokeWidth={2} strokeDasharray={WITH_DASH} strokeLinejoin="round" strokeLinecap="round" />
         <path d={geo.without} fill="none" stroke="var(--down)" strokeWidth={2} strokeDasharray={WITHOUT_DASH} strokeLinejoin="round" strokeLinecap="round" />
@@ -178,6 +163,22 @@ export default function RunwayChart({ projection, currency }: { projection: Runw
       <p id={keys.helpId} className="visually-hidden">
         {keysHelp('point', 'now', 'now and the last day')}
       </p>
+      <div className="chart-legend chart-legend-wrap">
+        <span className="chart-legend-item">
+          <LegendLine color="var(--data)" dash={WITH_DASH} />
+          With income
+        </span>
+        <span className="chart-legend-item">
+          <LegendLine color="var(--down)" dash={WITHOUT_DASH} />
+          Without income
+        </span>
+        {showZero && (
+          <span className="chart-legend-item">
+            <LegendLine color="var(--down)" width={1} />
+            Zero
+          </span>
+        )}
+      </div>
 
       {/* Every point of both lines, for anyone who can't read them. Rows
           render only while it is open, and through Masked each time, so hide

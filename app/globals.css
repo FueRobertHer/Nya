@@ -2467,6 +2467,38 @@ button:is(:disabled, [aria-disabled="true"]):where(:not([class*="cl-"])) {
   min-height: 16px;
 }
 
+/* Two figures that might not fit side by side (components/drawn-width.ts
+   readoutClass): room for a second line of figures at every point and at
+   rest, two lines of 1.25rem over the date's 1rem, with the date right under
+   the figures. */
+.chart-readout-tall {
+  min-height: 3.5rem;
+  align-content: flex-start;
+}
+
+/* A figure in the readout after its line's sample, or its area's swatch, as
+   the legend under the chart has it. */
+.chart-readout-keyed {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* A date line whose words can take two lines on a phone (the plan fan's
+   range): room for both at every year, so a scrub moves nothing. */
+.chart-readout-stable .chart-readout-date.two-lines {
+  min-height: 2lh;
+}
+
+/* A total's parts under it (Drawdown's four buckets), two to a line, so they
+   take the same two lines at every year and a scrub moves nothing. */
+.chart-readout-parts {
+  display: grid;
+  grid-template-columns: repeat(2, max-content);
+  gap: 0 14px;
+  font-variant-numeric: tabular-nums;
+}
+
 /* What the figure is, beside it on its line, on an investment account's
    chart: "change in balance", or "balance" on a day, so it isn't taken for
    the returns. Short enough to share the figure's line on a phone, but for
@@ -2521,8 +2553,8 @@ button:is(:disabled, [aria-disabled="true"]):where(:not([class*="cl-"])) {
 }
 
 /* Your path starts at the plot's edge: the dot there, today's or where FI is
-   reached, is drawn whole, into the page's gutter. (Drawdown's chart has the same
-   wrapper, and keeps inside its plot.) */
+   reached, is drawn whole, into the page's gutter. Drawdown's dot at its end is
+   too. */
 .plan-path .chart-svg {
   overflow: visible;
 }
@@ -2570,10 +2602,10 @@ button:is(:disabled, [aria-disabled="true"]):where(:not([class*="cl-"])) {
   font-size: var(--fs-1);
 }
 
-/* A rule's name in words at its left end, inside the plot (the cash
-   forecast's Zero and Warning): the plot carries no amounts. Drawn over the
-   lines with a halo in the card's color, so a line crossing it never hides
-   the word. */
+/* A line's name at its end, on Accounts > Investments' chart alone, which
+   places it clear of both lines (components/NetWorthChart.tsx placeNames):
+   every other chart names its lines in the legend. A halo in the color it
+   stands on keeps a rule from touching it. */
 .chart-rule-label {
   fill: var(--text-2);
   font-size: var(--fs-1);
@@ -2644,7 +2676,13 @@ button:is(:disabled, [aria-disabled="true"]):where(:not([class*="cl-"])) {
   margin-top: 6px;
 }
 
-/* Two-series legend (Income vs spend chart). */
+/* What moves the forecast's day, under its legend: clear of it. */
+.chart-legend + .chart-readout-split {
+  margin-top: var(--sp-1);
+}
+
+/* A chart's legend, always under its plot: each line or area by name, after
+   its sample. No name is written on the plot, where a line would cover it. */
 .chart-legend {
   display: flex;
   gap: 14px;
@@ -2665,14 +2703,8 @@ button:is(:disabled, [aria-disabled="true"]):where(:not([class*="cl-"])) {
   color: var(--text-2);
 }
 
-.chart-legend-dot {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-}
-
-/* A line's sample in its own dash (components/LegendLine.tsx), where two
-   lines are told apart by more than hue. */
+/* A line's sample in its own dash and width (components/LegendLine.tsx). An
+   area's is a swatch (.alloc-swatch). */
 .chart-legend-line {
   display: block;
   flex-shrink: 0;
@@ -4490,22 +4522,6 @@ button.danger-outline {
   font-weight: 600;
 }
 
-/* A line's key in the chart's legend and readout: a short stroke, since the
-   series are lines. */
-.payoff-key {
-  display: inline-block;
-  width: 14px;
-  height: 3px;
-  border-radius: 2px;
-  margin-right: 6px;
-  vertical-align: middle;
-  flex-shrink: 0;
-}
-
-.chart-legend-item .payoff-key {
-  margin-right: 0;
-}
-
 .payoff-steps {
   margin: 0;
   padding-left: 20px;
@@ -5274,13 +5290,6 @@ button.plan-edit:disabled {
   flex-wrap: wrap;
 }
 
-.plan-legend-line {
-  width: 14px;
-  height: 2px;
-  border-radius: 1px;
-  background: var(--data);
-}
-
 .plan-legend-swatch {
   width: 12px;
   height: 9px;
@@ -5799,7 +5808,8 @@ button.plan-edit:disabled {
   gap: 6px 14px;
 }
 
-.chart-legend-item .alloc-swatch {
+.chart-legend-item .alloc-swatch,
+.chart-readout-keyed .alloc-swatch {
   margin-right: 0;
 }
 
@@ -6610,6 +6620,11 @@ button.import-choice {
   }
 
   .runway-print-caveats {
+    display: none;
+  }
+
+  /* The chart's figures in words, for paper: the screen has its readout. */
+  .runway-print-figures {
     display: none;
   }
 

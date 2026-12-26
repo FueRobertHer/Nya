@@ -13,7 +13,7 @@ import { DEFAULT_WHAT_IF, RUNWAY_WINDOWS, buildRunwayInputs, projectRunway, type
 import type { RunwayReport } from '@/lib/report/runway-read';
 import { buildYearOverYear } from '@/lib/report/year-over-year';
 import type { YearOverYearReport } from '@/lib/report/year-over-year-read';
-import { MASK, setAmountsHidden } from '@/lib/format';
+import { MASK, formatMoney, setAmountsHidden } from '@/lib/format';
 import { PLANNED, ROWS, TODAY, row } from './runway-fixture';
 import { categoriesFor } from './category-fixture';
 
@@ -90,6 +90,19 @@ describe('the runway, drawn', () => {
     expect(chart.match(/<circle /g)?.length).toBe(2);
     // On the page, its marks are ringed in the page's color.
     expect(chart.match(/stroke="var\(--canvas\)"/g)?.length).toBe(2);
+  });
+
+  // Paper hides the readout and the table, and the plot has no money on it.
+  test('on paper the chart’s figures are in words, where both lines end, and the cash now only as the report has it', () => {
+    const html = draw();
+    const { chart } = projectRunway(runway(), three());
+    const end = chart[chart.length - 1];
+    const line = text(html.slice(html.indexOf('<p class="runway-print-figures">')).split('</p>')[0]);
+    expect(line.trim()).toBe(`${reportDay(end.date)}, estimated: ${formatMoney(end.with, 'USD')} with income, ${formatMoney(end.without, 'USD')} without income.`);
+    const css = readFileSync(join(ROOT, 'app', 'globals.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const print = css.indexOf('@media print');
+    expect(css.slice(css.indexOf('@media screen {'), print)).toMatch(/\.runway-print-figures\s*\{\s*display: none;\s*\}/);
+    expect(css.slice(print)).not.toContain('.runway-print-figures');
   });
 
   test('what it is worked out from, listed', () => {
@@ -214,6 +227,8 @@ describe('the runway, drawn', () => {
     expect(samples).toEqual([
       ['var(--data)', '5 4'],
       ['var(--down)', '0 4'],
+      // Zero's rule, named here and not on the plot.
+      ['var(--down)', 'none'],
     ]);
   });
 
