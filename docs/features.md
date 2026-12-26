@@ -980,7 +980,7 @@ None of it is stored. It is worked out each time the card is shown, from the bal
 
 ### Where you should be by now
 
-With a target date, the meter has a lighter tick: where the goal would be on a straight line from what it held the day the date was set to the target on the date. The goal says the same under it, in words (**To reach it by Jun 30, 2027, it would have $2,400.00 by now**), and a screen reader is told it with the meter's figures. Moving the date keeps the line's start; moving the goal to another account starts it again, from what it holds there. A goal moved by a page from before plans, or by the release before after a rollback, has no line on its new account until it is next saved here, which starts one.
+With a target date, the meter has a tick: where the goal would be on a straight line from what it held the day the date was set to the target on the date. The goal says the same under it, in words (**To reach it by Jun 30, 2027, it would have $2,400.00 by now**), and a screen reader is told it with the meter's figures. Moving the date keeps the line's start; moving the goal to another account starts it again, from what it holds there. A goal moved by a page from before plans, or by the release before after a rollback, has no line on its new account until it is next saved here, which starts one.
 
 ### Archiving
 

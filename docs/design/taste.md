@@ -102,3 +102,11 @@ Four rounds of drawings, at real size and beside the logo.
 - **Then, the circles' size:** they asked "How small can the timeline icons get without it significant loss in clarity. It would add more space", and were shown 32 to 20px circles with 18 to 12px icons, and no circle. The suggestion was no circle. They chose otherwise: "Keep the circle. Can the circle be smaller? I feel like a smaller circle and icons at 14 might work". Of 24, 22 and 20px circles with 14px icons, 22px was suggested and taken.
 - **Also supports:** room for the words over larger icons, and that the circle is worth its width.
 - **Doesn't show:** which of the first picks they'd have made unprompted, since all were the suggestion and answered together.
+
+### 2026-12-26: a pace tick on the month's budget total
+
+- **Options:** the total's meter with a tick marked **Today** where even spending would be, and as it was. Built, and shown as screenshots.
+- **Chose:** no tick on the total. The clearer tick on goal meters, part of the same change, stays.
+- **Why, in their words:** "I don't think a tick is needed here but I like the other changes". They had first asked what value it adds, and were told rent paid early would put the spending past the tick with nothing wrong.
+- **Supports:** on this meter, a mark has to earn its place.
+- **Doesn't show:** that they don't want pacing at all, or a view on a tick that counted bills already due, which was described and not drawn.
