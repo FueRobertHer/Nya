@@ -38,6 +38,7 @@ import GoalPlansRepair, { type GoalPlansDamage } from './GoalPlansRepair';
 import { Masked } from './HideAmounts';
 import TotalCaveats, { type Caveat } from './TotalCaveats';
 import EmptyState from './EmptyState';
+import { TARGET } from './Icon';
 
 export type { Goal } from '@/lib/goal-model';
 export type { GoalAccount } from '@/lib/goal-view';
@@ -235,8 +236,9 @@ export function GoalsCardView({
 
       {goals.length === 0 && (
         <EmptyState
+          icon={TARGET}
           title="No goals yet"
-          line="Set a target, track it against an account’s balance, and see when you’ll reach it."
+          line="Start with one, such as three months of expenses in savings."
           action={{ label: 'Add goal', opens: true, ref: addRef, onSelect: () => edit(null) }}
         >
           {saveError && <p className="stale-note"><Masked>{hideAmountsIn(saveError)}</Masked></p>}

@@ -13,6 +13,7 @@
 
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 import { focusInsteadOf } from './Sheet';
+import { Icon, MORE } from './Icon';
 
 export type MenuItem = {
   label: string;
@@ -172,11 +173,7 @@ export function Menu({
           }
         }}
       >
-        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-          <circle cx={5} cy={12} r={1.8} />
-          <circle cx={12} cy={12} r={1.8} />
-          <circle cx={19} cy={12} r={1.8} />
-        </svg>
+        <Icon shape={MORE} />
       </button>
       {open && (
         <div

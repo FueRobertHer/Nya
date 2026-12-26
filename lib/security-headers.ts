@@ -128,7 +128,6 @@ const PLAID_LINK_SCRIPT = 'https://cdn.plaid.com/link/v2/stable/link-initialize.
 const PLAID_IMAGES = [
   'https://plaid-merchant-logos.plaid.com',
   'https://plaid-counterparty-logos.plaid.com',
-  'https://plaid-category-icons.plaid.com',
 ];
 const CLERK_IMAGES = 'https://img.clerk.com';
 const CLERK_PROTECT = 'https://*.protect.clerk.com';

@@ -18,6 +18,7 @@ import { CopyTag } from './CopyTag';
 import ActionRows from './ActionRows';
 import AlsoChange, { type AlsoChoice } from './AlsoChange';
 import EmptyState from './EmptyState';
+import { FLAG as FLAG_SHAPE } from './Icon';
 import { AnchorLevel, ItemFields, ItemPreview, TemplateList, checkDraft, draftOf, type ItemDraft } from './PlanItemSheet';
 import { fiWhen } from './plan-fi-when';
 import { askAgesText } from './plan-text';
@@ -473,8 +474,9 @@ export function TimelineCard({
     noAge ? (
       <EmptyState
         heading="h4"
+        icon={FLAG_SHAPE}
         title="Nothing on your Timeline yet"
-        line="An item is placed by age."
+        line="Add your age first, so each item has a place."
         action={{
           label: askAgesText('age'),
           opens: true,
@@ -488,8 +490,9 @@ export function TimelineCard({
     ) : (
       <EmptyState
         heading="h4"
+        icon={FLAG_SHAPE}
         title="Nothing on your Timeline yet"
-        line={copyName ? 'Add what you expect to this copy:' : 'Add what you expect, or try it in a copy:'}
+        line={copyName ? 'Add what you expect to this copy:' : 'Start with the next big change you expect:'}
         action={{
           label: 'Add',
           opens: true,

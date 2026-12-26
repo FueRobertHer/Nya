@@ -25,7 +25,7 @@ import {
 } from '@/components/LoadingSkeletons';
 import NetWorthCard from '@/components/NetWorthCard';
 import NetWorthChart from '@/components/NetWorthChart';
-import { HeaderIcon, REFRESH } from '@/components/HeaderIcon';
+import { Icon, REFRESH } from '@/components/Icon';
 
 // What screens show while they load (components/LoadingSkeletons.tsx): Home's
 // Net worth card drawn on its own classes with placeholders for its figures,
@@ -100,7 +100,7 @@ describe('the app loading, as a page', () => {
     // Hide amounts works; Refresh turns, unavailable, drawn with the dashboard's own icon.
     expect(header).toContain('aria-label="Hide amounts"');
     expect(header).toContain(
-      `<button class="icon-btn" disabled="" aria-label="Refresh" title="Refresh">${renderToStaticMarkup(<HeaderIcon d={REFRESH} spin />)}</button>`
+      `<button class="icon-btn" disabled="" aria-label="Refresh" title="Refresh">${renderToStaticMarkup(<Icon shape={REFRESH} className="spin" />)}</button>`
     );
     // The account menu's place holds the circle ClerkAccount keeps until Clerk draws the avatar.
     expect(header).toContain('<div class="user-button-slot"><span class="skeleton user-button-skeleton" aria-hidden="true"></span></div>');

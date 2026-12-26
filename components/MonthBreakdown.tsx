@@ -75,6 +75,8 @@ import SelectBar, { BoxCheck, BoxDash } from "./SelectBar";
 import { canSelect, rangeOf, selectAllName, selectedWords, selectRowName } from "./txn-select";
 import { useAmountsHidden } from "./hide-amounts";
 import { categoryOptions } from "./txn-rows";
+import { categoryMark, letterMark, type Mark } from "./category-icons";
+import { Icon } from "./Icon";
 
 // What a row and its sheet say of a transaction (components/txn-words.ts),
 // re-exported for code that imported them from here.
@@ -596,6 +598,7 @@ export default function MonthBreakdown({
     return { excludedCount: excluded.size, hiddenCount: hidden.size, unknownCount: unknown.size, sharedCount: shared.size };
   }, [scopeTxns]);
 
+  const categoryIx = useMemo(() => (taxonomy ? indexTaxonomy(taxonomy) : null), [taxonomy]);
   const pairedLoans = useMemo(() => pairedPlaidLoanIds(counted.rows), [counted.rows]);
 
   const { moneyIn, moneyOut, loanPaymentsTotal, categories, byCategoryId } = useMemo(() => {
@@ -1586,7 +1589,8 @@ export default function MonthBreakdown({
                         // its target.
                         const can = canSelect(t);
                         const on = can && chosen.has(t.transaction_id);
-                        const logo = <TxnLogo src={t.logo_url || t.category_icon_url} name={t.name} />;
+                        // A split one is in its parts' categories, not one of its own.
+                        const logo = <TxnLogo src={t.logo_url} mark={t.split_parts ? letterMark(shownName(t)) : categoryMark(categoryIx, t)} />;
                         const body = (
                           <>
                             <span className="list-row-text">
@@ -1831,21 +1835,20 @@ export default function MonthBreakdown({
   );
 }
 
-/** Merchant logo with a clean neutral monogram visible while lazy-loading or if loading fails. */
-function TxnLogo({ src, name }: { src: string | null; name: string }) {
+/** A row's tile: the merchant's logo, and without one, or while it loads,
+ *  `mark` (components/category-icons.ts). */
+function TxnLogo({ src, mark }: { src: string | null; mark: Mark }) {
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
-  const initial = name.slice(0, 1).toUpperCase();
-  if (!src || failed) {
-    return (
-      <span className="txn-logo txn-logo-fallback" aria-hidden="true">
-        {initial}
-      </span>
-    );
-  }
+  const tile = (
+    <span className="txn-logo txn-logo-fallback" aria-hidden="true">
+      {"icon" in mark ? <Icon shape={mark.icon} /> : mark.text}
+    </span>
+  );
+  if (!src || failed) return tile;
   return (
     <span className="txn-logo-wrap" aria-hidden="true">
-      <span className="txn-logo txn-logo-fallback">{initial}</span>
+      {tile}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         className={`txn-logo txn-logo-img${loaded ? " loaded" : ""}`}

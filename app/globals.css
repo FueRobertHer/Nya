@@ -47,6 +47,7 @@
   --tap: 44px; /* minimum touch target */
   --row-min: 48px; /* minimum list row height */
   --icon: 20px;
+  --icon-tab: 24px;
   --content-max: 760px;
 
   /* Motion. One reduced-motion rule zeroes these (design-system.md). */
@@ -2332,13 +2333,29 @@ button:is(:disabled, [aria-disabled="true"]):where(:not([class*="cl-"])) {
   margin: 12px 0 0;
 }
 
-/* A card with nothing in it yet (components/EmptyState.tsx): a heading, one
-   line, and one primary action, the first step. What must still be said
+/* A card with nothing in it yet (components/EmptyState.tsx): the screen's icon,
+   a heading, one line, and one primary action, the first step. What must still be said
    there sits between the line and the action. */
 .empty-state {
   display: flex;
   flex-direction: column;
   gap: var(--sp-2);
+}
+
+.empty-state-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin-bottom: var(--sp-1);
+  border-radius: var(--r-md);
+  background: var(--elevated);
+  color: var(--text-2);
+}
+
+.empty-state-icon svg {
+  width: 32px;
+  height: 32px;
 }
 
 .empty-state > :is(h2, h3, h4) {
@@ -2421,8 +2438,8 @@ button:is(:disabled, [aria-disabled="true"]):where(:not([class*="cl-"])) {
 }
 
 .tab-bar svg {
-  width: 22px;
-  height: 22px;
+  width: var(--icon-tab);
+  height: var(--icon-tab);
 }
 
 /* --- net worth chart --- */
@@ -3050,7 +3067,7 @@ span.meter-fill {
   font-weight: 600;
 }
 
-/* A merchant's logo, or its first letter. A logo sits on a white tile in
+/* A merchant's logo, or its category's icon, emoji or first letter. A logo sits on a white tile in
    both themes with a hairline edge, so a dark mark shows on a dark card. */
 .txn-logo {
   flex: 0 0 auto;
@@ -3073,6 +3090,12 @@ span.meter-fill {
   color: var(--text-2);
   background: var(--elevated);
   box-shadow: none;
+}
+
+/* Its category's icon (components/category-icons.ts). */
+.txn-logo-fallback svg {
+  width: 22px;
+  height: 22px;
 }
 
 .txn-text {
@@ -8046,7 +8069,7 @@ label.txn-select-all {
   z-index: var(--z-tabbar);
   left: 0;
   right: 0;
-  bottom: calc(1px + 2 * var(--sp-2) + 22px + var(--sp-1) + var(--fs-1) * var(--lh-tight) + env(safe-area-inset-bottom));
+  bottom: calc(1px + 2 * var(--sp-2) + var(--icon-tab) + var(--sp-1) + var(--fs-1) * var(--lh-tight) + env(safe-area-inset-bottom));
   display: flex;
   align-items: center;
   gap: var(--sp-2);
@@ -8077,7 +8100,7 @@ label.txn-select-all {
 /* And a row that takes keyboard focus scrolls clear of both bars (the tab
    bar's height, as .select-bar's bottom has it, and this bar's). */
 html:has(.select-bar) {
-  scroll-padding-bottom: calc(1px + 2 * var(--sp-2) + 22px + var(--sp-1) + var(--fs-1) * var(--lh-tight) + 60px + 1px + env(safe-area-inset-bottom));
+  scroll-padding-bottom: calc(1px + 2 * var(--sp-2) + var(--icon-tab) + var(--sp-1) + var(--fs-1) * var(--lh-tight) + 60px + 1px + env(safe-area-inset-bottom));
 }
 
 /* Above the Activity list: which node's transactions it shows, and the way

@@ -25,6 +25,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Masked } from './HideAmounts';
 import { shownName } from '@/lib/merchant-name';
 import EmptyState from './EmptyState';
+import { PEOPLE } from './Icon';
 import type { Txn } from './MonthBreakdown';
 import { formatDay, formatMoney, hideAmountsIn, onDay, signedMoney } from '@/lib/format';
 import { localDate } from '@/lib/local-date';
@@ -238,8 +239,9 @@ export default function SharedExpensesCard({
       {empty ? (
         <EmptyState
           heading="h2"
+          icon={PEOPLE}
           title="No shared expenses yet"
-          line="Keep track of what people owe you and what you owe them."
+          line="Start with someone you split costs with, and see who owes what."
           action={{ label: 'Add someone', opens: true, ref: addRef, onSelect: addSomeone }}
         >
           {settingsUnread}

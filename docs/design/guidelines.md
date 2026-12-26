@@ -80,10 +80,11 @@ The primitives in `app/globals.css` ([design-system.md](design-system.md#compone
 | An inline action (Edit, See all) | `.btn.ghost` | `.link-btn` |
 | One full-width button | `.btn.btn-block` | |
 | Icon button | `.icon-btn` | |
+| An icon | `Icon` with one of its shapes ([Icons](design-system.md#icons)), beside words or in a named button | a new inline `<svg>` |
 | Confirming a destructive action, inside a sheet | `.btn.danger` | `button.danger` |
 | A group of buttons | `.btn-row` | `.button-pair`, `.card-actions` |
 | Helper text | `.helper` | `.panel-note` |
-| Empty state: a card with nothing in it yet | `EmptyState` (`.empty-state`): a heading, one line, up to five chips for the first steps, one filled primary | a `.empty-note` paragraph and a tonal button apart from it |
+| Empty state: a card with nothing in it yet | `EmptyState` (`.empty-state`): the screen's icon, a heading, one line, up to five chips for the first steps, one filled primary | a `.empty-note` paragraph and a tonal button apart from it |
 | A line saying a list or a figure is empty, inside a card that has more | `.empty-note` | |
 | Content still loading | `.skeleton` (`.skeleton.block` for a box), on the real component's classes | `.spinner` in an empty card |
 | Critical notice (a number is wrong or short) | `.notice.critical` | `.error` |
