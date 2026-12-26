@@ -72,7 +72,10 @@ export async function readSyncing(theirs: Ctx, now: number = Date.now()): Promis
     readLifecycleView(theirs, { readOnly: true }),
   ]);
   const ended = endedNowIds(lifecycle, now);
-  const fed = await connectorBanksReport(theirs, now, ended);
+  // A connector's bank is judged by the accounts there that count alone: a
+  // hidden one's problem, or its old balance, is not the shared one's, and
+  // would give it away. So hidden ones hold nothing, as ended ones do.
+  const fed = await connectorBanksReport(theirs, now, new Set([...ended, ...hidden.keys()]));
   const counted = (list: readonly Account[]) => list.filter((a) => !hidden.has(a.account_id) && !ended.has(a.account_id));
 
   const unreadNotice = new Set([...notices.unreadable, ...notices.unrecognised]);

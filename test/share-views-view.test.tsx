@@ -514,15 +514,31 @@ describe('as of when, and whether it has stopped syncing', () => {
     expect(text(card({ spending: { ...sp, months: [], as_of: '2026-10-18', from: '2026-10-18' } }))).toContain('As of Oct 18');
   });
 
+  test('a day of the owner’s still to come here, their clock ahead of this one, is today', () => {
+    for (const [kind, v] of [['net_worth', nw], ['spending', sp], ['holdings', ho], ['budgets', bu]] as const) {
+      const said = text(card({ [kind]: { ...v, as_of: '2026-10-21', from: '2026-10-20', syncing: 'stopped' } }));
+      expect(said).toMatch(/As of today/);
+      expect(said).toContain('This stopped syncing today');
+      expect(said).not.toMatch(/Oct 21|tomorrow/);
+    }
+    // One day here, so not said as two.
+    expect(text(card({ spending: { ...sp, as_of: '2026-10-21', from: '2026-10-20' } }))).not.toContain('some of it only');
+  });
+
   test('while all of it is syncing, nothing is said of it, however old', () => {
     expect(text(card())).not.toMatch(SAYS);
     expect(text(card({ spending: { ...sp, as_of: '2026-08-01', from: '2026-08-01' } }))).not.toMatch(SAYS);
   });
 
-  test('stopped, each kind says since when nothing is in it: a caution', () => {
-    for (const [kind, v] of [['net_worth', nw], ['spending', sp], ['holdings', ho], ['budgets', bu]] as const) {
+  test('stopped, each kind says since when: nothing after it in a balance, and what may be missing of transactions, which can still be imported', () => {
+    for (const [kind, v, after] of [
+      ['net_worth', nw, 'nothing after that is in it'],
+      ['spending', sp, 'anything after that may be missing'],
+      ['holdings', ho, 'nothing after that is in it'],
+      ['budgets', bu, 'anything after that may be missing'],
+    ] as const) {
       const of = (more: object) => card({ [kind]: { ...v, syncing: 'stopped', ...more } });
-      expect(levelOf(of({ as_of: '2026-09-12', from: '2026-09-12' }), 'This hasn’t synced since Sep 12, so nothing after that is in it.')).toBe('caution');
+      expect(levelOf(of({ as_of: '2026-09-12', from: '2026-09-12' }), `This hasn’t synced since Sep 12, so ${after}.`)).toBe('caution');
       expect(levelOf(of({ as_of: '2026-10-20', from: '2026-10-20' }), 'This stopped syncing today, so nothing new is coming in.')).toBe('caution');
       expect(levelOf(of({ as_of: null, from: null }), 'This isn’t syncing, so nothing new is coming in.')).toBe('caution');
     }
@@ -539,7 +555,7 @@ describe('as of when, and whether it has stopped syncing', () => {
     expect(before(card({ spending: { ...sp, syncing: 'some_stopped' } }), 'October 2026', 'Some of this isn’t syncing')).toBe(true);
     expect(before(card({ budgets: { ...bu, syncing: 'some_stopped' } }), 'Some of this isn’t syncing', 'This month, October 2026')).toBe(true);
     // With no month to show it is said still.
-    expect(levelOf(card({ spending: { ...sp, months: [], syncing: 'stopped' } }), 'so nothing')).toBe('caution');
+    expect(levelOf(card({ spending: { ...sp, as_of: '2026-09-12', from: '2026-09-12', months: [], syncing: 'stopped' } }), 'anything after that may be missing')).toBe('caution');
   });
 
   test('gathered with another note, its line still names it', () => {
@@ -569,7 +585,7 @@ describe('as of when, and whether it has stopped syncing', () => {
 
   test('with amounts hidden, the day and the caution stay, and no figure with them', () => {
     const html = hidden(() => card({ spending: { ...sp, as_of: '2026-09-12', from: '2026-09-12', syncing: 'stopped' } }));
-    expect(levelOf(html, 'This hasn’t synced since Sep 12, so nothing after that is in it.')).toBe('caution');
+    expect(levelOf(html, 'This hasn’t synced since Sep 12, so anything after that may be missing.')).toBe('caution');
     expect(decode(html)).not.toMatch(AMOUNT);
   });
 });

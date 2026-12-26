@@ -1143,6 +1143,61 @@ describe('as of when, and whether it has stopped syncing', () => {
   });
 });
 
+describe('a hidden account beside a shared one at a bank a connector feeds', () => {
+  const CONN = 'conn_00000000-0000-4000-8000-00000000c0aa';
+  const ID = (n: number) => `manual_00000000-0000-4000-8000-00000000000${n}`;
+  const NOON = NOW.toISOString();
+  const connection = async (last: Record<string, unknown> = {}) => {
+    const { connectionsStore } = await import('@/lib/connectors/store');
+    await connectionsStore.set(ctx, CONN, {
+      version: 1,
+      connector: 'simplefin',
+      host: 'bridge.example',
+      created_at: NOON,
+      last_fetch: { at: NOON, failure: null, problems: [], missing: [], added: 0, updated: 0, pending: 0, unreadable: 0, ...last },
+      last_answer_at: NOON,
+      tracked: [1, 2].map((n) => ({ remote_id: `R${n}`, account_id: ID(n) })),
+      available: [],
+      history: { from: daysAgo(400), to: TODAY, complete: true },
+    } as any);
+  };
+  const account = async (n: number, more: Record<string, unknown> = {}) => {
+    const { connectorAccountsStore } = await import('@/lib/connectors/store');
+    await connectorAccountsStore.set(ctx, ID(n), {
+      version: 1, account_id: ID(n), connection_id: CONN, connector: 'simplefin', remote_id: `R${n}`, name: `Fed ${n}`,
+      institution_name: 'My Bank', institution_key: 'name:my bank', institution_ref: '0123456789abcdef', type: 'depository', subtype: null,
+      currency: 'USD', reported_balance: 250, reported_available: null, balance_at: NOON, fetched_at: NOON, ok_at: NOON, created_at: NOON, ...more,
+    } as any);
+  };
+
+  test('has no part in how it is doing or in its day: everything reads as without it, whatever is wrong with it', async () => {
+    await noticesStore.remove(ctx, 'item_broker');
+    await connection();
+    await account(1);
+    const views = { net_worth: { detail: 'total', accounts: false }, spending: { detail: 'shares', by: 'group' }, budgets: { detail: 'progress', by: 'group' } };
+    expect((await shareViews(views, { [ID(1)]: 'balance' })).status).toBe(200);
+    const seen = async () => JSON.stringify(await quietly(partnerSees));
+    const without = await seen();
+    expect(without).not.toMatch(/"syncing"|"may_be_incomplete":true/);
+    const old = (days: number) => ({ balance_at: `${daysAgo(days)}T09:00:00.000Z`, ok_at: `${daysAgo(days)}T09:00:00.000Z` });
+    const problem = { problems: [{ message: 'SECRET', accounts: [ID(2)], side: 'connector' }] };
+    for (const [what, more, last] of [
+      ['its balance is old', old(20), {}],
+      ['it is fine, from two days ago', old(2), {}],
+      ['it never came in', { ok_at: null }, {}],
+      ['its own problem', {}, problem],
+    ] as const) {
+      await setAccountHidden(ctx, ID(2), 'depository', false);
+      await account(2, more);
+      await connection(last);
+      // Shown, it does have a part in it.
+      expect([what, (await seen()) === without]).toEqual([what, false]);
+      await setAccountHidden(ctx, ID(2), 'depository', true);
+      expect([what, await seen()]).toEqual([what, without]);
+    }
+  });
+});
+
 describe('a bank whose every account that would count is hidden', () => {
   const at = new Date(NOW.getTime() - 9 * DAY).toISOString();
   const gone = (accounts: { account_id: string; type: string }[], refused?: { code: string }) => connectWithoutTransactions(fake, { item_id: 'item_gone', name: 'SECRET-BANK', accounts, refused });
