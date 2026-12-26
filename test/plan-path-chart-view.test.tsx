@@ -566,7 +566,7 @@ describe('Whole path', () => {
     // path's scale $25,000 is under a pixel: the plan's line is left out (#409).
     expect(/<path [^>]*stroke="var\(--text-1\)"[^>]*>/.exec(html)![0]).not.toContain('stroke-dasharray');
     expect(html).not.toContain('stroke-dasharray="5 4"');
-    expect(html).toContain('They were at most $25,000 apart;');
+    expect(html).toContain('The two were at most $25,000 apart;');
     expect(html).toContain('you were $25,000 ahead of it.');
     // The start's age stays, as To 50's does; today is too close to it.
     expect(ages(html)).toEqual(['39', '50', 'stop 65', '95']);
@@ -717,7 +717,7 @@ describe('the saved plan’s line beside the recorded one', () => {
     expect(html).not.toContain('isn’t drawn');
   });
 
-  const NOT_DRAWN = 'Where your plan from Jan 1, 2024 had them isn’t drawn: at this chart’s scale the two can’t be told apart.';
+  const NOT_DRAWN = 'Where your plan from Jan 1, 2024 had them isn’t drawn: at this chart’s scale too little of it would show beside the solid line.';
   const newest = onDay(dayName('2026-01-01'));
 
   test('too close to tell apart: the plan’s line left out, the words saying how far apart and which side, the table and summary as they were', () => {
@@ -725,11 +725,14 @@ describe('the saved plan’s line beside the recorded one', () => {
       const html = chart(by);
       expect(html).not.toContain(DASHED);
       expect(html).not.toContain('the dashed line');
-      expect(html).toContain(`${NOT_DRAWN} They were at most $50,000 apart; ${newest} you were $50,000 ${side} it. Progress, below, says more.`);
+      expect(html).toContain(`${NOT_DRAWN} The two were at most $50,000 apart; ${newest} you were $50,000 ${side} it. Progress, below, says more.`);
       expect(label(html)).toContain(`where your plan from Jan 1, 2024 had ${c(250_000 - by)}.`);
       expect(html).toContain('Recorded and planned since your plan');
     }
     expect(chart(0)).toContain('isn’t drawn: it matched what was recorded.');
+    // Both figures round alike, and under half a dollar is a match.
+    expect(chart(24_683.3)).toContain(`The two were at most $24,683 apart; ${newest} you were $24,683 ahead of it.`);
+    expect(chart(0.3)).toContain('isn’t drawn: it matched what was recorded.');
     // The same money is more pixels on a wider card.
     expect(chart(50_000, 600)).toContain(DASHED);
   });
@@ -749,8 +752,8 @@ describe('the saved plan’s line beside the recorded one', () => {
           },
         })
       );
-    expect(middle(1_000)).toContain(`They were at most $40,000 apart; ${newest} you were $1,000 ahead of it.`);
-    expect(middle(0)).toContain(`They were at most $40,000 apart; ${newest} you were level with it.`);
+    expect(middle(1_000)).toContain(`The two were at most $40,000 apart; ${newest} you were $1,000 ahead of it.`);
+    expect(middle(0)).toContain(`The two were at most $40,000 apart; ${newest} you were level with it.`);
   });
 
   // A short history, or a gap that only just parts the lines near today: the
@@ -849,19 +852,24 @@ describe('already at FI, the FI number’s name', () => {
   });
 
   // Age ticks stand past the stop's line, where the name goes.
-  test('past the line’s end: the ticks drawn under the name, and the name past a tick hard against it', () => {
+  test('past the line’s end: the name past a tick hard against it, and said under the chart where another tick would be covered', () => {
     const p = { ...base, age: 50, targetAge: 59, spending: 40_000 };
     const f = figuresOf(p, none) as PlanFigures;
     const path = planPath(f)!;
     const chart = props({ points: path.points, today: 50, stopAge: 59, fiNumber: f.view.fiNumber, fiAge: f.view.fiAge, after: path.after, range: 'whole' });
-    const ticks = [59.5, 65, 75].map((age) => ({ age, label: `${age}`, short: `${age}` }));
-    const html = draw({ ...chart, ticks }, 358);
+    const ticks = (...ages: number[]) => ages.map((age) => ({ age, label: `${age}`, short: `${age}` }));
+    const html = draw({ ...chart, ticks: ticks(59.5, 75) }, 358);
     const tickXs = [...html.matchAll(/<line x1="([\d.]+)" x2="\1" y1="(?!16)[\d.]+"/g)].map((m) => Number(m[1]));
-    expect(tickXs.length).toBeGreaterThanOrEqual(3);
+    expect(tickXs.length).toBeGreaterThanOrEqual(2);
     const [x2] = fi(html);
     expect(tickXs[0] - x2).toBeLessThan(10);
     expect(box(html)!.x0).toBeCloseTo(tickXs[0] + 5, 6);
-    expect(html.indexOf('class="chart-rule-label"')).toBeGreaterThan(html.lastIndexOf('<line '));
+    // 65 falls inside the name, 67.4 hard against its end.
+    for (const age of [65, 67.4]) {
+      const crowded = draw({ ...chart, ticks: ticks(59.5, age, 75) }, 358);
+      expect(box(crowded)).toBeNull();
+      expect(crowded).toContain(SENTENCE);
+    }
     // Without ticks, hard by the line's end.
     expect(box(draw(chart, 358))!.x0).toBe(x2 + 5);
   });

@@ -27,12 +27,13 @@
 // days, a dashed one, said in words under the chart, in the summary and in a
 // table of their own. Both in each day's money, which is today's dollars on
 // today, where the path starts. Where too little of the plan's line could be
-// seen beside the recorded one (close together, or under today's dot), it is
-// left out, and the words say it is the chart's scale, the most the two
-// differed and which side of it the newest day is on.
+// seen beside the recorded one (close together, a short history, or under
+// today's dot), it is left out, and the words say too little of it would show
+// at the chart's scale, the most the two differed and which side of it the
+// newest day is on.
 //
 // Already at FI, the path starts over the FI number's line, so its name goes
-// only where it covers no line, rule or dot (past the line's end where a short
+// only where it covers no line, rule, tick or dot (past the line's end where a short
 // line leaves none over it), and failing that is said under the chart.
 //
 // Drawn at its own width (components/drawn-width.ts), its ages 12px, spaced
@@ -297,7 +298,7 @@ function geometry(p: Pick<PathChartProps, 'points' | 'today' | 'stopAge' | 'fiNu
   const planShown = recorded !== null && seenApart(at(recorded.recorded), at(recorded.planned), dots) >= PLAN_STRETCH;
   const plannedLine = recorded && planShown ? lineOf(recorded.planned) : null;
   const overBy = recorded && !planShown ? recorded.recorded.map((q, i) => q.balance - recorded.planned[i].balance) : null;
-  const planOff = overBy ? { most: Math.ceil(Math.max(...overBy.map(Math.abs))), newest: overBy[overBy.length - 1] } : null;
+  const planOff = overBy ? { most: Math.round(Math.max(...overBy.map(Math.abs))), newest: overBy[overBy.length - 1] } : null;
   // On Whole path, inside the axis; the stop has its own line.
   const tickXs = after ? (p.ticks ?? []).filter((t) => t.age > first && t.age < last && t.age !== stopAge).map((t) => ({ x: x(t.age), short: t.short, label: t.label, spelled: t.spelled })) : [];
   const span = (t: XLabel) => {
@@ -404,7 +405,7 @@ function geometry(p: Pick<PathChartProps, 'points' | 'today' | 'stopAge' | 'fiNu
   }
   // Already at FI the path runs from over the line, and the places above don't
   // look for it at a short line's left end: the name moves where it covers no
-  // line, rule or dot, else it is said under the chart.
+  // line, rule, tick or dot, else it is said under the chart.
   let fiUnnamed = false;
   if (fiName && fiY !== null && fiNumber !== null && (points[0].inHand ?? points[0].balance) >= fiNumber) {
     const nameW = labelWidth(FI_NAME);
@@ -422,13 +423,14 @@ function geometry(p: Pick<PathChartProps, 'points' | 'today' | 'stopAge' | 'fiNu
         y0 >= 0 &&
         base <= baseY &&
         rules.every((r) => r === null || r <= x0 || r >= x1) &&
+        (base <= baseY - TICK || tickXs.every((k) => k.x <= x0 - PAST_GAP + 1e-6 || k.x >= x1 + PAST_GAP)) &&
         dots.every((d) => clearOf(d, x0, x1, base - RULE_LABEL_HEIGHT, base)) &&
         drawn.every((v) => v.every((a, i) => i === 0 || !entersBox(v[i - 1], a, x0 - LINE_CLEAR, x1 + LINE_CLEAR, y0 - LINE_CLEAR, base + LINE_CLEAR)))
       );
     };
     // Where it is, else by the left end, under or over, else past the line's
-    // end, level with it: past an age's tick there too, which hard against
-    // the name would read as one of its letters.
+    // end, level with it: past an age's tick there too. A tick hard against
+    // the name would read as one of its letters, so it keeps off those.
     const past = (from: number) => ({ x: from + PAST_GAP, y: Math.min(fiY + NAME_INK / 2, baseY - 1), rule: true });
     const nearTick = tickXs.filter((k) => k.x > fiX2 && k.x < fiX2 + 2 * PAST_GAP).map((k) => k.x);
     fiName =
@@ -437,7 +439,6 @@ function geometry(p: Pick<PathChartProps, 'points' | 'today' | 'stopAge' | 'fiNu
         { x: PAD_X, y: fiY + RULE_LABEL_GAP + RULE_LABEL_HEIGHT, rule: true },
         { x: PAD_X, y: fiY - RULE_LABEL_GAP, rule: true },
         past(Math.max(fiX2, ...nearTick)),
-        past(fiX2),
       ].find(free) ?? null;
     fiUnnamed = fiName === null;
   }
@@ -454,7 +455,7 @@ function leftOutPlanWords(r: ProgressOverlay, off: { most: number; newest: numbe
   const had = `Where your plan from ${dayName(r.savedDay)} had them isn’t drawn:`;
   if (off.most === 0) return `${had} it matched what was recorded.`;
   const stood = Math.round(off.newest) === 0 ? 'level with it' : `${wholeMoney(Math.abs(off.newest), currency)} ${off.newest > 0 ? 'ahead of' : 'behind'} it`;
-  return `${had} at this chart’s scale the two can’t be told apart. They were at most ${wholeMoney(off.most, currency)} apart; ${onDay(dayName(r.days[r.days.length - 1]))} you were ${stood}.`;
+  return `${had} at this chart’s scale too little of it would show beside the solid line. The two were at most ${wholeMoney(off.most, currency)} apart; ${onDay(dayName(r.days[r.days.length - 1]))} you were ${stood}.`;
 }
 
 /** What the chart shows, in words, for a screen reader: built when drawn,
@@ -535,9 +536,6 @@ export default function PlanPathChart(props: PathChartProps) {
         {geo.recordedLine && <path d={geo.recordedLine} fill="none" stroke="var(--text-1)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />}
         {geo.startDot && <circle cx={geo.startDot.x} cy={geo.startDot.y} r={MARKER_R} fill="var(--data)" stroke="var(--canvas)" strokeWidth={2} />}
         {geo.marker && <circle cx={geo.marker.x} cy={geo.marker.y} r={MARKER_R} fill="var(--pos)" stroke="var(--canvas)" strokeWidth={2} />}
-        {geo.ticks.map((t, i) => (
-          <line key={i} x1={t.x} x2={t.x} y1={geo.baseY - TICK} y2={geo.baseY} stroke="var(--text-3)" strokeWidth={1} />
-        ))}
         {/* A short line's name, at its left end: over everything, haloed in
             the page's color, so no line crossing it hides the word. */}
         {geo.fiName?.rule && (
@@ -545,6 +543,9 @@ export default function PlanPathChart(props: PathChartProps) {
             {FI_NAME}
           </text>
         )}
+        {geo.ticks.map((t, i) => (
+          <line key={i} x1={t.x} x2={t.x} y1={geo.baseY - TICK} y2={geo.baseY} stroke="var(--text-3)" strokeWidth={1} />
+        ))}
         {geo.labels.map((t) => (
           <text key={t.label} className="chart-xlabel" x={t.x} y={H - 6} textAnchor={t.anchor}>
             {t.label}
