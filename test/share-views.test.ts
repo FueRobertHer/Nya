@@ -1143,6 +1143,66 @@ describe('as of when, and whether it has stopped syncing', () => {
   });
 });
 
+describe('a bank whose every account that would count is hidden', () => {
+  const at = new Date(NOW.getTime() - 9 * DAY).toISOString();
+  const gone = (accounts: { account_id: string; type: string }[], refused?: { code: string }) => connectWithoutTransactions(fake, { item_id: 'item_gone', name: 'SECRET-BANK', accounts, refused });
+  const stored = async (more: Record<string, unknown>) =>
+    fake.set(ctxKey('txns:item_gone'), await encodeJsonBlob(ctx, { schema_version: 2, cursor: 'c', accounts: {}, txns: {}, synced_at: at, ...more }));
+  const CARD = { account_id: 'acc_gone', type: 'credit' };
+  const WAYS: [string, (accounts: { account_id: string; type: string }[]) => Promise<unknown>][] = [
+    ['it stopped syncing', async (a) => {
+      await gone(a);
+      await stored({});
+      await noticesStore.set(ctx, 'item_gone', { episode: 'e2', since: at, state: 'needs_reauth', notified_at: null, reminded_at: null });
+    }],
+    ['it hasn’t synced yet', (a) => gone(a)],
+    ['its older transactions are still coming in', async (a) => {
+      await gone(a);
+      await stored({ importing: true });
+    }],
+    ['Plaid refuses its transactions', (a) => gone(a, { code: 'PRODUCTS_NOT_SUPPORTED' })],
+    ['how it is doing can’t be read', async (a) => {
+      await gone(a);
+      await stored({});
+      await fake.hset(ctxKey('connection-notices'), { item_gone: 'garbage' });
+    }],
+  ];
+  const seen = async () => JSON.stringify(await quietly(partnerViews));
+  const shareBoth = async () => {
+    await noticesStore.remove(ctx, 'item_broker');
+    await shareViews({ spending: { detail: 'amounts', by: 'group' }, budgets: { detail: 'amounts', by: 'group' } });
+  };
+
+  for (const [what, setup] of WAYS) {
+    test(`is given away by no note when ${what}: spending and budgets read exactly as without it`, async () => {
+      await shareBoth();
+      const without = await seen();
+      expect(without).not.toContain('"may_be_incomplete":true');
+      await setup([CARD]);
+      // Shown, it is said.
+      const shown = await seen();
+      expect(shown).not.toBe(without);
+      expect(shown).toContain('"may_be_incomplete":true');
+      await setAccountHidden(ctx, 'acc_gone', 'credit', true);
+      expect(await seen()).toBe(without);
+      // Beside an account there that is no spending's, too.
+      await setup([CARD, { account_id: 'acc_gone_ira', type: 'investment' }]);
+      expect(await seen()).toBe(without);
+      // One card there still shown: said again.
+      await setup([CARD, { account_id: 'acc_gone_2', type: 'credit' }]);
+      expect(await seen()).toContain('"may_be_incomplete":true');
+    });
+  }
+
+  test('one there that ended still counts before its end, so its month still says it may be off', async () => {
+    await shareBoth();
+    await WAYS[0][1]([CARD, { account_id: 'acc_gone_2', type: 'credit' }]);
+    await setAccountHidden(ctx, 'acc_gone', 'credit', true);
+    await markEnded(ctx, 'acc_gone_2', { state: 'closed', on: TODAY }, { type: 'credit', label: { name: 'Old card', institution: 'Old', mask: null }, item_id: 'item_gone' });
+    expect((await quietly(partnerViews)).budgets.months[1].may_be_incomplete).toBe(true);
+  });
+});
+
 describe('the limit on reads', () => {
   test(`${SHARED_READS_PER_WINDOW} reads in ten minutes, the preview’s with them, then a 429 that says when; a count that can’t be read turns reads away`, async () => {
     await shareViews({ net_worth: { detail: 'total', accounts: false } });

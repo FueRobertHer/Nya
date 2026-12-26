@@ -101,7 +101,7 @@ import type { Ctx } from './containers';
 import { readAccounts, readHoldings, readNetWorth, readNetWorthAndHistory, budgetsAnswer, type ApiAccount, type ApiAccounts } from './api-read';
 import { readGoals, type ApiGoal } from './api-goals';
 import { assembleBankRows, finishActivity, type BankSource } from './activity';
-import { readBudgetMonths } from './budget-month';
+import { notLinked, readBudgetMonths } from './budget-month';
 import { summarize, tidy, type SummaryCategory } from './totals';
 import { isHistoryRow, leftOutByCurrency, type LeftOut } from './spending';
 import { coveredOutOfDays, noTransactionsView, spendingUnknown, type NoTransactionsView } from './no-transactions';
@@ -395,13 +395,22 @@ async function spendingView(theirs: Ctx, s: SpendingShare, today: string, day: O
       ...(sum.exclusion_unknown > 0 ? { exclusions_unknown: true as const } : {}),
     });
   }
-  const incomplete = finished.incomplete.length > 0 || bank.sources.some((x) => x.coverage !== 'complete') || (await spendingShort(theirs, noTransactionsView(bank.payload), months, today));
+  // Never for a bank whose every account that would count here is hidden:
+  // none of its transactions are missing from this, and saying so would say
+  // it exists.
+  const syncing = await reads.syncing();
+  const told = bank.sources.filter((x) => syncing.speaksOf(x.item_id, SPENDS));
+  const without = noTransactionsView(bank.payload);
+  const incomplete =
+    notLinked(finished.incomplete, bank.sources).length > 0 ||
+    told.some((x) => x.coverage !== 'complete') ||
+    (await spendingShort(theirs, { ...without, without: without.without.filter((w) => !w.item_id || syncing.speaksOf(w.item_id, SPENDS)) }, months, today));
   return {
     detail: s.detail,
     by: s.by,
     currency,
     ...(counting.conversion ? { converted: SHARE_CONVERSION } : {}),
-    ...broughtIn(bank.sources, await reads.syncing(), day),
+    ...broughtIn(bank.sources, syncing, day),
     months,
     ...(incomplete ? { may_be_incomplete: true as const } : {}),
     ...(bank.own_read.exclusions ? {} : { exclusions_unread: true as const }),
@@ -444,7 +453,16 @@ async function budgetsView(theirs: Ctx, s: BudgetsShare, today: string, day: Own
   // changes no budget's carry.
   // Spending in other currencies at the ECB's rates alone (see THE OWNER'S
   // HOME CURRENCY).
-  const reads = await readBudgetMonths(theirs, { months: [thisMonth, addMonths(thisMonth, -1)], today: thisMonth, pool: false, publicRates: true });
+  // And no gap for a bank whose bank accounts and cards are all hidden, as
+  // spending's.
+  const syncing = await shared.syncing();
+  const reads = await readBudgetMonths(theirs, {
+    months: [thisMonth, addMonths(thisMonth, -1)],
+    today: thisMonth,
+    pool: false,
+    publicRates: true,
+    speaksOf: (item_id) => syncing.speaksOf(item_id, SPENDS),
+  });
   const { activity } = reads[0];
   // The notes too, as spending's: rows imported from files that can't be
   // read leave a month short.
@@ -485,7 +503,7 @@ async function budgetsView(theirs: Ctx, s: BudgetsShare, today: string, day: Own
     by: s.by,
     currency: reads[0].currency,
     ...(conv.length > 0 ? { converted: SHARE_CONVERSION } : {}),
-    ...broughtIn(activity.bank.sources, await shared.syncing(), day),
+    ...broughtIn(activity.bank.sources, syncing, day),
     months,
     ...(filing ? { filing_unread: true as const } : {}),
   };

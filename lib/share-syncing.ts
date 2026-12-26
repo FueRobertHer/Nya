@@ -50,6 +50,11 @@ export type Syncing = {
   /** Whether a linked connection holds an account `counts` picks, or can't be
    *  known not to: whether its last sync dates what is counted. */
   holds: (item_id: string, counts: Counts) => boolean;
+  /** Whether what is wrong with a linked connection's transactions may be
+   *  said: not once every account there that `counts` picks is hidden, since
+   *  nothing of it is in the figure and the words would give it away. One
+   *  that ended still counts before its end, so it is said. */
+  speaksOf: (item_id: string, counts: Counts) => boolean;
   /** When each bank a connector feeds, holding one `counts` picks, last came
    *  in whole. */
   fedAt: (counts: Counts) => string[];
@@ -114,6 +119,13 @@ export async function readSyncing(theirs: Ctx, now: number = Date.now()): Promis
       return sources.some((s) => s.accounts === null && s.state !== 'ok') ? 'unread' : undefined;
     },
     holds: (item_id, counts) => sources.some((s) => s.id === item_id && holding(s, counts)),
+    speaksOf(item_id, counts) {
+      const list = remembered.byItem[item_id];
+      if (!list || unknownAccounts.has(item_id)) return true;
+      const endedThere = [...lifecycle.accounts].flatMap(([account_id, { entry }]) => (entry.item_id === item_id ? [{ account_id, type: entry.type ?? '' }] : []));
+      const picked = [...list, ...endedThere].filter(counts);
+      return picked.length === 0 || picked.some((a) => !hidden.has(a.account_id));
+    },
     fedAt: (counts) => sources.flatMap((s) => (s.fed_at && holding(s, counts) ? [s.fed_at] : [])),
   };
 }
